@@ -1,6 +1,187 @@
 {
-  "updated": "2026-11-27T23:15:00Z",
+  "updated": "2026-11-28T23:16:15Z",
   "items": [
+    {
+      "player": "Brock Purdy",
+      "team": "SF",
+      "pos": "QB",
+      "date": "2026-11-28",
+      "headline": "Ruled Out Sunday vs. Seahawks with an ankle injury; Mac Jones starts",
+      "take": "Jones gets the start in place of Purdy -- expect a downgrade for SF's pass-catchers (Mike Evans, Jauan Jennings, George Kittle) in a Week 12 shootout-turned-game-manager script.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "out",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Justin Herbert",
+      "team": "LAC",
+      "pos": "QB",
+      "date": "2026-11-28",
+      "headline": "Ruled Out Sunday vs. Patriots, in the concussion protocol",
+      "take": "Chargers turn to their backup under center -- downgrade Ladd McConkey, Quentin Johnston and the LAC passing game for Week 12.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "out",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Jordan Addison",
+      "team": "MIN",
+      "pos": "WR",
+      "date": "2026-11-28",
+      "headline": "Officially ruled Out for Sunday vs. Falcons (thumb)",
+      "take": "Still not right despite avoiding a confirmed IR stint earlier this month -- Jauan Jennings and Tai Felton again absorb his target share.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "out",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Carson Beck",
+      "team": "ARI",
+      "pos": "QB",
+      "date": "2026-11-28",
+      "headline": "Officially ruled Out again for Sunday vs. Commanders (back), no timeline given",
+      "take": "Second straight week sidelined -- Josh Johnson starts again, so bench all Cardinals pass-catchers until Beck clears.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "out",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Mike Evans",
+      "team": "SF",
+      "pos": "WR",
+      "date": "2026-11-28",
+      "headline": "Officially Questionable for Sunday vs. Seahawks (Achilles)",
+      "take": "Back on the injury report after clearing it in Week 11 -- true game-time call, and a Purdy-less offense (Mac Jones starting) adds extra downgrade risk.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "gtd",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Brock Bowers",
+      "team": "LV",
+      "pos": "TE",
+      "date": "2026-11-28",
+      "headline": "Officially Questionable again for Sunday vs. Browns (ankle)",
+      "take": "Same limited-practice pattern that hasn't cost him a game yet this season -- lean start, but confirm he's active before locking in as TE1.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "gtd",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Jonathon Brooks",
+      "team": "CAR",
+      "pos": "RB",
+      "date": "2026-11-28",
+      "headline": "Questionable for Sunday vs. Buccaneers (groin) in his potential season debut",
+      "take": "Tracking toward his first game back after offseason/camp groin surgery -- would open in a complementary role behind Chuba Hubbard, not an immediate workload threat.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "gtd",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Jalen McMillan",
+      "team": "TB",
+      "pos": "WR",
+      "date": "2026-11-28",
+      "headline": "Questionable for Sunday vs. Panthers (knee/calf); must be activated off IR to play",
+      "take": "Deep-league WR4/5 watch only even if activated -- confirm he's on the 53-man before trusting him in lineups.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "gtd",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "A.J. Brown",
+      "team": "NE",
+      "pos": "WR",
+      "date": "2026-11-27",
+      "headline": "Placed on IR with a hamstring injury, out a minimum of four games",
+      "take": "Another lost stretch in a frustrating Patriots debut season -- Stefon Diggs (if healthy) and the tight ends absorb the vacated targets while he's out.",
+      "url": "https://www.nbcsports.com/fantasy/football/player-news",
+      "tag": "injury",
+      "avail": {
+        "k": "weeks",
+        "lo": 4,
+        "hi": 6,
+        "unit": "g"
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Tua Tagovailoa",
+      "team": "ATL",
+      "pos": "QB",
+      "date": "2026-11-27",
+      "headline": "Released by the Falcons, heads to waivers",
+      "take": "Didn't survive even half a season in Atlanta -- watch who the team turns to under center, which will set the floor for Falcons pass-catchers down the stretch.",
+      "url": "https://www.nbcsports.com/fantasy/football/player-news",
+      "tag": "transaction",
+      "src_type": "team"
+    },
+    {
+      "player": "Andrei Iosivas",
+      "team": "CIN",
+      "pos": "WR",
+      "date": "2026-11-27",
+      "headline": "Activated off IR (thumb) after a 21-day practice window",
+      "take": "Back in the mix for snaps behind Ja'Marr Chase; more valuable in weeks Tee Higgins (hamstring, questionable this week) is limited or sits.",
+      "url": "https://www.nbcsports.com/fantasy/football/player-news",
+      "tag": "role",
+      "src_type": "team"
+    },
+    {
+      "player": "Davis Allen",
+      "team": "LAR",
+      "pos": "TE",
+      "date": "2026-11-27",
+      "headline": "McVay says TE will be placed on IR with an ankle injury",
+      "take": "Leaves the Rams thinner at tight end; streaming options there dry up further for the stretch run.",
+      "url": "https://www.nbcsports.com/fantasy/football/player-news",
+      "tag": "injury",
+      "src_type": "team"
+    },
+    {
+      "player": "Blake Corum",
+      "team": "LAR",
+      "pos": "RB",
+      "date": "2026-11-25",
+      "headline": "Posted a career-best 184 rushing yards in Wednesday night's win over the Packers",
+      "take": "Season-high workload and production -- firmly the lead Rams back for fantasy purposes entering the stretch run.",
+      "url": "https://www.nbcsports.com/fantasy/football/player-news",
+      "tag": "riser",
+      "src_type": "report"
+    },
     {
       "player": "Colston Loveland",
       "team": "CHI",
@@ -1768,107 +1949,6 @@
       "url": "https://www.neworleanssaints.com/game-day/2026/reg-week9/browns-at-saints/recap",
       "tag": "other",
       "src_type": "report"
-    },
-    {
-      "player": "Shedeur Sanders",
-      "team": "CLE",
-      "pos": "QB",
-      "date": "2026-11-06",
-      "headline": "Browns officially name Sanders starter Sunday at Saints over Watson",
-      "take": "First career start of the season - streamable in deep/2QB leagues, low ceiling behind a shaky Browns O-line.",
-      "url": "https://www.ajc.com/news/2026/11/browns-to-start-shedeur-sanders-vs-saints-with-deshaun-watson-in-concussion-protocol/",
-      "tag": "role",
-      "src_type": "team"
-    },
-    {
-      "player": "Deshaun Watson",
-      "team": "CLE",
-      "pos": "QB",
-      "date": "2026-11-06",
-      "headline": "Browns sticking with Sanders at Saints even after Watson returned to practice Friday",
-      "take": "Still officially questionable (concussion protocol) but team's plan is to sit him Week 9 - treat as out for lineup purposes.",
-      "url": "https://www.clevelandbrowns.com/news/deshaun-watson-questionable-for-week-9-vs-the-saints-injury-report",
-      "tag": "injury",
-      "avail": {
-        "k": "out",
-        "wk": 9
-      },
-      "src_type": "team"
-    },
-    {
-      "player": "DeVonta Smith",
-      "team": "PHI",
-      "pos": "WR",
-      "date": "2026-11-06",
-      "headline": "Ruled out Week 9 vs. Giants, third straight missed game with hamstring",
-      "take": "No practice all week - keep him benched again; Lemon/Cooper absorb the target share.",
-      "url": "https://www.nbcsportsphiladelphia.com/nfl/philadelphia-eagles/eagles-injury-update-saquon-barkley-back-giants-devonta-smith-dontayvion-wicks/764651/",
-      "tag": "injury",
-      "avail": {
-        "k": "out",
-        "wk": 9
-      },
-      "src_type": "team"
-    },
-    {
-      "player": "Dontayvion Wicks",
-      "team": "PHI",
-      "pos": "WR",
-      "date": "2026-11-06",
-      "headline": "Ruled out Week 9 vs. Giants with hamstring, third straight absence",
-      "take": "Non-factor again; Eagles leaning on Lemon/Cooper at WR behind Barkley-heavy gameplan.",
-      "url": "https://www.nbcsportsphiladelphia.com/nfl/philadelphia-eagles/eagles-injury-update-saquon-barkley-back-giants-devonta-smith-dontayvion-wicks/764651/",
-      "tag": "injury",
-      "avail": {
-        "k": "out",
-        "wk": 9
-      },
-      "src_type": "team"
-    },
-    {
-      "player": "Saquon Barkley",
-      "team": "PHI",
-      "pos": "RB",
-      "date": "2026-11-06",
-      "headline": "Good to go Week 9 vs. Giants per Garafolo despite hamstring/back scare",
-      "take": "Full workload expected - locked-in RB1 with Smith and Wicks both out, more volume likely funnels his way.",
-      "url": "https://www.rotoballer.com/?p=1985878",
-      "tag": "injury",
-      "avail": {
-        "k": "play",
-        "wk": 9
-      },
-      "src_type": "insider"
-    },
-    {
-      "player": "Cam Skattebo",
-      "team": "NYG",
-      "pos": "RB",
-      "date": "2026-11-06",
-      "headline": "Doubtful for Week 9 at Eagles; Rapoport says it 'does not seem' he'll play",
-      "take": "Did not practice all week after the bye - plan for Devin Singletary as the lead back if Skattebo sits.",
-      "url": "https://www.thefantasyfootballers.com/news/646286/cam-skattebo-doubtful-for-week-9/",
-      "tag": "injury",
-      "avail": {
-        "k": "doubt",
-        "wk": 9
-      },
-      "src_type": "insider"
-    },
-    {
-      "player": "Christian Watson",
-      "team": "GB",
-      "pos": "WR",
-      "date": "2026-11-06",
-      "headline": "No injury designation for Week 9 at Patriots after practicing in pads",
-      "take": "Fully cleared from the cracked ribs - back to normal usage, safe to start.",
-      "url": "https://www.thefantasyfootballers.com/news/646272/christian-watson-no-designation-for-week-9/",
-      "tag": "injury",
-      "avail": {
-        "k": "play",
-        "wk": 9
-      },
-      "src_type": "team"
     },
     {
       "player": "Kendrick Bourne",

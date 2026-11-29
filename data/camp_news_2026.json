@@ -1,6 +1,129 @@
 {
-  "updated": "2026-11-28T23:16:15Z",
+  "updated": "2026-11-29T23:21:47Z",
   "items": [
+    {
+      "player": "Bhayshul Tuten",
+      "team": "JAX",
+      "pos": "RB",
+      "date": "2026-11-29",
+      "headline": "Officially ruled Out Sunday vs. Titans (ankle/foot)",
+      "take": "Chris Rodriguez Jr. and the backfield mix get the bigger workload vs. Tennessee.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "out",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Kayshon Boutte",
+      "team": "HOU",
+      "pos": "WR",
+      "date": "2026-11-29",
+      "headline": "Officially ruled Out Sunday vs. Ravens (hip)",
+      "take": "Misses Houston's OT win -- Nico Collins and the remaining Texans WRs absorb the targets.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "out",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "David Njoku",
+      "team": "LAC",
+      "pos": "TE",
+      "date": "2026-11-29",
+      "headline": "Officially Questionable Sunday vs. Patriots (shoulder)",
+      "take": "Game-time call in a Chargers offense already down Justin Herbert (concussion).",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "gtd",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Jahan Dotson",
+      "team": "ATL",
+      "pos": "WR",
+      "date": "2026-11-29",
+      "headline": "Officially ruled Out Sunday vs. Vikings (hamstring)",
+      "take": "Falcons' already-thin WR room loses another piece for the Minnesota game.",
+      "url": "https://www.nfl.com/injuries/league/2026/reg12",
+      "tag": "injury",
+      "avail": {
+        "k": "out",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Zachariah Branch",
+      "team": "ATL",
+      "pos": "WR",
+      "date": "2026-11-29",
+      "headline": "Rookie WR ruled Out Sunday vs. Vikings, second straight missed game (hamstring)",
+      "take": "Rookie-watch note -- no snaps again this week behind an Atlanta WR room now also missing Jahan Dotson.",
+      "url": "https://legionreport.com/falcons-vs-vikings-inactives/",
+      "tag": "injury",
+      "avail": {
+        "k": "out",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Tee Higgins",
+      "team": "CIN",
+      "pos": "WR",
+      "date": "2026-11-29",
+      "headline": "Active and played through hamstring question in Bengals' 19-9 win over Saints",
+      "take": "Cleared the Week 12 game-time call -- full green light into Week 13.",
+      "url": "https://www.bengals.com/news/tee-higgins-active-for-saints-as-joe-burrow-salutes-ja-marr-chase",
+      "tag": "injury",
+      "avail": {
+        "k": "play",
+        "wk": 12
+      },
+      "src_type": "team"
+    },
+    {
+      "player": "Rhamondre Stevenson",
+      "team": "NE",
+      "pos": "RB",
+      "date": "2026-11-29",
+      "headline": "3 TDs, 92 rush + 28 rec yards through 3 quarters in Patriots' blowout of Chargers",
+      "take": "Workhorse usage continues with Henderson still on IR -- clear weekly RB1 for New England down the stretch.",
+      "url": "https://www.cbssports.com/nfl/news/nfl-week-12-live-updates-highlights-scores-key-plays-playoff-races/live/",
+      "tag": "riser",
+      "src_type": "report"
+    },
+    {
+      "player": "Tommy DeVito",
+      "team": "NE",
+      "pos": "QB",
+      "date": "2026-11-29",
+      "headline": "Starts for New England with Drake Maye (fibula) still out, throws TD to Mack Hollins",
+      "take": "Streamer-only value, but the offense is clicking behind him and Stevenson vs. LAC -- Maye's absence remains the key swing factor for NE's passing-game outlook.",
+      "url": "https://www.cbssports.com/nfl/news/nfl-week-12-live-updates-highlights-scores-key-plays-playoff-races/live/",
+      "tag": "role",
+      "src_type": "report"
+    },
+    {
+      "player": "DJ Uiagalelei",
+      "team": "LAC",
+      "pos": "QB",
+      "date": "2026-11-29",
+      "headline": "Starts for the Chargers with Justin Herbert (concussion) out",
+      "take": "Downgrade for Ladd McConkey/Quentin Johnston/David Njoku while Herbert is in the protocol -- monitor Herbert's clearance before trusting LAC's passing game again.",
+      "url": "https://www.cbssports.com/nfl/news/nfl-week-12-live-updates-highlights-scores-key-plays-playoff-races/live/",
+      "tag": "role",
+      "src_type": "report"
+    },
     {
       "player": "Brock Purdy",
       "team": "SF",
@@ -1642,21 +1765,6 @@
       "url": "https://www.thefantasyfootballers.com/news/646827/jalen-mcmillan-unlikely-to-be-ready-after-week-10-bye/",
       "tag": "injury",
       "src_type": "team"
-    },
-    {
-      "player": "Travis Etienne",
-      "team": "NO",
-      "pos": "RB",
-      "date": "2026-11-07",
-      "headline": "Still on IR with hamstring injury; Saints haven't yet opened his 21-day practice window",
-      "take": "The original Week 9 target return has passed without him opening his window - Kamara/Kendre Miller remain the Saints backfield answer for Week 10.",
-      "url": "https://www.4for4.com/node/182135",
-      "tag": "injury",
-      "avail": {
-        "k": "out",
-        "wk": 10
-      },
-      "src_type": "report"
     },
     {
       "player": "Gardner Minshew",

@@ -749,6 +749,104 @@ def _ktc_fetch_players(url):
     return json.loads(m.group(1)) if m else None
 
 
+# KTC SCALE FROM FANTASYCALC (Jack 2026-11-29 "build it that way"). KTC put its
+# values behind robots-disallowed paths around 2026-11-23, so we keep the KTC scale
+# alive instead of reading KTC: each day take FantasyCalc's dynasty market ORDER
+# (free public API, real trades) and give rank N the value real KTC had at rank N
+# on the last real day (data/ktc_anchor.json, frozen by scripts/freeze_ktc_real.py).
+# Everything built on KTC's 0-9999 scale (MFF VALUE, FAIR VALUE, trends, backtests)
+# keeps working, and data/ktc_rankings.js keeps getting a daily commit, so the
+# history keeps growing. KTC_SOURCE in the file says which source a day came from.
+#   - Players KTC valued but FantasyCalc doesn't list follow FantasyCalc's list in
+#     their old KTC order, on the rest of the curve.
+#   - Picks: FantasyCalc "2027 1st (Early)" -> KTC "2027 Early 1st". Years
+#     FantasyCalc only prices as a whole round ("2028 1st") -> KTC's Mid slot, with
+#     Early / Late at the anchor's Early/Mid and Late/Mid ratios for that pick.
+#   - TE premium: each TE's anchor TE+/TE++ to base ratio (median ratio for new TEs).
+FC_URL = 'https://api.fantasycalc.com/values/current'
+FC_MIN_ROWS = 300
+KTC_ANCHOR = os.path.join(ROOT, 'data', 'ktc_anchor.json')
+
+
+def _fc_pick_key(name):
+    """FantasyCalc pick name -> (KTC pick key, tiered?) or None for a player."""
+    m = re.match(r'^(20\d\d) (1st|2nd|3rd|4th)(?: \((Early|Mid|Late)\))?$', name)
+    if not m:
+        return None
+    year, rnd, tier = m.groups()
+    return (f'{year} {tier or "Mid"} {rnd}', bool(tier))
+
+
+def _ktc_scale_from_fantasycalc(resolve):
+    """(KTC_1QB, KTC_SF, tep maps, source) on the KTC scale, or None on failure."""
+    try:
+        anchor = json.load(open(KTC_ANCHOR, encoding='utf-8'))
+    except Exception as e:
+        print(f'  !! KTC scale: {KTC_ANCHOR} unreadable ({e}) — kept old maps')
+        return None
+    out, te_keys = {}, set()
+    for var, nqb in (('KTC_1QB', 1), ('KTC_SF', 2)):
+        try:
+            r = requests.get(FC_URL, params={'isDynasty': 'true', 'numQbs': nqb, 'numTeams': 12, 'ppr': 1},
+                             headers=HEADERS, timeout=30)
+            r.raise_for_status()
+            rows = r.json()
+        except Exception as e:
+            print(f'  !! FantasyCalc {var}: {e} — kept old maps')
+            return None
+        if len(rows) < FC_MIN_ROWS:
+            print(f'  !! FantasyCalc {var}: only {len(rows)} rows (<{FC_MIN_ROWS}) — kept old maps')
+            return None
+        anc = anchor[var]
+        curve = sorted(anc.values(), reverse=True)
+        # FantasyCalc order: players + picks. A year with tiered picks drops the
+        # untiered "2027 1st" (it is the average of the three).
+        tiered_years = {(_fc_pick_key(x['player']['name']) or ('', False))[0][:4]
+                        for x in rows if (_fc_pick_key(x['player']['name']) or ('', False))[1]}
+        order, derived = [], []
+        te_keys.update(resolve(x['player']['name']) for x in rows if x['player'].get('position') == 'TE')
+        for x in sorted(rows, key=lambda x: -(x.get('value') or 0)):
+            nm = (x.get('player') or {}).get('name') or ''
+            pk = _fc_pick_key(nm)
+            if pk:
+                key, tiered = pk
+                if not tiered and key[:4] in tiered_years:
+                    continue
+                if not tiered:
+                    derived.append(key)           # Early / Late filled from the Mid below
+            else:
+                key = resolve(nm)
+            if key and key not in order:
+                order.append(key)
+        seen = set(order)
+        order += [k for k, _ in sorted(anc.items(), key=lambda kv: -kv[1]) if k not in seen]
+        m = {}
+        for i, key in enumerate(order[:len(curve)]):
+            m[key] = curve[i]
+        for key in derived:                       # "2028 Mid 1st" -> Early / Late at the anchor ratios
+            if key not in m or not anc.get(key):
+                continue
+            for t in ('Early', 'Late'):
+                k2 = key.replace(' Mid ', f' {t} ')
+                if anc.get(k2):
+                    m[k2] = int(round(m[key] * anc[k2] / anc[key]))
+        out[var] = dict(sorted(m.items(), key=lambda kv: -kv[1]))
+        print(f'  {var}: {len(out[var])} on the KTC scale ({len(rows)} FantasyCalc rows, '
+              f'{len(order) - len(seen)} kept from the {anchor["date"]} KTC order)')
+
+    tep = {}
+    for base, sfx in (('KTC_1QB', '1QB'), ('KTC_SF', 'SF')):
+        for tier in ('KTC_TEP_', 'KTC_TEPP_'):
+            var = tier + sfx
+            ratios = {n: anchor[var][n] / anchor[base][n] for n in anchor[var] if anchor[base].get(n)}
+            med = sorted(ratios.values())[len(ratios) // 2] if ratios else 1.0
+            tep[var] = dict(sorted(((n, min(9999, int(round(out[base][n] * ratios.get(n, med)))))
+                                    for n in out[base] if n in ratios or n in te_keys),
+                                   key=lambda kv: -kv[1]))
+    source = {'via': 'fantasycalc', 'asof': TODAY, 'ktcThrough': anchor['date']}
+    return out['KTC_1QB'], out['KTC_SF'], tep, source
+
+
 def pull_ktc():
     """Returns True if the bundle changed (caller bumps its ?v=)."""
     try:
@@ -756,24 +854,25 @@ def pull_ktc():
         sys.path.insert(0, ROOT)
         from inject_rankings import norm_name, final_key
 
-        r = requests.get(KTC_URL, headers={**HEADERS, 'Accept': 'text/html,application/xhtml+xml'},
-                         timeout=30)
-        r.raise_for_status()
-        # 2026-09 template: the full list moved out of `var playersArray = [...]`
-        # into <script type="application/json" id="ktc-players">[...]</script>
-        # (the page now does playersArray = JSON.parse(#ktc-players)). Try the
-        # JSON tag first, fall back to the old inline var.
-        m = re.search(r'<script[^>]*id="ktc-players"[^>]*>(\[.*?\])\s*</script>', r.text, re.DOTALL)
-        if not m:
-            m = re.search(r'var\s+playersArray\s*=\s*(\[.*?\])\s*;', r.text, re.DOTALL)
-        if not m:
-            print('  !! KTC: neither #ktc-players JSON nor playersArray found — template changed? Kept old maps.')
-            return False
-        arr = json.loads(m.group(1))
-        if len(arr) < KTC_MIN_ROWS:
-            print(f'  !! KTC: only {len(arr)} players (<{KTC_MIN_ROWS}) — kept old maps')
-            return False
-
+        # 2026-09 template: the list was in <script id="ktc-players">[...]</script>
+        # (older: inline `var playersArray = [...]`). Since ~2026-11-23 KTC loads it
+        # from /dynasty-rankings/player-pool, which robots.txt disallows (and which
+        # answers scripts with 403) — we do NOT read that path. The rankings page
+        # itself is allowed; if KTC ever embeds the list again, real KTC wins.
+        arr = None
+        try:
+            r = requests.get(KTC_URL, headers={**HEADERS, 'Accept': 'text/html,application/xhtml+xml'},
+                             timeout=30)
+            r.raise_for_status()
+            m = re.search(r'<script[^>]*id="ktc-players"[^>]*>(\[.*?\])\s*</script>', r.text, re.DOTALL)
+            if not m:
+                m = re.search(r'var\s+playersArray\s*=\s*(\[.*?\])\s*;', r.text, re.DOTALL)
+            arr = json.loads(m.group(1)) if m else None
+            if arr is not None and len(arr) < KTC_MIN_ROWS:
+                print(f'  KTC page: only {len(arr)} players (<{KTC_MIN_ROWS})')
+                arr = None
+        except Exception as e:
+            print(f'  KTC page: {e}')
         # d.js name index so KTC keys land under d.js-canonical names.
         dsrc = open(os.path.join(ROOT, 'data', 'd.js'), encoding='utf-8').read()
         dnames = re.findall(r'"n":"([^"]+)"', dsrc)
@@ -789,29 +888,38 @@ def pull_ktc():
             k = final_key(raw)
             return norm_idx.get(k, raw)  # picks / deep dynasty keep KTC name
 
-        one_qb, sf = {}, {}
-        # TE premium (Jack 2026-10-09, MFF VALUE with the TE PREM toggle): KTC's
-        # own TE+ ('tep', ~+0.5 PPR per TE catch) and TE++ ('tepp', >+1) values,
-        # TEs only — KTC leaves every other position's value unchanged under TEP.
-        tep = {'KTC_TEP_1QB': {}, 'KTC_TEPP_1QB': {}, 'KTC_TEP_SF': {}, 'KTC_TEPP_SF': {}}
-        for p in arr:
-            name = p.get('playerName') or ''
-            if not name:
-                continue
-            key = resolve(name)
-            oqb = (p.get('oneQBValues') or {}).get('value')
-            sfv = (p.get('superflexValues') or {}).get('value')
-            if oqb is not None and key not in one_qb:
-                one_qb[key] = oqb
-            if sfv is not None and key not in sf:
-                sf[key] = sfv
-            if p.get('position') == 'TE':
-                for fk, sfx in (('oneQBValues', '1QB'), ('superflexValues', 'SF')):
-                    fv = p.get(fk) or {}
-                    for tier, var in (('tep', 'KTC_TEP_'), ('tepp', 'KTC_TEPP_')):
-                        tv = (fv.get(tier) or {}).get('value') if isinstance(fv.get(tier), dict) else None
-                        if tv and key not in tep[var + sfx]:
-                            tep[var + sfx][key] = tv
+        if arr is None:
+            print('  KTC page has no values (KTC blocks automated reads since 2026-11-23) —'
+                  ' KTC scale from FantasyCalc market order (see _ktc_scale_from_fantasycalc)')
+            fc = _ktc_scale_from_fantasycalc(resolve)
+            if fc is None:
+                return False
+            one_qb, sf, tep, source = fc
+        else:
+            source = {'via': 'ktc', 'asof': TODAY}
+            one_qb, sf = {}, {}
+            # TE premium (Jack 2026-10-09, MFF VALUE with the TE PREM toggle): KTC's
+            # own TE+ ('tep', ~+0.5 PPR per TE catch) and TE++ ('tepp', >+1) values,
+            # TEs only — KTC leaves every other position's value unchanged under TEP.
+            tep = {'KTC_TEP_1QB': {}, 'KTC_TEPP_1QB': {}, 'KTC_TEP_SF': {}, 'KTC_TEPP_SF': {}}
+            for p in arr:
+                name = p.get('playerName') or ''
+                if not name:
+                    continue
+                key = resolve(name)
+                oqb = (p.get('oneQBValues') or {}).get('value')
+                sfv = (p.get('superflexValues') or {}).get('value')
+                if oqb is not None and key not in one_qb:
+                    one_qb[key] = oqb
+                if sfv is not None and key not in sf:
+                    sf[key] = sfv
+                if p.get('position') == 'TE':
+                    for fk, sfx in (('oneQBValues', '1QB'), ('superflexValues', 'SF')):
+                        fv = p.get(fk) or {}
+                        for tier, var in (('tep', 'KTC_TEP_'), ('tepp', 'KTC_TEPP_')):
+                            tv = (fv.get(tier) or {}).get('value') if isinstance(fv.get(tier), dict) else None
+                            if tv and key not in tep[var + sfx]:
+                                tep[var + sfx][key] = tv
         one_qb = dict(sorted(one_qb.items(), key=lambda kv: -kv[1]))
         sf = dict(sorted(sf.items(), key=lambda kv: -kv[1]))
         covered = len([n for n in one_qb if n in exact])
@@ -827,6 +935,8 @@ def pull_ktc():
         for path in (KTC_BUNDLE, KTC_ORPHAN):
             _ktc_splice(path, 'KTC_1QB', lit1)
             _ktc_splice(path, 'KTC_SF', litsf)
+            _ktc_splice(path, 'KTC_SOURCE', 'var KTC_SOURCE=' + json.dumps(source, separators=(',', ':')) + ';',
+                        insert_after='KTC_SF')
             # TE-premium maps: seeded after KTC_SF the first time, replaced after.
             if all(len(m) >= 20 for m in tep.values()):
                 for var, m in tep.items():

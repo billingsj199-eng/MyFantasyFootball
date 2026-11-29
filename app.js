@@ -2569,6 +2569,16 @@ function _ktcDevyRankIndex(map) {
 // { val, ovr, pos, posRank } for a player, or null when KTC doesn't list him.
 // Falls back to the DEVY list ({..., devy:true}, rank among devy players)
 // for college prospects, who never appear on the dynasty page.
+// KTC SOURCE (Jack 2026-11-29): KTC blocks automated reads since 11/23, so the daily
+// pull keeps the KTC value scale going from FantasyCalc's market order (rank N gets
+// the value real KTC gave rank N on the last real day). KTC_SOURCE (data/ktc_rankings.js)
+// = {via: 'ktc' | 'fantasycalc', asof, ktcThrough}. '' while the values are real KTC.
+function _ktcSrcNote() {
+  const s = typeof KTC_SOURCE !== 'undefined' ? KTC_SOURCE : null;
+  if (!s || s.via !== 'fantasycalc') return '';
+  const d = String(s.ktcThrough || '').split('-');
+  return ' Real KTC through ' + (d.length === 3 ? (+d[1]) + '/' + (+d[2]) : s.ktcThrough) + '; since then the KTC scale follows FantasyCalc\'s trade-based order (KTC blocks automated reads).';
+}
 function _ktcRankInfo(name, mode) {
   if (!name) return null;
   const key = _normalizeNameForLookup(name);
@@ -4111,7 +4121,7 @@ function _cdRender() {
     + '</div></div>' + chg + '</div>'
     + (pts && pts.length ? '<div style="position:relative;margin-top:6px">' + _cdChartSvg(pts, metric, mLbl) + '<div class="cd-tip" style="position:absolute;top:2px;pointer-events:none;background:#0f172a;border:1px solid rgba(148,163,184,.3);border-radius:6px;padding:3px 7px;font-size:.6875rem;color:#e2e8f0;display:none;white-space:nowrap"></div></div>'
       + '<div style="font-size:.6875rem;color:var(--text2);margin-top:2px">' + (st.src === 'mff' ? 'Daily from the morning value snapshot (weekly Sep 7-28, BALANCED, KTC top 200, PPR); the last point is today\'s live value.'
-        : st.src === 'sim' ? 'Weekly — each Tuesday rebuild adds a point (2026 season backfilled from week 0). PPR.' : 'Daily KTC values (KTC history from mid-April; every 3rd day before the last 45).') + '</div>'
+        : st.src === 'sim' ? 'Weekly — each Tuesday rebuild adds a point (2026 season backfilled from week 0). PPR.' : 'Daily KTC values (KTC history from mid-April; every 3rd day before the last 45).' + _ktcSrcNote()) + '</div>'
       : '<div style="padding:18px 6px;text-align:center;color:var(--text2);font-size:.8rem">' + (note || 'No history for this player yet.') + '</div>')
     + '</div>';
 }

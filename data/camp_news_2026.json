@@ -1,6 +1,83 @@
 {
- "updated": "2026-12-03T23:17:50Z",
+ "updated": "2026-12-04T23:20:06Z",
  "items": [
+  {
+   "player": "Carson Beck",
+   "team": "ARI",
+   "pos": "QB",
+   "date": "2026-12-04",
+   "headline": "Officially ruled Out for Sunday vs. Eagles (back); Kedon Slovis to start",
+   "take": "Beck's recurring back issue costs him a third start this season \u2014 Slovis makes his Cardinals debut, so keep Arizona's passing-game pieces off your lineup card.",
+   "url": "https://arizonasports.com/nfl/arizona-cardinals/cardinals-to-start-kedon-slovis-at-qb-if-carson-beck-cannot-go",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Myles Price",
+   "team": "MIN",
+   "pos": "WR",
+   "date": "2026-12-04",
+   "headline": "Upgraded to Questionable after limited Friday practice",
+   "take": "Trending back toward available Sunday vs. Carolina after Thursday's downgrade to Out \u2014 worth a last check before lineup lock in return-yardage/best-ball formats.",
+   "url": "https://www.nfl.com/injuries/?team=min",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Kimani Vidal",
+   "team": "LAC",
+   "pos": "RB",
+   "date": "2026-11-30",
+   "headline": "Ruled Out at Tampa Bay; Harbaugh says he'll miss 'at least two weeks' with MCL sprain",
+   "take": "Not on IR, but a multi-week absence pushes more early-down work to Omarion Hampton with Keaton Mitchell as the next man up.",
+   "url": "https://www.thefantasyfootballers.com/news/650706/kimani-vidal-expected-to-miss-time-due-to-knee-injury/",
+   "tag": "injury",
+   "avail": {
+    "k": "weeks",
+    "lo": 2,
+    "hi": 4,
+    "unit": "w"
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Keaton Mitchell",
+   "team": "LAC",
+   "pos": "RB",
+   "date": "2026-11-30",
+   "headline": "Cleared to play as Vidal (knee) is ruled out multiple weeks",
+   "take": "Deep-league streaming option behind Omarion Hampton in Los Angeles' thinned-out backfield.",
+   "url": "https://www.thefantasyfootballers.com/news/650706/kimani-vidal-expected-to-miss-time-due-to-knee-injury/",
+   "tag": "role",
+   "avail": {
+    "k": "play",
+    "wk": 13
+   },
+   "src_type": "report"
+  },
+  {
+   "player": "Deebo Samuel",
+   "team": "SF",
+   "pos": "WR",
+   "date": "2026-12-04",
+   "headline": "Ruled Out at Giants with shoulder injury suffered vs. Seahawks",
+   "take": "49ers' already-thin receiver room loses its top option again \u2014 Jauan Jennings/Jordan Watkins see a target bump, and it muddies an uncertain Brock Purdy outlook further.",
+   "url": "https://www.thefantasyfootballers.com/news/650604/deebo-samuel-leads-pass-catchers-hurts-shoulder-sunday/",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 13
+   },
+   "src_type": "insider"
+  },
   {
    "player": "Myles Price",
    "team": "MIN",
@@ -2476,108 +2553,6 @@
     "wk": 10
    },
    "src_type": "team"
-  },
-  {
-   "player": "Cam Skattebo",
-   "team": "NYG",
-   "pos": "RB",
-   "date": "2026-11-12",
-   "headline": "Rushes for 2 TDs, 122 all-purpose yards on 21 touches in Thursday's 24-21 loss to Washington",
-   "take": "Confirms the hamstring is fully behind him - locked in as New York's bell-cow back again.",
-   "url": "https://www.giants.com/news/instant-analysis-giants-fall-to-commanders-24-21",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "J.J. McCarthy",
-   "team": "NYG",
-   "pos": "QB",
-   "date": "2026-11-12",
-   "headline": "Throws for a career-high 293 yards and a 66-yard TD to Isaiah Likely before a game-sealing INT in Thursday's loss to Washington",
-   "take": "Best statistical game of his season despite the final-play pick - trending up as a streamable low-end QB behind this Giants passing attack.",
-   "url": "https://sports.yahoo.com/articles/giants-j-j-mccarthy-sums-065847239.html",
-   "tag": "other",
-   "src_type": "report"
-  },
-  {
-   "player": "Isaiah Likely",
-   "team": "NYG",
-   "pos": "TE",
-   "date": "2026-11-12",
-   "headline": "Hauls in a 66-yard TD from J.J. McCarthy in Thursday's loss to Washington",
-   "take": "Another explosive play for Likely in New York's passing game - firmly the Giants' top receiving threat at tight end.",
-   "url": "https://www.giants.com/news/instant-analysis-giants-fall-to-commanders-24-21",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "Jayden Daniels",
-   "team": "WAS",
-   "pos": "QB",
-   "date": "2026-11-12",
-   "headline": "Leads the game-winning drive, hits Stefon Diggs for a 32-yard TD with 57 seconds left to beat the Giants 24-21",
-   "take": "Clutch finish keeps Washington's passing game humming even with Terry McLaurin out for the season - a confident weekly start.",
-   "url": "https://sports.yahoo.com/nfl/live/giants-commanders-score-live-updates-inactives-highlights-stats-week-10-thursday-night-football-235342314.html",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "Stefon Diggs",
-   "team": "WAS",
-   "pos": "WR",
-   "date": "2026-11-12",
-   "headline": "Catches the 32-yard game-winning TD from Jayden Daniels with 57 seconds left in Thursday's 24-21 win over the Giants",
-   "take": "The go-to red-zone/late-game target in Washington's passing game with McLaurin done for the year - trending up.",
-   "url": "https://sports.yahoo.com/nfl/live/giants-commanders-score-live-updates-inactives-highlights-stats-week-10-thursday-night-football-235342314.html",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "Josh Jacobs",
-   "team": "GB",
-   "pos": "RB",
-   "date": "2026-11-11",
-   "headline": "Rapoport: could return in 2-3 weeks after finger surgery; Packers plan to avoid IR",
-   "take": "A firmer timeline than Sunday's 'surgery needed, IR not ruled out' report - Kaleb Johnson projects as Green Bay's lead ground option in the meantime.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news/2026-11-11/rapsheet-jacobs-could-miss-2-3-weeks",
-   "tag": "injury",
-   "avail": {
-    "k": "weeks",
-    "lo": 2,
-    "hi": 3,
-    "unit": "w"
-   },
-   "src_type": "insider"
-  },
-  {
-   "player": "Treylon Burks",
-   "team": "WAS",
-   "pos": "WR",
-   "date": "2026-11-12",
-   "headline": "No injury designation for tonight's TNF game at Giants despite foot issue that held him out of practice",
-   "take": "Cleared off the report after DNP/limited sessions this week - usable as a low-end flex if Washington leans on him in the short week.",
-   "url": "https://www.hogshaven.com/washington-commanders-injuries/454779/commanders-giants-wednesday-injury-report-treylon-burks-lucas-patrick-colson-yankoff",
-   "tag": "injury",
-   "avail": {
-    "k": "play",
-    "wk": 10
-   },
-   "src_type": "team"
-  },
-  {
-   "player": "Cam Skattebo",
-   "team": "NYG",
-   "pos": "RB",
-   "date": "2026-11-12",
-   "headline": "Full-go and ready for tonight's Thursday Night opener vs. Washington after Week 9 hamstring absence",
-   "take": "Back as the Giants' lead back in the short week - locks back in as a confident RB2/FLEX start tonight.",
-   "url": "https://www.thefantasyfootballers.com/news/647008/cam-skattebo-ready-to-go-for-thursday-night/",
-   "tag": "injury",
-   "avail": {
-    "k": "play",
-    "wk": 10
-   },
-   "src_type": "report"
   },
   {
    "player": "Gardner Minshew",

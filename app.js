@@ -73152,7 +73152,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (_mtActiveSource === 'sleeper') {
       const leagueId = _mtActiveSleeperId;
       const lg = window._mtLeague || {};
-      const slots = (lg.roster_positions || []).map(s => _MT_LUCK_SLOT[s]).filter(Boolean);
+      // A league opened from the saved list carries no roster_positions: read them from Sleeper.
+      let rp = lg.roster_positions;
+      if (!rp || !rp.length) {
+        rp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}`).then(r => r.ok ? r.json() : null).then(j => (j && j.roster_positions) || []).catch(() => []);
+      }
+      const slots = rp.map(s => _MT_LUCK_SLOT[s]).filter(Boolean);
       const names = _mtSleeperNameMap();
       const posCache = {};
       const posOf = pid => {

@@ -73257,6 +73257,111 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     return rows;
   }
   window._mtLuckCompute = _mtLuckCompute;
+  // ── SCHEDULE SWAP (Jack 2026-12-05: "put me in team B's schedule") ──
+  // Team A's real weekly scores vs the opponents Team B faced. The week B
+  // played A, A faces B instead (the usual convention). Weeks where either
+  // team had no game are skipped. A = B is the real record (grid diagonal).
+  function _mtLuckSwap(teams, games) {
+    const score = new Map(), opp = new Map();      // team → { wk: pts } / { wk: opponent }
+    teams.forEach(t => { score.set(t, {}); opp.set(t, {}); });
+    games.forEach(g => {
+      if (!score.has(g.a) || !score.has(g.b)) return;
+      score.get(g.a)[g.wk] = g.pa; score.get(g.b)[g.wk] = g.pb;
+      opp.get(g.a)[g.wk] = g.b; opp.get(g.b)[g.wk] = g.a;
+    });
+    const rec = (A, B) => {
+      const r = { w: 0, l: 0, t: 0, weeks: [] };
+      const sa = score.get(A), ob = opp.get(B);
+      Object.keys(ob).map(Number).sort((x, y) => x - y).forEach(wk => {
+        let o = ob[wk];
+        if (o === A) o = B;
+        if (sa[wk] == null || score.get(o)[wk] == null) return;
+        const my = sa[wk], their = score.get(o)[wk];
+        const res = my > their ? 'W' : my < their ? 'L' : 'T';
+        if (res === 'W') r.w++; else if (res === 'L') r.l++; else r.t++;
+        r.weeks.push({ wk, opp: o, my, their, res, swapped: ob[wk] === A });
+      });
+      return r;
+    };
+    const ids = teams.filter(t => Object.keys(opp.get(t)).length);
+    const grid = new Map();
+    ids.forEach(A => { const row = new Map(); ids.forEach(B => row.set(B, rec(A, B))); grid.set(A, row); });
+    return { teams: ids, rec, grid };
+  }
+  window._mtLuckSwap = _mtLuckSwap;
+  let _mtLuckSwapData = null, _mtLuckSwapA = null, _mtLuckSwapB = null, _mtLuckGridOpen = false;
+  const _mtLuckPoss = t => _esc(t.owner) + (/s$/i.test(t.owner) ? "'" : "'s");
+  const _mtLuckRec = r => `${r.w}-${r.l}${r.t ? '-' + r.t : ''}`;
+  const _mtLuckWp = r => r.w + r.t / 2;
+  // best / worst schedule for team A (ties broken by fewer losses, then name)
+  function _mtLuckRange(A) {
+    const S = _mtLuckSwapData, row = S.grid.get(A);
+    const list = S.teams.map(B => ({ B, r: row.get(B) }));
+    const best = list.slice().sort((x, y) => _mtLuckWp(y.r) - _mtLuckWp(x.r) || x.r.l - y.r.l)[0];
+    const worst = list.slice().sort((x, y) => _mtLuckWp(x.r) - _mtLuckWp(y.r) || y.r.l - x.r.l)[0];
+    return { best, worst };
+  }
+  window._mtLuckSwapPick = function (side, idx) {
+    const S = _mtLuckSwapData; if (!S) return;
+    const t = S.teams[+idx]; if (!t) return;
+    if (side === 'a') _mtLuckSwapA = t; else _mtLuckSwapB = t;
+    const el = document.getElementById('mtLuckSwapOut'); if (el) el.innerHTML = _mtLuckSwapOutHtml();
+  };
+  window._mtLuckToggleGrid = function () {
+    _mtLuckGridOpen = !_mtLuckGridOpen;
+    const g = document.getElementById('mtLuckGrid'); if (g) g.style.display = _mtLuckGridOpen ? '' : 'none';
+    const b = document.getElementById('mtLuckGridBtn'); if (b) b.textContent = _mtLuckGridOpen ? 'HIDE EVERY SCHEDULE ▴' : 'SHOW EVERY TEAM × EVERY SCHEDULE ▾';
+  };
+  function _mtLuckSwapOutHtml() {
+    const S = _mtLuckSwapData, A = _mtLuckSwapA, B = _mtLuckSwapB;
+    if (!S || !A || !B) return '';
+    const real = S.grid.get(A).get(A), r = S.grid.get(A).get(B);
+    const d = _mtLuckWp(r) - _mtLuckWp(real);
+    const dTxt = A === B ? 'that\'s the real schedule' : d > 0 ? `<b class="g">+${d} win${d === 1 ? '' : 's'}</b> vs the real ${_mtLuckRec(real)}` : d < 0 ? `<b class="r">${d} win${d === -1 ? '' : 's'}</b> vs the real ${_mtLuckRec(real)}` : `same as the real ${_mtLuckRec(real)}`;
+    let h = `<div class="mt-swap-res"><span class="mt-swap-big">${_mtLuckRec(r)}</span><span>${_esc(A.owner)} with ${A === B ? 'their own' : _mtLuckPoss(B)} schedule — ${dTxt}</span></div>`;
+    h += `<div class="mt-swap-weeks">` + r.weeks.map(x => {
+      const c = x.res === 'W' ? '#22c55e' : x.res === 'L' ? '#ef4444' : 'var(--text2)';
+      const tip = `Week ${x.wk}: ${_esc(A.owner)} ${x.my.toFixed(1)} vs ${_esc(x.opp.owner)} ${x.their.toFixed(1)}` + (x.swapped ? ` — ${_esc(B.owner)} played ${_esc(A.owner)} this week, so ${_esc(A.owner)} faces ${_esc(B.owner)} instead` : '');
+      return `<div class="mt-swap-wk${x.swapped ? ' sw' : ''}" title="${tip}" style="border-color:${c}55;background:${c}12"><div><span>WK ${x.wk}</span><b style="color:${c}">${x.res}</b></div><div class="sc">${x.my.toFixed(1)} <span>– ${x.their.toFixed(1)}</span></div><div class="op">vs ${_esc(x.opp.owner)}${x.swapped ? ' *' : ''}</div></div>`;
+    }).join('') + `</div>`;
+    if (r.weeks.some(x => x.swapped)) h += `<div class="mt-swap-note">* ${_esc(B.owner)} played ${_esc(A.owner)} that week, so ${_esc(A.owner)} faces ${_esc(B.owner)} instead (the usual schedule-swap rule).</div>`;
+    return h;
+  }
+  function _mtLuckSwapHtml(teams, games) {
+    const S = _mtLuckSwapData = _mtLuckSwap(teams, games);
+    if (S.teams.length < 3) return '';
+    if (!_mtLuckSwapA || S.teams.indexOf(_mtLuckSwapA) < 0) _mtLuckSwapA = S.teams.find(t => t.isMyTeam) || S.teams[0];
+    if (!_mtLuckSwapB || S.teams.indexOf(_mtLuckSwapB) < 0 || _mtLuckSwapB === _mtLuckSwapA) _mtLuckSwapB = _mtLuckRange(_mtLuckSwapA).best.B;
+    if (_mtLuckSwapB === _mtLuckSwapA) _mtLuckSwapB = S.teams.find(t => t !== _mtLuckSwapA);
+    const opts = sel => S.teams.map((t, i) => `<option value="${i}"${t === sel ? ' selected' : ''}>${_esc(t.owner)}${t.isMyTeam ? ' (you)' : ''}</option>`).join('');
+    let h = `<div class="mt-swap"><div class="mt-swap-h"><span class="mt-luck-title" style="font-size:.95rem">SCHEDULE SWAP</span><span class="mt-luck-sub">Your scores, someone else's schedule — what would your record be?</span></div>`;
+    const me = S.teams.find(t => t.isMyTeam);
+    if (me) {
+      const rg = _mtLuckRange(me), real = S.grid.get(me).get(me);
+      h += `<div class="mt-luck-me">YOUR RECORD RANGES FROM <b class="r">${_mtLuckRec(rg.worst.r)}</b> to <b class="g">${_mtLuckRec(rg.best.r)}</b> depending on schedule (real: <b>${_mtLuckRec(real)}</b>) · best with ${rg.best.B === me ? 'your own' : _mtLuckPoss(rg.best.B)}, worst with ${rg.worst.B === me ? 'your own' : _mtLuckPoss(rg.worst.B)}</div>`;
+    }
+    h += `<div class="mt-swap-pick"><label>TEAM <select onchange="window._mtLuckSwapPick('a',this.value)">${opts(_mtLuckSwapA)}</select></label>` +
+      `<span class="mt-swap-arrow">plays</span><label><select onchange="window._mtLuckSwapPick('b',this.value)">${opts(_mtLuckSwapB)}</select> 'S SCHEDULE</label></div>`;
+    h += `<div id="mtLuckSwapOut">${_mtLuckSwapOutHtml()}</div>`;
+    // grid
+    h += `<button id="mtLuckGridBtn" class="mt-swap-gbtn" onclick="window._mtLuckToggleGrid()">${_mtLuckGridOpen ? 'HIDE EVERY SCHEDULE ▴' : 'SHOW EVERY TEAM × EVERY SCHEDULE ▾'}</button>`;
+    h += `<div id="mtLuckGrid" style="display:${_mtLuckGridOpen ? '' : 'none'}"><div class="mt-luck-scroll"><table class="mt-luck-tbl mt-swap-grid"><thead><tr><th class="tm">TEAM ↓ / SCHEDULE →</th>` +
+      S.teams.map(B => `<th title="${_mtLuckPoss(B)} schedule">${_esc(B.owner.length > 9 ? B.owner.slice(0, 8) + '…' : B.owner)}</th>`).join('') + `<th>BEST</th><th>WORST</th></tr></thead><tbody>`;
+    S.teams.forEach(A => {
+      const row = S.grid.get(A), rg = _mtLuckRange(A);
+      const bw = _mtLuckWp(rg.best.r), ww = _mtLuckWp(rg.worst.r);
+      h += `<tr class="${A.isMyTeam ? 'mine' : ''}"><td class="tm"><span class="mt-luck-tm">${_mtTeamLogoHtml(A, 16)}<span class="nm">${_esc(A.owner)}</span></span></td>` +
+        S.teams.map(B => {
+          const r = row.get(B), wp = _mtLuckWp(r);
+          const cls = (A === B ? 'dg' : '') + (bw !== ww && wp === bw ? ' bst' : bw !== ww && wp === ww ? ' wst' : '');
+          return `<td class="${cls.trim()}" title="${_esc(A.owner)} with ${A === B ? 'their own (real)' : _mtLuckPoss(B)} schedule: ${_mtLuckRec(r)}">${_mtLuckRec(r)}</td>`;
+        }).join('') +
+        `<td class="b g" title="Best possible record: ${_mtLuckRec(rg.best.r)} with ${_mtLuckPoss(rg.best.B)} schedule">${_mtLuckRec(rg.best.r)}</td><td class="b r" title="Worst possible record: ${_mtLuckRec(rg.worst.r)} with ${_mtLuckPoss(rg.worst.B)} schedule">${_mtLuckRec(rg.worst.r)}</td></tr>`;
+    });
+    h += `</tbody></table></div><div class="mt-luck-foot">Rows = whose scores, columns = whose schedule. Outlined diagonal = the real record. Green = that team's best schedule, red = its worst. When a team borrows the schedule of someone it played, it faces that team in that week instead.</div></div>`;
+    h += `</div>`;
+    return h;
+  }
   window._mtToggleLuck = async function () {
     const box = document.getElementById('mtLuck');
     if (!box) return;
@@ -73284,7 +73389,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       let games = live ? null : _mtLuckCache[cacheKey];   // a live week is never cached
       if (!games) { games = await _mtLuckFetch(thru, live); if (!live) _mtLuckCache[cacheKey] = games; }
       if (!_mtLuckOpen) return;
-      box.innerHTML = _mtLuckHtml(_mtLuckCompute(window._mtTeams || [], games), { thru, live, liveWeek: wks.live, done: wks.done });
+      box.innerHTML = _mtLuckHtml(_mtLuckCompute(window._mtTeams || [], games), { thru, live, liveWeek: wks.live, done: wks.done, games });
     } catch (err) {
       console.warn('[MyTeams] Luck error:', err);
       box.innerHTML = '<div style="color:var(--red);font-size:.75rem;padding:10px">Couldn\'t load luck: ' + _esc(err.message) + '</div>';
@@ -73347,6 +73452,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     });
     html += `</tbody></table></div>`;
     html += `<div class="mt-luck-foot">All-play = your score vs all ${N - 1} other teams each week · Expected W = all-play win % × games played · Luck = actual wins − expected (+ = the schedule helped) · Close = decided by under ${_MT_LUCK_CLOSE_PTS} pts${hasBench ? ' · Bench/wk = points the best lineup in hindsight would have added' : ''}${info.live ? ` · Week ${info.live} counted at live scores` : ''}</div>`;
+    html += _mtLuckSwapHtml(window._mtTeams || [], info.games || []);
     html += `</div>`;
     return html;
   }

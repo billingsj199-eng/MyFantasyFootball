@@ -4442,3 +4442,32 @@ body.mff-chunk-loading::after{content:'';position:fixed;top:0;left:0;height:3px;
   .mt-luck-tbl .rkx { display:none; }
   .mt-luck-tbl .rk { display:none; }
 }
+
+/* ===== MY TEAMS · LUCK · SCHEDULE SWAP (2026-12-05) ===== */
+.mt-swap { margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+.mt-swap-h { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+.mt-swap-pick { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-family:'Bebas Neue',sans-serif; letter-spacing:1px; font-size:.85rem; color:var(--text2); }
+.mt-swap-pick label { display:inline-flex; align-items:center; gap:6px; }
+.mt-swap-pick select { font-family:'DM Sans',sans-serif; font-size:.78rem; letter-spacing:0; padding:5px 8px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; max-width:180px; }
+.mt-swap-arrow { color:#34d399; }
+.mt-swap-res { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; font-size:.75rem; color:var(--text2); }
+.mt-swap-res b.g { color:#22c55e; } .mt-swap-res b.r { color:#ef4444; }
+.mt-swap-big { font-family:'Bebas Neue',sans-serif; font-size:1.7rem; letter-spacing:1px; color:var(--text); line-height:1; }
+.mt-swap-weeks { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; }
+.mt-swap-wk { padding:4px 7px; border:1px solid; border-radius:6px; font-size:.64rem; color:var(--text2); min-width:72px; cursor:help; }
+.mt-swap-wk.sw { border-style:dashed; }
+.mt-swap-wk > div:first-child { display:flex; justify-content:space-between; gap:6px; }
+.mt-swap-wk .sc { font-family:'Bebas Neue',sans-serif; font-size:.82rem; color:var(--text); }
+.mt-swap-wk .sc span { color:var(--text2); }
+.mt-swap-wk .op { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:104px; }
+.mt-swap-note { font-size:.62rem; color:var(--text2); margin-bottom:6px; }
+.mt-swap-gbtn { margin:6px 0 8px; padding:5px 10px; background:var(--surface2); border:1px solid var(--border); border-radius:5px; color:var(--text); font-family:'Bebas Neue',sans-serif; letter-spacing:1px; font-size:.78rem; cursor:pointer; }
+.mt-swap-grid { min-width:980px; }
+.mt-swap-grid th { font-size:.6rem; }
+.mt-swap-grid td { text-align:center; }
+.mt-swap-grid td.tm { text-align:left; }
+.mt-swap-grid td.dg { outline:1px solid rgba(255,255,255,.45); outline-offset:-3px; color:var(--text); font-weight:700; }
+.mt-swap-grid tr td.bst { background:rgba(34,197,94,.16); color:#22c55e; font-weight:700; }
+.mt-swap-grid tr td.wst { background:rgba(239,68,68,.14); color:#ef4444; font-weight:700; }
+.mt-swap-grid td.g { color:#22c55e; } .mt-swap-grid td.r { color:#ef4444; }
+@media (max-width: 520px) { .mt-swap-pick select { max-width:170px; } .mt-swap-wk { min-width:64px; } }

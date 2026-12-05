@@ -73093,6 +73093,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   }
 
   // ── LUCK (Jack 2026-12-05: "Your fantasy record is lying to you") ──────
+  // FREE, schedule swap included (Jack 2026-12-05: "Free"): no Season Pass gate.
   // Regular-season weeks only. Ported from league_exports/metrics.js +
   // build_allplay.js (the math behind Jack's league graphics):
   //   all-play   = each week's score vs every other team that week

@@ -73210,6 +73210,15 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         const a = byId[String(g.home)], b = byId[String(g.away)];
         if (a && b) games.push({ wk: g.week, a, b, pa: Number(g.hp) || 0, pb: Number(g.ap) || 0, live: isLive, benchA: null, benchB: null });
       });
+      // A saved/exported ESPN schedule is a snapshot: the live week sits at 0-0
+      // everywhere (private leagues can't be read live). Drop it rather than
+      // invent a week of ties, and say so in the panel.
+      const liveG = games.filter(g => g.live);
+      if (liveG.length && liveG.every(g => !g.pa && !g.pb)) {
+        const out = games.filter(g => !g.live);
+        out.liveMissing = live;
+        return out;
+      }
       return games;
     }
     throw new Error('luck isn\'t available for Yahoo leagues yet');
@@ -73390,7 +73399,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       let games = live ? null : _mtLuckCache[cacheKey];   // a live week is never cached
       if (!games) { games = await _mtLuckFetch(thru, live); if (!live) _mtLuckCache[cacheKey] = games; }
       if (!_mtLuckOpen) return;
-      box.innerHTML = _mtLuckHtml(_mtLuckCompute(window._mtTeams || [], games), { thru, live, liveWeek: wks.live, done: wks.done, games });
+      // The league view re-renders (background refresh) with NEW team objects:
+      // re-point cached games at the current ones by id, or every lookup misses.
+      const teams = window._mtTeams || [], byId = {};
+      teams.forEach(t => { byId[String(t.id)] = t; });
+      const liveMissing = games.liveMissing || 0;
+      games = games.map(g => Object.assign({}, g, { a: byId[String(g.a.id)] || g.a, b: byId[String(g.b.id)] || g.b }));
+      box.innerHTML = _mtLuckHtml(_mtLuckCompute(teams, games),
+        { thru: liveMissing ? wks.done : thru, live: liveMissing ? 0 : live, liveWeek: wks.live, done: wks.done, games, liveMissing });
     } catch (err) {
       console.warn('[MyTeams] Luck error:', err);
       box.innerHTML = '<div style="color:var(--red);font-size:.75rem;padding:10px">Couldn\'t load luck: ' + _esc(err.message) + '</div>';
@@ -73406,9 +73422,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     html += `<div class="mt-luck-head"><span class="mt-luck-title">LUCK</span>` +
       `<span class="mt-luck-sub">Is your record lying to you? Every score vs every team, every week${info.thru ? ` · thru Week ${info.thru}` : ''}${info.live ? ' (live)' : ''} · regular season</span>`;
     if (info.liveWeek) {
-      html += `<label class="mt-luck-live" title="Count Week ${info.liveWeek} at its current, unfinished scores"><input type="checkbox" ${info.live ? 'checked' : ''} onchange="window._mtLuckSetLive(this.checked)"> Week ${info.liveWeek} live</label>`;
+      html += `<label class="mt-luck-live" title="Count Week ${info.liveWeek} at its current, unfinished scores"><input type="checkbox" ${info.live || info.liveMissing ? 'checked' : ''} onchange="window._mtLuckSetLive(this.checked)"> Week ${info.liveWeek} live</label>`;
     }
     html += `<button class="mt-luck-x" onclick="window._mtToggleLuck()" aria-label="Close luck">✕</button></div>`;
+    if (info.liveMissing) {
+      html += `<div class="mt-luck-note">ESPN doesn't share Week ${info.liveMissing} scores until the week is final, so this shows finished weeks only. Week ${info.liveMissing} joins in once ESPN posts it and the league re-syncs.</div>`;
+    }
     if (!rows.length) {
       html += `<div style="font-size:.72rem;color:var(--text2)">No regular-season weeks are final yet${info.liveWeek ? ` — tick “Week ${info.liveWeek} live” to see it at current scores` : ''}.</div></div>`;
       return html;

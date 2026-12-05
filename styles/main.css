@@ -4471,3 +4471,4 @@ body.mff-chunk-loading::after{content:'';position:fixed;top:0;left:0;height:3px;
 .mt-swap-grid tr td.wst { background:rgba(239,68,68,.14); color:#ef4444; font-weight:700; }
 .mt-swap-grid td.g { color:#22c55e; } .mt-swap-grid td.r { color:#ef4444; }
 @media (max-width: 520px) { .mt-swap-pick select { max-width:170px; } .mt-swap-wk { min-width:64px; } }
+.mt-luck-note { font-size:.68rem; color:var(--text2); padding:6px 10px; margin-bottom:10px; border:1px dashed var(--border); border-radius:6px; }

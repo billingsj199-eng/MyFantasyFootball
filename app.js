@@ -70219,6 +70219,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     _mtActivityOpen = false;
     const _ac = document.getElementById('mtActivity');
     if (_ac) { _ac.style.display = 'none'; _ac.innerHTML = ''; }
+    _mtLuckOpen = false;
+    const _lk = document.getElementById('mtLuck');
+    if (_lk) { _lk.style.display = 'none'; _lk.innerHTML = ''; }
     _mtResultsOpen = false;
     const _rs = document.getElementById('mtResults');
     if (_rs) { _rs.style.display = 'none'; _rs.innerHTML = ''; }
@@ -70635,6 +70638,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       { k: 'activity', label: 'ACTIVITY', main: true, open: _mtActivityOpen, color: '#fbbf24', toggle: window._mtToggleActivity, show: !!saved, alert: acNew > 0, badge: acNew ? acNew + ' NEW' : '', title: 'Roster moves and standings changes since your last visit' },
       { k: 'season', label: 'SEASON', open: _mtSeasonOpen, color: '#fb923c', toggle: window._mtToggleSeason, show: !!wk && (_mtActiveSource === 'sleeper' || _mtActiveSource === 'espn'), title: 'Projected records + playoff odds' },
       { k: 'playoffs', label: 'PLAYOFFS', open: _mtPlayoffsOpen, color: '#f97316', toggle: window._mtTogglePlayoffs, show: typeof window._mtGetPlayoffSosWeekly === 'function', title: 'Week 15-17 lineups with matchups priced in' },
+      { k: 'luck', label: 'LUCK', main: true, open: _mtLuckOpen, color: '#34d399', toggle: window._mtToggleLuck, show: _mtLuckAvailable(), title: 'All-play record, expected wins and luck for every team' },
       { k: 'results', label: 'RESULTS', open: _mtResultsOpen, color: '#c084fc', toggle: window._mtToggleResults, show: _mtResultsAvailable(), title: 'Week-by-week scores, all-play record, luck' },
       { k: 'byes', label: 'BYES', open: _mtByesOpen, color: '#facc15', toggle: window._mtToggleByes, show: typeof window.getNflScheduleForTeam === 'function', title: 'Projected starters on bye, every week' },
       { k: 'tradelog', label: 'TRADE LOG', open: _mtTradeLogOpen, color: '#38bdf8', toggle: window._mtToggleTradeLog, show: !!hasId, title: 'Completed league trades, priced' },
@@ -73085,6 +73089,265 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         `<td style="padding:5px 6px;font-weight:700;color:${lc}">${x.luck > 0 ? '+' : ''}${x.luck}</td></tr>`;
     });
     html += `</tbody></table></div></div>`;
+    return html;
+  }
+
+  // ── LUCK (Jack 2026-12-05: "Your fantasy record is lying to you") ──────
+  // Regular-season weeks only. Ported from league_exports/metrics.js +
+  // build_allplay.js (the math behind Jack's league graphics):
+  //   all-play   = each week's score vs every other team that week
+  //   expected W = all-play win% (W / (W+L), all-play ties left out) × games played
+  //   luck       = actual wins (+½ per tie) − expected wins   (+ = lucky)
+  //   close      = games decided by < CLOSE_PTS (metrics.js CLOSE_PTS = 12)
+  //   bench      = hindsight-optimal lineup − actual (metrics.js optimalPoints;
+  //                Sleeper only — ESPN exports carry scores, not weekly rosters)
+  // Optional LIVE week: the in-progress week counts at its current scores
+  // (what the matchup screen shows right now), off by default.
+  const _MT_LUCK_CLOSE_PTS = 12;
+  const _MT_LUCK_FLEX_ELIG = { 'FLEX': ['RB', 'WR', 'TE'], 'RB/WR': ['RB', 'WR'], 'WR/TE': ['WR', 'TE'], 'SF': ['QB', 'RB', 'WR', 'TE'] };
+  const _MT_LUCK_SLOT = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', K: 'K', DEF: 'DST', DST: 'DST', FLEX: 'FLEX', WRRB_FLEX: 'RB/WR', REC_FLEX: 'WR/TE', SUPER_FLEX: 'SF' };
+  let _mtLuckOpen = false;
+  let _mtLuckLive = false;
+  const _mtLuckCache = {};
+  // metrics.js optimalPoints: dedicated slots first, then the narrowest flexes.
+  function _mtLuckOptimal(pool, slots) {
+    pool = pool.slice().sort((a, b) => b.pts - a.pts);
+    const used = {};
+    let total = 0;
+    const take = ok => { for (let i = 0; i < pool.length; i++) { if (!used[i] && ok(pool[i].pos)) { used[i] = 1; total += pool[i].pts; return; } } };
+    slots.filter(s => !_MT_LUCK_FLEX_ELIG[s]).forEach(s => take(p => p === s));
+    slots.filter(s => _MT_LUCK_FLEX_ELIG[s]).sort((a, b) => _MT_LUCK_FLEX_ELIG[a].length - _MT_LUCK_FLEX_ELIG[b].length)
+      .forEach(s => take(p => _MT_LUCK_FLEX_ELIG[s].indexOf(p) >= 0));
+    return total;
+  }
+  function _mtLuckPlayoffStart() {
+    const lg = window._mtLeague || {};
+    let ps = +lg.playoffStart || +((lg.settings || {}).playoff_week_start) || 0;
+    if (!ps && _mtActiveSource === 'espn') {
+      const ext = _mtEspnLeagues && _mtEspnLeagues[String(_mtActiveEspnId)];
+      const saved = _mtActiveSavedLeague();
+      ps = +((ext && ext.playoffStart) || (saved && saved.playoffStart)) || 0;
+    }
+    return ps || 15;
+  }
+  // { done: last final regular-season week, live: the in-progress regular-season week or 0 }
+  function _mtLuckWeeks() {
+    const cap = _mtCompletedWeekCap(), ps = _mtLuckPlayoffStart();
+    const done = Math.min(cap - 1, ps - 1);
+    const live = (cap > 0 && cap < ps && cap < 19) ? cap : 0;
+    return { done: Math.max(0, done), live };
+  }
+  function _mtLuckAvailable() {
+    if (!((_mtActiveSource === 'sleeper' && _mtActiveSleeperId) || (_mtActiveSource === 'espn' && _mtActiveEspnId))) return false;
+    const w = _mtLuckWeeks();
+    return w.done >= 1 || !!w.live;
+  }
+  // games: [{ wk, a, b, pa, pb, live, benchA, benchB }] (bench = null when unknown)
+  async function _mtLuckFetch(thru, live) {
+    const teams = window._mtTeams || [];
+    const byId = {};
+    teams.forEach(t => { byId[String(t.id)] = t; });
+    const games = [];
+    if (_mtActiveSource === 'sleeper') {
+      const leagueId = _mtActiveSleeperId;
+      const lg = window._mtLeague || {};
+      const slots = (lg.roster_positions || []).map(s => _MT_LUCK_SLOT[s]).filter(Boolean);
+      const names = _mtSleeperNameMap();
+      const posCache = {};
+      const posOf = pid => {
+        if (posCache[pid] !== undefined) return posCache[pid];
+        let pos = null;
+        if (!/^\d+$/.test(pid)) pos = 'DST';          // team defenses are keyed by abbreviation
+        else { const d = names[pid] ? _mtLookupD(names[pid]) : null; pos = d && d.s ? d.s : null; }
+        return (posCache[pid] = pos);
+      };
+      const bench = r => {
+        if (!slots.length || !Array.isArray(r.players) || !r.players_points) return null;
+        const pts = pid => Number(r.players_points[pid]) || 0;
+        const starters = (r.starters || []).filter(p => p && p !== '0');
+        const actual = starters.reduce((s, p) => s + pts(p), 0);
+        const pool = r.players.map(pid => ({ pos: posOf(String(pid)), pts: pts(pid) })).filter(p => p.pos);
+        return Math.max(0, _mtLuckOptimal(pool, slots) - actual);
+      };
+      const weeks = [];
+      for (let w = 1; w <= thru; w++) weeks.push(w);
+      const lists = await Promise.all(weeks.map(w => fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${w}`).then(r => r.ok ? r.json() : []).catch(() => [])));
+      lists.forEach((rows, i) => {
+        const wk = i + 1, isLive = wk === live;
+        const groups = {};
+        (rows || []).forEach(r => { if (r && r.matchup_id != null) (groups[r.matchup_id] = groups[r.matchup_id] || []).push(r); });
+        Object.values(groups).forEach(g => {
+          if (g.length !== 2) return;
+          const a = byId[String(g[0].roster_id)], b = byId[String(g[1].roster_id)];
+          const pa = Number(g[0].points) || 0, pb = Number(g[1].points) || 0;
+          if (!a || !b || (!isLive && !(pa > 0 || pb > 0))) return;
+          games.push({ wk, a, b, pa, pb, live: isLive, benchA: isLive ? null : bench(g[0]), benchB: isLive ? null : bench(g[1]) });
+        });
+      });
+      return games;
+    }
+    if (_mtActiveSource === 'espn') {
+      const leagueId = _mtActiveEspnId;
+      const extLg = _mtEspnLeagues && _mtEspnLeagues[String(leagueId)];
+      let sched = (extLg && extLg.schedule) || _mtSavedSchedule(leagueId);
+      if (!sched || !sched.some(g => g.w)) {
+        const resp = await fetch('https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/' + _mtEspnSeason() + '/segments/0/leagues/' + leagueId + '?view=mMatchup');
+        if (resp.status === 401) throw new Error('this league is private — re-export it with the MFF ESPN extension (v0.20.25+) and the scores come along');
+        if (!resp.ok) throw new Error('ESPN returned ' + resp.status);
+        const raw0 = await resp.json();
+        const raw = Array.isArray(raw0) ? raw0[0] : raw0;
+        sched = ((raw && raw.schedule) || []).map(g => ({
+          week: g.matchupPeriodId, home: g.home ? g.home.teamId : null, away: g.away ? g.away.teamId : null,
+          hp: g.home ? g.home.totalPoints : null, ap: g.away ? g.away.totalPoints : null,
+          w: (g.winner && g.winner !== 'UNDECIDED') ? g.winner : null
+        }));
+      }
+      sched.forEach(g => {
+        if (!g.week || g.week > thru) return;
+        const isLive = g.week === live && !g.w;
+        if (!g.w && !isLive) return;
+        const a = byId[String(g.home)], b = byId[String(g.away)];
+        if (a && b) games.push({ wk: g.week, a, b, pa: Number(g.hp) || 0, pb: Number(g.ap) || 0, live: isLive, benchA: null, benchB: null });
+      });
+      return games;
+    }
+    throw new Error('luck isn\'t available for Yahoo leagues yet');
+  }
+  // Pure math over the games list → per-team rows (exposed for tests: window._mtLuckCompute)
+  function _mtLuckCompute(teams, games) {
+    const S = new Map();
+    teams.forEach(t => S.set(t, { t, w: 0, l: 0, tie: 0, pf: 0, pa: 0, apW: 0, apL: 0, apT: 0, gp: 0, closeW: 0, closeL: 0, bench: 0, benchN: 0 }));
+    const byWeek = {};
+    games.forEach(g => { (byWeek[g.wk] = byWeek[g.wk] || []).push(g); });
+    Object.keys(byWeek).forEach(wk => {
+      const scores = [];
+      byWeek[wk].forEach(g => {
+        const sa = S.get(g.a), sb = S.get(g.b);
+        if (!sa || !sb) return;
+        sa.pf += g.pa; sa.pa += g.pb; sb.pf += g.pb; sb.pa += g.pa; sa.gp++; sb.gp++;
+        if (g.pa > g.pb) { sa.w++; sb.l++; } else if (g.pb > g.pa) { sb.w++; sa.l++; } else { sa.tie++; sb.tie++; }
+        if (!g.live && g.pa !== g.pb && Math.abs(g.pa - g.pb) < _MT_LUCK_CLOSE_PTS) {
+          const win = g.pa > g.pb ? sa : sb, lose = g.pa > g.pb ? sb : sa;
+          win.closeW++; lose.closeL++;
+        }
+        if (g.benchA != null) { sa.bench += g.benchA; sa.benchN++; }
+        if (g.benchB != null) { sb.bench += g.benchB; sb.benchN++; }
+        scores.push([sa, g.pa], [sb, g.pb]);
+      });
+      scores.forEach(([st, s]) => scores.forEach(([o, os]) => {
+        if (o === st) return;
+        if (s > os) st.apW++; else if (s < os) st.apL++; else st.apT++;
+      }));
+    });
+    const rows = [...S.values()].filter(x => x.gp > 0);
+    rows.forEach(x => {
+      const pct = (x.apW + x.apL) ? x.apW / (x.apW + x.apL) : 0;
+      x.apPct = pct;
+      x.xW = pct * x.gp;
+      x.luck = x.w + x.tie / 2 - x.xW;
+      x.benchWk = x.benchN ? x.bench / x.benchN : null;
+    });
+    const rank = (key, desc) => {
+      const s = rows.slice().sort((a, b) => desc ? b[key] - a[key] : a[key] - b[key]);
+      rows.forEach(x => { x[key + 'Rank'] = 1 + s.filter(y => desc ? y[key] > x[key] : y[key] < x[key]).length; });
+    };
+    rows.forEach(x => { x.winPts = x.w + x.tie / 2; });
+    rank('pf', true); rank('pa', true); rank('winPts', true);
+    rows.sort((a, b) => (b.luck - a.luck) || (b.pf - a.pf));
+    return rows;
+  }
+  window._mtLuckCompute = _mtLuckCompute;
+  window._mtToggleLuck = async function () {
+    const box = document.getElementById('mtLuck');
+    if (!box) return;
+    if (_mtLuckOpen) {
+      _mtLuckOpen = false;
+      box.style.display = 'none';
+      if (window._mtTeams) _mtRenderTeamList(window._mtTeams);
+      return;
+    }
+    _mtLuckOpen = true;
+    box.style.display = '';
+    if (window._mtTeams) _mtRenderTeamList(window._mtTeams);
+    _mtLuckRender();
+  };
+  window._mtLuckSetLive = function (on) { _mtLuckLive = !!on; _mtLuckRender(); };
+  async function _mtLuckRender() {
+    const box = document.getElementById('mtLuck');
+    if (!box || !_mtLuckOpen) return;
+    box.innerHTML = '<div style="color:var(--text2);font-size:.75rem;padding:10px">Crunching every week vs every team…</div>';
+    try {
+      const wks = _mtLuckWeeks();
+      const live = _mtLuckLive && wks.live ? wks.live : 0;
+      const thru = live || wks.done;
+      const cacheKey = _mtActiveSource + '_' + (_mtActiveSleeperId || _mtActiveEspnId) + '_' + thru + '_' + live;
+      let games = live ? null : _mtLuckCache[cacheKey];   // a live week is never cached
+      if (!games) { games = await _mtLuckFetch(thru, live); if (!live) _mtLuckCache[cacheKey] = games; }
+      if (!_mtLuckOpen) return;
+      box.innerHTML = _mtLuckHtml(_mtLuckCompute(window._mtTeams || [], games), { thru, live, liveWeek: wks.live, done: wks.done });
+    } catch (err) {
+      console.warn('[MyTeams] Luck error:', err);
+      box.innerHTML = '<div style="color:var(--red);font-size:.75rem;padding:10px">Couldn\'t load luck: ' + _esc(err.message) + '</div>';
+    }
+  }
+  function _mtLuckHtml(rows, info) {
+    const f1 = v => (Math.round(v * 10) / 10).toFixed(1);
+    const sg = v => (v >= 0.05 ? '+' : v <= -0.05 ? '−' : '') + f1(Math.abs(v));
+    const rec = (w, l, t) => `${w}-${l}${t ? '-' + t : ''}`;
+    const N = rows.length, half = N / 2;
+    const nm = x => _esc(x.t.owner);
+    let html = `<div class="mt-luck">`;
+    html += `<div class="mt-luck-head"><span class="mt-luck-title">LUCK</span>` +
+      `<span class="mt-luck-sub">Is your record lying to you? Every score vs every team, every week${info.thru ? ` · thru Week ${info.thru}` : ''}${info.live ? ' (live)' : ''} · regular season</span>`;
+    if (info.liveWeek) {
+      html += `<label class="mt-luck-live" title="Count Week ${info.liveWeek} at its current, unfinished scores"><input type="checkbox" ${info.live ? 'checked' : ''} onchange="window._mtLuckSetLive(this.checked)"> Week ${info.liveWeek} live</label>`;
+    }
+    html += `<button class="mt-luck-x" onclick="window._mtToggleLuck()" aria-label="Close luck">✕</button></div>`;
+    if (!rows.length) {
+      html += `<div style="font-size:.72rem;color:var(--text2)">No regular-season weeks are final yet${info.liveWeek ? ` — tick “Week ${info.liveWeek} live” to see it at current scores` : ''}.</div></div>`;
+      return html;
+    }
+    // ── callouts ──
+    const byLuck = rows;                                    // already luck-desc
+    const lucky = byLuck[0], unlucky = byLuck[N - 1];
+    const fake = rows.filter(x => x.winPtsRank <= half && x.pfRank > half).sort((a, b) => (b.pfRank - b.winPtsRank) - (a.pfRank - a.winPtsRank) || b.luck - a.luck)[0];
+    const robbed = rows.filter(x => x.pfRank <= half && x.winPtsRank > half).sort((a, b) => (b.winPtsRank - b.pfRank) - (a.winPtsRank - a.pfRank) || a.luck - b.luck)[0];
+    const card = (cls, icon, title, x, line) => `<div class="mt-luck-card ${cls}${x && x.t.isMyTeam ? ' mine' : ''}"><div class="mt-luck-card-h">${icon} ${title}</div>` +
+      (x ? `<div class="mt-luck-card-team">${_mtTeamLogoHtml(x.t, 20)}<span>${nm(x)}</span>${x.t.isMyTeam ? '<span class="mt-luck-you">YOU</span>' : ''}</div><div class="mt-luck-card-line">${line}</div>` : `<div class="mt-luck-card-line">${line}</div>`) + `</div>`;
+    html += `<div class="mt-luck-cards">`;
+    html += card('lucky', '🍀', 'LUCKIEST', lucky, `${rec(lucky.w, lucky.l, lucky.tie)} actual on a ${rec(lucky.apW, lucky.apL, lucky.apT)} all-play — <b>${sg(lucky.luck)} wins</b> over what the points earned`);
+    html += card('unlucky', '😤', 'UNLUCKIEST', unlucky, `${rec(unlucky.w, unlucky.l, unlucky.tie)} actual, points earned ${f1(unlucky.xW)} wins — <b>${sg(unlucky.luck)} wins</b> the schedule took away`);
+    html += card('fake', '🎭', 'FAKE CONTENDER', fake, fake ? `${_mtOrdinal(fake.winPtsRank)} in wins at ${rec(fake.w, fake.l, fake.tie)}, but only ${_mtOrdinal(fake.pfRank)} in points scored` : 'Nobody — every top-half record is backed by top-half points');
+    html += card('robbed', '💀', 'ROBBED', robbed, robbed ? `${_mtOrdinal(robbed.pfRank)} in points scored, stuck at ${rec(robbed.w, robbed.l, robbed.tie)} (${_mtOrdinal(robbed.winPtsRank)} in wins)` : 'Nobody — every top-half scorer has a top-half record');
+    html += `</div>`;
+    // ── my line ──
+    const me = rows.find(x => x.t.isMyTeam);
+    if (me) {
+      const verdict = me.luck >= 1 ? 'your record is flattering you' : me.luck <= -1 ? 'your record is selling you short' : 'your record is telling the truth';
+      html += `<div class="mt-luck-me">YOU: <b>${rec(me.w, me.l, me.tie)}</b> actual · <b>${rec(me.apW, me.apL, me.apT)}</b> all-play · ${f1(me.xW)} expected wins · luck <b class="${me.luck >= 0.5 ? 'g' : me.luck <= -0.5 ? 'r' : ''}">${sg(me.luck)}</b> — ${verdict} (${_mtOrdinal(rows.indexOf(me) + 1)} luckiest of ${N})</div>`;
+    }
+    // ── table ──
+    const hasBench = rows.some(x => x.benchWk != null);
+    html += `<div class="mt-luck-scroll"><table class="mt-luck-tbl"><thead><tr>` +
+      `<th class="rk">#</th><th class="tm">TEAM</th><th title="Actual head-to-head record">RECORD</th>` +
+      `<th title="Record if you played every team every week">ALL-PLAY</th><th title="All-play win % × games played">EXP W</th><th class="lk" title="Actual wins − expected wins (+ = lucky)">LUCK</th><th title="Points for (league rank)">PF</th><th title="Points against (rank: 1st = most points scored on you)">PA</th>` +
+      `<th title="Record in games decided by under ${_MT_LUCK_CLOSE_PTS} points">CLOSE</th>${hasBench ? '<th title="Points per week the best possible lineup would have added (hindsight)">BENCH/WK</th>' : ''}</tr></thead><tbody>`;
+    rows.forEach((x, i) => {
+      const lc = x.luck >= 0.5 ? 'g' : x.luck <= -0.5 ? 'r' : '';
+      html += `<tr class="${x.t.isMyTeam ? 'mine' : ''}"><td class="rk">${i + 1}</td>` +
+        `<td class="tm"><span class="mt-luck-tm">${_mtTeamLogoHtml(x.t, 18)}<span class="nm">${nm(x)}</span></span></td>` +
+        `<td class="b">${rec(x.w, x.l, x.tie)}</td>` +
+        `<td>${rec(x.apW, x.apL, x.apT)} <span class="rkx">${Math.round(x.apPct * 100)}%</span></td>` +
+        `<td>${f1(x.xW)}</td>` +
+        `<td class="lk ${lc}">${sg(x.luck)}</td>` +
+        `<td>${f1(x.pf)} <span class="rkx">${_mtOrdinal(x.pfRank)}</span></td>` +
+        `<td>${f1(x.pa)} <span class="rkx">${_mtOrdinal(x.paRank)}</span></td>` +
+        `<td>${rec(x.closeW, x.closeL)}</td>` +
+        (hasBench ? `<td>${x.benchWk != null ? f1(x.benchWk) : '—'}</td>` : '') + `</tr>`;
+    });
+    html += `</tbody></table></div>`;
+    html += `<div class="mt-luck-foot">All-play = your score vs all ${N - 1} other teams each week · Expected W = all-play win % × games played · Luck = actual wins − expected (+ = the schedule helped) · Close = decided by under ${_MT_LUCK_CLOSE_PTS} pts${hasBench ? ' · Bench/wk = points the best lineup in hindsight would have added' : ''}${info.live ? ` · Week ${info.live} counted at live scores` : ''}</div>`;
+    html += `</div>`;
     return html;
   }
 

@@ -4390,3 +4390,55 @@ body.mff-chunk-loading::after{content:'';position:fixed;top:0;left:0;height:3px;
     background:linear-gradient(90deg,transparent,var(--bg) 55%);color:var(--accent);
     font-family:'DM Sans',sans-serif;font-size:1.5rem;font-weight:700;line-height:1;-webkit-tap-highlight-color:transparent}
 }
+
+/* ===== MY TEAMS · LUCK (2026-12-05) — #mtLuck, filled by _mtToggleLuck (app.js) ===== */
+.mt-luck { padding:12px 14px; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
+.mt-luck-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+.mt-luck-title { font-family:'Bebas Neue',sans-serif; font-size:1.05rem; letter-spacing:1.5px; color:#34d399; }
+.mt-luck-sub { font-size:.6875rem; color:var(--text2); }
+.mt-luck-live { display:inline-flex; align-items:center; gap:5px; font-size:.6875rem; color:var(--text); padding:3px 8px; border:1px solid var(--border); border-radius:5px; cursor:pointer; margin-left:auto; }
+.mt-luck-live input { margin:0; accent-color:#34d399; }
+.mt-luck-x { padding:3px 8px; background:var(--surface2); border:1px solid var(--border); border-radius:4px; color:var(--text2); font-size:.6875rem; cursor:pointer; }
+.mt-luck-live + .mt-luck-x { margin-left:0; } .mt-luck-sub + .mt-luck-x { margin-left:auto; }
+.mt-luck-cards { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; margin-bottom:10px; }
+.mt-luck-card { padding:9px 11px; border:1px solid var(--border); border-left-width:3px; border-radius:7px; background:var(--bg); min-width:0; }
+.mt-luck-card.mine { box-shadow:0 0 0 1px rgba(245,158,11,.55) inset; }
+.mt-luck-card-h { font-family:'Bebas Neue',sans-serif; font-size:.85rem; letter-spacing:1.2px; margin-bottom:5px; }
+.mt-luck-card.lucky { border-left-color:#22c55e; } .mt-luck-card.lucky .mt-luck-card-h { color:#22c55e; }
+.mt-luck-card.unlucky { border-left-color:#ef4444; } .mt-luck-card.unlucky .mt-luck-card-h { color:#ef4444; }
+.mt-luck-card.fake { border-left-color:#f59e0b; } .mt-luck-card.fake .mt-luck-card-h { color:#f59e0b; }
+.mt-luck-card.robbed { border-left-color:#a78bfa; } .mt-luck-card.robbed .mt-luck-card-h { color:#a78bfa; }
+.mt-luck-card-team { display:flex; align-items:center; gap:6px; font-weight:700; font-size:.8rem; color:var(--text); min-width:0; }
+.mt-luck-card-team > span:not(.mt-luck-you) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mt-luck-card-line { font-size:.6875rem; color:var(--text2); line-height:1.4; margin-top:4px; }
+.mt-luck-card-line b { color:var(--text); }
+.mt-luck-you { font-size:.58rem; font-weight:800; letter-spacing:.6px; padding:1px 5px; border-radius:4px; background:rgba(245,158,11,.18); color:var(--accent); flex:none; }
+.mt-luck-me { font-size:.72rem; color:var(--text2); padding:7px 10px; margin-bottom:10px; border-radius:6px; background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.3); }
+.mt-luck-me b { color:var(--text); } .mt-luck-me b.g, .mt-luck-tbl td.g { color:#22c55e; } .mt-luck-me b.r, .mt-luck-tbl td.r { color:#ef4444; }
+.mt-luck-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.mt-luck-tbl { width:100%; border-collapse:collapse; font-size:.72rem; min-width:720px; }
+.mt-luck-tbl th { color:var(--text2); font-size:.64rem; font-weight:700; letter-spacing:.5px; text-align:right; padding:5px 6px; white-space:nowrap; cursor:help; }
+.mt-luck-tbl td { text-align:right; padding:6px 6px; border-top:1px solid var(--border); white-space:nowrap; color:var(--text2); }
+.mt-luck-tbl th:first-child, .mt-luck-tbl td.rk { text-align:left; }
+.mt-luck-tbl .tm { text-align:left; position:sticky; left:0; background:var(--surface); z-index:1; }
+.mt-luck-tbl td.b { color:var(--text); font-weight:700; }
+.mt-luck-tbl .lk { background:rgba(52,211,153,.07); font-weight:800; font-size:.8rem; color:var(--text); }
+.mt-luck-tbl th.lk { color:#34d399; font-size:.64rem; }
+.mt-luck-tbl .rkx { font-size:.6rem; opacity:.7; margin-left:2px; }
+.mt-luck-tm { display:inline-flex; align-items:center; gap:6px; max-width:190px; }
+.mt-luck-tm .nm { font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; }
+.mt-luck-tbl tr.mine td { background:rgba(245,158,11,.09); }
+.mt-luck-tbl tr.mine td.tm { background:linear-gradient(rgba(245,158,11,.09),rgba(245,158,11,.09)), var(--surface); }
+.mt-luck-tbl tr.mine .nm { color:var(--accent); font-weight:800; }
+.mt-luck-foot { font-size:.62rem; color:var(--text2); margin-top:8px; line-height:1.45; }
+@media (max-width: 860px) { .mt-luck-cards { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) {
+  .mt-luck { padding:10px; }
+  .mt-luck-cards { gap:6px; }
+  .mt-luck-card { padding:7px 8px; }
+  .mt-luck-tbl { font-size:.68rem; }
+  .mt-luck-tm { max-width:96px; }
+  .mt-luck-tbl th, .mt-luck-tbl td { padding-left:4px; padding-right:4px; }
+  .mt-luck-tbl .rkx { display:none; }
+  .mt-luck-tbl .rk { display:none; }
+}

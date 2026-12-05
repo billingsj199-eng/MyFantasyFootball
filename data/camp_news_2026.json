@@ -1,6 +1,216 @@
 {
- "updated": "2026-12-04T23:20:06Z",
+ "updated": "2026-12-05T23:14:52Z",
  "items": [
+  {
+   "player": "Brock Purdy",
+   "team": "SF",
+   "pos": "QB",
+   "date": "2026-12-05",
+   "headline": "Full practice participant, no injury designation \u2014 cleared to start Sunday vs. Giants",
+   "take": "Fully clears the ankle injury that cost him last week; locks in San Francisco's full offense (McCaffrey, Kittle, Jennings, Watkins) with its starting QB back.",
+   "url": "https://www.nfl.com/injuries/?team=sf",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Mac Jones",
+   "team": "SF",
+   "pos": "QB",
+   "date": "2026-12-05",
+   "headline": "Backup QB now Questionable (ankle) as Purdy reclaims the starting job",
+   "take": "No standalone fantasy value now that Purdy is back as the starter; monitor only as an injury-replacement handcuff.",
+   "url": "https://www.nfl.com/injuries/?team=sf",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Tyrone Tracy Jr.",
+   "team": "NYG",
+   "pos": "RB",
+   "date": "2026-12-05",
+   "headline": "Doubtful (hamstring) vs. 49ers after a limited practice",
+   "take": "Trending toward missing his return window off IR; Giants' other backs get another lead-role look if he sits.",
+   "url": "https://www.nfl.com/injuries/?team=nyg",
+   "tag": "injury",
+   "avail": {
+    "k": "doubt",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Cam Skattebo",
+   "team": "NYG",
+   "pos": "RB",
+   "date": "2026-12-05",
+   "headline": "Ruled Out (calf) vs. 49ers",
+   "take": "Second straight week sidelined; Giants' backfield carries thin regardless of Tracy's Doubtful tag.",
+   "url": "https://www.nfl.com/injuries/?team=nyg",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "RJ Harvey",
+   "team": "DEN",
+   "pos": "RB",
+   "date": "2026-12-05",
+   "headline": "Questionable (knee) vs. Dolphins despite a full practice off IR",
+   "take": "Encouraging sign for a Week 13 return \u2014 full practice participation even with the tag; confirm Sunday before trusting him over Denver's other backs.",
+   "url": "https://www.nfl.com/injuries/?team=den",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Pat Freiermuth",
+   "team": "PIT",
+   "pos": "TE",
+   "date": "2026-12-05",
+   "headline": "Questionable (illness) vs. Texans despite a full practice",
+   "take": "Full practice week despite the illness tag is a good sign; check pregame status before kickoff.",
+   "url": "https://www.nfl.com/injuries/?team=pit",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Michael Pittman Jr.",
+   "team": "PIT",
+   "pos": "WR",
+   "date": "2026-12-05",
+   "headline": "Questionable (foot) vs. Texans despite a full practice",
+   "take": "Full practice participation bodes well for Pittsburgh's No. 2 receiver option behind DK Metcalf.",
+   "url": "https://www.nfl.com/injuries/?team=pit",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Isiah Pacheco",
+   "team": "DET",
+   "pos": "RB",
+   "date": "2026-12-05",
+   "headline": "Designated for return from IR and practicing again, but not activated \u2014 still Out vs. Falcons",
+   "take": "First practice reps since September back surgery, but Detroit held him out again; Sione Vaki remains Jahmyr Gibbs' primary backup for now.",
+   "url": "https://www.thefantasyfootballers.com/news/650990/isaih-pacheco-cleared-to-return-to-practice/",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Dallas Goedert",
+   "team": "PHI",
+   "pos": "TE",
+   "date": "2026-12-05",
+   "headline": "Downgraded to Out (shoulder) vs. Arizona",
+   "take": "Confirmed miss after carrying a Doubtful tag most of the week; Eagles' other tight ends/receivers absorb the extra targets.",
+   "url": "https://www.nfl.com/injuries/league/2026/REG13",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Bhayshul Tuten",
+   "team": "JAX",
+   "pos": "RB",
+   "date": "2026-12-05",
+   "headline": "Out again (ankle/foot) at Chicago, a second straight missed game",
+   "take": "No practice all week for the second consecutive week \u2014 treat as a weekly check until he's back on the field.",
+   "url": "https://www.nfl.com/injuries/league/2026/REG13",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Brenton Strange",
+   "team": "JAX",
+   "pos": "TE",
+   "date": "2026-12-05",
+   "headline": "Out (concussion protocol) at Chicago",
+   "take": "Still not cleared; Jacksonville's already-thin pass-catching group loses another piece Sunday.",
+   "url": "https://www.nfl.com/injuries/league/2026/REG13",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Parker Washington",
+   "team": "JAX",
+   "pos": "WR",
+   "date": "2026-12-05",
+   "headline": "Out (shoulder) at Chicago",
+   "take": "Jaguars' receiver room stays shorthanded for a second straight week.",
+   "url": "https://www.nfl.com/injuries/league/2026/REG13",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Josh Jacobs",
+   "team": "GB",
+   "pos": "RB",
+   "date": "2026-12-05",
+   "headline": "Officially Questionable (finger) at New Orleans",
+   "take": "Protective-glove plan continues; trending to play but confirm before kickoff for a lead-back workload.",
+   "url": "https://www.nfl.com/injuries/league/2026/REG13",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Jonnu Smith",
+   "team": "GB",
+   "pos": "TE",
+   "date": "2026-12-05",
+   "headline": "Questionable (glute) at New Orleans",
+   "take": "Streaming-only even if active; watch pregame reports for target share behind Golden/Watson.",
+   "url": "https://www.nfl.com/injuries/league/2026/REG13",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 13
+   },
+   "src_type": "team"
+  },
   {
    "player": "Carson Beck",
    "team": "ARI",
@@ -2208,17 +2418,6 @@
    "src_type": "team"
   },
   {
-   "player": "Mike Evans",
-   "team": "SF",
-   "pos": "WR",
-   "date": "2026-11-13",
-   "headline": "Shanahan: Evans is \"real close\" to returning from Achilles tendinitis, no firm date",
-   "take": "49ers are still being cautious in the second half of the season; don't pencil him in as a lock just yet.",
-   "url": "https://clutchpoints.com/nfl/san-francisco-49ers/49ers-news-kyle-shanahan-fans-mike-evans-right-direction-injury",
-   "tag": "injury",
-   "src_type": "team"
-  },
-  {
    "player": "Wan'Dale Robinson",
    "team": "TEN",
    "pos": "WR",
@@ -2538,21 +2737,6 @@
     "wk": 10
    },
    "src_type": "insider"
-  },
-  {
-   "player": "Travis Etienne",
-   "team": "NO",
-   "pos": "RB",
-   "date": "2026-11-13",
-   "headline": "Listed questionable for Week 10 vs. Panthers on Saints' Friday report as hamstring practice window progresses",
-   "take": "First game-status tag since the Week 3 hamstring injury - a real step toward a return, but confirm Sunday's inactives before trusting him over Kendre Miller/Kamara.",
-   "url": "https://neworleanssaints.com/news/injury-report-carolina-panthers-vs-new-orleans-saints-2026-nfl-week-10-friday",
-   "tag": "injury",
-   "avail": {
-    "k": "gtd",
-    "wk": 10
-   },
-   "src_type": "team"
   },
   {
    "player": "Gardner Minshew",

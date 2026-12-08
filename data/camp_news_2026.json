@@ -1,6 +1,159 @@
 {
- "updated": "2026-12-07T23:20:00Z",
+ "updated": "2026-12-08T23:16:39Z",
  "items": [
+  {
+   "player": "Lamar Jackson",
+   "team": "BAL",
+   "pos": "QB",
+   "date": "2026-12-08",
+   "headline": "Ravens see a 'chance' he returns Week 16 vs. Browns, per ESPN's Graziano",
+   "take": "First concrete target since thumb surgery — still just a chance at the short end of the 6-10 week window, not a lock; Jacoby Brissett keeps starting until then.",
+   "url": "https://www.4for4.com/news/ravens-see-possible-week-16-return-lamar-jackson",
+   "tag": "injury",
+   "avail": {
+    "k": "ret",
+    "wk": 16
+   },
+   "src_type": "insider"
+  },
+  {
+   "player": "Jayden Daniels",
+   "team": "WAS",
+   "pos": "QB",
+   "date": "2026-12-08",
+   "headline": "Monday MRI on ankle comes back clean; Quinn expects him to practice this week",
+   "take": "No structural damage found, but Quinn won't yet guarantee a Week 14 start vs. Houston — soreness/swelling over the next 48 hours will decide it.",
+   "url": "https://www.espn.com/nfl/story/_/id/50716323/commanders-qb-daniels-mri-ankle-comes-back-clean",
+   "tag": "injury",
+   "src_type": "team"
+  },
+  {
+   "player": "Sione Vaki",
+   "team": "DET",
+   "pos": "RB",
+   "date": "2026-12-08",
+   "headline": "Top waiver priority as Lions' backup plan if Jahmyr Gibbs (ankle) sits Week 14",
+   "take": "9 carries for 50 yards plus a catch in relief Sunday; CBS flags him as a top-15 RB if Gibbs can't go vs. a Titans defense that's allowed an RB 11.8+ PPR points every game.",
+   "url": "https://www.cbssports.com/fantasy/football/news/week-14-fantasy-football-waiver-wire-sione-vaki-deserves-priority-as-we-await-jahmyr-gibbs-injury-updates/",
+   "tag": "riser",
+   "src_type": "report"
+  },
+  {
+   "player": "Tee Higgins",
+   "team": "CIN",
+   "pos": "WR",
+   "date": "2026-12-08",
+   "headline": "Has missed last two games with hamstring injury; Taylor noncommittal on Week 14",
+   "take": "Still unresolved for Sunday vs. Kansas City — boom/bust WR2 if he's activated, but don't bank on it until Friday's report.",
+   "url": "https://www.nbcsports.com/fantasy/football/news/nfl-week-14-injury-report-michael-penix-out-all-eyes-on-jahmyr-gibbs-ankle-tee-higgins-hamstring",
+   "tag": "injury",
+   "src_type": "team"
+  },
+  {
+   "player": "A.J. Brown",
+   "team": "NE",
+   "pos": "WR",
+   "date": "2026-12-08",
+   "headline": "Patriots targeting Week 16 as earliest possible return from hamstring IR stint",
+   "take": "A firmer target within his previously reported 4-6 game window — DeMario Douglas and the rest of NE's receivers keep the extra target share through at least Week 15.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "ret",
+    "wk": 16
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "TreVeyon Henderson",
+   "team": "NE",
+   "pos": "RB",
+   "date": "2026-12-08",
+   "headline": "On IR with an illness; eligible to return as early as Week 15",
+   "take": "Rhamondre Stevenson remains the clear volume back in New England through at least this week.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "ret",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Erick All Jr.",
+   "team": "CIN",
+   "pos": "TE",
+   "date": "2026-12-08",
+   "headline": "Placed on IR after tearing his ACL; done for the season",
+   "take": "Low-end TE2 value even healthy — mainly a note that Mike Gesicki is Cincinnati's clear early-down/red-zone TE the rest of the way.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "season"
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Kyren Williams",
+   "team": "LAR",
+   "pos": "RB",
+   "date": "2026-12-08",
+   "headline": "Playing through turf toe for about a month; lost 15 carries to Corum in Week 13",
+   "take": "No official Week 14 injury tag yet, but his touch share keeps shrinking — 4 carries in the Chiefs loss was his lowest since 2022. Monitor Thursday/Friday practice status.",
+   "url": "https://www.rotowire.com/football/headlines/kyren-williams-news-completely-overshadowed-by-corum-649902",
+   "tag": "injury",
+   "src_type": "report"
+  },
+  {
+   "player": "Blake Corum",
+   "team": "LAR",
+   "pos": "RB",
+   "date": "2026-12-08",
+   "headline": "Clearly the Rams' lead back right now — 19 carries for 107 yards in Week 13",
+   "take": "With Kyren Williams limited by turf toe, Corum is the preferred flex/RB2 play heading to San Francisco in Week 14.",
+   "url": "https://www.cbssports.com/fantasy/football/news/rams-blake-corum-big-day-in-week-13-loss",
+   "tag": "riser",
+   "src_type": "report"
+  },
+  {
+   "player": "Deebo Samuel Sr.",
+   "team": "SF",
+   "pos": "WR",
+   "date": "2026-12-08",
+   "headline": "Hasn't practiced since Week 12 (shoulder); 49ers say it's 'too early to tell' on Week 14",
+   "take": "Keenan Allen is the No. 2 option behind him and the clear beneficiary if Samuel sits again vs. the Rams.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "src_type": "team"
+  },
+  {
+   "player": "Jaylin Noel",
+   "team": "HOU",
+   "pos": "WR",
+   "date": "2026-12-08",
+   "headline": "Placed on IR with a turf toe injury; out for the season",
+   "take": "A depth piece, but it nudges a few more snaps toward Tank Dell and Marvin Harrison Jr. in Houston's receiver room.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "season"
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Jadarian Price",
+   "team": "SEA",
+   "pos": "RB",
+   "date": "2026-12-05",
+   "headline": "Rookie RB tore his ACL in a non-contact practice injury; out for the season",
+   "take": "Backfilled — this slipped through prior scans. Zach Charbonnet remains Seattle's clear lead back; minimal fantasy ripple beyond deeper dynasty/devy formats.",
+   "url": "https://www.fox13seattle.com/sports/price-out-season-torn-acl-seahawks",
+   "tag": "injury",
+   "avail": {
+    "k": "season"
+   },
+   "src_type": "insider"
+  },
   {
    "player": "Michael Penix Jr.",
    "team": "ATL",
@@ -2694,23 +2847,6 @@
    "src_type": "report"
   },
   {
-   "player": "Jordan Addison",
-   "team": "MIN",
-   "pos": "WR",
-   "date": "2026-11-16",
-   "headline": "Placed on IR after thumb surgery; O'Connell targets roughly a 4-week return",
-   "take": "Jauan Jennings (full practice Wednesday) and Justin Jefferson absorb the vacated target share in the interim.",
-   "url": "https://www.4for4.com/node/182322",
-   "tag": "injury",
-   "avail": {
-    "k": "weeks",
-    "lo": 4,
-    "hi": 4,
-    "unit": "w"
-   },
-   "src_type": "team"
-  },
-  {
    "player": "Wan'Dale Robinson",
    "team": "TEN",
    "pos": "WR",
@@ -2821,83 +2957,6 @@
    "src_type": "team"
   },
   {
-   "player": "Jacoby Brissett",
-   "team": "BAL",
-   "pos": "QB",
-   "date": "2026-11-16",
-   "headline": "Throws for 340 yards in Ravens debut, but Baltimore falls to Chargers 23-20",
-   "take": "Encouraging volume for Baltimore's pass catchers (Andrews, Flowers, Bateman) with Lamar Jackson still out - Ravens drop to 4-6, five straight losses.",
-   "url": "https://sports.yahoo.com/articles/ravens-vs-chargers-good-bad-183841574.html",
-   "tag": "role",
-   "src_type": "report"
-  },
-  {
-   "player": "Mark Andrews",
-   "team": "BAL",
-   "pos": "TE",
-   "date": "2026-11-16",
-   "headline": "Catches all 8 targets for a season-high 82 yards, now fully past broken hand",
-   "take": "Played through a fractured left hand since Week 3 and is finally off the injury report - trending toward every-week TE1 if Brissett keeps throwing his way.",
-   "url": "https://www.rotowire.com/football/headlines/mark-andrews-news-season-best-effort-in-brissetts-debut-648315",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "Zay Flowers",
-   "team": "BAL",
-   "pos": "WR",
-   "date": "2026-11-16",
-   "headline": "6-of-7 for 74 yards, but a late fumble kills the Ravens' tying drive",
-   "take": "Target volume held up fine in Brissett's debut - the fumble is the only blemish and shouldn't change his role vs. Carolina in Week 11.",
-   "url": "https://www.rotowire.com/football/headlines/zay-flowers-news-solid-night-marred-by-key-fumble-648311",
-   "tag": "other",
-   "src_type": "report"
-  },
-  {
-   "player": "Rashod Bateman",
-   "team": "BAL",
-   "pos": "WR",
-   "date": "2026-11-16",
-   "headline": "3 catches for 42 yards in first game working with new QB Jacoby Brissett",
-   "take": "Best output since Week 5 - modest, but a sign of life for the Ravens' WR2 role heading into Week 11.",
-   "url": "https://www.rotowire.com/football/headlines/rashod-bateman-news-solid-production-with-three-catches-648319",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "Justin Herbert",
-   "team": "LAC",
-   "pos": "QB",
-   "date": "2026-11-16",
-   "headline": "Runs for a TD and posts his first INT-free game of the season in Chargers' first win",
-   "take": "Passing volume was light (129 yards) but he atoned with his legs - a positive sign for an offense that's been stuck in neutral all year.",
-   "url": "https://www.rotowire.com/football/headlines/justin-herbert-news-efficient-in-first-win-of-season-648314",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "Tre' Harris",
-   "team": "LAC",
-   "pos": "WR",
-   "date": "2026-11-16",
-   "headline": "Career-high 86 yards as the lead WR with Ladd McConkey (back) out",
-   "take": "Accounted for all but 43 of Herbert's passing yards - priority flex/WR2 play as long as McConkey is out.",
-   "url": "https://www.rotowire.com/football/headlines/tre-harris-news-career-best-yardage-total-in-win-648316",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "Ladd McConkey",
-   "team": "LAC",
-   "pos": "WR",
-   "date": "2026-11-16",
-   "headline": "Missed Monday's win entirely with back spasms, deemed 'day to day' by Harbaugh",
-   "take": "Didn't play a snap in Week 9 either before sitting out Week 10 outright - Tre' Harris is the direct beneficiary until he's back.",
-   "url": "https://lafbnetwork.com/nfl/la-chargers/la-chargers-news/ladd-mcconkey-ravens-update",
-   "tag": "injury",
-   "src_type": "team"
-  },
-  {
    "player": "Malik Willis",
    "team": "MIA",
    "pos": "QB",
@@ -2905,23 +2964,6 @@
    "headline": "Placed on IR Tuesday after groin injury progressed to a core-muscle issue",
    "take": "Not a fantasy piece himself, but confirms Kyle McCord (not Willis) has been Miami's starting QB since Week 10 - relevant context for anyone evaluating Dolphins pass-catchers.",
    "url": "https://www.wptv.com/sports/football/dolphins/dolphins-place-qb-malik-willis-on-injured-reserve-sidelining-him-at-least-4-games",
-   "tag": "injury",
-   "avail": {
-    "k": "weeks",
-    "lo": 4,
-    "hi": 6,
-    "unit": "w"
-   },
-   "src_type": "team"
-  },
-  {
-   "player": "TreVeyon Henderson",
-   "team": "NE",
-   "pos": "RB",
-   "date": "2026-11-14",
-   "headline": "Placed on IR Saturday with unexplained neurological symptoms that hospitalized him last week",
-   "take": "Out at least 4 games - Rhamondre Stevenson is the clear lead back in New England's backfield.",
-   "url": "https://www.boston.com/sports/new-england-patriots/2026/11/14/nfl-patriots-injury-update-treveyon-henderson-ir/",
    "tag": "injury",
    "avail": {
     "k": "weeks",
@@ -2967,20 +3009,6 @@
    "headline": "Fractured tibia from Week 8 OT win at Dallas ends his season; no surgery needed",
    "take": "Michael Wilson is now Arizona's unquestioned WR1 target hog with Bourne and Harrison Jr. both gone.",
    "url": "https://x.com/AdamSchefter/status/2117388095079272923",
-   "tag": "injury",
-   "avail": {
-    "k": "season"
-   },
-   "src_type": "insider"
-  },
-  {
-   "player": "Lamar Jackson",
-   "team": "BAL",
-   "pos": "QB",
-   "date": "2026-11-02",
-   "headline": "Headed to IR for right thumb surgery; Rapoport says he is 'likely out for the season'",
-   "take": "Coach Jesse Minter called the thumb injury potentially season-ending, and IR means four games at minimum either way. With Huntley (turf toe) also out, Baltimore is down to Slovis / Fagnano.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news/2026-11-02/rap-lamar-thumb-likely-out-for-the-season",
    "tag": "injury",
    "avail": {
     "k": "season"

@@ -275,7 +275,7 @@ const ACTIVE_TEAM_HISTORY = {
     'Joe Fagnano': [{t:'Baltimore Ravens',y1:2026,y2:2099}],
     'Joe Flacco': [{t:'New York Jets',y1:2020,y2:2022},{t:'Cleveland Browns',y1:2023,y2:2023},{t:'Indianapolis Colts',y1:2024,y2:2024},{t:'Cincinnati Bengals',y1:2025,y2:2099}],
     'Joe Milton': [{t:'New England Patriots',y1:2024,y2:2024},{t:'Dallas Cowboys',y1:2025,y2:2025},{t:'Philadelphia Eagles',y1:2026,y2:2099}],
-    'Joe Mixon': [{t:'Cincinnati Bengals',y1:2017,y2:2023},{t:'Houston Texans',y1:2024,y2:2025}],
+    'Joe Mixon': [{t:'Cincinnati Bengals',y1:2017,y2:2023},{t:'Houston Texans',y1:2024,y2:2025},{t:'Seattle Seahawks',y1:2026,y2:2099}],
     'Joe Royer': [{t:'Cleveland Browns',y1:2026,y2:2099}],
     'Joey Aguilar': [{t:'Arizona Cardinals',y1:2026,y2:2099}],
     'John Bates': [{t:'Washington Commanders',y1:2026,y2:2099}],

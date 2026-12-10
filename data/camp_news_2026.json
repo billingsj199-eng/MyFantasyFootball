@@ -1,6 +1,47 @@
 {
- "updated": "2026-12-09T23:10:00Z",
+ "updated": "2026-12-10T23:14:21Z",
  "items": [
+  {
+   "player": "Cam Skattebo",
+   "team": "NYG",
+   "pos": "RB",
+   "date": "2026-12-10",
+   "headline": "Harbaugh 'pretty optimistic' Skattebo (calf) plays Week 14 at Seattle, but calls it 'up in the air'",
+   "take": "Trending up after being ruled out Week 13 \u2014 don't start him until he's actually listed active.",
+   "url": "https://bolavip.com/en/nfl/ny-giants-john-harbaugh-is-optimistic-about-imminent-return-of-cam-skattebo-tyrone-tracy-jr",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 14
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Tyrone Tracy Jr.",
+   "team": "NYG",
+   "pos": "RB",
+   "date": "2026-12-10",
+   "headline": "Harbaugh also 'pretty optimistic' Tracy (hamstring, on IR) is activated for Week 14, but it's 'up in the air'",
+   "take": "Giants backfield still murky \u2014 Devin Singletary remains the safer floor play until one of them is confirmed active.",
+   "url": "https://bolavip.com/en/nfl/ny-giants-john-harbaugh-is-optimistic-about-imminent-return-of-cam-skattebo-tyrone-tracy-jr",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 14
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Malik Willis",
+   "team": "MIA",
+   "pos": "QB",
+   "date": "2026-12-10",
+   "headline": "Dolphins open Willis' 21-day practice window; limited Thursday, but McCord lined up for 5th straight start",
+   "take": "Keeps Kyle McCord's streaming value alive at least one more week vs. Chicago unless Miami activates Willis before Sunday.",
+   "url": "https://www.thescore.com/nfl/news/3678390/dolphins-open-practice-window-for-willis",
+   "tag": "role",
+   "src_type": "team"
+  },
   {
    "player": "David Montgomery",
    "team": "HOU",
@@ -2518,17 +2559,6 @@
    "src_type": "report"
   },
   {
-   "player": "Jordan Addison",
-   "team": "MIN",
-   "pos": "WR",
-   "date": "2026-11-18",
-   "headline": "O'Connell: Addison avoided short-term IR after successful thumb surgery, no longer on a confirmed IR clock",
-   "take": "Resolves earlier conflicting reports of a ~4-week IR stint \u2014 he's not on IR, but still no firm return date; check practice reports before Week 12.",
-   "url": "https://www.vikings.com/news/wide-receiver-jordan-addison-short-term-injured-reserve-2026",
-   "tag": "injury",
-   "src_type": "team"
-  },
-  {
    "player": "Kenneth Walker III",
    "team": "KC",
    "pos": "RB",
@@ -2846,77 +2876,6 @@
     "k": "play",
     "wk": 11
    },
-   "src_type": "report"
-  },
-  {
-   "player": "Jake Ferguson",
-   "team": "DAL",
-   "pos": "TE",
-   "date": "2026-11-18",
-   "headline": "Did not practice Wednesday, out Sunday vs. Titans with knee/ankle injury",
-   "take": "ESPN says he could miss multiple weeks; Brevyn Spann-Ford and Luke Schoonmaker soak up Dallas's tight end snaps while he's out.",
-   "url": "https://www.rotowire.com/football/headlines/jake-ferguson-injury-remains-out-not-yet-practicing-648538",
-   "tag": "injury",
-   "avail": {
-    "k": "out",
-    "wk": 11
-   },
-   "src_type": "report"
-  },
-  {
-   "player": "Woody Marks",
-   "team": "HOU",
-   "pos": "RB",
-   "date": "2026-11-18",
-   "headline": "Officially ruled out for Thursday vs. Colts with concussion",
-   "take": "David Montgomery (full practice Mon.-Wed.) is the clear lead back on a short week, with Emari Demercado the top complementary piece.",
-   "url": "https://www.rotowire.com/football/headlines/emari-demercado-news-set-to-complement-montgomery-in-week-11-648516",
-   "tag": "injury",
-   "avail": {
-    "k": "out",
-    "wk": 11
-   },
-   "src_type": "report"
-  },
-  {
-   "player": "Jaylen Waddle",
-   "team": "DEN",
-   "pos": "WR",
-   "date": "2026-11-18",
-   "headline": "Full practice Wednesday, trending to play Sunday vs. Raiders",
-   "take": "Clearing concussion protocol with a full session is a strong signal he plays Week 11 as a weekly WR2/3.",
-   "url": "https://www.rotowire.com/football/headlines/jaylen-waddle-injury-practices-fully-wednesday-648539",
-   "tag": "injury",
-   "avail": {
-    "k": "play",
-    "wk": 11
-   },
-   "src_type": "report"
-  },
-  {
-   "player": "Travis Kelce",
-   "team": "KC",
-   "pos": "TE",
-   "date": "2026-11-18",
-   "headline": "Full practice participant Wednesday despite ankle/calf injury listing",
-   "take": "No real missed-game risk here -- treat him as a locked-in weekly TE1 again.",
-   "url": "https://www.rotowire.com/football/headlines/travis-kelce-news-managing-injuries-but-practices-fully-648533",
-   "tag": "injury",
-   "avail": {
-    "k": "play",
-    "wk": 11
-   },
-   "src_type": "report"
-  },
-  {
-   "player": "DeVonta Smith",
-   "team": "PHI",
-   "pos": "WR",
-   "date": "2026-11-18",
-   "headline": "Limited at practice but says he feels \"100 percent\" on the hamstring",
-   "take": "Trending toward playing Sunday after missing time; worth a little caution until Friday's final designation.",
-   "url": "https://www.rotowire.com/football/headlines/devonta-smith-injury-calls-himself-100-percent-648528",
-   "tag": "injury",
    "src_type": "report"
   },
   {

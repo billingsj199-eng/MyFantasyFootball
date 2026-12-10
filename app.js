@@ -73157,7 +73157,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (!rp || !rp.length) {
         rp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}`).then(r => r.ok ? r.json() : null).then(j => (j && j.roster_positions) || []).catch(() => []);
       }
-      const slots = rp.map(s => _MT_LUCK_SLOT[s]).filter(Boolean);
+      // Starting slots in roster_positions order (Sleeper's `starters` uses the same order).
+      // Slots we can't price (IDP etc.) stay as null so starters line up with them, then sit out
+      // of BOTH the actual and the best lineup.
+      const slotCodes = rp.filter(s => s !== 'BN' && s !== 'IR' && s !== 'TAXI').map(s => _MT_LUCK_SLOT[s] || null);
+      const slots = slotCodes.filter(Boolean);
       const names = _mtSleeperNameMap();
       const posCache = {};
       const posOf = pid => {
@@ -73170,14 +73174,34 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const bench = r => {
         if (!slots.length || !Array.isArray(r.players) || !r.players_points) return null;
         const pts = pid => Number(r.players_points[pid]) || 0;
-        const starters = (r.starters || []).filter(p => p && p !== '0');
-        const actual = starters.reduce((s, p) => s + pts(p), 0);
-        const pool = r.players.map(pid => ({ pos: posOf(String(pid)), pts: pts(pid) })).filter(p => p.pos);
+        // Actual = starters in the slots we price only. A starter whose position we can't look up
+        // (e.g. a kicker missing from D) takes his dedicated slot's position so he's in the best
+        // lineup too; in a flex slot we can't tell, so skip the week rather than guess.
+        const starters = r.starters || [];
+        const forced = {};
+        let actual = 0;
+        for (let i = 0; i < slotCodes.length; i++) {
+          const code = slotCodes[i], pid = starters[i];
+          if (!code || !pid || pid === '0') continue;
+          const p = String(pid);
+          actual += pts(p);
+          if (!posOf(p)) {
+            if (_MT_LUCK_FLEX_ELIG[code]) return null;
+            forced[p] = code;
+          }
+        }
+        const ids = new Set(r.players.map(String));
+        Object.keys(forced).forEach(p => ids.add(p));
+        const pool = [...ids].map(p => ({ pos: posOf(p) || forced[p] || null, pts: pts(p) })).filter(p => p.pos);
         return Math.max(0, _mtLuckOptimal(pool, slots) - actual);
       };
       const weeks = [];
       for (let w = 1; w <= thru; w++) weeks.push(w);
-      const lists = await Promise.all(weeks.map(w => fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${w}`).then(r => r.ok ? r.json() : []).catch(() => [])));
+      // Any week that fails to load throws, so the panel shows an error and nothing gets cached:
+      // a missing week would silently shorten every record until the page reloads.
+      const lists = await Promise.all(weeks.map(w => fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${w}`)
+        .catch(() => { throw new Error(`couldn't reach Sleeper for Week ${w} — try again`); })
+        .then(r => { if (!r.ok) throw new Error(`Sleeper returned ${r.status} for Week ${w} — try again`); return r.json(); })));
       lists.forEach((rows, i) => {
         const wk = i + 1, isLive = wk === live;
         const groups = {};

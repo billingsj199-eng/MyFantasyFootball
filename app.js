@@ -73197,6 +73197,19 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         else { const d = names[pid] ? _mtLookupD(names[pid]) : null; pos = d && d.s ? d.s : null; }
         return (posCache[pid] = pos);
       };
+      // Taxi-squad and IR players sit in Sleeper's weekly `players` list (checked 2026-12-10 on both
+      // Rville dynasty leagues: every taxi player, scoring up to 16 pts) but can't be started, so
+      // they stay out of the best lineup. Sleeper only has today's taxi/IR lists, not week by week.
+      // If /rosters fails, bench just runs without this filter.
+      let unstartable = {};
+      const unstartableP = fetch(`https://api.sleeper.app/v1/league/${leagueId}/rosters`)
+        .then(r => r.ok ? r.json() : [])
+        .then(rs => {
+          const m = {};
+          (rs || []).forEach(x => { m[String(x.roster_id)] = new Set([...(x.taxi || []), ...(x.reserve || [])].map(String)); });
+          return m;
+        })
+        .catch(() => ({}));
       const bench = r => {
         if (!slots.length || !Array.isArray(r.players) || !r.players_points) return null;
         const pts = pid => Number(r.players_points[pid]) || 0;
@@ -73217,6 +73230,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           }
         }
         const ids = new Set(r.players.map(String));
+        const skip = unstartable[String(r.roster_id)];
+        if (skip) {
+          const started = new Set(starters.map(String));
+          skip.forEach(p => { if (!started.has(p)) ids.delete(p); });
+        }
         Object.keys(forced).forEach(p => ids.add(p));
         const pool = [...ids].map(p => ({ pos: posOf(p) || forced[p] || null, pts: pts(p) })).filter(p => p.pos);
         return Math.max(0, _mtLuckOptimal(pool, slots) - actual);
@@ -73228,6 +73246,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const lists = await Promise.all(weeks.map(w => fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${w}`)
         .catch(() => { throw new Error(`couldn't reach Sleeper for Week ${w} — try again`); })
         .then(r => { if (!r.ok) throw new Error(`Sleeper returned ${r.status} for Week ${w} — try again`); return r.json(); })));
+      unstartable = await unstartableP;
       lists.forEach((rows, i) => {
         const wk = i + 1, isLive = wk === live;
         const groups = {};

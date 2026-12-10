@@ -73109,7 +73109,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   const _MT_LUCK_SLOT = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', K: 'K', DEF: 'DST', DST: 'DST', FLEX: 'FLEX', WRRB_FLEX: 'RB/WR', REC_FLEX: 'WR/TE', SUPER_FLEX: 'SF' };
   let _mtLuckOpen = false;
   let _mtLuckLive = false;
-  const _mtLuckCache = {};
+  const _mtLuckCache = {};            // key → { games, at }
+  const _MT_LUCK_CACHE_MS = 15 * 60 * 1000;
+  let _mtLuckSeq = 0;                 // newest _mtLuckRender call
+  const _mtLuckPsFetched = {};        // ESPN leagueId → playoff start read from mSettings (0 = couldn't)
   // metrics.js optimalPoints: dedicated slots first, then the narrowest flexes.
   function _mtLuckOptimal(pool, slots) {
     pool = pool.slice().sort((a, b) => b.pts - a.pts);
@@ -73121,15 +73124,38 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       .forEach(s => take(p => _MT_LUCK_FLEX_ELIG[s].indexOf(p) >= 0));
     return total;
   }
-  function _mtLuckPlayoffStart() {
+  // The league's real first playoff week, or 0 when nothing we hold says.
+  function _mtLuckPlayoffStartKnown() {
     const lg = window._mtLeague || {};
     let ps = +lg.playoffStart || +((lg.settings || {}).playoff_week_start) || 0;
     if (!ps && _mtActiveSource === 'espn') {
       const ext = _mtEspnLeagues && _mtEspnLeagues[String(_mtActiveEspnId)];
       const saved = _mtActiveSavedLeague();
-      ps = +((ext && ext.playoffStart) || (saved && saved.playoffStart)) || 0;
+      ps = +((ext && ext.playoffStart) || (saved && saved.playoffStart) || _mtLuckPsFetched[String(_mtActiveEspnId)]) || 0;
     }
-    return ps || 15;
+    return ps;
+  }
+  function _mtLuckPlayoffStart() { return _mtLuckPlayoffStartKnown() || 15; }
+  function _mtLuckPlayoffStartGuessed() { return !_mtLuckPlayoffStartKnown(); }
+  // ESPN leagues saved before the normalizer kept playoffStart: read it once from mSettings
+  // (same rule as espn_normalize.js: the period after matchupPeriodCount). Private leagues
+  // can't be read; those keep the Week 15 guess and the panel says so.
+  async function _mtLuckEnsurePlayoffStart() {
+    if (_mtActiveSource !== 'espn' || !_mtActiveEspnId || _mtLuckPlayoffStartKnown()) return;
+    const id = String(_mtActiveEspnId);
+    if (id in _mtLuckPsFetched) return;
+    _mtLuckPsFetched[id] = 0;
+    try {
+      const resp = await fetch('https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/' + _mtEspnSeason() + '/segments/0/leagues/' + id + '?view=mSettings');
+      if (!resp.ok) return;
+      const raw0 = await resp.json();
+      const raw = Array.isArray(raw0) ? raw0[0] : raw0;
+      const ss = (raw && raw.settings && raw.settings.scheduleSettings) || {};
+      if (ss.matchupPeriodCount) {
+        const nxt = ss.matchupPeriods && ss.matchupPeriods[String(ss.matchupPeriodCount + 1)];
+        _mtLuckPsFetched[id] = +(nxt && nxt.length ? nxt[0] : ss.matchupPeriodCount + 1) || 0;
+      }
+    } catch (e) { /* network / private: keep the guess */ }
   }
   // { done: last final regular-season week, live: the in-progress regular-season week or 0 }
   function _mtLuckWeeks() {
@@ -73419,15 +73445,24 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   async function _mtLuckRender() {
     const box = document.getElementById('mtLuck');
     if (!box || !_mtLuckOpen) return;
+    // Only the newest render may write the panel: ticking "live" on and off, or a background
+    // refresh, can start overlapping fetches, and a slow older one must not land last.
+    const seq = ++_mtLuckSeq;
+    const stale = () => !_mtLuckOpen || seq !== _mtLuckSeq;
     box.innerHTML = '<div style="color:var(--text2);font-size:.75rem;padding:10px">Crunching every week vs every team…</div>';
     try {
+      await _mtLuckEnsurePlayoffStart();
+      if (stale()) return;
       const wks = _mtLuckWeeks();
       const live = _mtLuckLive && wks.live ? wks.live : 0;
       const thru = live || wks.done;
       const cacheKey = _mtActiveSource + '_' + (_mtActiveSleeperId || _mtActiveEspnId) + '_' + thru + '_' + live;
-      let games = live ? null : _mtLuckCache[cacheKey];   // a live week is never cached
-      if (!games) { games = await _mtLuckFetch(thru, live); if (!live) _mtLuckCache[cacheKey] = games; }
-      if (!_mtLuckOpen) return;
+      // A live week is never cached; finished weeks are kept 15 min so stat corrections and
+      // re-syncs show up without a reload.
+      const hit = live ? null : _mtLuckCache[cacheKey];
+      let games = hit && Date.now() - hit.at < _MT_LUCK_CACHE_MS ? hit.games : null;
+      if (!games) { games = await _mtLuckFetch(thru, live); if (!live) _mtLuckCache[cacheKey] = { games, at: Date.now() }; }
+      if (stale()) return;
       // The league view re-renders (background refresh) with NEW team objects:
       // re-point cached games at the current ones by id, or every lookup misses.
       const teams = window._mtTeams || [], byId = {};
@@ -73435,8 +73470,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const liveMissing = games.liveMissing || 0;
       games = games.map(g => Object.assign({}, g, { a: byId[String(g.a.id)] || g.a, b: byId[String(g.b.id)] || g.b }));
       box.innerHTML = _mtLuckHtml(_mtLuckCompute(teams, games),
-        { thru: liveMissing ? wks.done : thru, live: liveMissing ? 0 : live, liveWeek: wks.live, done: wks.done, games, liveMissing });
+        { thru: liveMissing ? wks.done : thru, live: liveMissing ? 0 : live, liveWeek: wks.live, done: wks.done, games, liveMissing,
+          psGuess: _mtLuckPlayoffStartGuessed() ? _mtLuckPlayoffStart() : 0 });
     } catch (err) {
+      if (stale()) return;
       console.warn('[MyTeams] Luck error:', err);
       box.innerHTML = '<div style="color:var(--red);font-size:.75rem;padding:10px">Couldn\'t load luck: ' + _esc(err.message) + '</div>';
     }
@@ -73454,6 +73491,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       html += `<label class="mt-luck-live" title="Count Week ${info.liveWeek} at its current, unfinished scores"><input type="checkbox" ${info.live || info.liveMissing ? 'checked' : ''} onchange="window._mtLuckSetLive(this.checked)"> Week ${info.liveWeek} live</label>`;
     }
     html += `<button class="mt-luck-x" onclick="window._mtToggleLuck()" aria-label="Close luck">✕</button></div>`;
+    if (info.psGuess) {
+      html += `<div class="mt-luck-note">This league's playoff start week isn't in its saved data, so the regular season is assumed to end before Week ${info.psGuess}. Re-sync the league to use its real schedule.</div>`;
+    }
     if (info.liveMissing) {
       html += `<div class="mt-luck-note">ESPN doesn't share Week ${info.liveMissing} scores until the week is final, so this shows finished weeks only. Week ${info.liveMissing} joins in once ESPN posts it and the league re-syncs.</div>`;
     }

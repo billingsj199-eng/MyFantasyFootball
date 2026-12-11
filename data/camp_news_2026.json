@@ -1,6 +1,137 @@
 {
- "updated": "2026-12-10T23:14:21Z",
+ "updated": "2026-12-11T23:14:31Z",
  "items": [
+  {
+   "player": "Cam Skattebo",
+   "team": "NYG",
+   "pos": "RB",
+   "date": "2026-12-11",
+   "headline": "Harbaugh: Skattebo (calf) will play Week 14 at Seattle",
+   "take": "Giants' lead back returns after missing Week 13 -- back to RB2/flex range.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 14
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Malik Nabers",
+   "team": "NYG",
+   "pos": "WR",
+   "date": "2026-12-11",
+   "headline": "Giants confirm Nabers (heel) will play Sunday at Seattle",
+   "take": "Locks back in as Giants' top target -- fine to start in all formats.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 14
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Tee Higgins",
+   "team": "CIN",
+   "pos": "WR",
+   "date": "2026-12-11",
+   "headline": "Zac Taylor: Higgins (hamstring) good to go Sunday vs. Chiefs",
+   "take": "Back in the lineup after missing two games -- treat as a low-end WR2/flex.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 14
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Joe Burrow",
+   "team": "CIN",
+   "pos": "QB",
+   "date": "2026-12-11",
+   "headline": "Bengals: Burrow (ankle/ribs) good to go Sunday vs. Chiefs",
+   "take": "No late scratch expected -- start him as usual in a tough Chiefs matchup.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 14
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Quinshon Judkins",
+   "team": "CLE",
+   "pos": "RB",
+   "date": "2026-12-11",
+   "headline": "Judkins (concussion) ruled out for Week 14 vs. Falcons",
+   "take": "Jerome Ford/Dylan Sampson take over the Browns backfield Sunday.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 14
+   },
+   "src_type": "report"
+  },
+  {
+   "player": "Kyle Pitts",
+   "team": "ATL",
+   "pos": "TE",
+   "date": "2026-12-11",
+   "headline": "Kyle Pitts (foot) listed Questionable for Week 14 at Cleveland",
+   "take": "Monitor Friday's final report -- a miss is a real streaming/flex swing at TE.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 14
+   },
+   "src_type": "report"
+  },
+  {
+   "player": "Chris Godwin",
+   "team": "TB",
+   "pos": "WR",
+   "date": "2026-12-11",
+   "headline": "Chris Godwin (shoulder) Questionable for Week 14 at Baltimore",
+   "take": "Have a flex/WR3 backup plan ready in case he sits.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 14
+   },
+   "src_type": "report"
+  },
+  {
+   "player": "Brock Bowers",
+   "team": "LV",
+   "pos": "TE",
+   "date": "2026-12-11",
+   "headline": "Raiders coach expects Bowers (ankle/quad) to play vs. Chargers",
+   "take": "Chronic ankle/quad issue persists, but trending to play -- fine as a TE1 if active.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 14
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Ollie Gordon II",
+   "team": "MIA",
+   "pos": "RB",
+   "date": "2026-12-11",
+   "headline": "Ollie Gordon (ankle) day-to-day again for Week 14 vs. Bears",
+   "take": "Recurring ankle issue capped his touches last week -- risky volume play until confirmed active.",
+   "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
+   "tag": "injury",
+   "src_type": "report"
+  },
   {
    "player": "Cam Skattebo",
    "team": "NYG",
@@ -2707,176 +2838,6 @@
     "wk": 11
    },
    "src_type": "team"
-  },
-  {
-   "player": "Kayshon Boutte",
-   "team": "HOU",
-   "pos": "WR",
-   "date": "2026-11-19",
-   "headline": "Scored a 24-yard TD vs. Colts Thursday but exited late with a hip injury",
-   "take": "No severity or timeline yet \u2014 watch for a Friday/weekend update before trusting him next week.",
-   "url": "https://sports.yahoo.com/articles/recap-texans-offense-sets-tone-053113526.html",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "C.J. Stroud",
-   "team": "HOU",
-   "pos": "QB",
-   "date": "2026-11-19",
-   "headline": "Threw 3 TD passes in Thursday's 26-3 win over Colts, third straight game with 3+ TDs",
-   "take": "Riser \u2014 Stroud is playing his best stretch of the season heading into Week 12.",
-   "url": "https://www.espn.com/nfl/recap/_/gameId/401873066",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "David Montgomery",
-   "team": "HOU",
-   "pos": "RB",
-   "date": "2026-11-19",
-   "headline": "Returned from groin injury with a heavy 26-carry, 107-yard workload vs. Colts",
-   "take": "Clean bell-cow usage in his return; PFF notes a committee with Woody Marks (concussion, targeting Week 12 return) could cut into his share once Marks is back.",
-   "url": "https://www.pff.com/news/nfl-week-11-recap-immediate-fantasy-football-takeaways-from-colts-texans",
-   "tag": "riser",
-   "src_type": "report"
-  },
-  {
-   "player": "Marlin Klein",
-   "team": "HOU",
-   "pos": "TE",
-   "date": "2026-11-19",
-   "headline": "Scored his first career TD with a season-high role in Thursday's win over Colts",
-   "take": "Deep streaming option only \u2014 PFF doesn't expect the usage to be a weekly pattern.",
-   "url": "https://www.espn.com/nfl/recap/_/gameId/401873066",
-   "tag": "other",
-   "src_type": "report"
-  },
-  {
-   "player": "Jonathan Taylor",
-   "team": "IND",
-   "pos": "RB",
-   "date": "2026-11-19",
-   "headline": "Held to 21 yards on 11 carries in Thursday's blowout loss to Texans",
-   "take": "Game-script faller, not injury related \u2014 Colts trailed big most of the night.",
-   "url": "https://www.espn.com/nfl/recap/_/gameId/401873066",
-   "tag": "faller",
-   "src_type": "report"
-  },
-  {
-   "player": "Marvin Harrison Jr.",
-   "team": "HOU",
-   "pos": "WR",
-   "date": "2026-11-19",
-   "headline": "Out Thursday night vs. Colts, third straight game missed with hamstring",
-   "take": "No practice all week again; still a bench piece with no firm return date from Houston.",
-   "url": "https://www.nfl.com/injuries/league/2026/REG11",
-   "tag": "injury",
-   "avail": {
-    "k": "out",
-    "wk": 11
-   },
-   "src_type": "team"
-  },
-  {
-   "player": "Kenneth Walker III",
-   "team": "KC",
-   "pos": "RB",
-   "date": "2026-11-19",
-   "headline": "DNP again Thursday with lingering groin issue ahead of Sunday vs. Cardinals",
-   "take": "Schefter says the Chiefs view it as short-term, but a second straight DNP keeps his Week 11 status murky; watch Friday's report.",
-   "url": "https://www.nfl.com/injuries/league/2026/REG11",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Bhayshul Tuten",
-   "team": "JAX",
-   "pos": "RB",
-   "date": "2026-11-19",
-   "headline": "Sidelined for Thursday's practice with ankle/foot injury ahead of Sunday at Giants",
-   "take": "Travis Etienne would see a bigger workload if Tuten can't go; no designation yet, check Friday's report.",
-   "url": "https://www.nfl.com/injuries/league/2026/REG11",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Kyler Murray",
-   "team": "MIN",
-   "pos": "QB",
-   "date": "2026-11-19",
-   "headline": "DNP again Thursday as Vikings prep for Sunday night at 49ers",
-   "take": "Murray has missed extended time with a hamstring strain; Carson Wentz remains in position to start again if he's not cleared.",
-   "url": "https://www.nfl.com/injuries/league/2026/REG11",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "T.J. Hockenson",
-   "team": "MIN",
-   "pos": "TE",
-   "date": "2026-11-19",
-   "headline": "Limited again Thursday with wrist injury ahead of Sunday night at 49ers",
-   "take": "Trending toward playing but not yet a clean bill of health; confirm Friday's tag before trusting him as a lock.",
-   "url": "https://www.nfl.com/injuries/league/2026/REG11",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Brock Bowers",
-   "team": "LV",
-   "pos": "TE",
-   "date": "2026-11-19",
-   "headline": "Limited again Thursday with ankle/quad injury ahead of Sunday vs. Broncos",
-   "take": "Been in this limited-practice pattern most of the season without missing games; treat as a game-time-decision watch, not a bench piece.",
-   "url": "https://www.nfl.com/injuries/league/2026/REG11",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "DeVonta Smith",
-   "team": "PHI",
-   "pos": "WR",
-   "date": "2026-11-19",
-   "headline": "Logs second straight full practice, clearing hamstring scare ahead of Sunday vs. Steelers",
-   "take": "Back-to-back full sessions is a strong signal he plays a normal workload Week 11 after missing time with the hamstring.",
-   "url": "https://www.nfl.com/injuries/league/2026/REG11",
-   "tag": "injury",
-   "avail": {
-    "k": "play",
-    "wk": 11
-   },
-   "src_type": "report"
-  },
-  {
-   "player": "Tee Higgins",
-   "team": "CIN",
-   "pos": "WR",
-   "date": "2026-11-19",
-   "headline": "Full practice Thursday, trending to play Monday night vs. Commanders",
-   "take": "Knee issue hasn't cost him a practice snap this week; treat as a normal-workload WR1/2 for MNF.",
-   "url": "https://www.nfl.com/injuries/league/2026/REG11",
-   "tag": "injury",
-   "avail": {
-    "k": "play",
-    "wk": 11
-   },
-   "src_type": "report"
-  },
-  {
-   "player": "Joe Burrow",
-   "team": "CIN",
-   "pos": "QB",
-   "date": "2026-11-19",
-   "headline": "Full practice Thursday, trending to play Monday night vs. Commanders",
-   "take": "Illness that popped up this week didn't keep him off the practice field; no availability concern for MNF.",
-   "url": "https://www.nfl.com/injuries/league/2026/REG11",
-   "tag": "injury",
-   "avail": {
-    "k": "play",
-    "wk": 11
-   },
-   "src_type": "report"
   },
   {
    "player": "Wan'Dale Robinson",

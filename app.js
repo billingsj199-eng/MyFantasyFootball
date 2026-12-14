@@ -75421,11 +75421,18 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const draftsArr = Object.values(p.drafts).map(d => ({
         id: d.id, tournament: d.tournament, fee: d.fee, size: d.size,
         date: d.date || '', phase: d.phase || 'pre',
+        // 12-14: keep the ids the live standings chain playoff pods with
+        // (same fields _udSaveToCloud writes) — without them the shared
+        // copy showed Round 1 only once Week 15 pods exist.
+        myEntryId: d.myEntryId != null ? String(d.myEntryId) : null,
+        teamName: d.teamName || null,
+        roundNumber: d.roundNumber != null ? d.roundNumber : null,
         picks: (d.picks || []).map(pk => ({ name: pk.name, pos: pk.pos, team: pk.team, pick: pk.pick }))
       })).filter(d => d.id);
       if (!draftsArr.length) return null;
       return {
         drafts: draftsArr,
+        roundGroups: Object.values(window._udRoundGroups || {}).slice(0, 2000),
         totalPicks: p.totalPicks || draftsArr.reduce((s, d) => s + (d.picks ? d.picks.length : 0), 0),
         numDrafts: draftsArr.length,
         totalInvestment: p.totalInvestment || draftsArr.reduce((s, d) => s + (parseFloat(d.fee) || 0), 0),

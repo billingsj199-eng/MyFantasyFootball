@@ -22,6 +22,8 @@
 # keeps a cut kicker on his old team for days) is moved to his chart team, and
 # the d.js / headshot_espn_ids.js ?v= tags are bumped when those files changed
 # (read from disk right before, minute-stamped: the two-?v=-writers rule).
+# 2026-12-14: add_pool_players.js also writes the new kicker's bio row into
+# data/combine_data.js, so its ?v= is bumped too and the betting pull commits it.
 #
 # Re-runnable: exits cleanly when the board is already K1-only.
 #   python scripts/fix_kickers_k1_only.py [--dry-run] [--no-add]
@@ -40,6 +42,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D_PATH = os.path.join(ROOT, "data", "d.js")
 DC_PATH = os.path.join(ROOT, "data", "depth_charts_2026.json")
 HS_PATH = os.path.join(ROOT, "data", "headshot_espn_ids.js")
+CB_PATH = os.path.join(ROOT, "data", "combine_data.js")   # add_pool_players.js writes new kickers' bio rows here
 INDEX_PATH = os.path.join(ROOT, "index.html")
 ADD_SCRIPT = os.path.join(ROOT, "scripts", "add_pool_players.js")
 NODE = r"E:\node\node.exe" if os.path.exists(r"E:\node\node.exe") else (shutil.which("node") or "node")
@@ -164,7 +167,7 @@ def main():
     k1 = k1_by_name()
     if len(k1) < 32:
         sys.exit("ABORT: depth chart has only %d K1s (expected 32)" % len(k1))
-    d_before, hs_before = read_file(D_PATH), read_file(HS_PATH)
+    d_before, hs_before, cb_before = read_file(D_PATH), read_file(HS_PATH), read_file(CB_PATH)
     src = d_before
     ks = kicker_objects(src)
     on_board = {k[0] for k in ks}
@@ -216,6 +219,10 @@ def main():
     html2 = bump_tag(html, "d.js")
     if read_file(HS_PATH) != hs_before:
         html2 = bump_tag(html2, "headshot_espn_ids.js")
+    # 2026-12-14: new kickers' bio rows land in combine_data.js too; the betting pull now
+    # commits it with d.js (left uncommitted 11-23..12-14, it made the weekly devy refresh skip).
+    if read_file(CB_PATH) != cb_before:
+        html2 = bump_tag(html2, "combine_data.js")
     if html2 != html:
         write_file(INDEX_PATH, html2)
         print("wrote", INDEX_PATH)

@@ -129,7 +129,9 @@ $depthChanged = git status --porcelain -- data/depth_charts_2026.js
 # id), moves a K1 whose team lags Sleeper, drops cut/backup kickers, renumbers,
 # and bumps the d.js (+ headshot ids) ?v= itself. Skipped - never clobbered -
 # when d.js / headshot_espn_ids.js carry another session's uncommitted edits.
-$KFiles = @('data/d.js', 'data/headshot_espn_ids.js')
+# combine_data.js added 2026-12-14: add_pool_players.js writes new kickers' bio rows there,
+# and leaving it uncommitted made the weekly devy refresh skip four Mondays (11-23..12-14).
+$KFiles = @('data/d.js', 'data/headshot_espn_ids.js', 'data/combine_data.js')
 $kChanged = $null
 $kDirty = git status --porcelain -- @KFiles
 if ($kDirty) {

@@ -27,7 +27,7 @@
    "cfbd_id": "5197065",
    "cfbd_team": "Missouri",
    "combine_school": "Missouri",
-   "draftProj": 58,
+   "draftProj": 141,
    "eligYr": 2027,
    "pff": {
     "2026": {
@@ -45,7 +45,7 @@
    "cfbd_id": "4569262",
    "cfbd_team": "Northwestern",
    "combine_school": "Northwestern",
-   "draftProj": 234,
+   "draftProj": 177,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -61,7 +61,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 74.1,
+     "pff": 74.8,
      "pffRush": null
     }
    },
@@ -78,11 +78,11 @@
    "cfbd_id": "5077060",
    "cfbd_team": "Houston",
    "combine_school": "Houston",
-   "draftProj": 93,
+   "draftProj": 64,
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 71.7,
+     "pff": 81.3,
      "pffRush": null
     }
    },
@@ -104,7 +104,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 67.2,
+     "pff": 68.2,
      "pffRush": null
     }
    },
@@ -119,7 +119,7 @@
    "cfbd_id": "4899484",
    "cfbd_team": "Penn State",
    "combine_school": "Penn St.",
-   "draftProj": 176,
+   "draftProj": 153,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -131,7 +131,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 59.3,
+     "pff": 58.0,
      "pffRush": null
     }
    },
@@ -164,7 +164,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 67.6,
+     "pff": 74.3,
      "pffRush": null
     }
    },
@@ -181,7 +181,7 @@
    "cfbd_id": "5209945",
    "cfbd_team": "Rutgers",
    "combine_school": "Rutgers",
-   "draftProj": 172,
+   "draftProj": 199,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -193,8 +193,8 @@
      "pffRush": 87.8
     },
     "2026": {
-     "pff": 67.1,
-     "pffRush": 67.5
+     "pff": 75.9,
+     "pffRush": 72.6
     }
    },
    "pos": "RB",
@@ -209,11 +209,11 @@
    "cfbd_id": "4870906",
    "cfbd_team": "Texas",
    "combine_school": "Texas",
-   "draftProj": 38,
+   "draftProj": 3,
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 66.5,
+     "pff": 66.9,
      "pffRush": null
     }
    },
@@ -227,7 +227,7 @@
    "cfbd_id": "5141684",
    "cfbd_team": "Missouri",
    "combine_school": "Missouri",
-   "draftProj": "U",
+   "draftProj": 6,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -239,7 +239,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 72.5,
+     "pff": 85.6,
      "pffRush": null
     }
    },
@@ -264,7 +264,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 67.7,
+     "pff": 66.1,
      "pffRush": null
     }
    },
@@ -279,7 +279,7 @@
    "cfbd_id": "4870608",
    "cfbd_team": "Penn State",
    "combine_school": "Penn St.",
-   "draftProj": 206,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -295,7 +295,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 63.3,
+     "pff": 62.6,
      "pffRush": null
     }
    },
@@ -320,8 +320,8 @@
      "pffRush": 85.8
     },
     "2026": {
-     "pff": 64.9,
-     "pffRush": 83.8
+     "pff": 67.3,
+     "pffRush": 86.7
     }
    },
    "pos": "RB",
@@ -335,7 +335,7 @@
    "cfbd_id": "4869422",
    "cfbd_team": "Utah",
    "combine_school": "Utah",
-   "draftProj": 120,
+   "draftProj": 104,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -347,7 +347,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 69.8,
+     "pff": 82.7,
      "pffRush": null
     }
    },
@@ -368,7 +368,7 @@
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 66.8,
+     "pff": 66.0,
      "pffRush": null
     }
    },
@@ -394,7 +394,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 59.4,
+     "pff": 59.6,
      "pffRush": null
     }
    },
@@ -410,7 +410,7 @@
    "cfbd_id": null,
    "cfbd_team": null,
    "combine_school": "Cincinnati",
-   "draftProj": 130,
+   "draftProj": 109,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -438,11 +438,11 @@
    "cfbd_id": "5112674",
    "cfbd_team": "Clemson",
    "combine_school": "Clemson",
-   "draftProj": 81,
+   "draftProj": 76,
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 66.4,
+     "pff": 67.2,
      "pffRush": null
     }
    },
@@ -460,7 +460,7 @@
    "eligYr": 2028,
    "pff": {
     "2026": {
-     "pff": 58.5,
+     "pff": 51.9,
      "pffRush": null
     }
    },
@@ -490,7 +490,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 73.5,
+     "pff": 74.8,
      "pffRush": null
     }
    },
@@ -519,7 +519,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 71.1,
+     "pff": 72.0,
      "pffRush": null
     }
    },
@@ -547,8 +547,8 @@
      "pffRush": 63.3
     },
     "2026": {
-     "pff": 59.1,
-     "pffRush": 71.3
+     "pff": 57.0,
+     "pffRush": 83.1
     }
    },
    "pos": "RB",
@@ -564,7 +564,7 @@
    "cfbd_id": "5079369",
    "cfbd_team": "Notre Dame",
    "combine_school": "Notre Dame",
-   "draftProj": 6,
+   "draftProj": 5,
    "eligYr": 2027,
    "pff": {
     "2025": {
@@ -572,7 +572,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 86.4,
+     "pff": 90.0,
      "pffRush": null
     }
    },
@@ -612,6 +612,39 @@
     "2026": "LSU"
    }
   },
+  "Caden Veltkamp": {
+   "cfbd_id": "4869991",
+   "cfbd_team": "Florida Atlantic",
+   "combine_school": "Florida Atlantic",
+   "draftProj": 233,
+   "eligYr": 2027,
+   "pff": {
+    "2023": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2024": {
+     "pff": 79.0,
+     "pffRush": null
+    },
+    "2025": {
+     "pff": 73.6,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 90.7,
+     "pffRush": null
+    }
+   },
+   "pos": "QB",
+   "school_mismatch": false,
+   "seasons": {
+    "2023": "Western Kentucky",
+    "2024": "Western Kentucky",
+    "2025": "Florida Atlantic",
+    "2026": "Florida Atlantic"
+   }
+  },
   "Caleb Cunningham": {
    "cfbd_id": "5224178",
    "cfbd_team": "Ole Miss",
@@ -624,7 +657,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 71.3,
+     "pff": 74.8,
      "pffRush": null
     }
    },
@@ -647,8 +680,8 @@
      "pffRush": 94.1
     },
     "2026": {
-     "pff": 69.8,
-     "pffRush": 72.8
+     "pff": 90.2,
+     "pffRush": 89.4
     }
    },
    "pos": "RB",
@@ -678,8 +711,8 @@
      "pffRush": 76.9
     },
     "2026": {
-     "pff": 61.0,
-     "pffRush": 70.8
+     "pff": 57.6,
+     "pffRush": 87.1
     }
    },
    "pos": "RB",
@@ -707,7 +740,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 62.9,
+     "pff": 72.5,
      "pffRush": null
     }
    },
@@ -723,11 +756,11 @@
    "cfbd_id": "5079376",
    "cfbd_team": "Texas",
    "combine_school": "Texas",
-   "draftProj": 14,
+   "draftProj": 42,
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 69.6,
+     "pff": 66.5,
      "pffRush": null
     }
    },
@@ -757,8 +790,8 @@
      "pffRush": 89.4
     },
     "2026": {
-     "pff": 54.1,
-     "pffRush": 77.1
+     "pff": 53.7,
+     "pffRush": 80.1
     }
    },
    "pos": "RB",
@@ -797,7 +830,7 @@
    "cfbd_id": "5153074",
    "cfbd_team": "Wake Forest",
    "combine_school": "Wake Forest",
-   "draftProj": 240,
+   "draftProj": 154,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -813,7 +846,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 88.0,
+     "pff": 90.1,
      "pffRush": null
     }
    },
@@ -830,7 +863,7 @@
    "cfbd_id": "4870858",
    "cfbd_team": "Missouri",
    "combine_school": "Missouri",
-   "draftProj": 257,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -846,7 +879,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 74.4,
+     "pff": 89.8,
      "pffRush": null
     }
    },
@@ -863,7 +896,7 @@
    "cfbd_id": "5146735",
    "cfbd_team": "Indiana",
    "combine_school": "Indiana",
-   "draftProj": 8,
+   "draftProj": 65,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -875,7 +908,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 76.6,
+     "pff": 90.7,
      "pffRush": null
     }
    },
@@ -887,11 +920,44 @@
     "2026": "Indiana"
    }
   },
+  "Chas Nimrod": {
+   "cfbd_id": "5081367",
+   "cfbd_team": "Auburn",
+   "combine_school": "Auburn",
+   "draftProj": 258,
+   "eligYr": 2027,
+   "pff": {
+    "2023": {
+     "pff": 59.5,
+     "pffRush": null
+    },
+    "2024": {
+     "pff": 53.3,
+     "pffRush": null
+    },
+    "2025": {
+     "pff": 68.8,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 66.4,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2023": "Tennessee",
+    "2024": "Tennessee",
+    "2025": "South Florida",
+    "2026": "Auburn"
+   }
+  },
   "Chris Corbo": {
    "cfbd_id": "5085509",
    "cfbd_team": "Georgia Tech",
    "combine_school": "Georgia Tech",
-   "draftProj": 246,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -907,7 +973,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 56.6,
+     "pff": 56.9,
      "pffRush": null
     }
    },
@@ -924,7 +990,7 @@
    "cfbd_id": "4717430",
    "cfbd_team": "Arkansas",
    "combine_school": "Arkansas",
-   "draftProj": 117,
+   "draftProj": 122,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -952,7 +1018,7 @@
    "cfbd_id": "4923226",
    "cfbd_team": "Illinois",
    "combine_school": "Illinois",
-   "draftProj": "U",
+   "draftProj": 250,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -964,7 +1030,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 74.8,
+     "pff": 87.1,
      "pffRush": null
     }
    },
@@ -981,7 +1047,7 @@
    "cfbd_id": "4685574",
    "cfbd_team": "Houston",
    "combine_school": "Houston",
-   "draftProj": 191,
+   "draftProj": 189,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -997,7 +1063,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 77.0,
+     "pff": 75.4,
      "pffRush": null
     }
    },
@@ -1014,7 +1080,7 @@
    "cfbd_id": "4804878",
    "cfbd_team": "Miami",
    "combine_school": "Miami (FL)",
-   "draftProj": 154,
+   "draftProj": 147,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -1030,7 +1096,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 76.0,
+     "pff": 77.6,
      "pffRush": null
     }
    },
@@ -1059,7 +1125,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 70.2,
+     "pff": 67.2,
      "pffRush": null
     }
    },
@@ -1075,7 +1141,7 @@
    "cfbd_id": "5218931",
    "cfbd_team": "Iowa",
    "combine_school": "Iowa",
-   "draftProj": 88,
+   "draftProj": 130,
    "eligYr": 2027,
    "pff": {
     "2025": {
@@ -1083,7 +1149,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 69.4,
+     "pff": 77.5,
      "pffRush": null
     }
    },
@@ -1103,7 +1169,7 @@
    "eligYr": 2028,
    "pff": {
     "2026": {
-     "pff": 67.7,
+     "pff": 70.0,
      "pffRush": null
     }
    },
@@ -1121,7 +1187,7 @@
    "eligYr": 2028,
    "pff": {
     "2026": {
-     "pff": 70.2,
+     "pff": 68.1,
      "pffRush": null
     }
    },
@@ -1168,7 +1234,7 @@
    "cfbd_id": "4870921",
    "cfbd_team": "Oregon",
    "combine_school": "Oregon",
-   "draftProj": 180,
+   "draftProj": 23,
    "eligYr": 2027,
    "pff": {
     "2026": {
@@ -1186,7 +1252,7 @@
    "cfbd_id": "5121169",
    "cfbd_team": "Miami",
    "combine_school": "Miami (FL)",
-   "draftProj": 7,
+   "draftProj": 10,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -1198,7 +1264,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 91.4,
+     "pff": 92.1,
      "pffRush": null
     }
    },
@@ -1231,7 +1297,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 70.6,
+     "pff": 74.4,
      "pffRush": null
     }
    },
@@ -1248,7 +1314,7 @@
    "cfbd_id": "4921108",
    "cfbd_team": "Tennessee",
    "combine_school": "Tennessee",
-   "draftProj": 158,
+   "draftProj": 190,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -1260,8 +1326,8 @@
      "pffRush": 90.1
     },
     "2026": {
-     "pff": 59.8,
-     "pffRush": 73.6
+     "pff": 62.2,
+     "pffRush": 87.1
     }
    },
    "pos": "RB",
@@ -1289,7 +1355,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 62.6,
+     "pff": 63.5,
      "pffRush": null
     }
    },
@@ -1317,7 +1383,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 68.4,
+     "pff": 71.5,
      "pffRush": null
     }
    },
@@ -1333,7 +1399,7 @@
    "cfbd_id": "5152158",
    "cfbd_team": "Ole Miss",
    "combine_school": "Mississippi",
-   "draftProj": 54,
+   "draftProj": 57,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -1349,7 +1415,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 64.8,
+     "pff": 73.2,
      "pffRush": null
     }
    },
@@ -1389,7 +1455,7 @@
    "cfbd_id": "5076952",
    "cfbd_team": "Ohio State",
    "combine_school": "Ohio St.",
-   "draftProj": 200,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -1405,7 +1471,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 67.9,
+     "pff": 66.1,
      "pffRush": null
     }
    },
@@ -1430,8 +1496,8 @@
      "pffRush": 91.4
     },
     "2026": {
-     "pff": 79.2,
-     "pffRush": 82.8
+     "pff": 79.6,
+     "pffRush": 83.7
     }
    },
    "pos": "RB",
@@ -1457,8 +1523,8 @@
      "pffRush": 73.5
     },
     "2026": {
-     "pff": 61.6,
-     "pffRush": 71.2
+     "pff": 70.3,
+     "pffRush": 85.3
     }
    },
    "pos": "RB",
@@ -1473,7 +1539,7 @@
    "cfbd_id": "5144959",
    "cfbd_team": "Minnesota",
    "combine_school": "Minnesota",
-   "draftProj": 147,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -1485,7 +1551,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 62.4,
+     "pff": 67.0,
      "pffRush": null
     }
    },
@@ -1501,7 +1567,7 @@
    "cfbd_id": "5219834",
    "cfbd_team": "Oklahoma State",
    "combine_school": "Oklahoma St.",
-   "draftProj": 3,
+   "draftProj": 1,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -1513,7 +1579,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 69.0,
+     "pff": 74.8,
      "pffRush": null
     }
    },
@@ -1529,7 +1595,7 @@
    "cfbd_id": "4870922",
    "cfbd_team": "Florida State",
    "combine_school": "Florida St.",
-   "draftProj": 115,
+   "draftProj": 220,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -1574,7 +1640,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 71.6,
+     "pff": 72.4,
      "pffRush": null
     }
    },
@@ -1590,7 +1656,7 @@
    "cfbd_id": "5146712",
    "cfbd_team": "Boise State",
    "combine_school": "Boise St.",
-   "draftProj": 90,
+   "draftProj": 63,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -1602,8 +1668,8 @@
      "pffRush": 80.6
     },
     "2026": {
-     "pff": 66.5,
-     "pffRush": 74.9
+     "pff": 82.8,
+     "pffRush": 90.4
     }
    },
    "pos": "RB",
@@ -1612,6 +1678,72 @@
     "2024": "Boise State",
     "2025": "Boise State",
     "2026": "Boise State"
+   }
+  },
+  "Easton Messer": {
+   "cfbd_id": "4914830",
+   "cfbd_team": "Florida Atlantic",
+   "combine_school": "Florida Atlantic",
+   "draftProj": 242,
+   "eligYr": 2027,
+   "pff": {
+    "2023": {
+     "pff": 68.4,
+     "pffRush": null
+    },
+    "2024": {
+     "pff": 73.5,
+     "pffRush": null
+    },
+    "2025": {
+     "pff": 75.4,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 87.6,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2023": "Western Kentucky",
+    "2024": "Western Kentucky",
+    "2025": "Florida Atlantic",
+    "2026": "Florida Atlantic"
+   }
+  },
+  "Eli Gillman": {
+   "cfbd_id": "5087687",
+   "cfbd_team": "Montana",
+   "combine_school": "Montana",
+   "draftProj": 247,
+   "eligYr": 2027,
+   "pff": {
+    "2023": {
+     "pff": 51.3,
+     "pffRush": 87.0
+    },
+    "2024": {
+     "pff": 58.6,
+     "pffRush": 90.3
+    },
+    "2025": {
+     "pff": 58.5,
+     "pffRush": 90.3
+    },
+    "2026": {
+     "pff": 62.2,
+     "pffRush": 87.7
+    }
+   },
+   "pos": "RB",
+   "school_mismatch": false,
+   "seasons": {
+    "2023": "Montana",
+    "2024": "Montana",
+    "2025": "Montana",
+    "2026": "Montana"
    }
   },
   "Elyiss Williams": {
@@ -1653,7 +1785,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 63.5,
+     "pff": 68.7,
      "pffRush": null
     }
    },
@@ -1669,11 +1801,11 @@
    "cfbd_id": "5095360",
    "cfbd_team": "Florida",
    "combine_school": "Florida",
-   "draftProj": 201,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 52.5,
+     "pff": 58.6,
      "pffRush": null
     }
    },
@@ -1703,7 +1835,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 61.7,
+     "pff": 60.6,
      "pffRush": null
     }
    },
@@ -1720,7 +1852,7 @@
    "cfbd_id": "4685565",
    "cfbd_team": "Oregon",
    "combine_school": "Oregon",
-   "draftProj": 174,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -1732,7 +1864,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 67.1,
+     "pff": 64.5,
      "pffRush": null
     }
    },
@@ -1761,8 +1893,8 @@
      "pffRush": 76.2
     },
     "2026": {
-     "pff": 67.5,
-     "pffRush": 73.0
+     "pff": 77.6,
+     "pffRush": 88.2
     }
    },
    "pos": "RB",
@@ -1785,8 +1917,8 @@
      "pffRush": 71.4
     },
     "2026": {
-     "pff": 47.4,
-     "pffRush": 72.4
+     "pff": 44.0,
+     "pffRush": 71.5
     }
    },
    "pos": "RB",
@@ -1800,7 +1932,7 @@
    "cfbd_id": "5154734",
    "cfbd_team": "Northwestern",
    "combine_school": "Northwestern",
-   "draftProj": 169,
+   "draftProj": 133,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -1816,7 +1948,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 73.0,
+     "pff": 78.9,
      "pffRush": null
     }
    },
@@ -1833,7 +1965,7 @@
    "cfbd_id": "4685578",
    "cfbd_team": "Georgia",
    "combine_school": "Georgia",
-   "draftProj": 260,
+   "draftProj": 232,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -1849,7 +1981,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 78.5,
+     "pff": 92.2,
      "pffRush": null
     }
    },
@@ -1918,6 +2050,34 @@
     "2026": "Texas"
    }
   },
+  "Hunter Tipton": {
+   "cfbd_id": "5220352",
+   "cfbd_team": "Memphis",
+   "combine_school": "Memphis",
+   "draftProj": 256,
+   "eligYr": 2027,
+   "pff": {
+    "2024": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2025": {
+     "pff": 62.1,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 69.1,
+     "pffRush": null
+    }
+   },
+   "pos": "TE",
+   "school_mismatch": false,
+   "seasons": {
+    "2024": "Louisiana Tech",
+    "2025": "Middle Tennessee",
+    "2026": "Memphis"
+   }
+  },
   "Husan Longstreet": {
    "cfbd_id": "5141563",
    "cfbd_team": "LSU",
@@ -1961,7 +2121,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 62.6,
+     "pff": 63.7,
      "pffRush": null
     }
    },
@@ -1978,12 +2138,12 @@
    "cfbd_id": "5079349",
    "cfbd_team": "Louisville",
    "combine_school": "Louisville",
-   "draftProj": 103,
+   "draftProj": 131,
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 59.3,
-     "pffRush": 70.5
+     "pff": 60.7,
+     "pffRush": 70.1
     }
    },
    "pos": "RB",
@@ -2012,7 +2172,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 61.7,
+     "pff": 60.4,
      "pffRush": null
     }
    },
@@ -2045,7 +2205,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 73.8,
+     "pff": 74.5,
      "pffRush": null
     }
    },
@@ -2058,15 +2218,43 @@
     "2026": "Oklahoma"
    }
   },
+  "J'Koby Williams": {
+   "cfbd_id": "5086393",
+   "cfbd_team": "Texas Tech",
+   "combine_school": "Texas Tech",
+   "draftProj": 215,
+   "eligYr": 2027,
+   "pff": {
+    "2024": {
+     "pff": 68.2,
+     "pffRush": 75.0
+    },
+    "2025": {
+     "pff": 87.2,
+     "pffRush": 88.1
+    },
+    "2026": {
+     "pff": 75.9,
+     "pffRush": 82.9
+    }
+   },
+   "pos": "RB",
+   "school_mismatch": false,
+   "seasons": {
+    "2024": "Texas Tech",
+    "2025": "Texas Tech",
+    "2026": "Texas Tech"
+   }
+  },
   "Jackson Harris": {
    "cfbd_id": "5114311",
    "cfbd_team": "LSU",
    "combine_school": "LSU",
-   "draftProj": null,
+   "draftProj": 22,
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 75.1,
+     "pff": 85.5,
      "pffRush": null
     }
    },
@@ -2084,14 +2272,47 @@
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 47.8,
-     "pffRush": 87.1
+     "pff": 54.5,
+     "pffRush": 85.4
     }
    },
    "pos": "RB",
    "school_mismatch": false,
    "seasons": {
     "2026": "Florida"
+   }
+  },
+  "Jalen Buckley": {
+   "cfbd_id": "5085006",
+   "cfbd_team": "Western Michigan",
+   "combine_school": "Western Michigan",
+   "draftProj": 249,
+   "eligYr": 2027,
+   "pff": {
+    "2023": {
+     "pff": 47.9,
+     "pffRush": 77.6
+    },
+    "2024": {
+     "pff": 62.1,
+     "pffRush": 80.8
+    },
+    "2025": {
+     "pff": 57.3,
+     "pffRush": 82.3
+    },
+    "2026": {
+     "pff": 72.9,
+     "pffRush": 81.9
+    }
+   },
+   "pos": "RB",
+   "school_mismatch": false,
+   "seasons": {
+    "2023": "Western Michigan",
+    "2024": "Western Michigan",
+    "2025": "Western Michigan",
+    "2026": "Western Michigan"
    }
   },
   "Jamal Roberts": {
@@ -2114,8 +2335,8 @@
      "pffRush": 84.7
     },
     "2026": {
-     "pff": 63.5,
-     "pffRush": 67.3
+     "pff": 64.9,
+     "pffRush": 74.0
     }
    },
    "pos": "RB",
@@ -2131,7 +2352,7 @@
    "cfbd_id": "4922988",
    "cfbd_team": "Oregon",
    "combine_school": "Oregon",
-   "draftProj": 24,
+   "draftProj": 38,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -2143,7 +2364,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 71.5,
+     "pff": 71.4,
      "pffRush": null
     }
    },
@@ -2168,7 +2389,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 69.2,
+     "pff": 70.3,
      "pffRush": null
     }
    },
@@ -2183,7 +2404,7 @@
    "cfbd_id": "4831976",
    "cfbd_team": "Minnesota",
    "combine_school": "Minnesota",
-   "draftProj": 255,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -2199,7 +2420,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 67.2,
+     "pff": 71.5,
      "pffRush": null
     }
    },
@@ -2234,11 +2455,11 @@
    "cfbd_id": "4685454",
    "cfbd_team": "USC",
    "combine_school": "USC",
-   "draftProj": 65,
+   "draftProj": 30,
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 79.8,
+     "pff": 80.6,
      "pffRush": null
     }
    },
@@ -2252,7 +2473,7 @@
    "cfbd_id": "4871039",
    "cfbd_team": "North Carolina",
    "combine_school": "North Carolina",
-   "draftProj": "U",
+   "draftProj": 152,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -2268,7 +2489,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 82.0,
+     "pff": 84.0,
      "pffRush": null
     }
    },
@@ -2301,7 +2522,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 74.1,
+     "pff": 73.6,
      "pffRush": null
     }
    },
@@ -2318,11 +2539,11 @@
    "cfbd_id": "5079720",
    "cfbd_team": "Ohio State",
    "combine_school": "Ohio St.",
-   "draftProj": 1,
+   "draftProj": 2,
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 92.6,
+     "pff": 93.5,
      "pffRush": null
     }
    },
@@ -2380,7 +2601,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 57.3,
+     "pff": 59.1,
      "pffRush": null
     }
    },
@@ -2413,7 +2634,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 55.9,
+     "pff": 54.2,
      "pffRush": null
     }
    },
@@ -2446,7 +2667,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 71.4,
+     "pff": 74.1,
      "pffRush": null
     }
    },
@@ -2463,7 +2684,7 @@
    "cfbd_id": "5150424",
    "cfbd_team": "Notre Dame",
    "combine_school": "Notre Dame",
-   "draftProj": 100,
+   "draftProj": 102,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -2479,7 +2700,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 73.7,
+     "pff": 78.5,
      "pffRush": null
     }
    },
@@ -2508,8 +2729,8 @@
      "pffRush": 88.6
     },
     "2026": {
-     "pff": 58.3,
-     "pffRush": 70.1
+     "pff": 53.5,
+     "pffRush": 70.4
     }
    },
    "pos": "RB",
@@ -2533,7 +2754,7 @@
     },
     "2026": {
      "pff": 47.1,
-     "pffRush": 70.5
+     "pffRush": 70.9
     }
    },
    "pos": "RB",
@@ -2563,7 +2784,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 69.2,
+     "pff": 77.8,
      "pffRush": null
     }
    },
@@ -2592,7 +2813,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 64.0,
+     "pff": 61.0,
      "pffRush": null
     }
    },
@@ -2658,7 +2879,7 @@
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 82.8,
+     "pff": 84.2,
      "pffRush": null
     }
    },
@@ -2672,7 +2893,7 @@
    "cfbd_id": "5078165",
    "cfbd_team": "Vanderbilt",
    "combine_school": "Vanderbilt",
-   "draftProj": 76,
+   "draftProj": 86,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -2688,7 +2909,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 75.2,
+     "pff": 75.9,
      "pffRush": null
     }
    },
@@ -2721,8 +2942,8 @@
      "pffRush": 83.5
     },
     "2026": {
-     "pff": 61.7,
-     "pffRush": 71.3
+     "pff": 66.4,
+     "pffRush": 81.1
     }
    },
    "pos": "RB",
@@ -2738,7 +2959,7 @@
    "cfbd_id": "5083747",
    "cfbd_team": "Oklahoma State",
    "combine_school": "Oklahoma St.",
-   "draftProj": 101,
+   "draftProj": 137,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -2754,7 +2975,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 71.7,
+     "pff": 75.5,
      "pffRush": null
     }
    },
@@ -2771,7 +2992,7 @@
    "cfbd_id": "5084771",
    "cfbd_team": "Rutgers",
    "combine_school": "Rutgers",
-   "draftProj": 26,
+   "draftProj": 65,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -2857,8 +3078,8 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 54.5,
-     "pffRush": 76.5
+     "pff": 46.5,
+     "pffRush": 92.7
     }
    },
    "pos": "RB",
@@ -2873,7 +3094,7 @@
    "cfbd_id": "5093886",
    "cfbd_team": "Iowa",
    "combine_school": "Iowa",
-   "draftProj": 257,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -2914,7 +3135,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 65.9,
+     "pff": 66.4,
      "pffRush": null
     }
    },
@@ -2937,7 +3158,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 81.7,
+     "pff": 80.8,
      "pffRush": null
     }
    },
@@ -2968,7 +3189,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 66.5,
+     "pff": 75.6,
      "pffRush": null
     }
    },
@@ -3001,7 +3222,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 75.4,
+     "pff": 84.8,
      "pffRush": null
     }
    },
@@ -3018,7 +3239,7 @@
    "cfbd_id": "5086388",
    "cfbd_team": "Ole Miss",
    "combine_school": "Mississippi",
-   "draftProj": 47,
+   "draftProj": 77,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -3046,7 +3267,7 @@
    "cfbd_id": "4923046",
    "cfbd_team": "Louisville",
    "combine_school": "Louisville",
-   "draftProj": "U",
+   "draftProj": 254,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -3062,8 +3283,8 @@
      "pffRush": 92.1
     },
     "2026": {
-     "pff": 57.4,
-     "pffRush": 71.7
+     "pff": 61.3,
+     "pffRush": 86.9
     }
    },
    "pos": "RB",
@@ -3095,8 +3316,8 @@
      "pffRush": 87.9
     },
     "2026": {
-     "pff": 64.7,
-     "pffRush": 74.9
+     "pff": 62.0,
+     "pffRush": 87.1
     }
    },
    "pos": "RB",
@@ -3112,11 +3333,11 @@
    "cfbd_id": "4875127",
    "cfbd_team": "South Carolina",
    "combine_school": "South Carolina",
-   "draftProj": 182,
+   "draftProj": 78,
    "eligYr": 2027,
    "pff": {
     "2026": {
-     "pff": 60.1,
+     "pff": 60.8,
      "pffRush": null
     }
    },
@@ -3130,7 +3351,7 @@
    "cfbd_id": "4870874",
    "cfbd_team": "Georgia",
    "combine_school": "Georgia",
-   "draftProj": 143,
+   "draftProj": 216,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -3146,7 +3367,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 76.2,
+     "pff": 74.1,
      "pffRush": null
     }
    },
@@ -3163,7 +3384,7 @@
    "cfbd_id": "5078278",
    "cfbd_team": "Louisville",
    "combine_school": "Louisville",
-   "draftProj": 242,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -3175,7 +3396,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 74.6,
+     "pff": 81.9,
      "pffRush": null
     }
    },
@@ -3200,7 +3421,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 56.0,
+     "pff": 58.1,
      "pffRush": null
     }
    },
@@ -3231,7 +3452,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 64.8,
+     "pff": 65.2,
      "pffRush": null
     }
    },
@@ -3264,7 +3485,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 57.2,
+     "pff": 56.3,
      "pffRush": null
     }
    },
@@ -3281,7 +3502,7 @@
    "cfbd_id": "5138451",
    "cfbd_team": "Virginia Tech",
    "combine_school": "Virginia Tech",
-   "draftProj": 60,
+   "draftProj": 49,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -3293,7 +3514,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 73.4,
+     "pff": 84.5,
      "pffRush": null
     }
    },
@@ -3309,7 +3530,7 @@
    "cfbd_id": "4816098",
    "cfbd_team": "Houston",
    "combine_school": "Houston",
-   "draftProj": 228,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -3325,8 +3546,8 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 59.9,
-     "pffRush": 67.9
+     "pff": 52.9,
+     "pffRush": 77.4
     }
    },
    "pos": "RB",
@@ -3350,7 +3571,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 95.2,
+     "pff": 95.4,
      "pffRush": null
     }
    },
@@ -3381,7 +3602,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 57.5,
+     "pff": 57.8,
      "pffRush": null
     }
    },
@@ -3398,7 +3619,7 @@
    "cfbd_id": "5079345",
    "cfbd_team": "Texas A&M",
    "combine_school": "Texas A&M",
-   "draftProj": 80,
+   "draftProj": 108,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -3410,7 +3631,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 67.0,
+     "pff": 67.5,
      "pffRush": null
     }
    },
@@ -3426,7 +3647,7 @@
    "cfbd_id": "4870736",
    "cfbd_team": "Miami",
    "combine_school": "Miami (FL)",
-   "draftProj": 136,
+   "draftProj": 165,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -3442,8 +3663,8 @@
      "pffRush": 92.0
     },
     "2026": {
-     "pff": 76.4,
-     "pffRush": 82.9
+     "pff": 75.1,
+     "pffRush": 88.1
     }
    },
    "pos": "RB",
@@ -3475,7 +3696,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 60.7,
+     "pff": 64.1,
      "pffRush": null
     }
    },
@@ -3504,7 +3725,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 58.3,
+     "pff": 60.9,
      "pffRush": null
     }
    },
@@ -3565,7 +3786,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 71.9,
+     "pff": 71.5,
      "pffRush": null
     }
    },
@@ -3599,7 +3820,7 @@
    "cfbd_id": "5084047",
    "cfbd_team": "Georgia",
    "combine_school": "Georgia",
-   "draftProj": 124,
+   "draftProj": 139,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -3611,8 +3832,8 @@
      "pffRush": 90.8
     },
     "2026": {
-     "pff": 58.9,
-     "pffRush": 74.4
+     "pff": 54.3,
+     "pffRush": 87.8
     }
    },
    "pos": "RB",
@@ -3635,8 +3856,8 @@
      "pffRush": 90.9
     },
     "2026": {
-     "pff": 85.9,
-     "pffRush": 86.0
+     "pff": 89.7,
+     "pffRush": 87.3
     }
    },
    "pos": "RB",
@@ -3662,7 +3883,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 58.3,
+     "pff": 58.6,
      "pffRush": null
     }
    },
@@ -3679,7 +3900,7 @@
    "cfbd_id": "5079600",
    "cfbd_team": "Indiana",
    "combine_school": "Indiana",
-   "draftProj": 17,
+   "draftProj": 14,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -3691,7 +3912,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 70.7,
+     "pff": 77.2,
      "pffRush": null
     }
    },
@@ -3740,7 +3961,7 @@
    "cfbd_id": "4870745",
    "cfbd_team": "South Carolina",
    "combine_school": "South Carolina",
-   "draftProj": 175,
+   "draftProj": 167,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -3756,7 +3977,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 61.2,
+     "pff": 60.2,
      "pffRush": null
     }
    },
@@ -3773,7 +3994,7 @@
    "cfbd_id": "4870850",
    "cfbd_team": "Arizona State",
    "combine_school": "Arizona St.",
-   "draftProj": 97,
+   "draftProj": 118,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -3789,7 +4010,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 62.0,
+     "pff": 62.1,
      "pffRush": null
     }
    },
@@ -3829,7 +4050,7 @@
    "cfbd_id": "5120299",
    "cfbd_team": "Houston",
    "combine_school": "Houston",
-   "draftProj": 197,
+   "draftProj": 179,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -3841,7 +4062,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 67.0,
+     "pff": 69.2,
      "pffRush": null
     }
    },
@@ -3882,7 +4103,7 @@
    "cfbd_id": "5080547",
    "cfbd_team": "Temple",
    "combine_school": "Temple",
-   "draftProj": 135,
+   "draftProj": 138,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -3898,7 +4119,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 68.6,
+     "pff": 70.7,
      "pffRush": null
     }
    },
@@ -3915,7 +4136,7 @@
    "cfbd_id": "5218787",
    "cfbd_team": "Virginia Tech",
    "combine_school": "Virginia Tech",
-   "draftProj": 226,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -3927,7 +4148,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 70.4,
+     "pff": 78.6,
      "pffRush": null
     }
    },
@@ -4003,8 +4224,8 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 49.6,
-     "pffRush": 70.2
+     "pff": 58.1,
+     "pffRush": 69.0
     }
    },
    "pos": "RB",
@@ -4019,7 +4240,7 @@
    "cfbd_id": "4871076",
    "cfbd_team": "Florida State",
    "combine_school": "Florida St.",
-   "draftProj": 194,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -4068,8 +4289,8 @@
      "pffRush": 88.0
     },
     "2026": {
-     "pff": 61.1,
-     "pffRush": 68.6
+     "pff": 66.3,
+     "pffRush": 76.7
     }
    },
    "pos": "RB",
@@ -4085,7 +4306,7 @@
    "cfbd_id": "5031157",
    "cfbd_team": "Arizona State",
    "combine_school": "Arizona St.",
-   "draftProj": 43,
+   "draftProj": 65,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -4101,7 +4322,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 85.1,
+     "pff": 88.1,
      "pffRush": null
     }
    },
@@ -4118,7 +4339,7 @@
    "cfbd_id": "4907786",
    "cfbd_team": "Oklahoma",
    "combine_school": "Oklahoma",
-   "draftProj": "U",
+   "draftProj": 176,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -4134,7 +4355,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 77.5,
+     "pff": 85.2,
      "pffRush": null
     }
    },
@@ -4151,7 +4372,7 @@
    "cfbd_id": "5141711",
    "cfbd_team": "Alabama",
    "combine_school": "Alabama",
-   "draftProj": 44,
+   "draftProj": 45,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -4163,7 +4384,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 66.1,
+     "pff": 69.7,
      "pffRush": null
     }
    },
@@ -4179,7 +4400,7 @@
    "cfbd_id": "5218633",
    "cfbd_team": "Texas",
    "combine_school": "Texas",
-   "draftProj": 63,
+   "draftProj": 48,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -4191,7 +4412,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 65.9,
+     "pff": 70.7,
      "pffRush": null
     }
    },
@@ -4207,7 +4428,7 @@
    "cfbd_id": "5078810",
    "cfbd_team": "LSU",
    "combine_school": "LSU",
-   "draftProj": 153,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -4223,7 +4444,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 72.4,
+     "pff": 81.4,
      "pffRush": null
     }
    },
@@ -4252,7 +4473,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 62.1,
+     "pff": 63.3,
      "pffRush": null
     }
    },
@@ -4276,7 +4497,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 83.6,
+     "pff": 84.9,
      "pffRush": null
     }
    },
@@ -4337,7 +4558,7 @@
    "cfbd_id": "4867887",
    "cfbd_team": "Texas Tech",
    "combine_school": "Texas Tech",
-   "draftProj": 139,
+   "draftProj": 150,
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -4366,6 +4587,35 @@
     "2026": "Texas Tech"
    }
   },
+  "Theo Melin Ohrstrom": {
+   "cfbd_id": "4870843",
+   "cfbd_team": "SMU",
+   "combine_school": "SMU",
+   "draftProj": 228,
+   "eligYr": 2027,
+   "pff": {
+    "2024": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2025": {
+     "pff": 57.7,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 56.4,
+     "pffRush": null
+    }
+   },
+   "pos": "TE",
+   "school_mismatch": false,
+   "seasons": {
+    "2023": "Texas A&M",
+    "2024": "Texas A&M",
+    "2025": "Texas A&M",
+    "2026": "SMU"
+   }
+  },
   "Tony Diaz": {
    "cfbd_id": "5300856",
    "cfbd_team": "Iowa",
@@ -4378,7 +4628,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 66.8,
+     "pff": 72.2,
      "pffRush": null
     }
    },
@@ -4387,6 +4637,29 @@
    "seasons": {
     "2025": "UT Rio Grande Valley",
     "2026": "Iowa"
+   }
+  },
+  "Tre Richardson": {
+   "cfbd_id": "5294063",
+   "cfbd_team": "Louisville",
+   "combine_school": "Louisville",
+   "draftProj": 166,
+   "eligYr": 2027,
+   "pff": {
+    "2025": {
+     "pff": 75.9,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 80.9,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Vanderbilt",
+    "2026": "Louisville"
    }
   },
   "Trey'Dez Green": {
@@ -4405,7 +4678,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 66.6,
+     "pff": 70.2,
      "pffRush": null
     }
    },
@@ -4421,7 +4694,7 @@
    "cfbd_id": "4911529",
    "cfbd_team": "Ole Miss",
    "combine_school": "Mississippi",
-   "draftProj": 23,
+   "draftProj": 28,
    "eligYr": 2027,
    "pff": {
     "2025": {
@@ -4429,7 +4702,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 70.2,
+     "pff": 85.2,
      "pffRush": null
     }
    },
@@ -4457,8 +4730,8 @@
      "pffRush": 80.1
     },
     "2026": {
-     "pff": 56.4,
-     "pffRush": 86.5
+     "pff": 55.2,
+     "pffRush": 85.1
     }
    },
    "pos": "RB",
@@ -4467,6 +4740,35 @@
     "2024": "Boston College",
     "2025": "Boston College",
     "2026": "Indiana"
+   }
+  },
+  "Umari Hatcher": {
+   "cfbd_id": "4691315",
+   "cfbd_team": "Syracuse",
+   "combine_school": "Syracuse",
+   "draftProj": 219,
+   "eligYr": 2027,
+   "pff": {
+    "2023": {
+     "pff": 66.4,
+     "pffRush": null
+    },
+    "2024": {
+     "pff": 58.3,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 78.9,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2023": "Syracuse",
+    "2024": "Syracuse",
+    "2025": "Syracuse",
+    "2026": "Syracuse"
    }
   },
   "Walker Eget": {
@@ -4485,7 +4787,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 68.8,
+     "pff": 62.4,
      "pffRush": null
     }
    },
@@ -4502,7 +4804,7 @@
    "cfbd_id": "4912342",
    "cfbd_team": "UCLA",
    "combine_school": "UCLA",
-   "draftProj": 208,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2023": {
@@ -4518,8 +4820,8 @@
      "pffRush": 82.4
     },
     "2026": {
-     "pff": 64.7,
-     "pffRush": 72.4
+     "pff": 76.7,
+     "pffRush": 86.4
     }
    },
    "pos": "RB",
@@ -4535,7 +4837,7 @@
    "cfbd_id": "5173431",
    "cfbd_team": "Utah",
    "combine_school": "Utah",
-   "draftProj": 110,
+   "draftProj": 88,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -4547,8 +4849,8 @@
      "pffRush": 85.3
     },
     "2026": {
-     "pff": 66.9,
-     "pffRush": 74.8
+     "pff": 79.6,
+     "pffRush": 88.6
     }
    },
    "pos": "RB",
@@ -4563,7 +4865,7 @@
    "cfbd_id": "5136838",
    "cfbd_team": "Kentucky",
    "combine_school": "Kentucky",
-   "draftProj": 214,
+   "draftProj": 156,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -4575,7 +4877,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 71.0,
+     "pff": 81.2,
      "pffRush": null
     }
    },
@@ -4591,7 +4893,7 @@
    "cfbd_id": "5148787",
    "cfbd_team": "Oklahoma State",
    "combine_school": "Oklahoma St.",
-   "draftProj": 92,
+   "draftProj": 33,
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -4603,7 +4905,7 @@
      "pffRush": null
     },
     "2026": {
-     "pff": 72.2,
+     "pff": 82.0,
      "pffRush": null
     }
    },
@@ -4619,7 +4921,7 @@
    "cfbd_id": "5155519",
    "cfbd_team": "SMU",
    "combine_school": "SMU",
-   "draftProj": 243,
+   "draftProj": "U",
    "eligYr": 2027,
    "pff": {
     "2024": {
@@ -4644,6 +4946,6 @@
    }
   }
  },
- "run": "2026-11-27",
+ "run": "2026-12-14",
  "season": 2026
 }

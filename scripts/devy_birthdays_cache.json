@@ -5,7 +5,7 @@
   "src": "on3:ak-dear-177140"
  },
  "Alex Honig": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Amare Thomas": {
   "at": "2026-09-30",
@@ -23,7 +23,7 @@
   "src": "wikidata:Q136787882"
  },
  "Antwan Raymond": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Austin Simmons": {
   "at": "2026-09-30",
@@ -45,6 +45,11 @@
   "birth": "2003-08-25",
   "src": "on3:braden-pegan-11711"
  },
+ "Caden Veltkamp": {
+  "at": "2026-12-14",
+  "birth": "2003-03-05",
+  "src": "wikidata:Q130529817"
+ },
  "Caleb Komolafe": {
   "miss": "2026-11-16"
  },
@@ -54,7 +59,7 @@
   "src": "wikidata:Q141583078"
  },
  "Cam Edwards": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Carlos Hernandez": {
   "at": "2026-10-17",
@@ -67,7 +72,12 @@
   "src": "wikidata:Q137802429"
  },
  "Charlie Becker": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
+ },
+ "Chas Nimrod": {
+  "at": "2026-12-14",
+  "birth": "2003-07-30",
+  "src": "wikidata:Q138716956"
  },
  "Chris Corbo": {
   "at": "2026-11-16",
@@ -105,7 +115,7 @@
   "src": "on3:dallas-wilson-162895"
  },
  "Danny Scudero": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "DeAndre Moore Jr.": {
   "at": "2026-11-02",
@@ -143,7 +153,9 @@
   "src": "wikipedia:Drake_Lindsey"
  },
  "Drew Mestemaker": {
-  "miss": "2026-11-02"
+  "at": "2026-12-14",
+  "birth": "2006-01-15",
+  "src": "wikidata:Q135918815"
  },
  "Duce Robinson": {
   "at": "2026-09-30",
@@ -155,13 +167,25 @@
   "birth": "2006-06-16",
   "src": "wikipedia:Dylan_Riley_(American_football)"
  },
+ "Easton Messer": {
+  "at": "2026-12-14",
+  "birth": "2004-01-06",
+  "src": "wikidata:Q141859297"
+ },
+ "Eli Gillman": {
+  "at": "2026-12-14",
+  "birth": "2003-11-17",
+  "src": "wikidata:Q131322400"
+ },
  "Elyiss Williams": {
   "at": "2026-09-30",
   "birth": "2006-09-07",
   "src": "on3:elyiss-williams-154112"
  },
  "Emmett Mosley V": {
-  "miss": "2026-11-02"
+  "at": "2026-12-14",
+  "birth": "2004-12-05",
+  "src": "on3:emmett-mosley-v-41839"
  },
  "Evan Stewart": {
   "at": "2026-10-17",
@@ -179,6 +203,9 @@
   "birth": "2003-03-06",
   "src": "wikidata:Q123588524"
  },
+ "Hunter Tipton": {
+  "miss": "2026-12-14"
+ },
  "Husan Longstreet": {
   "at": "2026-09-30",
   "birth": "2006-07-03",
@@ -194,13 +221,24 @@
   "birth": "2003-07-11",
   "src": "wikidata:Q136341922"
  },
+ "J'Koby Williams": {
+  "at": "2026-12-14",
+  "birth": "2005-09-07",
+  "src": "on3:jkoby-williams-152075"
+ },
+ "Jackson Harris": {
+  "miss": "2026-12-14"
+ },
+ "Jalen Buckley": {
+  "miss": "2026-12-14"
+ },
  "Jamal Roberts": {
   "at": "2026-11-02",
   "birth": "2004-10-26",
   "src": "wikidata:Q137640353"
  },
  "Jamari Johnson": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Jaron-Keawe Sagapolutele": {
   "at": "2026-09-30",
@@ -219,7 +257,7 @@
   "miss": "2026-11-16"
  },
  "Jordan Dwyer": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Jordan Faison": {
   "at": "2026-10-17",
@@ -232,7 +270,7 @@
   "src": "wikipedia:Joshisa_Trader"
  },
  "Joshua Moore": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Junior Sherrill": {
   "at": "2026-10-17",
@@ -240,7 +278,7 @@
   "src": "wikidata:Q141138305"
  },
  "Justin Bowick": {
-  "miss": "2026-11-12"
+  "miss": "2026-12-14"
  },
  "KJ Duff": {
   "at": "2026-09-30",
@@ -248,7 +286,7 @@
   "src": "wikipedia:KJ_Duff"
  },
  "Kaelan Chudzinski": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Kam Davis": {
   "at": "2026-09-30",
@@ -286,7 +324,9 @@
   "src": "wikipedia:Lawson_Luckie"
  },
  "Lincoln Kienholz": {
-  "miss": "2026-11-02"
+  "at": "2026-12-14",
+  "birth": "2004-06-05",
+  "src": "wikidata:Q123486261"
  },
  "Linkon Cure": {
   "at": "2026-09-30",
@@ -304,7 +344,7 @@
   "src": "wikidata:Q122692008"
  },
  "Luke Reynolds": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Makhi Hughes": {
   "miss": "2026-11-16"
@@ -358,7 +398,7 @@
   "src": "wikipedia:Quintrevion_Wisner"
  },
  "Reed Harris": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Rocky Beers": {
   "miss": "2026-11-16"
@@ -367,12 +407,20 @@
   "miss": "2026-09-30"
  },
  "Terrance Carter Jr.": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
+ },
+ "Theo Melin Ohrstrom": {
+  "miss": "2026-12-14"
  },
  "Tony Diaz": {
   "at": "2026-10-17",
   "birth": "2006-07-11",
   "src": "wikipedia:Tony_Diaz_(American_football)"
+ },
+ "Tre Richardson": {
+  "at": "2026-12-14",
+  "birth": "2004-10-27",
+  "src": "wikidata:Q137669656"
  },
  "Trey'Dez Green": {
   "at": "2026-09-30",
@@ -389,24 +437,29 @@
   "birth": "2006-01-26",
   "src": "wikipedia:Turbo_Richard"
  },
+ "Umari Hatcher": {
+  "at": "2026-12-14",
+  "birth": "2002-10-20",
+  "src": "wikidata:Q122832685"
+ },
  "Walker Eget": {
   "at": "2026-10-17",
   "birth": "2003-07-05",
   "src": "wikipedia:Walker_Eget"
  },
  "Wayne Knight": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Wayshawn Parker": {
   "miss": "2026-11-16"
  },
  "Willie Rodriguez": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Wyatt Young": {
-  "miss": "2026-11-02"
+  "miss": "2026-12-14"
  },
  "Yannick Smith": {
-  "miss": "2026-11-12"
+  "miss": "2026-12-14"
  }
 }

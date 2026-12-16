@@ -91,23 +91,23 @@
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-16-arcade1" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-16-club3" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-stats1" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-stats2" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
      dynamic injection (crossOrigin='anonymous') so the preload cache is actually used. -->
 <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" as="script" crossorigin="anonymous" media="(min-width:601px)">
 <link rel="preload" href="data/combine_data.js?v=2026-12-14pt101652" as="script">
-<link rel="preload" href="data/ep_retired.js?v=2026-12-16-stats1" as="script" data-split-lazy="ep">
+<link rel="preload" href="data/ep_retired.js?v=2026-12-16-stats2" as="script" data-split-lazy="ep">
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-16-speed" as="script">
-<link rel="preload" href="data/d.js?v=2026-12-16-stats1" as="script">
+<link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-16-arcade1">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-16-club3">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -442,7 +442,7 @@ Continue with Google
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/><circle cx="12" cy="7" r="2"/><circle cx="18" cy="2" r="1.5" fill="currentColor" stroke="none"/><circle cx="6" cy="14" r="1.5" fill="currentColor" stroke="none"/></svg>
 <span class="nav-label">Prospect</span>
 </button>
-<div class="nav-divider" data-navgrp="more" role="separator" aria-label="More"><span>More</span></div>
+<div class="nav-divider" data-navgrp="more" role="separator" aria-label="Explore"><span>Explore</span></div>
 <button class="nav-btn" data-nav-tier="2" data-page="backtest" data-navgrp="more" id="navBacktestBtn" title="Model Backtest" aria-label="Model Backtest" style="display:none">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
 <span class="nav-label">Backtest</span>
@@ -945,6 +945,13 @@ body.mff-embed .season-strip{display:none!important}
      strip behind a switch in the label block (localStorage mff_ticker,
      _tickerSwitch in app.js sets #tickerRow[data-ticker]); the in-season
      week strip docks at the right end. -->
+<nav class="season-dock" aria-label="Fantasy shortcuts">
+<strong>My Fantasy Football</strong>
+<button type="button" data-tool="rankings" aria-current="page">Rankings</button>
+<button type="button" data-tool="myteams">My Teams</button>
+<button type="button" data-tool="startsit">Start / Sit</button>
+<button type="button" data-tool="trade">Trade Calc</button>
+</nav>
 <div class="ticker-row" id="tickerRow">
 <div class="live-ticker" id="adpMoversBar" style="display:none">
 <div class="amb-fixed">
@@ -2234,21 +2241,34 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- GAMES PAGE (Fantasy Game + Elite Pull + Guess Who) -->
 <div class="page page-games" id="pageGames">
 <div class="auth-anchor" id="authAnchorGames"></div>
-<div class="games-tabs" aria-label="Games" role="group">
+<div class="arc-tools">
+<button id="arcBack" hidden>‹ All games</button>
+<button id="arcLevel" aria-label="View level and achievements">Level 1</button>
+<button id="arcBoard">Leaderboard</button>
+<button id="arcSound" aria-pressed="false">Sound off</button>
+</div>
+<div id="arcMode" hidden></div>
+<div id="arcLobby">
+<div class="arc-intro"><div><small>MY FANTASY FOOTBALL</small><h1>Game room</h1></div>
+<div class="arc-return"><button data-tool="rankings">Rankings ↗</button><button data-tool="myteams">My Teams ↗</button></div></div>
+<details id="arcProfile"><summary><b id="arcXp">0 XP</b><progress id="arcProgress" max="100" value="0" aria-label="XP toward next level"></progress><span id="arcUnlocks">Badges</span></summary>
+<div id="arcBadges"></div><p>+5 XP for finishing, +20 for a win or +40 for a perfect game. Level up every 100 XP. Progress and badges stay on this device.</p></details>
+<div class="games-tabs" aria-label="Choose a game" role="group">
+<button class="games-tab" data-games-tab="daily" style="--tint:255 193 73"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4"/></svg><strong>Daily challenges</strong><span>Same puzzles for everyone</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="draftbattle" style="--tint:245 138 67"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 4h6v9H3zM15 11h6v9h-6zM13 5h7l-2-2m2 2-2 2M11 19H4l2 2m-2-2 2-2"/></svg><strong>Draft Battles</strong><span>Draft against a friend</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="fantasygame" style="--tint:43 201 158"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 20Q0 1 20 4Q23 23 4 20ZM8 16l8-8m-6 1 5 5m-7-3 5 5"/></svg><strong>Fantasy Game</strong><span>Build an all-star lineup</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="blindrank" style="--tint:88 224 216"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 20V10h6v10M9 20V4h6v16M15 20v-7h6v7M2 20h20"/></svg><strong>Blind Rank</strong><span>Lock in five seasons</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="careerpath" style="--tint:151 190 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M6 11a3 3 0 1 0 0-6 3 3 0 1 0 0 6Zm12 8a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM9 8h8a4 4 0 0 1 0 8H6m0 0 3-3m-3 3 3 3"/></svg><strong>Career Path</strong><span>Trace a player’s teams</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="connections" style="--tint:188 151 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 14h7v7h-7zM14 7h4v4M6 14v4h4M17 3l4 4-4 4"/></svg><strong>Connections</strong><span>Find four hidden groups</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="clock" style="--tint:90 187 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M12 6a8 8 0 1 0 0 16 8 8 0 1 0 0-16Zm0 0V2M9 2h6m-3 12 3-4m3-2 2-2"/></svg><strong>Beat the Clock</strong><span>Race through NFL stats</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="higherlower" style="--tint:255 143 102"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg><strong>Higher / Lower</strong><span>Keep your streak alive</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="guesswho" style="--tint:98 212 155"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM15 17l2 2 5-6"/></svg><strong>Elite Pull</strong><span>Crack the clue grid</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="elitepull" style="--tint:239 172 252"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M5 21a7 6 0 0 1 14 0M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9"/></svg><strong>Guess Who</strong><span>Recognize the photo</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="leaderboard" style="--tint:245 191 75"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 7 5 7m9-7h4q0 7-5 7m-4 2v6m-4 1h8"/></svg><strong>Leaderboard</strong><span>Compare top scores</span><em>Play</em></button>
 <!-- Tab data-attribute "guesswho" targets #gamesGuesswho (Elite Pull clue game); "elitepull" targets #gamesElitepull (Guess Who picture game). Names are swapped from the data attributes because of a pre-swap legacy in the IDs. -->
-<button class="games-tab active" data-games-tab="daily"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4"/></svg>DAILY</button>
-<button class="games-tab" data-games-tab="blindrank"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 20V10h6v10M9 20V4h6v16M15 20v-7h6v7M2 20h20"/></svg>BLIND RANK</button>
-<button class="games-tab" data-games-tab="careerpath"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M6 11a3 3 0 1 0 0-6 3 3 0 1 0 0 6Zm12 8a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM9 8h8a4 4 0 0 1 0 8H6m0 0 3-3m-3 3 3 3"/></svg>Career Path</button>
-<button class="games-tab" data-games-tab="draftbattle"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 4h6v9H3zM15 11h6v9h-6zM13 5h7l-2-2m2 2-2 2M11 19H4l2 2m-2-2 2-2"/></svg>Draft Battles</button>
-<button class="games-tab" data-games-tab="connections"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 14h7v7h-7zM14 7h4v4M6 14v4h4M17 3l4 4-4 4"/></svg>Connections</button>
-<button class="games-tab" data-games-tab="clock"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M12 6a8 8 0 1 0 0 16 8 8 0 1 0 0-16Zm0 0V2M9 2h6m-3 12 3-4m3-2 2-2"/></svg>Beat the Clock</button>
-<button class="games-tab" data-games-tab="guesswho"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM15 17l2 2 5-6"/></svg>ELITE PULL</button>
-<button class="games-tab" data-games-tab="elitepull"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M5 21a7 6 0 0 1 14 0M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9"/></svg>GUESS WHO</button>
-<button class="games-tab" data-games-tab="higherlower"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg>HIGHER / LOWER</button>
-<button class="games-tab" data-games-tab="fantasygame"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 20Q0 1 20 4Q23 23 4 20ZM8 16l8-8m-6 1 5 5m-7-3 5 5"/></svg>Fantasy Game</button>
-<button class="games-tab" data-games-tab="leaderboard"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 7 5 7m9-7h4q0 7-5 7m-4 2v6m-4 1h8"/></svg>LEADERBOARD</button>
 </div>
 
+</div><!-- game room -->
 <!-- Fantasy Game Sub-page -->
 <div class="games-subpage" id="gamesFantasygame">
 <div class="fg-wrapper">
@@ -2336,6 +2356,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- Roster Panel -->
 <div class="fg-roster-panel">
 <div class="fg-roster-title">YOUR ROSTER</div>
+<button id="fgField" aria-pressed="false" type="button">Field view</button>
 <div class="fg-roster-slots" id="fgRosterSlots"></div>
 <div class="fg-total-row">
 <span>TOTAL SCORE</span>
@@ -2405,6 +2426,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="elite-pull-header">
 <div class="elite-pull-title">GUESS WHO — UNLIMITED</div>
 <div class="elite-pull-subtitle">Guess the player from their picture &middot; 1 attempt &middot; Play as many as you want</div>
+<label class="arc-control">Mode <select id="photoMode"><option value="classic">Classic · one guess</option><option value="focus">Focus · three guesses</option></select></label>
 <div id="epuStats" class="ep-streak-display" style="margin-top:6px"></div>
 </div>
 <div class="elite-pull-img-wrap">
@@ -2441,6 +2463,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="elite-pull-header">
 <div class="elite-pull-title">HIGHER / LOWER</div>
 <div class="elite-pull-subtitle">Did the new player score higher or lower? &middot; PPR &middot; one miss ends the run</div>
+<label class="arc-control">Stat <select id="hlStat"><option value="pts">PPR points</option><option value="yards">Scrimmage yards</option><option value="rec">Receptions</option><option value="pass">Passing yards</option></select></label>
 <div id="hlStats" class="ep-streak-display" style="margin-top:6px"></div>
 </div>
 <div class="hl-body">
@@ -2504,6 +2527,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 </div>
 </div>
 <div class="gw-subtitle">Guess the mystery player using the clues<span class="gw-help-icon">?<div class="gw-tooltip"><strong style="color:var(--accent)">How to Play</strong><br>Guess the mystery NFL player. Each guess reveals clues:<br><br><span style="color:var(--green)">&#9632; Green</span> = Exact match<br><span style="color:#facc15">&#9632; Yellow</span> = Close<br><span style="color:var(--red)">&#9632; Red</span> = Wrong<br><br><strong>Team:</strong> Green if correct, red if wrong<br><strong>Division:</strong> Green if exact, yellow if same conference, red if wrong<br><strong>Position:</strong> Green if correct, red if wrong<br><strong>Year (All-Time only):</strong> Year of best season. Green if exact, yellow if within 2 years, red otherwise<br><strong>Szn High:</strong> Green if within 0.5 pts, yellow if within 30, red otherwise. Arrows show if answer is ↑ higher or ↓ lower<br><strong>Wk High:</strong> Best single-week score (data back to 1999). Green if within 0.5 pts, yellow if within 5, red otherwise. Arrows show direction. Shows — if no weekly data available for that player<br><br><strong>Current:</strong> Active players only &middot; 6 attempts<br><strong>2000s:</strong> Players whose best season was 2000-2009 &middot; 8 attempts<br><strong>2010s:</strong> Players whose best season was 2010-2019 &middot; 8 attempts<br><strong>All-Time:</strong> Legends &middot; 8 attempts<br><br><strong style="color:var(--accent)">Game Modes</strong><br><strong>Random:</strong> A random player is picked each round<br><strong>Custom:</strong> Pick any player and create a challenge link to send to friends — they'll get the same player to guess<br><br>After finishing a game, tap <strong>Challenge a Friend</strong> to share a link with your results</div></span></div>
+<div class="arc-control"><label>Difficulty <select id="gwLevel"><option value="normal">Classic</option><option value="easy">Rookie · +2 tries</option><option value="hard">Pro · −2 tries</option></select></label><button type="button" id="gwHint">Hint</button></div>
 <div id="gwStreak" class="ep-streak-display" style="margin-top:6px"></div>
 </div>
 <div class="gw-body">
@@ -2552,6 +2576,8 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <button class="lb-time-btn" data-lbt="today" style="padding:5px 14px;font-size:.72rem;font-weight:700;letter-spacing:.04em;cursor:pointer;border:none;transition:all .15s;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.8rem">Today</button>
 </div>
 
+<p class="arc-help">Sign in to post a best score. Choose a period to compare results.</p>
+<div class="arc-ranks"><section><div class="lb-section-title">Blind Rank · pairs</div><div class="lb-list" id="arcBlindList"></div><div class="lb-loading" id="arcBlindLoading">Loading…</div><div class="lb-empty" id="arcBlindEmpty" hidden></div></section><section><div class="lb-section-title">Career Path · points</div><div class="lb-list" id="arcPathList"></div><div class="lb-loading" id="arcPathLoading">Loading…</div><div class="lb-empty" id="arcPathEmpty" hidden></div></section><section><div class="lb-section-title">Draft Battles · PPR</div><div class="lb-list" id="arcBattleList"></div><div class="lb-loading" id="arcBattleLoading">Loading…</div><div class="lb-empty" id="arcBattleEmpty" hidden></div></section><section><div class="lb-section-title">Connections · points</div><div class="lb-list" id="arcConnectList"></div><div class="lb-loading" id="arcConnectLoading">Loading…</div><div class="lb-empty" id="arcConnectEmpty" hidden></div></section><section><div class="lb-section-title">Beat the Clock · points</div><div class="lb-list" id="arcClockList"></div><div class="lb-loading" id="arcClockLoading">Loading…</div><div class="lb-empty" id="arcClockEmpty" hidden></div></section><section><div class="lb-section-title">Elite Pull · points</div><div class="lb-list" id="arcEliteList"></div><div class="lb-loading" id="arcEliteLoading">Loading…</div><div class="lb-empty" id="arcEliteEmpty" hidden></div></section><section><div class="lb-section-title">Guess Who · Focus</div><div class="lb-list" id="arcFocusList"></div><div class="lb-loading" id="arcFocusLoading">Loading…</div><div class="lb-empty" id="arcFocusEmpty" hidden></div></section><section><div class="lb-section-title">Higher / Lower · stat streak</div><div class="lb-list" id="arcStatList"></div><div class="lb-loading" id="arcStatLoading">Loading…</div><div class="lb-empty" id="arcStatEmpty" hidden></div></section></div>
 <div class="lb-section-title" style="font-family:'Bebas Neue',sans-serif;font-size:.95rem;letter-spacing:1.5px;color:var(--accent);margin-bottom:6px">Fantasy Game — Season</div>
 <div class="lb-list" id="lbFantasygameList" style="margin-bottom:4px"></div>
 <div class="lb-loading" id="lbFantasygameLoading">Loading...</div>
@@ -2641,9 +2667,11 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 </div>
 
 <!-- DAILY CHALLENGES Sub-page (moved from home page) -->
-<div class="games-subpage active" id="gamesDaily">
+<div class="games-subpage" id="gamesDaily">
 <div style="max-width:520px;margin:0 auto">
 <div class="home-section-label" style="margin-bottom:8px">Daily Challenge</div>
+<div id="arcDailyList"></div>
+<p class="arc-help">A fresh set every midnight Eastern. The first finish counts on this device. Opening a challenge starts a new session.</p>
 <style>
 .dc-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 .dc-tab{padding:6px 14px;font-family:'Bebas Neue',sans-serif;font-size:.8rem;letter-spacing:1px;border-radius:6px;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text2);transition:background .15s,color .15s,border-color .15s}
@@ -5262,15 +5290,15 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
 <script src="data/_bundle_lookups.js?v=2026-12-16-speed" defer></script>
-<script src="data/d.js?v=2026-12-16-stats1" defer></script>
+<script src="data/d.js?v=2026-12-16-stats2" defer></script>
 <script src="data/injury_updates.js?v=2026-12-16-09" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
-<script src="data/practice_days_2026.js?v=2026-12-16-0905" defer></script>
+<script src="data/practice_days_2026.js?v=2026-12-16-0933" defer></script>
 <script src="data/weekly_projections.js?v=2026-12-16" defer></script>
 <script src="data/weather_2026.js?v=2026-12-16-09" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
 <script src="data/player_roles_2026.js?v=2026-12-16-0743" defer></script>
-<script src="data/sim_proj_2026.js?v=2026-12-16-0901" defer></script>
+<script src="data/sim_proj_2026.js?v=2026-12-16-0936" defer></script>
 <!-- matchup_edges_2026 / site_projections / ownership_2026 load AFTER first paint via
      window._loadLateData() (2026-10-13 mobile perf) — card / Start/Sit only, all typeof-guarded. -->
 <script src="data/bye_weeks.js?v=2026-07-22" defer></script>
@@ -5284,7 +5312,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <!-- data-split-lazy="ep": the deployed split build (scripts/split_app.js) drops this tag and loads
      the file after first paint via window._loadEpRetired (it feeds Guess Who / retired search, not
      the first rows). Local dev keeps loading it here, exactly as before the split. -->
-<script src="data/ep_retired.js?v=2026-12-16-stats1" defer data-split-lazy="ep"></script>
+<script src="data/ep_retired.js?v=2026-12-16-stats2" defer data-split-lazy="ep"></script>
 <!-- legend_careers.js (~2.8 MB): now LAZY-loaded (not deferred) via window._loadRetiredData()
      — see the loader block below. Feeds retired-player careers (Compare, Trivia, retired cards,
      Games) — none of which is the default rankings view. Its binds re-run via
@@ -5335,8 +5363,8 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <!-- defer: window.BETTING_2026 feeds the on-demand player-card LINES tab (post-DCL) and
      a TEAM TOTAL rankings column that is hidden by default + currently stubbed. Every
      reader is window-guarded, so it degrades to '—' until parsed. No PROJ PPG dependency. -->
-<script src="data/betting_lines_2026.js?v=2026-12-16f:" defer></script>
-<script src="data/future_totals_2026.js?v=2026-12-16-0901" defer></script>
+<script src="data/betting_lines_2026.js?v=2026-12-16h:" defer></script>
+<script src="data/future_totals_2026.js?v=2026-12-16-0936" defer></script>
 <script src="data/fpa_prior_2025.js?v=2026-10-05" defer></script>
 <script src="data/headshot_espn_ids.js?v=2026-11-29-1633" defer></script>
 <script src="data/headshot_framing.js?v=2026-09-03" defer></script>
@@ -5962,10 +5990,10 @@ window._loadWeeklyCore = function(opts) {
     // slice 2026-11-12: in the full bundle it never reached phones, and on desktop the board
     // painted Clay-prior-only pSOS ranks and never repainted. The merge below re-renders the
     // board once this lands (app.js _mtSosInputsGuard drops the stale SOS caches).
-    'data/fpa_2026.js?v=2026-12-16-0824',
+    'data/fpa_2026.js?v=2026-12-16-0929',
     // weekly_stats_active joined the lazy bundle 2026-07-20 (was eager defer); the ACTIVE
     // merge also still listens on mff:weeklydata (idempotent).
-    'data/weekly_stats_active.js?v=2026-12-16-stats1'
+    'data/weekly_stats_active.js?v=2026-12-16-stats2'
   ], 'WeeklyCore', opts).then(function() {
     try { _mergeWeeklyStatsActive(); } catch (e) { console.warn('[WeeklyCore] merge failed:', e); }
     // app.js repaints an open player card (its P-SOS boxes read fpa_2026)
@@ -5981,18 +6009,18 @@ window._loadWeeklyData = function(opts) {
     // Full-field Best Ball Mania VII advance rate by player (scripts/bbm_field_adv.py, Tue) —
     // My Teams > Underdog > DRAFT BOARD "OVERALL ADV RATE".
     'data/bbm_field_adv.js?v=2026-12-15-0914',
-    'data/weekly_stats_retired_1.js?v=2026-12-16-stats1',
-    'data/weekly_stats_retired_2.js?v=2026-12-16-stats1',
-    'data/weekly_stats_retired_3.js?v=2026-12-16-stats1',
-    'data/all_players_weekly_1.js?v=2026-12-16-stats1',
-    'data/all_players_weekly_2.js?v=2026-12-16-stats1',
-    'data/all_players_weekly_3.js?v=2026-12-16-stats1',
-    'data/all_players_weekly_4.js?v=2026-12-16-stats1',
-    'data/all_players_weekly_5.js?v=2026-12-16-stats1',
+    'data/weekly_stats_retired_1.js?v=2026-12-16-stats2',
+    'data/weekly_stats_retired_2.js?v=2026-12-16-stats2',
+    'data/weekly_stats_retired_3.js?v=2026-12-16-stats2',
+    'data/all_players_weekly_1.js?v=2026-12-16-stats2',
+    'data/all_players_weekly_2.js?v=2026-12-16-stats2',
+    'data/all_players_weekly_3.js?v=2026-12-16-stats2',
+    'data/all_players_weekly_4.js?v=2026-12-16-stats2',
+    'data/all_players_weekly_5.js?v=2026-12-16-stats2',
     // Snap % for the player card career/game-log tables (nflverse, 2012+)
-    'data/snap_counts.js?v=2026-12-16-0824',
+    'data/snap_counts.js?v=2026-12-16-0929',
     // Route participation % (RT%) for the game log (scripts/pull_route_pct.py)
-    'data/route_pct.js?v=2026-12-16-0824',
+    'data/route_pct.js?v=2026-12-16-0929',
     // Team usage counts for the card TEAM tab (scripts/build_team_usage.py, nflverse pbp)
     'data/team_usage_2026.js?v=2026-12-16-0743',
     // Defense zone heat map for the card MATCHUP tab (scripts/build_def_zones.py, nflverse pbp)
@@ -6054,12 +6082,12 @@ window._loadEpRetired = function() {
 window._loadRetiredData = function(opts) {
   if (window._retiredDataPromise) return window._retiredDataPromise;
   var files = [
-    'data/legend_careers.js?v=2026-12-16-stats1',
-    'data/all_players.js?v=2026-12-16-stats1',
+    'data/legend_careers.js?v=2026-12-16-stats2',
+    'data/all_players.js?v=2026-12-16-stats2',
     // hp.js joined the lazy bundle 2026-07-20 (was eager defer): per-team best seasons for
     // retired players. Independent of the two above; consumers (_fgAppendHpPlayers, initGwPool
     // signature rebuild) re-run on the mff:retireddata event this loader dispatches.
-    'data/hp.js?v=2026-12-16-stats1'
+    'data/hp.js?v=2026-12-16-stats2'
   ];
   // EP_RETIRED appends first (as when ep_retired.js was an eager tag), so the retired-player
   // rows in D keep the same source/order — chain behind it (resolves at once in local dev).
@@ -6091,7 +6119,7 @@ window._loadLegendHeadshots = function(opts) {
 // never in the warm-up. Bump the ?v= after every rebuild.
 window._loadTriviaLibrary = function(opts) {
   if (window._triviaLibraryPromise) return window._triviaLibraryPromise;
-  window._triviaLibraryPromise = _injectScripts(['data/trivia_library.js?v=2026-12-16-stats1'], 'TriviaLibrary', opts);
+  window._triviaLibraryPromise = _injectScripts(['data/trivia_library.js?v=2026-12-16-stats2'], 'TriviaLibrary', opts);
   return window._triviaLibraryPromise;
 };
 
@@ -6138,7 +6166,7 @@ window._loadUnderdogIds = function() {
 // (app.js repaints a K/DST board, Start/Sit or an open player card that rendered without them).
 // The ?v= strings stay in this file so the scheduled jobs' `name.js?v=` bumps still apply.
 window._LATE_DATA_FILES = [
-  'data/matchup_edges_2026.js?v=2026-12-16-0901',
+  'data/matchup_edges_2026.js?v=2026-12-16-0936',
   'data/site_projections.js?v=2026-12-16',
   'data/ownership_2026.js?v=2026-12-16',
   'data/kicker_history.js?v=2026-12-15',
@@ -6190,7 +6218,7 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
-<script defer src="app.js?v=2026-12-16-stats1"></script>
+<script defer src="app.js?v=2026-12-16-stats2"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

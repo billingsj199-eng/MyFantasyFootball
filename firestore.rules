@@ -13,7 +13,8 @@ service cloud.firestore {
         return ['name', 'email', 'activeBadge', 'activeBadgeIcon', 'updatedAt',
                 'daily', 'unlimited', 'fantasygame', 'fantasygameWeek',
                 'collegeSeason', 'collegeWeek', 'gwDaily', 'gwDaily00s',
-                'gwDaily10s', 'gwDaily00s150', 'gwDaily10s150', 'trivia', 'draftDay', 'higherLower'];
+                'gwDaily10s', 'gwDaily00s150', 'gwDaily10s150', 'trivia', 'draftDay', 'higherLower',
+                'arcBlind', 'arcPath', 'arcBattle', 'arcConnect', 'arcClock', 'arcElite', 'arcFocus', 'arcStat'];
       }
       // email: no longer stored (leaderboard is public-read). Clients delete
       // the legacy field on every write, so it must be absent afterwards.
@@ -95,6 +96,14 @@ service cloud.firestore {
             && (!ks.hasAny(['fantasygameWeek']) || !('fantasygameWeek' in d) || _lbScoreOk(d.fantasygameWeek, 1000))
             && (!ks.hasAny(['collegeSeason']) || !('collegeSeason' in d) || _lbScoreOk(d.collegeSeason, 8000))
             && (!ks.hasAny(['collegeWeek']) || !('collegeWeek' in d) || _lbScoreOk(d.collegeWeek, 1500))
+            && (!ks.hasAny(['arcBlind']) || !('arcBlind' in d) || _lbScoreOk(d.arcBlind, 10))
+            && (!ks.hasAny(['arcPath']) || !('arcPath' in d) || _lbScoreOk(d.arcPath, 100))
+            && (!ks.hasAny(['arcBattle']) || !('arcBattle' in d) || _lbScoreOk(d.arcBattle, 3500))
+            && (!ks.hasAny(['arcConnect']) || !('arcConnect' in d) || _lbScoreOk(d.arcConnect, 100))
+            && (!ks.hasAny(['arcClock']) || !('arcClock' in d) || _lbScoreOk(d.arcClock, 5000))
+            && (!ks.hasAny(['arcElite']) || !('arcElite' in d) || _lbScoreOk(d.arcElite, 100))
+            && (!ks.hasAny(['arcFocus']) || !('arcFocus' in d) || _lbScoreOk(d.arcFocus, 3))
+            && (!ks.hasAny(['arcStat']) || !('arcStat' in d) || _lbScoreOk(d.arcStat, 5000))
             && (!ks.hasAny(['draftDay']) || !('draftDay' in d) || _lbDraftDayOk(d.draftDay));
       }
       allow read: if true;

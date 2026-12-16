@@ -42,10 +42,27 @@ const move = page => page.evaluate(()=>movePlayer(board[0],2));
 const writes = page => page.evaluate(()=>window.boardWrites);
 const saved = page => expect(page.locator('#btnSave')).toHaveText(/Saved/);
 
+test('editable rows stay flush when revealing and inserting a tier', async ({page})=>{
+  const insert=page.locator('#tbody [data-add-tier]').first();
+  const [a,b]=await insert.evaluate(el=>{
+    const row=el.closest('tr');
+    return [row.previousElementSibling,row.nextElementSibling].map(r=>r.getBoundingClientRect().toJSON());
+  });
+  const second=page.locator('#tbody .add-tier-row + tr[data-idx]').first();
+  expect(Math.abs(b.y-a.y-a.height)).toBeLessThanOrEqual(1);
+  await page.mouse.move(a.x+20,b.y);
+  await expect(insert).toHaveCSS('pointer-events','auto');
+  expect((await second.boundingBox()).y).toBe(b.y);
+  const rank=await insert.getAttribute('data-add-tier');
+  await insert.click();
+  await expect(rows(page).nth(+rank).locator('xpath=preceding-sibling::tr[1]')).toHaveClass(/tier-row/);
+  expect((await rows(page).nth(+rank).boundingBox()).y).toBeGreaterThan(b.y);
+});
+
 test('drag preview shows the destination without shifting columns and Escape cancels', async ({page})=>{
-  const start = await rows(page).first().locator('.drag-handle').boundingBox();
+  const start = await rows(page).first().locator('.drag-handle').evaluate(el=>el.getBoundingClientRect().toJSON());
   const target = rows(page).nth(2);
-  const before = await target.locator('.myrank-cell').boundingBox();
+  const before = await target.locator('.myrank-cell').evaluate(el=>el.getBoundingClientRect().toJSON());
   await page.mouse.move(start.x+6,start.y+8);
   await page.mouse.down();
   await page.mouse.move(start.x+6,before.y+before.height*.8,{steps:5});
@@ -117,13 +134,21 @@ test('weekly edits preserve the custom FLEX order on another device', async ({pa
   const restored = await page.evaluate(()=>JSON.parse(window.savedBoard.data));
   expect(restored.mine.weekly._ownedPos).not.toContain('FLEX');
   expect(restored.mineMeta.weeklyWeeks['15']).toBeFalsy();
+  await page.click('#btnRedoMove');
+  await saved(page);
+  const redone = await page.evaluate(()=>JSON.parse(window.savedBoard.data));
+  expect(redone.mineMeta.weeklyWeeks['15']).toBeTruthy();
+  expect(redone.mine.weekly._ownedPos).toContain('FLEX');
+  expect(redone.mine.weekly._order).toEqual(wk._order);
 });
 
 const order = page => page.evaluate(()=>board.slice(0,6).map(i=>D[i].n));
 const cloud = page => page.evaluate(()=>JSON.parse(window.savedBoard.data).mine.redraft._order.slice(0,6));
 
-test('Undo walks back saved moves, including synced position tiers, and keeps native text undo', async ({page})=>{
+test('Undo and Redo restore synced position tiers and keep native text undo', async ({page})=>{
   const undo = page.locator('#btnUndoMove');
+  const redo = page.locator('#btnRedoMove');
+  await expect(redo).toBeDisabled();
   await expect(undo).toBeDisabled();
   await page.evaluate(()=>{
     window._posSyncEnabled = true;
@@ -138,6 +163,7 @@ test('Undo walks back saved moves, including synced position tiers, and keeps na
   const afterFirst = await state();
   expect(afterFirst).not.toEqual(original);
   await move(page);
+  const afterSecond = await state();
   await saved(page);
   await page.locator('#search').focus();
   await page.keyboard.press('Control+z');
@@ -149,6 +175,15 @@ test('Undo walks back saved moves, including synced position tiers, and keeps na
   await saved(page);
   expect(await cloud(page)).toEqual(names);
   await expect(undo).toBeDisabled();
+  await page.keyboard.press('Control+Shift+z');
+  expect(await state()).toEqual(afterFirst);
+  await page.keyboard.press('Control+y');
+  expect(await state()).toEqual(afterSecond);
+  await expect(redo).toBeDisabled();
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  await move(page);
+  await expect(redo).toBeDisabled();
 });
 
 test('Undo during a pending write saves the restored order on the next pass', async ({page})=>{
@@ -174,15 +209,24 @@ test('phone Undo fits at 320px and restores the player before autosave', async (
   await expect(undo).toBeEnabled();
   await expect(undo).toBeInViewport();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  const moved = await order(page);
   await undo.click();
   await saved(page);
   expect(await order(page)).toEqual(names);
   expect(await cloud(page)).toEqual(names);
+  const redo = page.locator('#btnRedoMove');
+  await expect(redo).toBeInViewport({ratio:1});
+  await redo.click();
+  await saved(page);
+  expect(await cloud(page)).toEqual(moved);
 });
 
 test('Undo is cleared by a saved order arriving from a second device',async ({page})=>{
   await move(page);
+  await move(page);
+  await page.click('#btnUndoMove');
   await saved(page);
+  await expect(page.locator('#btnRedoMove')).toBeEnabled();
   await expect(page.locator('#btnUndoMove')).toBeEnabled();
   await page.evaluate(()=>{
     const obj = JSON.parse(window.savedBoard.data);
@@ -191,6 +235,7 @@ test('Undo is cleared by a saved order arriving from a second device',async ({pa
     window.receiveRankings({exists:true,id:'board-test',metadata:{},data:()=>window.savedBoard});
   });
   await expect(page.locator('#btnUndoMove')).toBeDisabled();
+  await expect(page.locator('#btnRedoMove')).toBeDisabled();
   expect(await writes(page)).toHaveLength(1);
 });
 

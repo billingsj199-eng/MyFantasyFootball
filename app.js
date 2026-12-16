@@ -2033,14 +2033,12 @@ function loadUserData(obj) {
   renumber();
 }
 
-// Move a player from one board position to another, renumber
 // A move can shift tiers and reorder a linked board. Capture only the
 // affected formats, before any of those changes, regardless of input method.
-function beforeRankMove(name, devy = false) {
+function beforeRankMove(name, devy = false, affected = null) {
   if (currentVersion !== 'mine' || !window._authCurrentUser || window._personalBoardLoading) return;
   const key = devy ? 'devy' : currentMode;
-  const modes = [key];
-  if (!devy && window._posSyncEnabled) modes.push(..._syncPartners(key));
+  const modes = affected || [key, ...(!devy && window._posSyncEnabled ? _syncPartners(key) : [])];
   const boards = modes.map(mode => ({
     mode,
     order: mode === 'devy' ? window._devyList.map(p => p.n) : versionBoards.mine[mode].slice(),
@@ -2049,7 +2047,7 @@ function beforeRankMove(name, devy = false) {
     )),
     counters: {...versionTierCounters.mine[mode]}
   }));
-  const move = {key, name, boards};
+  const move = {key, name, boards, undone:false};
   if (key === 'weekly') {
     move.week = window._weeklyActiveWeek || 1;
     move.owned = {...window._weeklyOwnedPos.mine?.[move.week]};
@@ -11731,19 +11729,21 @@ function _renderTierCardView(data, container) {
   });
   const tierSave = root.querySelector('[data-tcvaction="saveRanks"]');
   if (tierSave && currentVersion === 'mine') {
-    const undo = document.createElement('button');
-    undo.type = 'button';
-    undo.className = 'tcv-reveal-btn';
-    undo.dataset.tcvaction = 'undoMove';
-    undo.textContent = '↶ Undo';
-    tierSave.before(undo);
-    window._refreshRankUndo?.(undo);
+    for (const [action, label] of [['undoMove','↶ Undo'],['redoMove','↷ Redo']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tcv-reveal-btn';
+      button.dataset.tcvaction = action;
+      button.textContent = label;
+      tierSave.before(button);
+    }
+    window._refreshRankHistory?.(root);
   }
   root.querySelectorAll('[data-tcvaction]').forEach(btn => {
     btn.addEventListener('click', () => {
       const action = btn.getAttribute('data-tcvaction');
-      if (action === 'undoMove') {
-        document.getElementById('btnUndoMove').click();
+      if (action === 'undoMove' || action === 'redoMove') {
+        document.getElementById(action === 'undoMove' ? 'btnUndoMove' : 'btnRedoMove').click();
         return;
       }
       if (action === 'setPos') {
@@ -12173,7 +12173,8 @@ function render() {
     return;
   }
   resumeBoardPaint=false;
-  window._refreshRankUndo?.();
+  window._refreshRankHistory?.();
+  if (document.getElementById('pageHome')?.classList.contains('active')) window.MffHome?.refresh();
   // ROS PTS header follows the board (mode switches do not always rebuild the stat headers)
   try { const _ph = document.getElementById('ppgProjHeader'); if (_ph && typeof rnkStatMode !== 'undefined' && rnkStatMode === 'fantasy' && /ROS Pts/i.test(_ph.textContent) !== _rosPtsOn() && typeof window._updateRnkStatHeaders === 'function') window._updateRnkStatHeaders(); } catch (_) {}
   _consRankCache.board = null;   // boards can be reordered in place — rebuild per paint
@@ -12513,8 +12514,8 @@ function render() {
         ${_devyStatCellsHtml(d)}
       </tr>`;
       // "Add tier" mini-button between rows (shows on hover via CSS)
-      if (editable && showTiers && !_dBlur && !tierMap[_dRank]) {
-        html += `<tr class="add-tier-row" data-after-rank="${_dRank}"><td colspan="17"><button class="add-tier-btn" data-add-tier="${_dRank}">+ ADD TIER</button></td></tr>`;
+      if (editable && showTiers && !_dBlur && !tierMap[_dRank + 1]) {
+        html += `<tr class="add-tier-row" data-after-rank="${_dRank}"><td colspan="17"><button class="add-tier-btn" data-add-tier="${_dRank}" aria-label="Add tier after rank ${_dRank}">+ Tier</button></td></tr>`;
       }
       if (i >= 119 && (i - 119) % 100 === 0) { _marks.push(html.length); if (!_chunkLen) _chunkLen = html.length; }
       return;
@@ -12962,11 +12963,11 @@ function render() {
 
     // "Add tier" + "cut line" mini-buttons between rows (show on hover via CSS)
     // (not in the PROJ-ordered below-cut tail — rank/row slots don't line up there)
-    if (editable && showTiers && !tierMap[displayRank] && !(window._rankBelowCut && window._rankBelowCut.has(d.n))) {
+    if (editable && showTiers && !tierMap[displayRank + 1] && !(window._rankBelowCut && window._rankBelowCut.has(d.n))) {
       // WEEKLY QB/K/DST views place that group's own position-rank cut line
       // (i+1 = position rank there); everywhere else it's the overall cut.
       const _addCutPos = (typeof window._posCutGroupsFor === 'function' && window._posCutGroupsFor(currentMode).includes(filter)) ? filter : null;
-      html += `<tr class="add-tier-row" data-after-rank="${displayRank}"><td colspan="17"><button class="add-tier-btn" data-add-tier="${displayRank}">+ ADD TIER</button><button class="add-tier-btn" data-add-cut="${_addCutPos ? (i + 1) : d.myRank}"${_addCutPos ? ` data-cut-pos="${_addCutPos}"` : ''} style="color:var(--red);border-color:var(--red)" title="Place the cut line here — players below are hidden from viewers">✂ CUT</button></td></tr>`;
+      html += `<tr class="add-tier-row" data-after-rank="${displayRank}"><td colspan="17"><button class="add-tier-btn" data-add-tier="${displayRank}" aria-label="Add tier after rank ${displayRank}">+ Tier</button><button class="add-tier-btn" data-add-cut="${_addCutPos ? (i + 1) : d.myRank}"${_addCutPos ? ` data-cut-pos="${_addCutPos}"` : ''} style="color:var(--red);border-color:var(--red)" title="Place the cut line here — players below are hidden from viewers">Cut</button></td></tr>`;
     }
     // Progressive-render chunk boundary: snapshot at end of an iteration so
     // the split always lands between complete <tr>s (tier/cut rows included).
@@ -13305,9 +13306,9 @@ function attachTierListeners() {
       e.stopPropagation();
       return;
     }
-    // Add tier
+    // The handle sits below a player. The saved tier starts at the next rank.
     const addBtn = e.target.closest('[data-add-tier]');
-    if (addBtn) { addTier(+addBtn.dataset.addTier); if (window._posSyncEnabled) _syncPairedMode(); saveLocal(); render(); toast('Tier added'); return; }
+    if (addBtn) { addTier(+addBtn.dataset.addTier + 1); if (window._posSyncEnabled) _syncPairedMode(); saveLocal(); render(); toast('Tier added'); return; }
     // Delete tier
     const delBtn = e.target.closest('[data-tier-del]');
     if (delBtn) { removeTier(+delBtn.dataset.tierDel); if (window._posSyncEnabled) _syncPairedMode(); saveLocal(); render(); toast('Tier removed'); return; }
@@ -27720,14 +27721,26 @@ document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
     } catch (e) {}
   });
 })();
-// === Phone MORE tab (≤600px) ===
-// One Tools dropdown on desktop and mobile.
-(function () {
-  const side = document.querySelector('.sidebar');
-  const more = document.getElementById('navMoreBtn');
-  if (!side || !more) return;
-  const links=document.getElementById('toolLinks');
-  const box=more.closest('.toolbox');
+// Build Games from the existing chooser so labels and legacy route keys stay paired.
+const gameLinks = document.getElementById('gameLinks');
+for (const tab of document.querySelectorAll('#pageGames .games-tab')) {
+  const link = document.createElement('a');
+  link.className = 'nav-btn';
+  link.href = '#games-' + tab.dataset.gamesTab;
+  const icon = tab.querySelector('svg')?.cloneNode(true);
+  if (icon) link.appendChild(icon);
+  const label = document.createElement('span');
+  label.className = 'nav-label';
+  label.textContent = tab.querySelector('strong').textContent;
+  link.appendChild(label);
+  gameLinks.insertBefore(link, document.getElementById('navTriviaBtn'));
+}
+gameLinks.querySelector('[data-page="games"]').addEventListener('click', () => window._gamesShowTab?.('hub'));
+
+// Each dropdown supports touch, outside clicks, arrow keys and Escape.
+document.querySelectorAll('.mff-top .toolbox').forEach(box => {
+  const more=box.querySelector('button[aria-controls]');
+  const links=document.getElementById(more.getAttribute('aria-controls'));
   const visible=()=>[...links.querySelectorAll('.nav-btn')].filter(b=>b.offsetWidth && !b.disabled);
   function set(open){
     links.hidden=!open;
@@ -27750,8 +27763,8 @@ document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
   });
   document.addEventListener('click',e=>{
     // A late weekly settings response can click the default board tab.
-    // Only a visitor clicking outside Tools should dismiss the dropdown.
-    if(!links.hidden && ((e.isTrusted && !box.contains(e.target)) || e.target.closest('#toolLinks .nav-btn'))) {
+    // Only a visitor clicking outside the menu should dismiss it.
+    if(!links.hidden && ((e.isTrusted && !box.contains(e.target)) || (links.contains(e.target) && e.target.closest('.nav-btn')))) {
       const keyboard=!e.detail && links.contains(e.target);
       set(false);
       if(keyboard)more.focus({preventScroll:true});
@@ -27759,7 +27772,7 @@ document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
   });
   document.addEventListener('focusin',e=>{if(!links.hidden&&!box.contains(e.target))set(false)});
   window.addEventListener('hashchange',()=>set(false));
-})();
+});
 document.querySelectorAll('[data-goto]').forEach(el => {
   el.addEventListener('click', () => switchPage(el.dataset.goto));
 });
@@ -44075,44 +44088,56 @@ window.fmtHeight = fmtHeight;
   let mineError = '', mineRetries = 0;
   // The undo history belongs to this signed-in tab. Only the resulting
   // rankings go to the server, using the same revision guard as a new move.
+  const historyBar = document.getElementById('rankHistory');
   const undoBtn = document.getElementById('btnUndoMove');
+  const redoBtn = document.getElementById('btnRedoMove');
   let rankMoves = [];
-  function latestRankMove() {
+  function nextRankMove(redo) {
     if (!mineLoaded || currentVersion !== 'mine' || mineError === 'conflict') return;
     const key = filter === 'DEVY' ? 'devy' : currentMode;
-    for (let i = rankMoves.length - 1; i >= 0; i--) {
+    // Undo newest first, redo oldest first within this format and week.
+    for (let i = redo ? 0 : rankMoves.length-1; i>=0 && i<rankMoves.length; i += redo ? 1 : -1) {
       const move = rankMoves[i];
-      if (move.key === key && (!move.week || move.week === (window._weeklyActiveWeek || 1))) return move;
+      if (move.undone === redo && move.key === key && (!move.week || move.week === (window._weeklyActiveWeek || 1))) return move;
     }
   }
-  function refreshRankUndo(tierBtn) {
-    const move = latestRankMove();
-    undoBtn.hidden = !currentUser || currentVersion !== 'mine';
-    undoBtn.disabled = !move;
-    undoBtn.title = move ? 'Undo move of ' + move.name + ' (Ctrl/⌘ Z)' : 'No player moves to undo';
-    const card = tierBtn || document.querySelector('[data-tcvaction="undoMove"]');
-    if (card) { card.disabled = undoBtn.disabled; card.title = undoBtn.title; }
+  function refreshRankHistory(root = document) {
+    historyBar.hidden = !currentUser || currentVersion !== 'mine';
+    for (const button of [undoBtn,redoBtn]) {
+      const redo = button === redoBtn, move = nextRankMove(redo);
+      const action = redo ? 'Redo' : 'Undo';
+      button.disabled = !move;
+      button.title = move ? action + ' move of ' + move.name + (redo ? ' (Ctrl+Y or Ctrl/⌘+Shift+Z)' : ' (Ctrl/⌘+Z)') :
+        'No player moves to ' + action.toLowerCase();
+      const card = root.querySelector(redo ? '[data-tcvaction="redoMove"]' : '[data-tcvaction="undoMove"]');
+      if (card) { card.disabled = button.disabled; card.title = button.title; }
+    }
   }
-  window._refreshRankUndo = refreshRankUndo;
+  window._refreshRankHistory = refreshRankHistory;
   function resetRankUndo() {
     rankMoves = [];
-    refreshRankUndo();
+    refreshRankHistory();
   }
   function rememberRankMove(move) {
     // Imports, tier edits and resets must not be overwritten by a stale undo.
     if (!move || mineError === 'conflict') { resetRankUndo(); return; }
-    // A linked format can also be changed by editing its partner.
-    rankMoves = rankMoves.filter(old => old.key === move.key ||
+    // A new edit replaces this format's redo path. Keep independent formats.
+    rankMoves = rankMoves.filter(old => old.key === move.key ? !old.undone :
       !old.boards.some(a => move.boards.some(b => a.mode === b.mode)));
     rankMoves.push(move);
     if (rankMoves.length > 20) rankMoves.shift();
-    refreshRankUndo();
+    refreshRankHistory();
   }
-  function undoRankMove() {
-    const move = latestRankMove();
+  function restoreRankMove(redo) {
+    const move = nextRankMove(redo);
     if (!move || !canEdit() || !currentUser || (minePending && !mineWrite) ||
         document.querySelector('#tbody.is-dragging,body.rnk-moving,.tcv-dragging')) return;
-    rankMoves.splice(rankMoves.indexOf(move), 1);
+    // Swap snapshots instead of replaying a drag. Preserve the linked formats
+    // as they were when the move happened, even if Position Sync changed.
+    const inverse = beforeRankMove(move.name, move.key === 'devy', move.boards.map(b => b.mode));
+    if (!inverse) return;
+    inverse.undone = !redo;
+    rankMoves[rankMoves.indexOf(move)] = inverse;
     for (const {mode, order, tiers, counters} of move.boards) {
       if (mode === 'devy') _devyBoardSave('mine', 'dynasty', order);
       else versionBoards.mine[mode] = order;
@@ -44121,6 +44146,7 @@ window.fmtHeight = fmtHeight;
     }
     // Restore the week exactly. Replaying a reverse drag would mark the
     // wrong position groups as customized and change FLEX on the next load.
+    if (!move.mirrored && move.key !== 'devy') window._mineMarkTouched(move.key);
     if (move.week) {
       const wk = move.week;
       window._weeklyDropSessionStash('mine', {_week:wk});
@@ -44140,23 +44166,26 @@ window.fmtHeight = fmtHeight;
     renumber();
     queueMineSave();
     render();
-    toast('Undid move of ' + move.name);
+    toast((redo ? 'Redid move of ' : 'Undid move of ') + move.name);
   }
-  undoBtn.addEventListener('click', undoRankMove);
+  undoBtn.addEventListener('click', () => restoreRankMove(false));
+  redoBtn.addEventListener('click', () => restoreRankMove(true));
   document.addEventListener('keydown', e => {
-    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey ||
-        e.key.toLowerCase() !== 'z' || !latestRankMove() ||
+    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    const redo = (key === 'z' && e.shiftKey) || (key === 'y' && e.ctrlKey && !e.shiftKey);
+    if ((!redo && key !== 'z') || !nextRankMove(redo) ||
         !document.querySelector('#pageRankings.active') ||
         e.target.isContentEditable || e.target.closest('input,textarea,select,[role="textbox"],[role="dialog"]')) return;
     e.preventDefault();
-    if (!e.repeat) undoRankMove();
+    if (!e.repeat) restoreRankMove(redo);
   });
-  // Keep Undo within reach after the toolbar scrolls off a long board.
+  // Keep both buttons within reach after the toolbar scrolls off a long board.
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
       const above = entry.boundingClientRect.top < (entry.rootBounds?.top || 0);
-      undoBtn.classList.toggle('undo-floating', above && entry.intersectionRatio < .99);
-    }, {root:document.getElementById('pageRankings'), threshold:[0,.99]}).observe(undoBtn.parentElement);
+      historyBar.classList.toggle('history-floating', above && entry.intersectionRatio < .99);
+    }, {root:document.getElementById('pageRankings'), threshold:[0,.99]}).observe(historyBar.parentElement);
   }
   function stopPersonalSync() {
     mineGeneration++;
@@ -45788,7 +45817,7 @@ window.fmtHeight = fmtHeight;
   }
 
   function updateToolbarVisibility() {
-    refreshRankUndo();
+    refreshRankHistory();
     const editBtns = ['btnImport','btnClear'];
     const allowed = (currentVersion === 'mine') || isAdmin();
     editBtns.forEach(id => {

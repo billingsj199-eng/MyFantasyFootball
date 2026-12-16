@@ -7,6 +7,46 @@ async function openRankings(page, width, height) {
   await expect(page.locator('#tbody tr[data-idx]').first()).toBeVisible();
 }
 
+test('Scoring aligns with the board and consecutive player rows are flush', async ({page})=>{
+  await openRankings(page,1891,900);
+  await page.click('#viewOptsToggle');
+  const scoring = page.locator('.rnk-scoring-row>div').first();
+  await expect(scoring).toBeVisible();
+  await expect(page.locator('#rankTopNLbl')).toBeHidden();
+  const rows = page.locator('#tbody tr[data-idx]');
+  const left = (await scoring.boundingBox()).x;
+  for (const el of [page.locator('#whHeading'),rows.first()]) {
+    expect(Math.abs((await el.boundingBox()).x-left)).toBeLessThan(1);
+  }
+  for (const width of [1891,375,320]) {
+    await page.setViewportSize({width,height:900});
+    await expect.poll(()=>rows.evaluateAll(list=>{
+      const [a,b]=list.filter(el=>el.offsetHeight).slice(0,2).map(el=>el.getBoundingClientRect());
+      return b ? Math.abs(b.top-a.bottom) : Infinity;
+    })).toBeLessThanOrEqual(1);
+  }
+});
+
+test('Games dropdown at phone width opens individual games and the hub', async ({page})=>{
+  await openRankings(page,320,640);
+  const games=page.locator('#navGamesBtn');
+  await expect(games).toBeInViewport({ratio:1});
+  await page.click('#navMoreBtn');
+  await games.click();
+  await expect(page.locator('#toolLinks')).toBeHidden();
+  await expect(page.locator('#gameLinks [data-page=games]')).toBeVisible();
+  await page.click('#gameLinks a[href="#games-blindrank"]');
+  await expect(page.locator('#gamesBlindrank')).toBeVisible();
+  await expect(games).toHaveAttribute('aria-expanded','false');
+  await games.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(games).toBeFocused();
+  await games.click();
+  await page.click('#gameLinks [data-page=games]');
+  await expect(page.locator('#gamesBlindrank')).toBeHidden();
+  await expect(page.locator('.games-tab[data-games-tab=blindrank]')).toBeVisible();
+});
+
 test('compact board fits and keeps scoring accessible, including after rotation', async ({ page }) => {
   await openRankings(page, 768, 1024);
   const toggle = page.locator('#rnkMobCtlToggle');

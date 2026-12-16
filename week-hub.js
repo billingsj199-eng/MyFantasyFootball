@@ -329,10 +329,9 @@
     const result = window._mtHomeLineup?.(lg);
     return result?.l?.week === week() ? result : null;
   }
-  function summary(lg) {
+  function summary(lg, status) {
     const active = mine(lg);
     const matchup = opponent(lg);
-    const status = lineup(lg);
     const l = status?.l;
     let title, text, action, label;
     if (draft()) {
@@ -458,6 +457,46 @@
     });
     return suggestions.length?'<div class="wh-line"><h3>Quick comparisons</h3></div><div class="wh-pairs">'+buttons.join('')+'</div>':'';
   }
+  const modeNames = {weekly:'Weekly',redraft:'Redraft',dynasty:'Dynasty',dynastysf:'Dynasty SF',bestball:'Best ball',rookie:'Rookie',superflex:'Superflex'};
+  function rankingPreview() {
+    // Use the rendered order, including real ranks for filtered views. Never
+    // expose locked players, or sort the full player pool again on Home.
+    const rows = [];
+    for (const row of $('tbody').rows) {
+      if (row.classList.contains('premium-blur')) break;
+      const d = row.dataset.devyIdx != null ? window._devyList?.[+row.dataset.devyIdx] : D[+row.dataset.idx];
+      if (!d?.n || row.classList.contains('bye-row')) continue;
+      const rank = row.querySelector('.myrank-num')?.textContent.trim() || rows.length+1;
+      const team = d.t && teamAbbr(d.t);
+      const img = row.querySelector('.player-headshot-sm')?.getAttribute('src');
+      const photo = img ? '<img alt="" width="25" height="25" loading="lazy" src="'+esc(img)+'" onerror="this.hidden=true">' : '';
+      rows.push('<span class="preview-player"><span class="preview-rank">'+esc(rank)+'</span>'+photo+
+        '<span class="preview-name">'+esc(d.n)+'</span><span class="preview-meta">'+esc([d.s,team].filter(Boolean).join(' · '))+'</span></span>');
+      if (rows.length === 5) break;
+    }
+    const view = [modeNames[currentMode],filter !== 'ALL' ? filter : '',currentVersion==='mine'?'My ranks':''].filter(Boolean);
+    show('homeRankLabel',esc(view.join(' · ') || 'Players'));
+    show('homeRankPreview',rows.join('') || '<span class="preview-note">Open rankings to view players and filters.</span>');
+  }
+  function teamPreview(lg,status) {
+    const starters = status?.l && mine(lg)?.starters;
+    if (!starters?.length) {
+      const text = !lg ? 'Connect a league to see your starting lineup.' :
+        !mine(lg) ? 'Choose your team to see your starting lineup.' :
+        draft() ? 'Open your roster and prepare for the draft.' : 'Open your roster to check your starters.';
+      show('homeTeamPreview','<span class="preview-note">'+esc(text)+'</span>');
+      return;
+    }
+    const positions=(lg.format?.rosterPositions || []).filter(p=>!['BN','BE','BENCH','IR','TAXI','RESERVE'].includes(p));
+    const labels={SUPER_FLEX:'SF',REC_FLEX:'Flex',WRRB_FLEX:'Flex',FLEX:'Flex',DEF:'DST'};
+    const slots=starters.map((name,i)=>{
+      const slot=positions[i] || (name && find(name)?.s) || '—';
+      return '<span class="preview-starter'+(name?'':' empty')+'" title="'+esc(name || 'Empty slot')+'">'+
+        '<span class="preview-slot">'+esc(labels[slot] || slot)+'</span><span class="preview-name">'+
+        esc(name ? _shortName(name) : 'Empty slot')+'</span></span>';
+    });
+    show('homeTeamPreview','<span class="preview-lineup" aria-label="Starting lineup">'+slots.join('')+'</span>');
+  }
   function front(lg,lgs) {
     const wk=week(), preseason=draft();
     show('homeWeek',preseason?'Draft season':'NFL · '+(wk?'Week '+wk:'Schedule'));
@@ -466,8 +505,11 @@
     show('homeSelect','<option value="">No league</option>'+lgs.map(l=>'<option value="'+indexOf(l)+'">'+esc(l.name||'League')+'</option>').join(''));
     select.hidden=!lgs.length;
     select.value=lg ? String(indexOf(lg)) : '';
-    show('homeTeamLabel',lg?esc(lg.name || 'My league'):'Leagues');
-    show('whSummary',lg?summary(lg):'');
+    const status=lineup(lg);
+    show('homeTeamLabel',lg?esc(lg.name || 'My league')+(status?.l?' · Starters':''):'Leagues');
+    rankingPreview();
+    teamPreview(lg,status);
+    show('whSummary',lg?summary(lg,status):'');
     const state=window._liveWeekState;
     const games=Object.entries(state?.games||{}).filter(([,g])=>g.home);
     const next=games.filter(([,g])=>g.st!=='post').sort(([,a],[,b])=>Number(b.st==='in')-Number(a.st==='in') || Date.parse(a.kick)-Date.parse(b.kick))[0];
@@ -497,10 +539,9 @@
     show('cmpContinue', !cmpNames.length && c>=0 ? btn('resume:'+c,'Resume · '+recent[c].names.map(_shortName).join(' vs ')) : '');
     if ($('pageHome').classList.contains('active')) return front(lg,lgs);
     if (!$('pageRankings').classList.contains('active')) return;
-    const names = {weekly:'Weekly',redraft:'Redraft',dynasty:'Dynasty',dynastysf:'Dynasty SF',bestball:'Best ball',rookie:'Rookie',superflex:'Superflex'};
     const wk = week();
     show('whWeek', [!draft() && wk && (window._weeklyPublishedWeek || window._weeklyScheduleWeek?.() || currentMode==='weekly') ? 'Week '+wk : '',fmt()].filter(Boolean).join(' · '));
-    show('whHeading', (names[currentMode] ? names[currentMode]+' rankings' : 'Player rankings'));
+    show('whHeading', (modeNames[currentMode] ? modeNames[currentMode]+' rankings' : 'Player rankings'));
     show('whSelect','<option value="">No league</option>'+lgs.map(l=>`<option value="${indexOf(l)}">${esc(l.name||'League')}</option>`).join(''));
     $('whSelect').hidden = !lgs.length;
     $('whMine').textContent=currentVersion==='mine'?'Consensus':'My ranks';

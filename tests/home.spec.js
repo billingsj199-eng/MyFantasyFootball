@@ -34,7 +34,11 @@ test('roster filter, opponent, ownership and lineup link use the active league',
   // Use the full Redraft roster. The in-season Weekly default can exclude QBs.
   await page.addInitScript(()=>localStorage.setItem('mff_board_mode','redraft'));
   await home(page,320);
+  await expect(page.locator('#homeRankPreview .preview-player')).toHaveCount(5);
+  await expect(page.locator('#homeTeamPreview')).toContainText('Connect a league');
   await savedLeagues(page);
+  await expect(page.locator('#homeSelect')).toHaveValue('0');
+  await expect(page.locator('#homeTeamPreview .preview-name')).toHaveText(['J. Allen','Empty slot','J. Chase','B. Bowers']);
   await expect(page.locator('#whSummary')).toContainText('1 empty starting spot');
   await expect(page.locator('#whSummary')).toContainText('vs Road team');
   await page.click('#pageHome [data-tool=rankings]');
@@ -53,8 +57,10 @@ test('roster filter, opponent, ownership and lineup link use the active league',
   await expect(page.locator('#whSelect')).toHaveValue('1');
   await page.click('.sidebar [data-page=home]');
   await expect(page.locator('#whSummary')).toContainText('No current starting lineup');
+  await expect(page.locator('#homeTeamPreview .preview-starter')).toHaveCount(0);
   await page.setViewportSize({width:1600,height:900});
   await page.selectOption('#homeSelect','0');
+  await expect(page.locator('#homeTeamPreview .preview-starter')).toHaveCount(4);
   await page.click('#whSummary [data-hub=lineup]');
   await expect(page.locator('#pageMyTeams')).toHaveClass(/active/);
   await expect(page.locator('#pageMyTeams')).toContainText(/EMPTY SLOT/i);
@@ -120,7 +126,7 @@ test('game day pairs teams once, preserves zero points and handles a stale week'
 test('draft and in-season tools share the same dropdown on phones', async({page})=>{
   await home(page,320);
   await page.evaluate(()=>{document.documentElement.classList.add('nav-draft-phase');window.MffHome.refresh();});
-  await expect(page.locator('.sidebar .nav-btn:visible')).toHaveCount(4);
+  await expect(page.locator('.sidebar .nav-btn:visible')).toHaveCount(5);
   await page.click('#navMoreBtn');
   await expect(page.locator('.sidebar [data-page=mockdraft]')).toBeVisible();
   await expect(page.locator('.sidebar [data-page=draftstrategy]')).toBeVisible();

@@ -664,7 +664,7 @@
   function front(lg,lgs) {
     const wk=week(), pre=draft();
     if (waitingForRoster()) lg=null;
-    if (!pre && window._weekPending) {
+    if (!pre && window._weekPending && !window._weekUsingSnapshot) {
       show('homeWeek','Updating projections…');
       const progress='<p class="home-note" role="status">Loading this week’s players…</p>';
       for (const id of ['homeRankPreview','homeTeamPreview','homeGamePreview']) show(id,progress);

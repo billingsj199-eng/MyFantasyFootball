@@ -12183,6 +12183,12 @@ function patchEditorRows(tbody, previous, next) {
   if (stop>first) (after || tbody).insertAdjacentHTML(after?'beforebegin':'beforeend',next.slice(first,stop).join(''));
   return true;
 }
+function prefersWeeklyBoard() {
+  try {
+    const saved=localStorage.getItem('mff_board_mode');
+    return saved ? saved==='weekly' : (Number(localStorage.getItem('mff_visits'))||0)<=1;
+  } catch (_) { return true; }
+}
 function render() {
   // The shell starts on Rankings until the hash router selects the real
   // page. Data and account callbacks still refresh Home while it is visible.
@@ -12194,11 +12200,23 @@ function render() {
     return;
   }
   if (window._weekPending && !window._modeUserPicked && !document.body.classList.contains('mff-embed')) {
-    let pref;
-    try { pref=localStorage.getItem('mff_board_mode'); } catch (_) {}
-    if (currentMode==='weekly' || (currentMode==='redraft' && (!pref || pref==='weekly'))) {
+    if (currentMode==='weekly' || (currentMode==='redraft' && prefersWeeklyBoard())) {
       boardPending=true;
       document.getElementById('statsBar').textContent='Loading rankings…';
+      if (window._weekUsingSnapshot && !document.getElementById('waitWeekly')) {
+        const body=document.getElementById('tbody');
+        const cell=document.createElement('td');
+        cell.colSpan=100;
+        cell.textContent='Waiting for weekly rankings… ';
+        const redraft=document.createElement('button');
+        redraft.id='waitWeekly';
+        redraft.className='btn';
+        redraft.textContent='Open Redraft';
+        redraft.onclick=()=>document.querySelector('.mode-tab[data-mode="redraft"]').click();
+        cell.append(redraft);
+        body.replaceChildren();
+        body.insertRow().append(cell);
+      }
       return;
     }
   }
@@ -16244,19 +16262,17 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     if (window._weeklyPublishedWeek == null) return;   // not known yet / nothing published
     window._weeklyDefaultTried = true;
     try {
-      if (_weeklyRnkTouched || Date.now() - _weeklyDefaultT0 > 30000) return;
+      if ((!window._weekPending || !boardPending) && (_weeklyRnkTouched || Date.now() - _weeklyDefaultT0 > 30000)) return;
       if (currentMode !== 'redraft' || window._modeUserPicked) return;
       if (document.body.classList.contains('mff-embed')) return;
       if (!window._weeklyScheduleWeek()) return;       // off-season
-      let saved = null, visits = 0;
-      try { saved = localStorage.getItem('mff_board_mode'); visits = +localStorage.getItem('mff_visits') || 0; } catch (_e) {}
-      if (saved ? saved !== 'weekly' : visits > 1) return;
+      if (!prefersWeeklyBoard()) return;
       const tab = document.getElementById('weeklyModeTab');
       if (!tab || tab.style.display === 'none') return;
       window._modeAutoPick = true;
       try { tab.click(); } finally { window._modeAutoPick = false; }
       if (currentMode !== 'weekly') return;
-      if (!saved) {
+      if (!localStorage.getItem('mff_board_mode')) {
         try { localStorage.setItem('mff_board_mode', 'weekly'); } catch (_e) {}
         if (typeof window._mffTrack === 'function') window._mffTrack('board_default_weekly', {});
       }
@@ -16413,7 +16429,15 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     window._whenFirebaseReady(()=>{
       if (!window.firebase?.firestore || window._fbBlocked) weekReady(true);
     });
-    setTimeout(()=>{if(window._weekPending) weekReady(true);},3000);
+    setTimeout(()=>{
+      if (!window._weekPending) return;
+      if (!navigator.onLine || window._fbBlocked) return weekReady(true);
+      // Home has a dated weekly snapshot. Redraft is a different format,
+      // so never paint it as a provisional Weekly board on a slow connection.
+      window._weekUsingSnapshot=true;
+      window.MffHome?.refresh();
+      if (boardPending && document.getElementById('pageRankings')?.classList.contains('active')) render();
+    },3000);
   };
   function _weeklyLoadActiveWeek() {
     // Auth can finish after the schedule has selected the current week.
@@ -17181,7 +17205,10 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
 // Mode tabs: switch between redraft and dynasty
 document.querySelectorAll('.mode-tab[data-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
-    if (btn.dataset.mode === currentMode) return;
+    // Redraft is the initial internal mode even while the weekly loading
+    // message replaces its rows. Let an explicit choice reveal it.
+    if (btn.dataset.mode === currentMode &&
+        !(currentMode==='redraft' && window._weekPending && boardPending)) return;
     // WEEKLY goes live via the PUBLISH button: once a week is published,
     // everyone can enter (locked to that week by _weeklyAdminCheck below).
     // Admin-only guard applies only while nothing is published.
@@ -27980,7 +28007,7 @@ window.MffArcade = (() => {
   const parse=s=>{try{return JSON.parse(s);}catch(_){return null;}};
   const count=n=>Number.isSafeInteger(n)&&n>=0?n:0;
   const date=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)?d:'';
-  let account=null, guest=null;
+  let account=null, guest=null, authKnown=false;
   function clean(data={}) {
     const v=data||{};
     const p={xp:count(v.xp),wins:count(v.wins),perfect:count(v.perfect),dates:count(v.dates),
@@ -28110,7 +28137,8 @@ window.MffArcade = (() => {
   }
   function connect(user) {
     const uid=user?.uid;
-    if(account?.uid===uid) return;
+    if(authKnown && account?.uid===uid) return;
+    authKnown=true;
     if(account){account.off?.();clearTimeout(account.timer);}
     account=null;
     if(!uid){refresh(null);return;}
@@ -28170,7 +28198,8 @@ window.MffArcade = (() => {
   window.addEventListener('storage',e=>{if(!account && e.key===guestKey) paint();});
   function paintStatus() {
     const pending=account?.pending.size;
-    $('arcSync').textContent=!account
+    $('arcSync').disabled=!authKnown;
+    $('arcSync').textContent=!authKnown?'Checking account…':!account
       ? 'Guest · Sign in to sync XP and badges'
       : !navigator.onLine?'Offline · Sync resumes when connected'
       : account.timer?'Sync paused · Retrying'
@@ -28181,7 +28210,24 @@ window.MffArcade = (() => {
   function paint() {
     paintStatus();
     document.dispatchEvent(new Event('mff-arcade-profile'));
-    const p=profile(), level=1+Math.floor(p.xp/100);
+    // Do not present this browser's guest records or a blank profile as
+    // the signed-in player's progress while the first read is in flight.
+    const checking=!authKnown || (account && !account.ready && !account.pending.size &&
+      !account.timer && navigator.onLine);
+    const p=checking ? clean() : profile();
+    $('arcDailyList').innerHTML=dailyGames.map(k=>`<a href="?gday=${k}#games-${k}">${names[k]} <b>${p.daily[k]===day?'✓':'→'}</b></a>`).join('');
+    if (checking) {
+      $('arcLevel').textContent='Level …';
+      $('arcXp').textContent='… XP';
+      $('arcProgress').removeAttribute('value');
+      $('arcBadges').replaceChildren();
+      $('arcUnlocks').textContent='Badges';
+      for (const b of entries) {
+        if (!['daily','leaderboard'].includes(b.dataset.gamesTab)) b.querySelector('em').textContent='Play';
+      }
+      return;
+    }
+    const level=1+Math.floor(p.xp/100);
     const earned=[
       ['Kickoff',p.xp>0,'Finish a game'],['Versatile',Object.keys(p.best).length>=5,'Try five games'],
       ['Perfect game',p.perfect,'Ace a game'],['Regular',p.dates>=3,'Play on three dates'],
@@ -28198,7 +28244,6 @@ window.MffArcade = (() => {
       const high=Math.max(Number(p.best[k])||0,account?0:Number(read(existing[k]))||0);
       b.querySelector('em').textContent=k==='leaderboard'?'View ranks':k==='daily'?'Play today':high?'Best '+high:'Play';
     });
-    $('arcDailyList').innerHTML=dailyGames.map(k=>`<a href="?gday=${k}#games-${k}">${names[k]} <b>${p.daily[k]===day?'✓':'→'}</b></a>`).join('');
   }
   let sound=read('mff_arc_sound')==='1', audio;
   function syncSound() {
@@ -28310,7 +28355,8 @@ window.MffArcade = (() => {
     if (watching) return;
     watching=true;
     window._whenFirebaseReady(()=>{
-      if(window.firebase?.auth && firebase.firestore) firebase.auth().onAuthStateChanged(connect);
+      if(window.firebase?.auth && firebase.firestore && !window._fbBlocked) firebase.auth().onAuthStateChanged(connect);
+      else connect(null);
     });
   }
   if (!$('homeDaily')) watch();

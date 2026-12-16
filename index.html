@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-daily1" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-load2" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -2351,7 +2351,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="auth-anchor" id="authAnchorGames"></div>
 <div class="arc-tools">
 <button id="arcBack" hidden>‹ All games</button>
-<button id="arcLevel" aria-label="View level and achievements">Level 1</button>
+<button id="arcLevel" aria-label="View level and achievements">Level …</button>
 <button id="arcBoard">Leaderboard</button>
 <button id="arcSound" aria-pressed="false">Sound off</button>
 </div>
@@ -2359,7 +2359,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div id="arcLobby">
 <div class="arc-intro"><div><small>MY FANTASY FOOTBALL</small><h1>Game room</h1></div>
 <div class="arc-return"><button data-tool="rankings">Rankings ↗</button><button data-tool="myteams">My Teams ↗</button></div></div>
-<details id="arcProfile"><summary><b id="arcXp">0 XP</b><progress id="arcProgress" max="100" value="0" aria-label="XP toward next level"></progress><span id="arcUnlocks">Badges</span></summary>
+<details id="arcProfile"><summary><b id="arcXp">… XP</b><progress id="arcProgress" max="100" aria-label="XP toward next level"></progress><span id="arcUnlocks">Badges</span></summary>
 <div id="arcBadges"></div><p>+5 XP for finishing, +20 for a win or +40 for a perfect game. Level up every 100 XP. Signed-in players sync XP, badges and game room records across devices. Guest progress joins the next account that signs in here.</p></details>
 <button id="arcSync" type="button" aria-live="polite">Checking account…</button>
 <div class="games-tabs" aria-label="Choose a game" role="group">
@@ -6309,8 +6309,8 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-16-daily1"></script>
-<script defer src="week-hub.js?v=2026-12-16-daily1"></script>
+<script defer src="app.js?v=2026-12-16-load2"></script>
+<script defer src="week-hub.js?v=2026-12-16-load2"></script>
 <script defer src="home-daily.js?v=2026-12-16-daily1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->

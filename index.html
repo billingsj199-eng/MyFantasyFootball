@@ -96,16 +96,16 @@
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-arcade1-speed" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-stats1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
      dynamic injection (crossOrigin='anonymous') so the preload cache is actually used. -->
 <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" as="script" crossorigin="anonymous" media="(min-width:601px)">
 <link rel="preload" href="data/combine_data.js?v=2026-12-14pt101652" as="script">
-<link rel="preload" href="data/ep_retired.js?v=2026-07-21" as="script" data-split-lazy="ep">
+<link rel="preload" href="data/ep_retired.js?v=2026-12-16-stats1" as="script" data-split-lazy="ep">
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-16-speed" as="script">
-<link rel="preload" href="data/d.js?v=2026-12-16" as="script">
+<link rel="preload" href="data/d.js?v=2026-12-16-stats1" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-16-arcade1">
 
@@ -5262,7 +5262,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
 <script src="data/_bundle_lookups.js?v=2026-12-16-speed" defer></script>
-<script src="data/d.js?v=2026-12-16" defer></script>
+<script src="data/d.js?v=2026-12-16-stats1" defer></script>
 <script src="data/injury_updates.js?v=2026-12-16-09" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
 <script src="data/practice_days_2026.js?v=2026-12-16-0905" defer></script>
@@ -5284,7 +5284,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <!-- data-split-lazy="ep": the deployed split build (scripts/split_app.js) drops this tag and loads
      the file after first paint via window._loadEpRetired (it feeds Guess Who / retired search, not
      the first rows). Local dev keeps loading it here, exactly as before the split. -->
-<script src="data/ep_retired.js?v=2026-07-21" defer data-split-lazy="ep"></script>
+<script src="data/ep_retired.js?v=2026-12-16-stats1" defer data-split-lazy="ep"></script>
 <!-- legend_careers.js (~2.8 MB): now LAZY-loaded (not deferred) via window._loadRetiredData()
      — see the loader block below. Feeds retired-player careers (Compare, Trivia, retired cards,
      Games) — none of which is the default rankings view. Its binds re-run via
@@ -5965,7 +5965,7 @@ window._loadWeeklyCore = function(opts) {
     'data/fpa_2026.js?v=2026-12-16-0824',
     // weekly_stats_active joined the lazy bundle 2026-07-20 (was eager defer); the ACTIVE
     // merge also still listens on mff:weeklydata (idempotent).
-    'data/weekly_stats_active.js?v=2026-12-16-0824'
+    'data/weekly_stats_active.js?v=2026-12-16-stats1'
   ], 'WeeklyCore', opts).then(function() {
     try { _mergeWeeklyStatsActive(); } catch (e) { console.warn('[WeeklyCore] merge failed:', e); }
     // app.js repaints an open player card (its P-SOS boxes read fpa_2026)
@@ -5981,14 +5981,14 @@ window._loadWeeklyData = function(opts) {
     // Full-field Best Ball Mania VII advance rate by player (scripts/bbm_field_adv.py, Tue) —
     // My Teams > Underdog > DRAFT BOARD "OVERALL ADV RATE".
     'data/bbm_field_adv.js?v=2026-12-15-0914',
-    'data/weekly_stats_retired_1.js?v=2026-10-28-merge',
-    'data/weekly_stats_retired_2.js?v=2026-10-28-merge',
-    'data/weekly_stats_retired_3.js?v=2026-10-28-merge',
-    'data/all_players_weekly_1.js?v=2026-04-15',
-    'data/all_players_weekly_2.js?v=2026-05-08',
-    'data/all_players_weekly_3.js?v=2026-04-16',
-    'data/all_players_weekly_4.js?v=2026-07-21b',
-    'data/all_players_weekly_5.js?v=2026-07-21',
+    'data/weekly_stats_retired_1.js?v=2026-12-16-stats1',
+    'data/weekly_stats_retired_2.js?v=2026-12-16-stats1',
+    'data/weekly_stats_retired_3.js?v=2026-12-16-stats1',
+    'data/all_players_weekly_1.js?v=2026-12-16-stats1',
+    'data/all_players_weekly_2.js?v=2026-12-16-stats1',
+    'data/all_players_weekly_3.js?v=2026-12-16-stats1',
+    'data/all_players_weekly_4.js?v=2026-12-16-stats1',
+    'data/all_players_weekly_5.js?v=2026-12-16-stats1',
     // Snap % for the player card career/game-log tables (nflverse, 2012+)
     'data/snap_counts.js?v=2026-12-16-0824',
     // Route participation % (RT%) for the game log (scripts/pull_route_pct.py)
@@ -6054,12 +6054,12 @@ window._loadEpRetired = function() {
 window._loadRetiredData = function(opts) {
   if (window._retiredDataPromise) return window._retiredDataPromise;
   var files = [
-    'data/legend_careers.js?v=2026-10-28-watson',
-    'data/all_players.js?v=2026-09-02',
+    'data/legend_careers.js?v=2026-12-16-stats1',
+    'data/all_players.js?v=2026-12-16-stats1',
     // hp.js joined the lazy bundle 2026-07-20 (was eager defer): per-team best seasons for
     // retired players. Independent of the two above; consumers (_fgAppendHpPlayers, initGwPool
     // signature rebuild) re-run on the mff:retireddata event this loader dispatches.
-    'data/hp.js?v=2026-07-22'
+    'data/hp.js?v=2026-12-16-stats1'
   ];
   // EP_RETIRED appends first (as when ep_retired.js was an eager tag), so the retired-player
   // rows in D keep the same source/order — chain behind it (resolves at once in local dev).
@@ -6091,7 +6091,7 @@ window._loadLegendHeadshots = function(opts) {
 // never in the warm-up. Bump the ?v= after every rebuild.
 window._loadTriviaLibrary = function(opts) {
   if (window._triviaLibraryPromise) return window._triviaLibraryPromise;
-  window._triviaLibraryPromise = _injectScripts(['data/trivia_library.js?v=2026-12-15-live'], 'TriviaLibrary', opts);
+  window._triviaLibraryPromise = _injectScripts(['data/trivia_library.js?v=2026-12-16-stats1'], 'TriviaLibrary', opts);
   return window._triviaLibraryPromise;
 };
 
@@ -6190,7 +6190,7 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
-<script defer src="app.js?v=2026-12-16-arcade1-speed"></script>
+<script defer src="app.js?v=2026-12-16-stats1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

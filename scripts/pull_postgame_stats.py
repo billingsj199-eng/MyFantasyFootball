@@ -386,6 +386,10 @@ def main():
                 entry = existing[name] = {'pos': targets[name], 'seasons': {}}
             weeks = entry['seasons'].setdefault(yr, [])
             idx = next((i for i, w in enumerate(weeks) if w.get('wk') == wk), None)
+            if idx is not None and weeks[idx].get('tm'):
+                # the row is built from the player's CURRENT team: a later trade must
+                # not move his old games to the new club
+                row = dict(row, tm=weeks[idx]['tm'], opp=weeks[idx].get('opp', row.get('opp')))
             if idx is None:
                 weeks.append(row)
                 added += 1

@@ -28506,6 +28506,9 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     gwAbbrToFull['OAK'] = 'Las Vegas Raiders';
     gwAbbrToFull['STL'] = 'Los Angeles Rams';
     gwAbbrToFull['LAR'] = 'Los Angeles Rams';
+    // LEGEND_CAREERS rows use Pro-Football-Reference codes.
+    Object.entries({ LVR:'LV', RAI:'LV', KAN:'KC', NOR:'NO', SFO:'SF', TAM:'TB', GNB:'GB', NWE:'NE', SDG:'LAC', RAM:'LA', PHO:'ARI', PHX:'ARI', CRD:'ARI', BOS:'NE' })
+      .forEach(([k, v]) => { if (!gwAbbrToFull[k] && gwAbbrToFull[v]) gwAbbrToFull[k] = gwAbbrToFull[v]; });
     const allPool = [];
     const seen = new Set();
 
@@ -28523,7 +28526,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       if (!p.s || p.s === 'K' || p.s === 'DST') return;
       const name = p.n;
       if (seen.has(name)) return;
-      const lookupName = GW_D_NAME_ALIAS[name] || name;
+      const lookupName = (!p._retired && GW_D_NAME_ALIAS[name]) || name;   // the retired Marvin Harrison keeps his own games
 
       // Find best season fpts
       let bestSznFpts = null;
@@ -28579,6 +28582,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
           // Use career data tm field first (from ALL_PLAYERS_DB)
           if (s.tm) {
             tm = gwAbbrToFull[s.tm] || gwModernTeam(s.tm);
+            if (!TEAM_DIVISION[tm]) tm = null;   // "2TM" trade-season totals: use the team history
           }
           if (!tm && hist) {
             for (const h of hist) { if (s.yr >= h.y1 && s.yr <= h.y2) { tm = gwModernTeam(h.t); break; } }
@@ -30788,9 +30792,9 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     const full = ABBR_TO_FULL[a] || toFullTeamName(a) || a;
     return TEAM_ALIASES[full] || full;
   }
-  // weekly_stats_active.js AND all_players.js stamped their 2025 rows with
-  // each player's 2026 team (Austin Hooper "ATL", Charlie Kolar "LAC"), so a
-  // 2025 team code from those files only counts when ACTIVE_TEAM_HISTORY agrees.
+  // The 2025 team codes in weekly_stats_active.js, all_players.js and hp.js were
+  // corrected against the official box scores (scripts/fix_game_stats.js), so they
+  // count on their own. PLAYER_TEAM_HISTORY still carries 2026 teams on 2025.
   const _FG_STAMPED_YR = 2025;
   function _fgAthTeams(name, yr) {
     const out = new Set();
@@ -30809,7 +30813,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     }
     if (w.tm) {
       const t = _fgModern(w.tm, yr), ath = _fgAthTeams(name, yr);
-      if (ath.has(t) || (!ath.size && yr !== _FG_STAMPED_YR)) return t;
+      if (ath.has(t) || !ath.size || yr === _FG_STAMPED_YR) return t;
     }
     return null;
   }
@@ -30821,7 +30825,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     if (!_fgCareerTmIdx || (!_fgCareerTmIdx._lc && typeof LEGEND_CAREERS !== 'undefined')) {
       _fgCareerTmIdx = { _lc: typeof LEGEND_CAREERS !== 'undefined' };
       if (typeof ALL_PLAYERS_DB !== 'undefined') ALL_PLAYERS_DB.forEach(p => {
-        (p.career || []).forEach(s => { if (s.tm && s.yr !== _FG_STAMPED_YR) (_fgCareerTmIdx[p.name] = _fgCareerTmIdx[p.name] || {})[s.yr] = s.tm; });
+        (p.career || []).forEach(s => { if (s.tm) (_fgCareerTmIdx[p.name] = _fgCareerTmIdx[p.name] || {})[s.yr] = s.tm; });
       });
       if (typeof LEGEND_CAREERS !== 'undefined') Object.entries(LEGEND_CAREERS).forEach(([n, rows]) => {
         (rows || []).forEach(s => { if (s.tm) (_fgCareerTmIdx[n] = _fgCareerTmIdx[n] || {})[s.yr] = s.tm; });
@@ -30840,9 +30844,10 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     const out = _fgAthTeams(player.n, yr);
     const ws = (typeof WEEKLY_STATS !== 'undefined' && WEEKLY_STATS[player.n]) ? WEEKLY_STATS[player.n].seasons[yr] : null;
     if (ws) ws.forEach(w => { const t = _fgWeekTeam(player.n, yr, w); if (t) out.add(t); });
-    if (out.size || yr === _FG_STAMPED_YR) return out; // PLAYER_TEAM_HISTORY is stamped the same way
+    if (out.size) return out;
     const ct = _fgModern(careerTm || _fgCareerTm(player.n, yr), yr);
     if (ct && NFL_TEAMS.includes(ct)) { out.add(ct); return out; }
+    if (yr === _FG_STAMPED_YR) return out;
     const pHist = (typeof PLAYER_TEAM_HISTORY !== 'undefined') ? PLAYER_TEAM_HISTORY[player.n] : null;
     if (pHist) pHist.forEach(h => { if (yr >= h.y1 && yr <= h.y2) out.add(_fgModern(h.t, yr)); });
     return out;
@@ -31074,10 +31079,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     }
 
     // Historical/HP players: use per-team lookup
-    // HP's per-team keys for 2025 inherit the same 2026-team stamp — keep
-    // those only when ACTIVE_TEAM_HISTORY agrees.
-    const hpBest = player._bestByTeam ? Object.entries(player._bestByTeam).filter(([tk, s]) =>
-      s && (s.yr !== _FG_STAMPED_YR || _fgAthTeams(player.n, s.yr).has(TEAM_ALIASES[tk] || tk))) : [];
+    const hpBest = player._bestByTeam ? Object.entries(player._bestByTeam).filter(([, s]) => s) : [];
     if (hpBest.length) {
       // YEAR / ERA filters: HP only stores one best season per team, so a
       // legend counts when that season sits inside the window.
@@ -31117,7 +31119,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       });
     }
     if (player._bestByTeam) Object.entries(player._bestByTeam).forEach(([tk, s]) => {
-      if ((TEAM_ALIASES[tk] || tk) === modernTeam && s && s.yr && (s.yr !== _FG_STAMPED_YR || _fgAthTeams(player.n, s.yr).has(modernTeam))) yrs.push(+s.yr);
+      if ((TEAM_ALIASES[tk] || tk) === modernTeam && s && s.yr) yrs.push(+s.yr);
     });
     if (!yrs.length) return '';
     const lo = Math.min.apply(null, yrs), hi = Math.max.apply(null, yrs);
@@ -32483,8 +32485,8 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   new MutationObserver(startRank).observe(board, { attributes:true, attributeFilter:['class'] });
   startRank();
 
-  // Use completed seasons through 2024. Some 2025 records reflect later roster moves.
-  const archiveYears = Array.from({length:15}, (_,i) => 2010+i);
+  // Completed seasons only (2025 teams were corrected by scripts/fix_game_stats.js).
+  const archiveYears = Array.from({length:16}, (_,i) => 2010+i);
   const pickOne = list => list[rnd(list.length)];
   function mix(list, random = Math.random) {
     const a = list.slice();
@@ -32515,7 +32517,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       const path = [];
       let peak = null;
       for (const s of p.career.slice().sort((a,b) => a.yr-b.yr)) {
-        if (s.yr > 2024 || !s.gp) continue;
+        if (s.yr > 2025 || !s.gp) continue;
         if (!peak || _ppr(s) > _ppr(peak)) peak = s;
         const tm = canonTm(s.tm);
         if (!fullTeam(tm)) continue;
@@ -32544,7 +32546,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       const correct = answer === p;
       const best = bestOf('mff_path_best',score);
       root.innerHTML = title('Career Path', 'Score '+score+' / 5') +
-        `<p>Which ${p.pos} followed this route? One team per season through 2024. Teams use current abbreviations.</p>
+        `<p>Which ${p.pos} followed this route? One team per season through 2025. Teams use current abbreviations.</p>
         <div class="ag-panel">
           <small>Route ${index+1} / 5 · ${p.pos} · ${p.path.length} stops</small>
           <div class="ag-path">${p.path.map(h =>
@@ -32553,7 +32555,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         <div class="ag-options">${choices.map((v,i) =>
           `<button data-pick="${i}" ${done?'disabled':''} class="${done && v===p?'ag-right':v===answer?'ag-wrong':''}">${label(v)}</button>`).join('')}</div>
         ${done ? `<div class="ag-reveal" role="status">${helmet}<div><strong>${correct?'Correct!':'It was'} ${label(p)}</strong>
-          <p>Peak through 2024 · ${p.yr} · ${_ppr(p.peak).toFixed(1)} PPR</p></div></div>
+          <p>Peak through 2025 · ${p.yr} · ${_ppr(p.peak).toFixed(1)} PPR</p></div></div>
           ${final?`<p>Final score ${score}/5 · Personal best ${best}/5</p>`:''}
           ${action('next',final?'Play again':'Next player',true)}` :
           action('hint','Show a hint')}`;
@@ -32959,7 +32961,11 @@ function _careerReplaces(cand, cur){
   const cl = (cand && cand.length) || 0, ul = (cur && cur.length) || 0;
   if (cl === 0) return false;
   if (cl > ul) return true;
-  if (cl === ul) return _careerFptsSum(cand) > _careerFptsSum(cur);
+  if (cl === ul) {
+    const edge = _careerFptsSum(cand) - _careerFptsSum(cur);
+    if (Math.abs(edge) > 1) return edge > 0;
+    return !cur.some(s => s && s.tm) && cand.some(s => s && s.tm);   // same numbers: prefer the copy that knows the teams
+  }
   return false;
 }
 // Per-season Y/RR only exists in the d.js careers (PFF exports + the
@@ -33304,6 +33310,8 @@ window._fixNameCollisions = function() {
   _dropPreDebut('Kyle Williams', 'WR', 2025);
   // Antonio Williams (2026 WR, Washington Commanders) — collides with Antonio Williams (RB, BUF 2020)
   _dropPreDebut('Antonio Williams', 'WR', 2026);
+  // Charlie Jones (2023 WR, Purdue) — collides with Charlie Jones (WR, Chargers 1996-1999)
+  _dropPreDebut('Charlie Jones', 'WR', 2023);
   // Chris Brazzell II (2026 WR, Tennessee) — ALL_PLAYERS_DB once held the 1999-2000 Cowboys WR
   // (Chris Brazzell, no suffix) under the suffixed key; renamed in data 2026-07-21, guarded here too.
   _dropPreDebut('Chris Brazzell II', 'WR', 2026);

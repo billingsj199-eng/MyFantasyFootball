@@ -32459,6 +32459,462 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   }
   new MutationObserver(startRank).observe(board, { attributes:true, attributeFilter:['class'] });
   startRank();
+
+  // Use completed seasons through 2024. Some 2025 records reflect later roster moves.
+  const archiveYears = Array.from({length:15}, (_,i) => 2010+i);
+  const pickOne = list => list[rnd(list.length)];
+  function mix(list, random = Math.random) {
+    const a = list.slice();
+    for (let i = a.length-1; i > 0; --i) {
+      const j = Math.floor(random()*(i+1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  const title = (name, stat) => `<div class="br-title"><h2>${name}</h2><span>${stat}</span></div>`;
+  const action = (id, text, primary = false) => `<button type="button" data-act="${id}" class="${primary?'ag-main':''}">${text}</button>`;
+  const teamNames = Object.fromEntries(Object.entries(window.TEAM_ABBR_MAP || {}).map(([name,code])=>[code,name]));
+  const fullTeam = code => teamNames[code];
+  const label = p => esc(showName(p.name));
+  const helmet = '<div class="hl-photo"></div>';
+  function bestOf(key, score) {
+    const best = Math.max(lsNum(key), score);
+    try { localStorage.setItem(key, best); } catch (_) {}
+    return best;
+  }
+
+  // Career Path: one recorded team per season. Build runs before choosing
+  // distractors, so two answers with identical visible clues never compete.
+  function careerGame(root) {
+    const stars = [];
+    for (const p of ALL_PLAYERS_DB) {
+      if (!DEPTH[p.pos] || p.debut < 1999 || !p.career) continue;
+      const path = [];
+      let peak = null;
+      for (const s of p.career.slice().sort((a,b) => a.yr-b.yr)) {
+        if (s.yr > 2024 || !s.gp) continue;
+        if (!peak || _ppr(s) > _ppr(peak)) peak = s;
+        const tm = canonTm(s.tm);
+        if (!fullTeam(tm)) continue;
+        const last = path[path.length-1];
+        if (last && last.tm === tm) last.end = s.yr;
+        else path.push({tm, start:s.yr, end:s.yr});
+      }
+      if (!peak || peak.yr < 2005 || _ppr(peak) < (p.pos==='TE'?145:200) || path.length < 2) continue;
+      stars.push({...p, path, peak, tm:peak.tm, yr:peak.yr, key:JSON.stringify(path)});
+    }
+    let quiz, index, score, choices;
+    function startQuiz() {
+      quiz = mix(stars).slice(0,5);
+      index = score = 0;
+      question();
+    }
+    function question() {
+      const p = quiz[index];
+      const others = mix(stars.filter(v => v.pos===p.pos && v.key!==p.key && v.name!==p.name))
+        .sort((a,b) => Math.abs(a.yr-p.yr)-Math.abs(b.yr-p.yr));
+      choices = mix([p,...mix(others.slice(0,15)).slice(0,3)]);
+      render();
+    }
+    function render(answer) {
+      const p = quiz[index], done = answer !== undefined, final = done && index===4;
+      const correct = answer === p;
+      const best = bestOf('mff_path_best',score);
+      root.innerHTML = title('Career Path', 'Score '+score+' / 5') +
+        `<p>Which ${p.pos} followed this route? One team per season through 2024. Teams use current abbreviations.</p>
+        <div class="ag-panel">
+          <small>Route ${index+1} / 5 · ${p.pos} · ${p.path.length} stops</small>
+          <div class="ag-path">${p.path.map(h =>
+            `<div title="${esc(fullTeam(h.tm))}"><b><img alt="" width="36" height="36" src="https://a.espncdn.com/i/teamlogos/nfl/500/${TEAM_LOGO_IDS[fullTeam(h.tm)]}.png">${h.tm}</b>${h.start}${h.start===h.end?'':'–'+String(h.end).slice(-2)}</div>`).join('')}</div>
+        </div>
+        <div class="ag-options">${choices.map((v,i) =>
+          `<button data-pick="${i}" ${done?'disabled':''} class="${done && v===p?'ag-right':v===answer?'ag-wrong':''}">${label(v)}</button>`).join('')}</div>
+        ${done ? `<div class="ag-reveal" role="status">${helmet}<div><strong>${correct?'Correct!':'It was'} ${label(p)}</strong>
+          <p>Peak through 2024 · ${p.yr} · ${_ppr(p.peak).toFixed(1)} PPR</p></div></div>
+          ${final?`<p>Final score ${score}/5 · Personal best ${best}/5</p>`:''}
+          ${action('next',final?'Play again':'Next player',true)}` :
+          action('hint','Show a hint')}`;
+      root.querySelectorAll('.ag-path img').forEach(img => {
+        img.onerror = () => img.remove();
+        if (img.complete && !img.naturalWidth) img.remove();
+      });
+      if (done) paintPhoto(root,p);
+    }
+    root.onclick = e => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      if (btn.dataset.act==='next') return ++index===5 ? startQuiz() : question();
+      if (btn.dataset.act==='hint') {
+        const p = quiz[index];
+        btn.textContent = showName(p.name).split(' ').map(n=>n[0]).join(' · ')+'   /   Peak season '+p.yr;
+        btn.disabled = true;
+        return;
+      }
+      const answer = choices[+btn.dataset.pick];
+      if (answer===quiz[index]) score++;
+      render(answer);
+    };
+    startQuiz();
+  }
+
+
+  // Draft Battles. A link contains only the deal seed, five picks and a
+  // fingerprint of the choices so a data refresh can't silently change a match.
+  function battleGame(root) {
+    const positions = ['QB','RB','WR','TE','FLEX'];
+    let seed, year, packs, signature, mine, theirs, mode, second;
+    function dealPacks(value) {
+      seed = value;
+      let state = seed;
+      const random = () => {
+        state = (Math.imul(state,1664525)+1013904223) >>> 0;
+        return state / 4294967296;
+      };
+      year = archiveYears[Math.floor(random()*archiveYears.length)];
+      const taken = new Set();
+      packs = positions.map(pos => {
+        const pool = seasonRows(year).filter(p => !taken.has(p.name) &&
+          (pos==='FLEX' ? p.pos!=='QB' : p.pos===pos) && p.rank <= (DEPTH[p.pos]/2));
+        const pack = mix(pool,random).slice(0,3);
+        pack.forEach(p=>taken.add(p.name));
+        return pack;
+      });
+      let hash = 0;
+      for (const p of packs.flat()) {
+        for (const ch of p.name+p.pts) hash = (Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
+      }
+      signature = hash.toString(36);
+      mine = []; theirs = []; second = false;
+    }
+    function menu(error='') {
+      root.innerHTML = title('Draft Battles','Head to head') +
+        `<p>Two managers. The same five picks. Draft the higher full-PPR total from one season.</p>
+        <div class="ag-panel"><small>Choose one player per slot</small>
+        <div class="ag-path">${positions.map(p=>'<div><b>'+p+'</b></div>').join('')}</div>
+        <p>Both sides can pick the same player. FLEX allows RB, WR or TE.</p></div>
+        ${error?'<p role="alert">'+error+'</p>':''}
+        <div class="ag-modes">
+          ${action('link','Challenge a friend<small>Draft first, then copy a link to send</small>',true)}
+          ${action('local','Pass & play<small>Two managers on one device</small>')}
+          ${action('cpu','Play the computer<small>Beat a randomly drafted lineup</small>')}
+        </div>`;
+    }
+    function draft() {
+      const picks = second ? theirs : mine, i = picks.length;
+      const manager = mode==='local'?'Manager '+(second?2:1):'Your team';
+      root.innerHTML = title('Draft Battles',year+' · Full PPR') +
+        `<p>${manager} · Pick ${i+1} of 5. Lock in your ${positions[i]}.</p>
+        <div class="ag-tracker">${positions.map((pos,j) =>
+          `<span class="${j===i?'current':j<i?'complete':''}">${j<i?'✓ ':''}${pos}</span>`).join('')}</div>
+        <div class="ag-packs">${packs[i].map((p,j) =>
+          `<button data-pick="${j}">${helmet}<span>${label(p)}<small>${esc(teamLabel(p.tm))} · ${p.pos} · ${year}</small></span><b>+</b></button>`).join('')}</div>
+        <p>${picks.map((v,j)=>positions[j]+' · '+label(packs[j][v])).join('　 ')}</p>`;
+      root.querySelectorAll('[data-pick]').forEach((btn,j)=>paintPhoto(btn,packs[i][j]));
+    }
+    const lineup = picks => picks.map((v,i)=>packs[i][v]);
+    const total = team => team.reduce((s,p)=>s+Math.round(p.pts*10),0);
+    function results() {
+      const a = lineup(mine), b = lineup(theirs);
+      const left = mode==='local'?'Manager 1':'You', right = mode==='cpu'?'CPU':mode==='local'?'Manager 2':'Friend';
+      const one = mode==='link', diff = total(a)-total(b);
+      const outcome = one ? 'Your score' : !diff ? 'Tie game!' : mode==='local' ?
+        (diff>0?left:right)+' wins!' : diff>0?'You win!':right+' wins!';
+      root.innerHTML = title('Draft Battles',year+' · Full PPR') +
+        `<div class="ag-panel ag-score" role="status"><small>${outcome}</small>
+        <strong>${(total(a)/10).toFixed(1)}${one?'':' – '+(total(b)/10).toFixed(1)}</strong>
+        ${one?'Send your friend the same choices.':left+' vs '+right}</div>
+        ${a.map((p,i)=>`<div class="ag-line"><span>${label(p)} <b>${p.pts.toFixed(1)}</b></span>
+          <small>${positions[i]}</small><span>${one?esc(teamLabel(p.tm)):label(b[i])+' <b>'+b[i].pts.toFixed(1)+'</b>'}</span></div>`).join('')}
+        <div class="ag-actions">${action('menu','Play again',!one)}${action('copy','Copy challenge link',one)}</div>`;
+    }
+    root.onclick = async e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act==='menu') {
+        const clean = new URL(location.href);
+        clean.searchParams.delete('battle');
+        history.replaceState(history.state, '', clean);
+        return menu();
+      }
+      if (act==='copy') {
+        const url = 'https://www.myfantasyfootball.co/?battle='+seed+'.'+mine.join('')+'.'+signature+'#games-draftbattle';
+        try { await navigator.clipboard.writeText(url); btn.textContent='Link copied!'; }
+        catch (_) { window.prompt('Copy this challenge link',url); }
+        return;
+      }
+      if (act==='ready') return draft();
+      if (act) {
+        mode = act;
+        dealPacks(rnd(4294967296));
+        return draft();
+      }
+      const picks = second ? theirs : mine;
+      picks.push(+btn.dataset.pick);
+      if (picks.length < 5) return draft();
+      if (mode==='local' && !second) {
+        second = true;
+        root.innerHTML = title('Draft Battles','Halftime') +
+          '<div class="ag-panel ag-score"><small>Lineup sealed</small><strong>Pass to manager 2</strong>Draft from the same options.</div>' +
+          action('ready','Start second draft',true);
+        return;
+      }
+      if (mode==='cpu') theirs = positions.map(()=>rnd(3));
+      results();
+    };
+    const url = new URL(location.href);
+    const code = url.searchParams.get('battle');
+    if (!code) return menu();
+    const match = /^(\d{1,10})\.([012]{5})\.([a-z0-9]{1,7})$/.exec(code);
+    if (!match || +match[1] > 4294967295) return menu('Invalid challenge link. Start a new match below.');
+    dealPacks(+match[1]);
+    if (signature!==match[3]) return menu('This deal has changed. Ask for a new challenge link.');
+    mode='guest';
+    theirs = [...match[2]].map(Number);
+    root.innerHTML = title('Draft Battles','Challenge received') +
+      `<div class="ag-panel ag-score"><small>Beat your friend</small><strong>${year} season</strong>
+      Same choices, highest PPR total wins. Their picks stay hidden until the end.</div>`+
+      action('ready','Accept challenge',true);
+  }
+
+
+  const records = yr => ALL_PLAYERS_DB.flatMap(p => {
+    const s = p.career && p.career.find(row => row.yr===yr);
+    return s && DEPTH[p.pos] ? [{...s, name:p.name, pos:p.pos, tm:canonTm(s.tm)}] : [];
+  });
+  const feats = [
+    ['1,000+ rushing yards', s => s.ry>=1000],
+    ['1,000+ receiving yards', s => s.rcy>=1000],
+    ['4,000+ passing yards', s => s.py>=4000],
+    ['80+ receptions', s => s.rc>=80],
+    ['10+ rushing TDs', s => s.rtd>=10],
+    ['10+ receiving TDs', s => s.rctd>=10],
+    ['30+ passing TDs', s => s.ptd>=30]
+  ];
+  // Each of the four chosen clues must match exactly four tiles and no
+  // player may match two clues. All stats, positions and teams share a season.
+  function makePuzzle(year) {
+    const rows = records(year).filter(p => p.gp>=4 && _ppr(p)>=70 && fullTeam(p.tm));
+    for (const p of rows) p.div = TEAM_DIVISION[fullTeam(p.tm)];
+    const teams = mix([...new Set(rows.map(p=>p.tm))]);
+    for (const team of teams) {
+      const teammates = rows.filter(p=>p.tm===team);
+      if (teammates.length<4) continue;
+      const div = pickOne(rows.filter(p=>p.div!==teammates[0].div)).div;
+      const pos = pickOne(Object.keys(DEPTH));
+      const [feat,test] = pickOne(feats);
+      const clues = [
+        [fullTeam(team), p=>p.tm===team],
+        [div, p=>p.div===div],
+        [{QB:'Quarterbacks',RB:'Running backs',WR:'Wide receivers',TE:'Tight ends'}[pos], p=>p.pos===pos],
+        [feat,test]
+      ];
+      const pools = clues.map(()=>[]);
+      for (const p of rows) {
+        const matches = clues.filter(c=>c[1](p));
+        if (matches.length===1) pools[clues.indexOf(matches[0])].push(p);
+      }
+      if (pools.some(group=>group.length<4)) continue;
+      const groups = pools.map((pool,i)=>({clue:clues[i][0], tiles:mix(pool).slice(0,4)}));
+      if (new Set(groups.flatMap(g=>g.tiles.map(p=>showName(p.name)))).size===16) return groups;
+    }
+    return null;
+  }
+
+  function connectionsGame(root) {
+    let groups, tiles, year, solved, chosen, mistakes, attempts, hints;
+    function restart() {
+      for (const season of mix(archiveYears)) {
+        year = season;
+        groups = makePuzzle(year);
+        if (groups) break;
+      }
+      if (!groups) throw new Error('No puzzle available');
+      tiles = mix(groups.flatMap(g=>g.tiles));
+      solved=[]; chosen=[]; mistakes=0; attempts=new Set(); hints=false;
+      render();
+    }
+    function render(message='') {
+      const win = solved.length===4, over = win || mistakes===4;
+      const reveal = over ? solved.concat(groups.filter(g=>!solved.includes(g))) : solved;
+      const names = g=>g.tiles.map(label).join(' · ');
+      root.innerHTML = title('Fantasy Connections',year+' season') +
+        `<p>Find four groups of four. Look for a team, a division, a position and a stat milestone in ${year}.</p>
+        <div class="ag-life"><span>${solved.length}/4 groups</span><span>${4-mistakes} misses left ${'●'.repeat(4-mistakes)}</span></div>
+        ${reveal.map(g=>`<div class="ag-solved ag-set${groups.indexOf(g)}"><b>${solved.includes(g)?'✓ ':''}${esc(g.clue)}</b>${names(g)}</div>`).join('')}
+        ${over ? `<div class="ag-note" role="status">${win?'All four solved!':'Out of guesses. Answers revealed.'}</div>${action('new','New puzzle',true)}` :
+        `<div class="ag-grid">${tiles.map((p,i)=>`<button data-tile="${i}" aria-pressed="${chosen.includes(p)}">${label(p)}</button>`).join('')}</div>
+        <div class="ag-note" role="status">${message}</div>
+        <div class="ag-actions">${action('shuffle','Shuffle')}${action('hint',hints?'Hide clues':'Clues')}${action('check','Check',true)}</div>
+        ${hints?'<p>'+groups.filter(g=>!solved.includes(g)).map(g=>esc(g.clue)).join(' · ')+'</p>':''}`}`;
+      update();
+    }
+    function update() {
+      const check = root.querySelector('[data-act="check"]');
+      if (!check) return;
+      check.disabled = chosen.length!==4;
+      check.textContent = 'Check '+chosen.length+'/4';
+      root.querySelectorAll('[data-tile]').forEach(btn=>{
+        const on = chosen.includes(tiles[btn.dataset.tile]);
+        btn.setAttribute('aria-pressed',String(on));
+        btn.disabled = !on && chosen.length===4;
+      });
+    }
+    root.onclick = e=>{
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      const act = btn.dataset.act;
+      if (act==='new') return restart();
+      if (act==='shuffle') { tiles=mix(tiles); return render(); }
+      if (act==='hint') { hints=!hints; return render(); }
+      if (act==='check') {
+        const key = chosen.map(p=>p.name).sort().join('|');
+        if (attempts.has(key)) return render('Already tried. Swap a player.');
+        attempts.add(key);
+        const counts = groups.map(g=>chosen.filter(p=>g.tiles.includes(p)).length);
+        const match = groups[counts.indexOf(4)];
+        if (match) {
+          solved.push(match);
+          tiles=tiles.filter(p=>!chosen.includes(p));
+          chosen=[];
+          return render('Group found!');
+        }
+        mistakes++;
+        return render(counts.includes(3)?'One away! Swap a player.':'No match. Tap to deselect.');
+      }
+      const p = tiles[btn.dataset.tile];
+      if (chosen.includes(p)) chosen = chosen.filter(v=>v!==p);
+      else chosen.push(p);
+      root.querySelector('.ag-note').textContent='';
+      update();
+    };
+    restart();
+  }
+
+
+  function clockGame(root) {
+    const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      .replace(/\b(jr|sr|ii|iii|iv|v)\.?$/i,'').replace(/[^a-z0-9]/g,'');
+    const spans = [2020,2015,2010];
+    let start=2020, feat=0, players, found, end, timer, running=false;
+    const key = ()=>'mff_sprint_'+start+'_'+feat;
+    const prompt = ()=>feats[feat][0]+' in a single season, '+start+'–'+(start+4);
+    function menu() {
+      root.innerHTML = title('Beat the Clock','60 seconds') +
+        `<p>Name as many qualifying players as you can. Each player counts once.</p>
+        <div class="ag-panel ag-score"><small>Choose a challenge</small>
+        <strong>01:00</strong>
+        <label>Stat target<select id="agFeat">${feats.map(([text],i)=>`<option value="${i}" ${i===feat?'selected':''}>${text}</option>`).join('')}</select></label>
+        <label>Seasons<select id="agEra">${spans.map(y=>`<option value="${y}" ${y===start?'selected':''}>${y}–${y+4}</option>`).join('')}</select></label>
+        <p id="agBest"></p></div>
+        ${action('start','Start 60 seconds',true)}
+        <p>Enter a full name or a unique last name. The timer keeps running if you leave this tab.</p>`;
+      function change() {
+        feat = +$('agFeat').value;
+        start = +$('agEra').value;
+        $('agBest').textContent = 'Personal best · '+lsNum(key());
+      }
+      $('agFeat').onchange = $('agEra').onchange = change;
+      change();
+    }
+    function begin() {
+      players = [];
+      for (const p of ALL_PLAYERS_DB) {
+        if (!p.career || !DEPTH[p.pos]) continue;
+        const sample = p.career.find(s=>s.yr>=start && s.yr<start+5 && feats[feat][1](s));
+        if (!sample) continue;
+        const name = showName(p.name);
+        const parts = name.replace(/\s+(Jr|Sr|II|III|IV|V)\.?$/i,'').split(' ');
+        players.push({name, pos:p.pos, year:sample.yr, full:normalize(name), last:normalize(parts[parts.length-1])});
+      }
+      found = [];
+      root.innerHTML = title('Beat the Clock','<span id="agCount">0</span> / '+players.length) +
+        `<div class="ag-panel ag-score"><small>${prompt()}</small><strong id="agTimer" role="timer">01:00</strong>
+        <progress value="60" max="60" aria-label="Seconds remaining"></progress></div>
+        <form class="ag-actions"><input maxlength="60" aria-label="Player name" placeholder="Player name" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+          <button class="ag-main">Enter</button></form>
+        <div class="ag-note" role="status">Full name or unique last name</div>
+        <div class="ag-tags"></div>${action('stop','End round')}`;
+      const input = root.querySelector('input');
+      const status = root.querySelector('.ag-note');
+      input.focus();
+      end = Date.now()+60000;
+      running = true;
+      timer = setInterval(tick,150);
+      root.querySelector('form').onsubmit = e=>{
+        e.preventDefault();
+        if (!running || Date.now()>=end) return finish();
+        const q = normalize(input.value.trim());
+        input.focus();
+        if (!q) return;
+        input.value = '';
+        let matches = players.filter(p=>p.full===q);
+        if (!matches.length) matches=players.filter(p=>p.last===q);
+        if (!matches.length) { status.textContent='No match. Try another name.'; return; }
+        if (matches.length>1) { status.textContent='More than one match. Use a full name.'; return; }
+        const p = matches[0];
+        if (found.includes(p)) { status.textContent=p.name+' already scored.'; return; }
+        found.push(p);
+        $('agCount').textContent=found.length;
+        status.textContent='+1 · '+p.name+' · '+p.year;
+        root.querySelector('.ag-tags').insertAdjacentHTML('afterbegin','<span>'+esc(p.name)+'</span>');
+        if (found.length===players.length) finish();
+      };
+    }
+    function tick() {
+      const remaining = end-Date.now();
+      if (remaining<=0) return finish();
+      $('agTimer').textContent = remaining>59000?'01:00':'00:'+String(Math.ceil(remaining/1000)).padStart(2,'0');
+      $('agTimer').classList.toggle('urgent',remaining<=10000);
+      root.querySelector('progress').value=remaining/1000;
+    }
+    function finish() {
+      if (!running) return;
+      running=false;
+      clearInterval(timer);
+      const best = bestOf(key(),found.length);
+      const missed = players.filter(p=>!found.includes(p)).sort((a,b)=>a.name.localeCompare(b.name));
+      const tags = list=>list.map(p=>'<span>'+esc(p.name)+' · '+p.year+'</span>').join('');
+      root.innerHTML = title('Beat the Clock','Best '+best) +
+        `<div class="ag-panel ag-score" role="status"><small>${prompt()}</small>
+        <strong>${found.length} / ${players.length}</strong>${!missed.length?'Clean sweep!':Date.now()>=end?"Time’s up!":'Round over'}</div>
+        <div class="ag-actions">${action('start','Play again',true)}${action('menu','Change challenge')}</div>
+        <div class="ag-tags">${tags(found)}</div>
+        ${missed.length?`<details><summary>Missed players (${missed.length})</summary><div class="ag-tags">${tags(missed)}</div></details>`:''}`;
+    }
+    root.onclick = e=>{
+      const act = e.target.closest('button')?.dataset.act;
+      if (act==='start') begin();
+      if (act==='stop') finish();
+      if (act==='menu') menu();
+    };
+    menu();
+  }
+
+  // The games chunk may load before or after a permalink activates a panel.
+  for (const [id, init] of Object.entries({
+    gamesCareerpath:careerGame, gamesDraftbattle:battleGame,
+    gamesConnections:connectionsGame, gamesClock:clockGame
+  })) {
+    const panel = $(id);
+    if (!panel) continue;
+    const observer = new MutationObserver(open);
+    observer.observe(panel,{attributes:true, attributeFilter:['class']});
+    async function open() {
+      if (!panel.classList.contains('active')) return;
+      observer.disconnect();
+      panel.innerHTML = '<p>Loading the archive…</p>';
+      try {
+        if (!await ensurePool()) throw new Error('Season data unavailable');
+        init(panel);
+      } catch (err) {
+        console.warn('Game unavailable',id,err);
+        panel.innerHTML = '<p>Could not load this game. <a href="">Reload to try again</a></p>';
+      }
+    }
+    open();
+  }
+
 })();
 //#endchunk games
 

@@ -4475,12 +4475,13 @@ body.mff-chunk-loading::after{content:'';position:fixed;top:0;left:0;height:3px;
 
 /* Games navigation and Blind Rank */
 #pageGames .games-tabs {
-  display:grid; grid-template-columns:repeat(7,1fr); gap:5px;
+  display:grid; grid-template-columns:repeat(30,1fr); gap:5px;
   width:min(100%,880px); background:none; border:0; padding:0; overflow:visible;
 }
+#pageGames .games-tabs > .games-tab:nth-last-child(-n+5) {grid-column:span 6}
 #pageGames .games-tab {
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:6px; padding:10px 2px; font-size:.85rem; letter-spacing:.6px;
+  grid-column:span 5;display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:6px; padding:7px 2px; font-size:.85rem; letter-spacing:.6px;
   background:var(--surface); border:1px solid var(--border); border-radius:10px;
   transition:background .16s,border-color .16s;
 }
@@ -4526,7 +4527,7 @@ button.br-slot:hover,button.br-slot:focus-visible,.br-actions button:hover {back
 #brAgain {background:var(--accent);color:var(--accent-ink)}
 @media(max-width:940px){
   #pageGames .games-tabs {grid-template-columns:repeat(12,1fr);max-width:520px;margin-bottom:14px}
-  #pageGames .games-tabs > .games-tab {grid-column:span 3;padding:6px 1px;font-size:.75rem;gap:3px;white-space:normal}
+  #pageGames .games-tabs > .games-tab:nth-child(n) {grid-column:span 3;padding:6px 1px;font-size:.75rem;gap:3px;white-space:normal}
   #pageGames .games-tabs > .games-tab:nth-last-child(-n+3) {grid-column:span 4}
   #pageGames .games-tab svg {width:16px;height:16px}
   .br-slot {gap:7px;padding:5px 8px;min-height:48px}
@@ -4543,3 +4544,121 @@ button.br-slot:hover,button.br-slot:focus-visible,.br-actions button:hover {back
 .br-meter .filled {background:var(--accent)}
 #pageGames .games-tab {text-transform:uppercase;min-width:0;white-space:normal}
 @media(max-width:365px){#pageGames .games-tabs > .games-tab{font-size:.66rem;letter-spacing:0}}
+
+/* Archive games */
+.archive-game {width:min(100%,530px);flex:none;color:var(--text);padding-bottom:24px;--ag-glow:#75f3d3;--ag-bg:#103e45}
+#gamesDraftbattle {--ag-glow:#ffd488;--ag-bg:#5e3212}
+#gamesConnections {--ag-glow:#cebfff;--ag-bg:#452a77}
+#gamesClock {--ag-glow:#8ee4ff;--ag-bg:#113f76}
+.archive-game .br-title {margin-bottom:8px}
+.archive-game .br-title span {flex:none;letter-spacing:.8px}
+.archive-game p,.archive-game details {font-size:.84rem;line-height:1.45;color:var(--text2);margin:8px 0 12px}
+.archive-game small,.ag-life,.ag-tracker {font-size:.72rem;text-transform:uppercase;letter-spacing:.8px;font-weight:700}
+.archive-game button,.archive-game input,.archive-game select {
+  font:600 .9rem 'DM Sans',sans-serif;cursor:pointer;color:var(--text);padding:10px;
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;min-height:44px;min-width:0
+}
+.archive-game > button {width:100%}
+.archive-game button:not(:disabled):hover {border-color:var(--accent);background:var(--chip-active-bg)}
+.archive-game button.ag-main,.archive-game .ag-grid button[aria-pressed=true] {background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.archive-game button.ag-main:enabled:hover {color:var(--accent)}
+.archive-game button:disabled {cursor:default}
+.archive-game button.ag-main:disabled {opacity:.5}
+.ag-panel {
+  position:relative;isolation:isolate;overflow:hidden;padding:16px;margin:12px 0;color:#e1edff;
+  font-size:.84rem;background:linear-gradient(115deg,var(--ag-bg),#102139);border-radius:15px
+}
+.ag-panel:before {
+  content:'';position:absolute;inset:0;z-index:-1;opacity:.19;
+  background:repeating-linear-gradient(105deg,transparent 0 32px,var(--ag-glow) 33px,transparent 34px);
+  mask-image:linear-gradient(90deg,transparent 15%,black)
+}
+.ag-panel small {color:var(--ag-glow)}
+.ag-panel p {color:#e1edff;margin-bottom:0;font-size:.78rem}
+.ag-path {display:flex;justify-content:center;flex-wrap:wrap;gap:18px;margin-top:14px}
+.ag-path div {position:relative;text-align:center;font-size:.69rem}
+.ag-path b {display:block;background:#091525a6;border:1px solid #ffffff40;color:white;border-radius:9px;padding:9px 5px;min-width:54px;margin-bottom:4px;font-size:1rem}
+#gamesCareerpath .ag-path div+div:before {content:'→';font-size:1rem;color:var(--ag-glow);position:absolute;top:9px;left:-17px}
+.ag-options,.ag-modes,.ag-packs,.ag-grid {display:grid;gap:8px;margin-bottom:12px}
+.ag-options {grid-template-columns:repeat(2,1fr)}
+.ag-options button {min-height:62px}
+.ag-options .ag-right {border-color:var(--green);background:#22c55e22;color:var(--green)}
+.ag-options .ag-wrong {border-color:var(--red);background:#f43f5e22;text-decoration:line-through}
+.ag-reveal,.ag-packs button,.ag-line,.ag-actions,.ag-life,.ag-tracker,.ag-tags {display:flex;align-items:center;gap:10px}
+.ag-reveal {margin:10px 0;font-size:.9rem}
+.ag-reveal p {margin:3px 0}
+.archive-game .hl-photo {width:56px;height:56px;background:var(--surface2)}
+.ag-modes button,.ag-packs button {text-align:left;padding:13px;font-size:1rem}
+.ag-modes small,.ag-packs small {display:block;margin-top:3px;font-size:.76rem;text-transform:none;letter-spacing:.2px;font-weight:500}
+.ag-packs b {margin-left:auto;color:var(--accent);font-size:1.5rem}
+.ag-packs small {color:var(--text2)}
+.ag-actions {margin:10px 0;gap:6px}
+.ag-actions button {flex:1;padding:9px 3px}
+.ag-tracker {margin:12px 0;gap:4px}
+.ag-tracker span {flex:1;text-align:center;border-radius:6px;color:var(--text2);background:var(--surface);padding:8px 0}
+.ag-tracker .current {background:var(--accent);color:var(--accent-ink)}
+.ag-tracker .complete {color:var(--green)}
+.ag-score {text-align:center}
+.ag-score strong {display:block;color:white;font:normal 2.4rem/1.1 'Bebas Neue',Impact,sans-serif;margin:6px 0;letter-spacing:1px}
+.ag-line {border-bottom:1px solid var(--border);padding:8px 0;text-align:center;font-size:.83rem}
+.ag-line span {flex:1;overflow-wrap:anywhere}
+.ag-line small,.ag-life {color:var(--text2)}
+.ag-line b {display:block;font-variant-numeric:tabular-nums;color:var(--accent);margin-top:3px}
+.ag-life {justify-content:space-between;margin:8px 0}
+.ag-life span:last-child {color:var(--accent)}
+.ag-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:6px}
+.ag-grid button {font-size:.84rem;overflow-wrap:anywhere;min-height:65px;padding:5px 3px;line-height:1.25}
+.ag-grid button[aria-pressed=true]:hover {color:var(--accent)}
+.ag-solved {text-align:center;font-size:.8rem;border-radius:10px;padding:9px 5px;margin-bottom:6px;color:#101827}
+.ag-solved b {display:block;font-size:.9rem;margin-bottom:3px}
+.ag-set0 {background:#fccf7d}
+.ag-set1 {background:#9fe7d3}
+.ag-set2 {background:#9fcdfc}
+.ag-set3 {background:#d1b8ff}
+.ag-note {font-size:.83rem;color:var(--accent);min-height:1.35em;text-align:center;font-weight:600;margin:7px 0}
+.ag-score label {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.ag-score select {width:69%;font-size:1rem}
+.ag-score progress {width:100%;height:9px;accent-color:var(--ag-glow)}
+#agTimer {font:700 2.5rem monospace}
+#agTimer.urgent {color:#ffa588}
+.ag-actions input {width:70%;font-size:1rem;cursor:text}
+.ag-tags {gap:5px;flex-wrap:wrap;margin:10px 0;max-height:220px;overflow:auto}
+.ag-tags span {padding:5px 8px;border-radius:8px;background:var(--surface2);font-size:.78rem}
+.archive-game summary {cursor:pointer}
+@media(max-width:540px) {
+  #pageGames .games-tabs > .games-tab:nth-child(n) {font-size:clamp(.6rem,2.65vw,.75rem);letter-spacing:.25px}
+  .archive-game .br-title h2 {font-size:1.6rem}
+  .ag-grid button {font-size:clamp(.65rem,3.1vw,.83rem);min-height:58px}
+  .ag-path {gap:16px}
+  .ag-path b {min-width:46px;font-size:.88rem}
+  #gamesDraftbattle .ag-path {gap:4px}
+  .ag-panel {padding:12px}
+  .ag-score select {font-size:.84rem}
+  .ag-packs button {padding:8px}
+  .archive-game .br-title span {font-size:.65rem}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ag-solved,.ag-reveal,.ag-panel,.ag-packs {animation:rankEnter .2s ease-out}
+  .archive-game button:active:not(:disabled) {transform:scale(.97)}
+}
+
+.ag-path img {display:block;object-fit:contain;margin:0 auto 3px;filter:drop-shadow(0 0 4px #ffffff55)}
+#gamesCareerpath .ag-path div+div:before {top:calc(50% - 20px)}
+@media(max-width:360px){
+  .archive-game .br-title h2 {font-size:1.28rem}
+  .ag-actions button {font-size:.78rem}
+  #pageGames .games-tabs > .games-tab:nth-child(n) {font-size:.56rem;letter-spacing:0}
+}
+.archive-game {overflow-x:clip}
+@media(max-width:540px) and (max-height:740px) {
+  #pageGames .games-tabs > .games-tab:nth-child(n) {min-height:37px;padding:4px 1px}
+  #pageGames .games-tab svg {display:none}
+  #pageGames .games-tabs {gap:3px;margin-bottom:8px}
+  .ag-grid button {min-height:51px}
+  .archive-game p {font-size:.79rem}
+}
+@media(hover:none) {
+  .archive-game button.ag-main:enabled:hover,.archive-game .ag-grid button[aria-pressed=true]:hover {
+    background:var(--accent);color:var(--accent-ink)
+  }
+}

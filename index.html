@@ -91,12 +91,12 @@
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-16-rank2" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-16-arcade1" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-rank2" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-arcade1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -107,7 +107,7 @@
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-16" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-16" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-16-rank2">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-16-arcade1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -2238,6 +2238,10 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- Tab data-attribute "guesswho" targets #gamesGuesswho (Elite Pull clue game); "elitepull" targets #gamesElitepull (Guess Who picture game). Names are swapped from the data attributes because of a pre-swap legacy in the IDs. -->
 <button class="games-tab active" data-games-tab="daily"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4"/></svg>DAILY</button>
 <button class="games-tab" data-games-tab="blindrank"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 20V10h6v10M9 20V4h6v16M15 20v-7h6v7M2 20h20"/></svg>BLIND RANK</button>
+<button class="games-tab" data-games-tab="careerpath"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M6 11a3 3 0 1 0 0-6 3 3 0 1 0 0 6Zm12 8a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM9 8h8a4 4 0 0 1 0 8H6m0 0 3-3m-3 3 3 3"/></svg>Career Path</button>
+<button class="games-tab" data-games-tab="draftbattle"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 4h6v9H3zM15 11h6v9h-6zM13 5h7l-2-2m2 2-2 2M11 19H4l2 2m-2-2 2-2"/></svg>Draft Battles</button>
+<button class="games-tab" data-games-tab="connections"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 14h7v7h-7zM14 7h4v4M6 14v4h4M17 3l4 4-4 4"/></svg>Connections</button>
+<button class="games-tab" data-games-tab="clock"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M12 6a8 8 0 1 0 0 16 8 8 0 1 0 0-16Zm0 0V2M9 2h6m-3 12 3-4m3-2 2-2"/></svg>Beat the Clock</button>
 <button class="games-tab" data-games-tab="guesswho"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM15 17l2 2 5-6"/></svg>ELITE PULL</button>
 <button class="games-tab" data-games-tab="elitepull"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M5 21a7 6 0 0 1 14 0M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9"/></svg>GUESS WHO</button>
 <button class="games-tab" data-games-tab="higherlower"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg>HIGHER / LOWER</button>
@@ -2426,6 +2430,10 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- HIGHER / LOWER (2026-10-29, trivia-site survey G6): two same-season, same-position
      players; tap the higher PPR total. One miss ends the run; best streak posts to
      leaderboard/{uid}.higherLower. Logic: app.js games chunk (_mffHigherLower). -->
+<div class="games-subpage archive-game" id="gamesCareerpath" aria-label="Career Path"></div>
+<div class="games-subpage archive-game" id="gamesDraftbattle" aria-label="Draft Battles"></div>
+<div class="games-subpage archive-game" id="gamesConnections" aria-label="Connections"></div>
+<div class="games-subpage archive-game" id="gamesClock" aria-label="Beat the Clock"></div>
 <div class="games-subpage" id="gamesBlindrank" aria-label="Blind Rank"></div>
 <div class="games-subpage" id="gamesHigherlower">
 <div class="elite-pull-section hl-section" style="margin:0 auto;max-width:560px">
@@ -6925,7 +6933,7 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
-<script defer src="app.js?v=2026-12-16-rank2"></script>
+<script defer src="app.js?v=2026-12-16-arcade1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

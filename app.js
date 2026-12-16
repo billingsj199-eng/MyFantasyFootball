@@ -2034,6 +2034,32 @@ function loadUserData(obj) {
 }
 
 // Move a player from one board position to another, renumber
+// A move can shift tiers and reorder a linked board. Capture only the
+// affected formats, before any of those changes, regardless of input method.
+function beforeRankMove(name, devy = false) {
+  if (currentVersion !== 'mine' || !window._authCurrentUser || window._personalBoardLoading) return;
+  const key = devy ? 'devy' : currentMode;
+  const modes = [key];
+  if (!devy && window._posSyncEnabled) modes.push(..._syncPartners(key));
+  const boards = modes.map(mode => ({
+    mode,
+    order: mode === 'devy' ? window._devyList.map(p => p.n) : versionBoards.mine[mode].slice(),
+    tiers: Object.fromEntries(Object.entries(versionTiers.mine[mode]).map(
+      ([position, list]) => [position, list.map(tier => ({...tier}))]
+    )),
+    counters: {...versionTierCounters.mine[mode]}
+  }));
+  const move = {key, name, boards};
+  if (key === 'weekly') {
+    move.week = window._weeklyActiveWeek || 1;
+    move.owned = {...window._weeklyOwnedPos.mine?.[move.week]};
+    move.mirrored = window._mineWeeklyVirgin(move.week);
+  } else if (!devy) {
+    move.mirrored = !window._mineIsCustom(key);
+  }
+  return move;
+}
+
 function movePlayer(fromIdx, toPosition) {
   if (!canEdit()) { 
     if (!window._authCurrentUser) {
@@ -2046,6 +2072,7 @@ function movePlayer(fromIdx, toPosition) {
   }
   const curPos = board.indexOf(fromIdx);
   if (curPos === -1 || curPos === toPosition) return;
+  const previous = beforeRankMove(D[fromIdx].n);
 
   // --- Adjust tier breaks so existing players stay in their tier AND the
   // dropped player lands in the destination tier (the one the user dragged into).
@@ -2127,7 +2154,7 @@ function movePlayer(fromIdx, toPosition) {
   // If position sync is on, mirror positional order to paired mode
   if (window._posSyncEnabled) _syncPairedMode();
   renumber();
-  saveLocal();
+  saveLocal(previous);
 }
 
 // === Position Lock: minimal-repair group drag ===
@@ -2202,6 +2229,8 @@ function movePositionGroup(fromIdx, toPosition) {
   // block sat at indices ≥ toPosition, so the slot is unchanged.
   const insertAt = Math.max(0, Math.min(others.length, down ? toPosition - crossed.length : toPosition));
   const merged = others.slice(0, insertAt).concat(block, others.slice(insertAt));
+  if (merged.every((idx,i) => idx === board[i])) return;
+  const previous = beforeRankMove(D[fromIdx].n);
   for (let i = 0; i < board.length; i++) board[i] = merged[i];
   // Point each break back at its anchor player's new rank. Anchor-less
   // breaks (a tail tier made up entirely of block members) keep their old
@@ -2214,7 +2243,7 @@ function movePositionGroup(fromIdx, toPosition) {
     });
   }
   renumber();
-  saveLocal();
+  saveLocal(previous);
   if (typeof toast === 'function') {
     toast('POS LOCK: ' + crossed.length + ' ' + pos + (crossed.length === 1 ? '' : 's') +
           ' pushed ' + (down ? 'down below ' : 'up above ') + (D[fromIdx].n || 'the dragged player'));
@@ -2319,12 +2348,13 @@ function _devyMove(fromIdx, toPos) {
   const dv = versionTiers[currentVersion].devy;
   const clsKey = 'DEVY_' + list[fromIdx]._devyEligYr;
   const clsFrom = _clsRank(fromIdx);
+  const previous = beforeRankMove(list[fromIdx].n, true);
   const item = list.splice(fromIdx, 1)[0];
   list.splice(toPos, 0, item);
   _shift(dv.DEVY, fromIdx + 1, toPos + 1);
   _shift(dv[clsKey], clsFrom, _clsRank(toPos));
   _devyBoardSave(currentVersion, currentMode, list.map(p => p.n));
-  saveLocal();
+  saveLocal(previous);
   return true;
 }
 // Payload for a version's save — null when that version never ranked devy
@@ -11699,9 +11729,23 @@ function _renderTierCardView(data, container) {
     if (k === 'wTo' && st.wFrom > st.wTo) st.wFrom = st.wTo;
     _vorChanged();
   });
+  const tierSave = root.querySelector('[data-tcvaction="saveRanks"]');
+  if (tierSave && currentVersion === 'mine') {
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'tcv-reveal-btn';
+    undo.dataset.tcvaction = 'undoMove';
+    undo.textContent = '↶ Undo';
+    tierSave.before(undo);
+    window._refreshRankUndo?.(undo);
+  }
   root.querySelectorAll('[data-tcvaction]').forEach(btn => {
     btn.addEventListener('click', () => {
       const action = btn.getAttribute('data-tcvaction');
+      if (action === 'undoMove') {
+        document.getElementById('btnUndoMove').click();
+        return;
+      }
       if (action === 'setPos') {
         const real = document.querySelector('.pos-filters .pos-btn[data-pos="' + btn.getAttribute('data-tcvpos') + '"]');
         if (real) real.click();
@@ -12129,6 +12173,7 @@ function render() {
     return;
   }
   resumeBoardPaint=false;
+  window._refreshRankUndo?.();
   // ROS PTS header follows the board (mode switches do not always rebuild the stat headers)
   try { const _ph = document.getElementById('ppgProjHeader'); if (_ph && typeof rnkStatMode !== 'undefined' && rnkStatMode === 'fantasy' && /ROS Pts/i.test(_ph.textContent) !== _rosPtsOn() && typeof window._updateRnkStatHeaders === 'function') window._updateRnkStatHeaders(); } catch (_) {}
   _consRankCache.board = null;   // boards can be reordered in place — rebuild per paint
@@ -44028,6 +44073,91 @@ window.fmtHeight = fmtHeight;
   let mineWrite = null, minePending = null, mineTimer = null, editNumber = 0;
   let mineDirty = false, mineEdit = 0, mineSaveTimer = null, mineBurstAt = 0;
   let mineError = '', mineRetries = 0;
+  // The undo history belongs to this signed-in tab. Only the resulting
+  // rankings go to the server, using the same revision guard as a new move.
+  const undoBtn = document.getElementById('btnUndoMove');
+  let rankMoves = [];
+  function latestRankMove() {
+    if (!mineLoaded || currentVersion !== 'mine' || mineError === 'conflict') return;
+    const key = filter === 'DEVY' ? 'devy' : currentMode;
+    for (let i = rankMoves.length - 1; i >= 0; i--) {
+      const move = rankMoves[i];
+      if (move.key === key && (!move.week || move.week === (window._weeklyActiveWeek || 1))) return move;
+    }
+  }
+  function refreshRankUndo(tierBtn) {
+    const move = latestRankMove();
+    undoBtn.hidden = !currentUser || currentVersion !== 'mine';
+    undoBtn.disabled = !move;
+    undoBtn.title = move ? 'Undo move of ' + move.name + ' (Ctrl/⌘ Z)' : 'No player moves to undo';
+    const card = tierBtn || document.querySelector('[data-tcvaction="undoMove"]');
+    if (card) { card.disabled = undoBtn.disabled; card.title = undoBtn.title; }
+  }
+  window._refreshRankUndo = refreshRankUndo;
+  function resetRankUndo() {
+    rankMoves = [];
+    refreshRankUndo();
+  }
+  function rememberRankMove(move) {
+    // Imports, tier edits and resets must not be overwritten by a stale undo.
+    if (!move || mineError === 'conflict') { resetRankUndo(); return; }
+    // A linked format can also be changed by editing its partner.
+    rankMoves = rankMoves.filter(old => old.key === move.key ||
+      !old.boards.some(a => move.boards.some(b => a.mode === b.mode)));
+    rankMoves.push(move);
+    if (rankMoves.length > 20) rankMoves.shift();
+    refreshRankUndo();
+  }
+  function undoRankMove() {
+    const move = latestRankMove();
+    if (!move || !canEdit() || !currentUser || (minePending && !mineWrite) ||
+        document.querySelector('#tbody.is-dragging,body.rnk-moving,.tcv-dragging')) return;
+    rankMoves.splice(rankMoves.indexOf(move), 1);
+    for (const {mode, order, tiers, counters} of move.boards) {
+      if (mode === 'devy') _devyBoardSave('mine', 'dynasty', order);
+      else versionBoards.mine[mode] = order;
+      versionTiers.mine[mode] = tiers;
+      versionTierCounters.mine[mode] = counters;
+    }
+    // Restore the week exactly. Replaying a reverse drag would mark the
+    // wrong position groups as customized and change FLEX on the next load.
+    if (move.week) {
+      const wk = move.week;
+      window._weeklyDropSessionStash('mine', {_week:wk});
+      if (move.mirrored) {
+        delete window._mineTouchedWeekly[wk];
+        delete window._mineCustomWeekly[wk];
+      } else {
+        window._weeklyMarkOwned('mine', wk, move.owned);
+      }
+      window._weeklyBaseline.mine = versionBoards.mine.weekly.slice();
+    } else if (move.mirrored) {
+      delete window._mineTouched[move.key];
+      window._mineCustom[move.key] = false;
+    }
+    window._wkPosRankCache = null;
+    syncMode();
+    renumber();
+    queueMineSave();
+    render();
+    toast('Undid move of ' + move.name);
+  }
+  undoBtn.addEventListener('click', undoRankMove);
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey ||
+        e.key.toLowerCase() !== 'z' || !latestRankMove() ||
+        !document.querySelector('#pageRankings.active') ||
+        e.target.isContentEditable || e.target.closest('input,textarea,select,[role="textbox"],[role="dialog"]')) return;
+    e.preventDefault();
+    if (!e.repeat) undoRankMove();
+  });
+  // Keep Undo within reach after the toolbar scrolls off a long board.
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      const above = entry.boundingClientRect.top < (entry.rootBounds?.top || 0);
+      undoBtn.classList.toggle('undo-floating', above && entry.intersectionRatio < .99);
+    }, {root:document.getElementById('pageRankings'), threshold:[0,.99]}).observe(undoBtn.parentElement);
+  }
   function stopPersonalSync() {
     mineGeneration++;
     if (stopMine) stopMine();
@@ -44040,6 +44170,7 @@ window.fmtHeight = fmtHeight;
     mineEdit = mineRetries = mineBurstAt = 0;
     mineError = '';
     window._mineUpdatedAt = null;
+    resetRankUndo();
     _hasUnsavedChanges = false;
     editNumber = 0;
     for (const store of [window._weeklySessionBoards, window._weeklyOwnedPos,
@@ -44151,6 +44282,7 @@ window.fmtHeight = fmtHeight;
   function flagMineConflict() {
     clearTimeout(mineSaveTimer);
     mineError = 'conflict';
+    resetRankUndo();
     paintMineStatus();
     toast('Another device saved first. Your edits are still here. Tap Review in My ranks.');
   }
@@ -44915,6 +45047,7 @@ window.fmtHeight = fmtHeight;
   function applyPersonalBoard(doc) {
     try {
       const obj = JSON.parse(doc.data().data);
+      resetRankUndo();
 
       // Custom-format flags first — they decide which saved orders below are
       // the user's own work vs. mirrored Jack's copies to be re-seeded fresh.
@@ -45317,7 +45450,7 @@ window.fmtHeight = fmtHeight;
 
   // All player moves, tier edits and imports share this completion path.
   const _origSaveLocal = saveLocal;
-  saveLocal = function() {
+  saveLocal = function(previousMove) {
     // Jack's 2027 board has its own private doc and its own unsaved flag (_j27.dirty): an edit
     // there lights SAVE but must not mark the regular boards changed.
     if (currentVersion === 'jacks27') {
@@ -45345,6 +45478,7 @@ window.fmtHeight = fmtHeight;
       }
     }
     _origSaveLocal();
+    if (currentVersion === 'mine') rememberRankMove(previousMove);
     markUnsaved();
   };
 
@@ -45654,6 +45788,7 @@ window.fmtHeight = fmtHeight;
   }
 
   function updateToolbarVisibility() {
+    refreshRankUndo();
     const editBtns = ['btnImport','btnClear'];
     const allowed = (currentVersion === 'mine') || isAdmin();
     editBtns.forEach(id => {

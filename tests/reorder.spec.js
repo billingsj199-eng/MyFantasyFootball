@@ -13,7 +13,11 @@ test.beforeEach(async ({page}) => {
     const writes = window.boardWrites = [];
     const ref = path => ({
       path, doc:id=>ref(path+'/'+id), collection:id=>ref(path+'/'+id),
-      get:async()=>({exists:false,data:()=>undefined}), onSnapshot:()=>()=>{},
+      get:async()=>({exists:false,data:()=>undefined}),
+      onSnapshot(options, callback) {
+        if (path === '/rankings/board-test') window.receiveRankings = callback;
+        return ()=>{};
+      },
       set:async()=>{}, settings:()=>{}, enablePersistence:async()=>{}
     });
     const db = ref('');
@@ -87,6 +91,7 @@ test('a stale device cannot replace a newer personal order', async ({page})=>{
   await page.evaluate(()=>{window.savedBoard={updatedAt:'newer-device'};});
   await move(page);
   await expect(page.locator('#btnSave')).toHaveText(/Review/);
+  await expect(page.locator('#btnUndoMove')).toBeDisabled();
   expect(await writes(page)).toEqual([]);
 });
 
@@ -107,4 +112,103 @@ test('weekly edits preserve the custom FLEX order on another device', async ({pa
   expect(wk._week).toBe(15);
   expect(wk._ownedPos).toContain('FLEX');
   expect(wk._order.indexOf(order[1])).toBe(wk._order.indexOf(order[0])+1);
+  await page.click('#btnUndoMove');
+  await saved(page);
+  const restored = await page.evaluate(()=>JSON.parse(window.savedBoard.data));
+  expect(restored.mine.weekly._ownedPos).not.toContain('FLEX');
+  expect(restored.mineMeta.weeklyWeeks['15']).toBeFalsy();
+});
+
+const order = page => page.evaluate(()=>board.slice(0,6).map(i=>D[i].n));
+const cloud = page => page.evaluate(()=>JSON.parse(window.savedBoard.data).mine.redraft._order.slice(0,6));
+
+test('Undo walks back saved moves, including synced position tiers, and keeps native text undo', async ({page})=>{
+  const undo = page.locator('#btnUndoMove');
+  await expect(undo).toBeDisabled();
+  await page.evaluate(()=>{
+    window._posSyncEnabled = true;
+    versionTiers.mine.redraft.ALL = [{id:1,label:'A',afterRank:2}];
+    syncMode();
+  });
+  const state = () => page.evaluate(()=>['redraft','superflex'].map(mode=>[
+    versionBoards.mine[mode],versionTiers.mine[mode],versionTierCounters.mine[mode]
+  ]));
+  const original = await state(), names = await order(page);
+  await move(page);
+  const afterFirst = await state();
+  expect(afterFirst).not.toEqual(original);
+  await move(page);
+  await saved(page);
+  await page.locator('#search').focus();
+  await page.keyboard.press('Control+z');
+  expect(await state()).not.toEqual(afterFirst);
+  await undo.click();
+  expect(await state()).toEqual(afterFirst);
+  await page.keyboard.press('Control+z');
+  expect(await state()).toEqual(original);
+  await saved(page);
+  expect(await cloud(page)).toEqual(names);
+  await expect(undo).toBeDisabled();
+});
+
+test('Undo during a pending write saves the restored order on the next pass', async ({page})=>{
+  const names = await order(page);
+  await page.evaluate(()=>window.holdWrite=true);
+  await move(page);
+  await page.waitForFunction(()=>!!window.releaseWrite);
+  await page.click('#btnUndoMove');
+  expect(await order(page)).toEqual(names);
+  await page.evaluate(()=>{window.holdWrite=false;window.releaseWrite();});
+  await saved(page);
+  expect(await cloud(page)).toEqual(names);
+  expect(await writes(page)).toHaveLength(2);
+});
+
+test('phone Undo fits at 320px and restores the player before autosave', async ({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  const names = await order(page);
+  await page.click('#rnkEditToggle');
+  await rows(page).nth(2).locator('.myrank-cell').click();
+  await page.getByRole('button',{name:'Move to #1',exact:true}).click();
+  const undo = page.locator('#btnUndoMove');
+  await expect(undo).toBeEnabled();
+  await expect(undo).toBeInViewport();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await undo.click();
+  await saved(page);
+  expect(await order(page)).toEqual(names);
+  expect(await cloud(page)).toEqual(names);
+});
+
+test('Undo is cleared by a saved order arriving from a second device',async ({page})=>{
+  await move(page);
+  await saved(page);
+  await expect(page.locator('#btnUndoMove')).toBeEnabled();
+  await page.evaluate(()=>{
+    const obj = JSON.parse(window.savedBoard.data);
+    obj.mine.redraft._order.reverse();
+    window.savedBoard = {updatedAt:'other-device',data:JSON.stringify(obj)};
+    window.receiveRankings({exists:true,id:'board-test',metadata:{},data:()=>window.savedBoard});
+  });
+  await expect(page.locator('#btnUndoMove')).toBeDisabled();
+  expect(await writes(page)).toHaveLength(1);
+});
+
+test('Undo remains reachable below the toolbar and restores a whole position group', async ({page})=>{
+  await page.setViewportSize({width:375,height:720});
+  const original = await page.evaluate(()=>board.slice());
+  await page.evaluate(()=>{
+    const first = board[0];
+    const mate = board.findIndex(i=>i!==first && D[i].s===D[first].s);
+    const destination = board.findIndex((i,p)=>p>mate && D[i].s!==D[first].s);
+    movePositionGroup(first,destination);
+    render();
+    document.getElementById('pageRankings').scrollTop = 700;
+  });
+  expect(await page.evaluate(()=>board.slice())).not.toEqual(original);
+  await expect(page.locator('#btnSave')).not.toBeInViewport();
+  const undo = page.locator('#btnUndoMove');
+  await expect(undo).toBeInViewport();
+  await undo.click();
+  expect(await page.evaluate(()=>board.slice())).toEqual(original);
 });

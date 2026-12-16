@@ -333,9 +333,22 @@ body .sidebar.mff-top>.nav-btn[data-page],body .sidebar.mff-top #navMoreBtn{heig
 #weekHome #btnSave[data-sync]{width:108px;justify-content:center;animation:none;opacity:1;font-weight:600;text-transform:none;letter-spacing:0}
 #weekHome #btnSave[data-sync].has-changes{color:var(--accent);background:var(--surface2);border-color:var(--border)}
 #weekHome #btnSave[data-sync].save-error{color:var(--red);border-color:currentColor}
+#weekHome #btnUndoMove{gap:5px;white-space:nowrap;color:var(--accent);border-color:var(--wh-gold);background:var(--wh-tint)}
+#weekHome #btnUndoMove svg{flex:none}
+#weekHome #btnUndoMove:enabled:hover{background:var(--accent);color:var(--accent-ink)}
+#weekHome #btnUndoMove:disabled{cursor:default;color:var(--text2);background:transparent;border-color:var(--border);opacity:.68}
+#weekHome #btnUndoMove.undo-floating:enabled{
+  position:fixed;z-index:8000;left:16px;bottom:calc(22px + env(safe-area-inset-bottom,0px));
+  background:var(--surface2);box-shadow:0 4px 14px #0005;min-height:42px;border-radius:22px;padding-inline:15px
+}
+body:is(.rnk-moving,:has(#tbody.is-dragging)) #weekHome #btnUndoMove.undo-floating{visibility:hidden}
 @media(max-width:600px){
   #weekHome .wh-top:has(#btnSave:not([style*="none"])) .wh-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}
   #weekHome #btnSave{min-height:42px}
+  #weekHome #btnUndoMove,#weekHome #whMine{min-height:42px}
+  #weekHome #btnUndoMove.undo-floating:enabled{bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+  #weekHome .wh-actions:has(#btnUndoMove:not([hidden])) :is(#btnSave,#btnUndoMove,#whMine){padding-inline:8px}
+  #weekHome #btnSave[data-sync]{width:100px}
   #weekHome .wh-actions:has(#btnSave:not([style*="none"])) #whSelect:not([hidden]){max-width:none;flex-basis:100%}
 }
 

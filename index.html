@@ -96,7 +96,7 @@
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-hsalias" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-undo1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -108,7 +108,7 @@
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-16-ros1">
-<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-autosync1">
+<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-undo1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -1018,6 +1018,10 @@ body.mff-embed .season-strip{display:none!important}
     <div><div class="wh-kicker" id="whWeek">My Fantasy Football</div><h1 id="whHeading">Rankings</h1></div>
     <div class="wh-actions">
       <select id="whSelect" aria-label="Active league" hidden></select>
+      <button type="button" id="btnUndoMove" title="Undo the last player move" aria-keyshortcuts="Control+z Meta+z" hidden disabled>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3"/></svg>
+        Undo
+      </button>
       <button class="tb-btn" id="btnSave" type="button" aria-live="polite" title="Save rankings & tiers to cloud" style="display:none">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
 SAVE
@@ -5084,7 +5088,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <div class="help-section">
 <div class="help-section-icon">📋</div>
 <div class="help-section-title">MY RANKINGS</div>
-<div class="help-section-desc">Sign in and choose <b>My ranks</b>. Drag a player by the dotted grip to see the new rank, then release to move them. On phones, tap <b>Edit</b> first. You can also tap a rank and choose a numbered destination. Your changes save automatically. Click a name to open the player card or hover between rows to add a tier break.<br><br><b style="color:var(--accent)">Position Sync:</b> Toggle the SYNC switch next to the mode tabs to keep your positional rankings (RB1, RB2, WR1, etc.) and position-specific tiers identical between paired formats — Redraft ↔ Superflex and Dynasty 1QB ↔ Dynasty SF (the two pairs never mix; redraft and dynasty are different timelines). Only the overall interleaving changes (QBs rank higher in SF). Move a player or add a tier in either mode and its pair updates automatically; the 1QB board is the source of truth when you switch formats.</div>
+<div class="help-section-desc">Sign in and choose <b>My ranks</b>. Drag a player by the dotted grip to see the new rank, then release to move them. On phones, tap <b>Edit</b> first. You can also tap a rank and choose a numbered destination. Your changes save automatically. Use <b>Undo</b> or Ctrl/⌘ + Z to reverse a move, even after it saves. You can undo up to 20 moves in this tab. Reloading or receiving a new order from another device clears the history. Click a name to open the player card or hover between rows to add a tier break.<br><br><b style="color:var(--accent)">Position Sync:</b> Toggle the SYNC switch next to the mode tabs to keep your positional rankings (RB1, RB2, WR1, etc.) and position-specific tiers identical between paired formats — Redraft ↔ Superflex and Dynasty 1QB ↔ Dynasty SF (the two pairs never mix; redraft and dynasty are different timelines). Only the overall interleaving changes (QBs rank higher in SF). Move a player or add a tier in either mode and its pair updates automatically; the 1QB board is the source of truth when you switch formats.</div>
 </div>
 
 <div class="help-section">
@@ -6250,7 +6254,7 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-16-hsalias"></script>
+<script defer src="app.js?v=2026-12-16-undo1"></script>
 <script defer src="week-hub.js?v=2026-12-16-board1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->

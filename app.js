@@ -32375,6 +32375,90 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   const tabBtn = document.querySelector('.games-tab[data-games-tab="higherlower"]');
   if (tabBtn) tabBtn.addEventListener('click', start);
   if (pane.classList.contains('active')) start();   // deep link / chunk landed after the tab opened
+
+  // Blind Rank shares Higher / Lower's completed-season pool and portrait rules.
+  const board = $('gamesBlindrank');
+  if (!board) return;
+  let hand, slots, turn, bestRank = lsNum('mff_blind_best');
+  function deal() {
+    const season = years.filter(y => y >= 2010);
+    const rows = seasonRows(season[rnd(season.length)]);
+    hand = [];
+    while (rows.length && hand.length < 5) {
+      const r = rows.splice(rnd(rows.length), 1)[0];
+      if (!hand.some(p => p.name === r.name || p.pts === r.pts)) hand.push(r);
+    }
+    if (hand.length !== 5) throw new Error('Missing season data');
+    slots = Array(5).fill(null);
+    turn = 0;
+    drawRank();
+  }
+  function drawRank() {
+    const player = hand[turn];
+    const order = hand.slice().sort((a,b) => b.pts - a.pts);
+    // Each correctly ordered pair earns a point, even if neither slot is exact.
+    const score = player ? 0 : slots.reduce((total,p,i) =>
+      total + slots.slice(i+1).filter(other => p.pts > other.pts).length, 0);
+    if (!player && score > bestRank) {
+      bestRank = score;
+      try { localStorage.setItem('mff_blind_best', score); } catch (_) {}
+    }
+    const name = p => esc(showName(p.name));
+    const meta = p => esc([p.yr, teamLabel(p.tm), p.pos].filter(Boolean).join(' · '));
+    const headline = player ? name(player) : score === 10 ? 'Perfect order!' : score + ' / 10 pairs right';
+    board.innerHTML = `
+      <div class="br-title"><h2>Blind Rank</h2><span>Best ${bestRank}/10</span></div>
+      <p>${player ? 'Rank five seasons by total PPR points. Pick a spot to lock it in. No swaps.' : 'One point per correctly ordered pair. True ranks appear on the right.'}</p>
+      <div class="br-hero" role="status">
+        <svg class="br-play" aria-hidden="true" viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 80V55L53 17m-14 1 15-2-2 15M80 80V41l22-22m-13 0 14-1-1 14"/>
+          <circle cx="15" cy="86" r="5"/><circle cx="80" cy="86" r="5"/>
+          <path stroke-dasharray="4 6" d="M44 80V61h65"/>
+          <path d="M39 81l10 10m0-10L39 91M61 37l10 10m0-10L61 47M93 72l10 10m0-10L93 82"/>
+        </svg>
+        ${player ? '<div class="hl-photo"></div>' : ''}
+        <div><small>${player ? 'Pick '+(turn+1)+' of 5' : hand[0].yr+' · Final score'}</small>
+        <strong>${headline}</strong>${player ? meta(player) : 'Season totals · Full PPR'}</div>
+      </div>
+      <div class="br-meter" aria-hidden="true">${hand.map((_,i) => '<i class="'+(i<turn?'filled':'')+'"></i>').join('')}</div>
+      <div class="br-label"><span>Your order</span><span>${player ? '#1 = Most points' : 'PPR / Rank'}</span></div>
+      ${slots.map((p,i) => {
+        const rank = order.indexOf(p);
+        return p ? `<div class="br-slot"><b>${i+1}</b><div>${name(p)}<small>${meta(p)}</small></div>
+          ${player ? '<span>Locked</span>' : `<em>${p.pts.toFixed(1)}</em><b class="${rank===i?'br-hit':'br-miss'}">#${rank+1}</b>`}</div>`
+          : `<button class="br-slot" data-slot="${i}" aria-label="Rank ${name(player)} number ${i+1}"><b>${i+1}</b>Place here<span>+</span></button>`;
+      }).join('')}
+      ${player ? '' : '<div class="br-actions"><button id="brAgain">Play again</button><button id="brCopy">Copy score</button></div>'}`;
+    if (player) paintPhoto(board, player);
+    else {
+      $('brAgain').onclick = deal;
+      $('brCopy').onclick = async function() {
+        const summary = 'Blind Rank · '+hand[0].yr+' · '+score+'/10 pairs\n'+slots.map((p,i) => order[i] === p ? '🟩' : '⬛').join('')+'\nhttps://www.myfantasyfootball.co/#games-blindrank';
+        try { await navigator.clipboard.writeText(summary); this.textContent = 'Copied!'; }
+        catch (_) { window.prompt('Copy score', summary); }
+      };
+    }
+  }
+  board.addEventListener('click', e => {
+    const btn = e.target.closest('[data-slot]');
+    if (!btn || slots[btn.dataset.slot] || !hand[turn]) return;
+    slots[btn.dataset.slot] = hand[turn++];
+    drawRank();
+    if (!e.detail) board.querySelector('button').focus({preventScroll:true});
+  });
+  async function startRank() {
+    if (!board.classList.contains('active') || board.childElementCount) return;
+    board.innerHTML = '<p>Loading seasons…</p>';
+    try {
+      if (!await ensurePool()) throw new Error('Season data unavailable');
+      deal();
+    } catch (err) {
+      console.warn('Blind Rank',err);
+      board.innerHTML = '<p>Could not load seasons. <a href="">Reload to try again</a></p>';
+    }
+  }
+  new MutationObserver(startRank).observe(board, { attributes:true, attributeFilter:['class'] });
+  startRank();
 })();
 //#endchunk games
 

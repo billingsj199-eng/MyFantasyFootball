@@ -46,6 +46,9 @@ function Write-Log($msg) {
 
 Set-Location $Repo
 Write-Log '=== sim proj export start ==='
+# 2026-12-16 (Jack's two-PC rule): only the on-duty machine runs scheduled jobs; exit 1 = not on duty
+& $Python -I 'E:\MyFantasyFootball\second_pc\host_lease.py' should-run | Out-Null
+if ($LASTEXITCODE -eq 1) { Write-Log 'host_lease: this PC is not on duty - skipped'; exit 0 }
 
 # Repo guard (2026-10-14): never pull/commit on a stuck rebase, detached HEAD or
 # non-main branch (the 10-13 incident); alerts instead. See scripts\repo_guard.ps1.

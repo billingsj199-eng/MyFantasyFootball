@@ -3058,7 +3058,10 @@
     else p = T.pre[key] != null ? T.pre[key] : T.day[k + ':' + last];
     var z = _lgt(p) + ((T.pos[pos] && T.pos[pos][last]) || 0);
     ['rest', 'vet', 'conc'].forEach(function (f) { if (flags[f]) { var a = T.adj[f] && T.adj[f][st]; if (a && a[last]) z += a[last]; } });
-    if (missed) z += T.miss[st] || 0;
+    // MISSED HIS LAST GAME + STILL NOT PRACTICING (2026-12-16): one shift for every status left these men too high (2019-25 n 522 / 470 / 470: said
+    // 22 / 11 / 6%, played 12 / 5 / 2%). Own shift for a latest DNP before the final designation; LP / FP / final unchanged. Points MAE better 7/7
+    // seasons at each stage (_tmp/pods_1216/miss_split.py). Kill: SIM_MISS_DNP = false.
+    if (missed) z += (last === 'DNP' && !fin && !(typeof window !== 'undefined' && window.SIM_MISS_DNP === false)) ? ({ '1': -1.967, '2': -2.042, '3': -1.627 })[st] : (T.miss[st] || 0);
     return _sgm(z);
   }
 
@@ -3811,6 +3814,12 @@
           if (sureOut) now = m ? m.mult : 0;
           else if (lineOut) now = 0;
           else if (msrc === 'prac-model' || /^q-/.test(msrc) || msrc === 'doubtful' || msrc === 'nfl-doubtful') now = m.mult;                                // this week's own report speaks
+          else if (!isIr && curP === 'DNP' && wnd.SIM_TL_DNP !== false) {
+            // no practice on this week's report but the practice model was skipped (Sleeper Out with no projection: Loveland, Vidal): the typical
+            // timeline does not know about the DNP, so his chance is at most what the practice model gives (2026-12-16). Kill: SIM_TL_DNP = false.
+            var tdS = String(cur.rd || cur.seq || '').split('-').filter(Boolean).slice(-3);
+            now = Math.min(now == null ? 1 : now, pracPlay(p.pos, tdS, '', true, { rest: false, vet: p.age != null && p.age >= 30, conc: g === 'concussion' }));
+          }
           else if (isIr && !open && (hrs == null || hrs < 96)) now = 0;                                    // IR and no practice by Wednesday: 0 (P-20261216-4)
         }
         if (wnd.SIM_INJ_TL_MONO === true) { var run = sureOut ? 0 : (now || 0); ahead.forEach(function (w) { if (w === currentWeek || curve[w] == null) return; run = curve[w] = Math.max(run, curve[w]); }); }   // tested variant: never falls week to week
@@ -3840,6 +3849,10 @@
         var keys = Object.keys(e.p).map(Number).sort(function (a, b) { return a - b; }), lastK = keys[keys.length - 1];
         var gw = (players.schedule && players.schedule.gameWeeks && players.schedule.gameWeeks[p.tm]) || [];
         var curW = (newer || e.p[currentWeek] == null) ? ruleAt(currentWeek) : +e.p[currentWeek];
+        // a missed practice never RAISES him above the researched chance (Loveland: coach said no practice all week = 0, 2026-12-16). Kill: SIM_SET_DNP_CAP = false.
+        if (wnd.SIM_SET_DNP_CAP !== false && newer && !rgs && e.p[currentWeek] != null && rr && /DNP$/.test(String(rr.rd || rr.seq || '')) && curW > +e.p[currentWeek]) {
+          curW = +e.p[currentWeek]; if (m0) { m0.mult = +curW.toFixed(3); m0.play = +curW.toFixed(3); m0.cond = 1; }
+        }
         var curve = {};
         gw.forEach(function (w) {
           if (w <= currentWeek) return;

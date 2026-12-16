@@ -3343,6 +3343,16 @@
   // = no rule on file (or a survivor format), top 1 / top half assumed.
   function pwRule(title, round, size) {
     var pre = presetFor(title), m = pre && pre.model, rd = +(round && round.number) || 0, n = 0, k = 1, sure = true, fin = false;
+    // Underdog's own line comes first: "Round Advancement: 3/12 - 1/10 - 1/10 - 558 Seat Final"
+    var info = null;
+    ((pwState.groups && pwState.groups.structure && pwState.groups.structure.rounds) || []).some(function (x) {
+      if (round && x.id === round.id && x.tournament) { info = String(x.tournament.additional_info || ''); return true; }
+      return false;
+    });
+    var ai = info && /advancement\s*:?\s*(.+)/i.exec(info), part = ai && rd ? ai[1].split(/\s+[-\u2013\u2014]\s+/)[rd - 1] : null;
+    var fr = part && /(\d+)\s*\/\s*(\d+)/.exec(part);
+    if (fr) return { k: Math.max(1, Math.min(Math.max(1, size - 1), +fr[1])), sure: true, fin: false, rulesN: +fr[2] !== size ? +fr[2] : 0 };
+    if (part && /final/i.test(part)) return { k: 1, sure: true, fin: true, rulesN: 0 };
     if (m && m.mode === 'eliminator') { k = size > 3 ? Math.floor(size / 2) : 1; sure = size <= 3; }
     else if (m && rd === 1) { k = m.adv1; }
     else if (m && rd === 2) { n = m.adv15N; k = m.adv15K; }
@@ -3366,7 +3376,8 @@
       var sf = pwIsSf(g, x);
       x.entries.forEach(function (e) {
         out.push({ tournament: x.tournament, round: x.round, group: gi, mine: e[0] === x.myEntryId, sf: sf,
-                   label: e[2] || ('team ' + String(e[0]).slice(0, 6)),
+                   label: (e[0] === x.myEntryId ? '' : (e[2] ? e[2] + ': ' : '')) + // first picks tell teams apart (Underdog sends no team names)
+                     ((e[1] || []).slice(0, 4).map(function (a) { return (g.apps[a] || ['?'])[0]; }).join(', ') || 'team ' + String(e[0]).slice(0, 6)),
                    picks: (e[1] || []).map(function (a) { var ap = g.apps[a] || ['?', '']; return [ap[0], ap[1]]; }) });
       });
     });
@@ -3612,7 +3623,7 @@
       return ['auto', 'in', 'out'].map(function (v) { return '<button data-pwn="' + esc(n) + '" data-pwv="' + v + '"' + (cur === v ? ' class="go"' : '') + ' style="padding:2px 9px;margin-right:3px">' + (v === 'auto' ? 'CHANCE' : v.toUpperCase()) + '</button>'; }).join('');
     }
     var h = '<h4 style="margin:12px 0 4px">Questionable players: in or out</h4><div class="note">Everyone starts IN. IN or OUT sets him for every sim and his teammates move with him. CHANCE plays him in some sims and sits him in the rest, by his chance to play. Ruled-out and IR players stay out.</div>' +
-      '<div class="bar"><button id="pw-swing">SHOW WHO SWINGS MY TEAMS</button> <button data-pwall="in">ALL IN</button> <button data-pwall="out">ALL OUT</button> <button data-pwall="auto">ALL BY CHANCE</button> <input id="pw-addn" placeholder="Any other player" style="width:170px"> <button data-add="in">SET IN</button> <button data-add="out">SET OUT</button></div>';
+      '<div class="bar"><button id="pw-swing">SHOW WHO SWINGS MY TEAMS (takes a few minutes)</button> <button data-pwall="in">ALL IN</button> <button data-pwall="out">ALL OUT</button> <button data-pwall="auto">ALL BY CHANCE</button> <input id="pw-addn" placeholder="Any other player" style="width:170px"> <button data-add="in">SET IN</button> <button data-add="out">SET OUT</button></div>';
     h += '<table class="tbl"><thead><tr><th>Player</th><th>Chance to play</th><th>On my teams</th>' + (G ? '<th>On opponents</th>' : '') + '<th>Set</th><th>' + (G ? 'My teams through if IN' : 'My avg score if IN') + '</th><th>If OUT</th><th>He helps me by playing</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       var x = r.x, f = function (v) { return v == null ? '—' : v.toFixed(2); };
@@ -3675,7 +3686,7 @@ Array.prototype.forEach.call(el.querySelectorAll('[data-pwall]'), function (b) {
       '<th>Pts so far</th><th>Proj</th><th>P10</th><th>Median</th><th>P90</th></tr></thead><tbody>';
     rows.forEach(function (r, i) {
       h += '<tr' + (r.t.mine && showAll ? ' style="font-weight:bold"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(r.t.tournament || '') + (r.t.round && r.t.round.number ? ' · Rd ' + r.t.round.number : '') + (r.t.sf ? ' [SF]' : '') +
-        '</td><td>' + esc(r.t.label || '') + '</td>' +
+        '</td><td title="' + esc(r.t.picks.map(function (p) { return p[1] + ' ' + p[0]; }).join(', ')) + '">' + esc(r.t.label || '') + '</td>' +
         (L.groups ? '<td>' + (r.t.group + 1) + ' (' + r.gsize + ')</td><td><b>' + pc(r.adv) + '</b>' + (r.rule.sure ? '' : '*') + '</td>' + (r.base ? '<td>' + (r.adv >= r.base.adv ? '+' : '') + (100 * (r.adv - r.base.adv)).toFixed(1) + '</td>' : '') + '<td>' + pc(r.rule.k / r.gsize) + '</td><td>' + (r.adv * r.gsize / r.rule.k).toFixed(1) + 'x</td><td>' + pc(r.win) + '</td><td>' + f1(r.place) + '</td>' : '') +
         '<td>' + f1(r.now) + '</td><td><b>' + f1(r.mean) + '</b></td><td>' + f1(r.p10) + '</td><td>' + f1(r.p50) + '</td><td>' + f1(r.p90) + '</td></tr>';
     });

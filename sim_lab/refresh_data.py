@@ -813,6 +813,13 @@ except Exception as e:
     except Exception as e2:
         print(f"WARN sim_future_totals.js skipped ({e2}) - future weeks keep the book's posted lines")
 
+# QB in / out drop table for the Sim Lab pods tool (build_qb_switch.py, 2026-12-16). Non-fatal.
+try:
+    import build_qb_switch as _bqs
+    _bqs.build()
+except Exception as e:
+    print(f"WARN sim_qb_switch.js skipped ({e}) - last file kept")
+
 # Real results for games already played (build_actuals.py, 2026-10-02): the season sim banks them instead of
 # sampling. Non-fatal: a failure leaves the last file (played games then keep their last banked state).
 try:

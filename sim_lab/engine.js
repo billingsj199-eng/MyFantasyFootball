@@ -6086,7 +6086,7 @@
         if (wps[w]) any = true;
       }
       var gm = Math.min(17, Math.max(2, p.clayGames || 17));
-      var useInj = !p.qbWindow && !p.isDST && gm < 17;
+      var useInj = !p.qbWindow && !p.isDST && gm < 17 && !opts.thisWeek;   // thisWeek (12-16, pods tool): who plays is set by name, no season games-missed draw
       return {
         p: p, wps: any ? wps : null,
         unav: p.sid != null ? (unavailable[p.sid] || null) : null,

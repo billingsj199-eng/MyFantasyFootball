@@ -1398,7 +1398,7 @@ function _tierVer(pk) { return (_isDevyPK(pk || _tierPK()) && typeof _devySrcVer
 function canEdit() {
   if (typeof window._authCurrentUser !== 'undefined' && !window._authCurrentUser) return false;
   if (currentVersion === 'consensus' || currentVersion === 'sims' || currentVersion === 'mffv' || currentVersion === 'sim27') return false;
-  if (currentVersion === 'mine') return true;
+  if (currentVersion === 'mine') return !window._personalBoardLoading;
   // Jack's 2027 board: admin only, and only once the saved board has been read (an edit made
   // before that would be replaced when it arrives, or saved over it).
   if (currentVersion === 'jacks27') return _sim2027IsAdmin() && _j27.ready && _s27.loaded;
@@ -6374,7 +6374,7 @@ function _updateRnkMobCtlSummary() {
   const fit = () => {
     let choice = null;
     try { choice = localStorage.getItem('mff_rnk_desk_ctl'); } catch (e) {}
-    _rnkDeskCtlApply(choice === null ? _rnkCompactLayout.matches : choice === '1');
+    _rnkDeskCtlApply(choice === null || choice === '1');
   };
   fit();
   _rnkCompactLayout.addEventListener('change', fit);
@@ -11893,7 +11893,13 @@ window._shortName = _shortName;
   else if (typeof mq.addListener === 'function') mq.addListener(onChange);
 })();
 
+let resumeBoardPaint=false;
 function render() {
+  if(document.getElementById('tbody')?.classList.contains('is-dragging') || (document.body.classList.contains('rnk-moving') && canEdit())){
+    resumeBoardPaint=true;
+    return;
+  }
+  resumeBoardPaint=false;
   // ROS PTS header follows the board (mode switches do not always rebuild the stat headers)
   try { const _ph = document.getElementById('ppgProjHeader'); if (_ph && typeof rnkStatMode !== 'undefined' && rnkStatMode === 'fantasy' && /ROS Pts/i.test(_ph.textContent) !== _rosPtsOn() && typeof window._updateRnkStatHeaders === 'function') window._updateRnkStatHeaders(); } catch (_) {}
   _consRankCache.board = null;   // boards can be reordered in place — rebuild per paint
@@ -12803,6 +12809,7 @@ function render() {
   attachRowListeners();
   attachTierListeners();
   if (typeof window._mvAfterRender === 'function') window._mvAfterRender();
+  if(currentMode==='weekly') window._weeklyBoardRendered?.();
   // WEEKLY board just painted — make sure the kickoff / LIVE / FINAL chips
   // have fresh scoreboard data (no-op when the last fetch is recent).
   if ((currentMode === 'weekly' || currentVersion === 'sims' || _statMode === 'vor') && typeof window._liveWeekPoke === 'function') window._liveWeekPoke();
@@ -13085,9 +13092,9 @@ function attachTierListeners() {
     if (cb) { const idx = +cb.dataset.idx; if (cb.checked) compareSet.add(idx); else compareSet.delete(idx); cb.closest('tr').classList.toggle('cmp-selected', cb.checked); updateCompareBtn(); return; }
   });
 
-  // === Optimized drag & drop ===
+  // The marker and the drop share a single hit test.
   let dragRow = null, dragIdx = null, clone = null, lastIndicatorRow = null, _devyDragName = null;
-  let pointerY = 0, cloneX = 0, cloneOffsetY = 0;
+  let pointerY = 0, cloneX = 0, dragPointer = null, dragPaneY = 0, dragWrapY = 0, dragPane;
   let rafId = null, isDragging = false;
   // Scroller to auto-scroll during drag. Resolved per-drag in the pointerdown
   // handler below, because which element owns the vertical scroll depends on
@@ -13100,29 +13107,37 @@ function attachTierListeners() {
   let _grpAbove = new Set(), _grpBelow = new Set();
 
   function clearIndicators() {
-    if (lastIndicatorRow) { lastIndicatorRow.classList.remove('drag-indicator'); lastIndicatorRow = null; }
+    if (lastIndicatorRow) { lastIndicatorRow.classList.remove('drag-indicator','drag-below'); lastIndicatorRow = null; }
   }
 
   function createClone(row) {
-    const table = document.createElement('table');
-    // row.offsetWidth, not table.offsetWidth: on the ≤600px card layout the row
-    // is an inset card narrower than the table; on desktop they're identical.
-    table.style.cssText = `width:${row.offsetWidth}px;border-collapse:collapse;table-layout:fixed;`;
-    const tr = row.cloneNode(true);
-    tr.classList.remove('dragging','cmp-selected','ranked-row');
-    const origCells = row.children, cloneCells = tr.children;
-    for (let i = 0; i < origCells.length; i++) {
-      if (cloneCells[i]) cloneCells[i].style.width = origCells[i].offsetWidth + 'px';
-    }
-    table.appendChild(tr);
-    const wrap = document.createElement('div');
-    wrap.className = 'drag-clone';
-    wrap.appendChild(table);
-    document.body.appendChild(wrap);
-    return wrap;
+    const badge=document.createElement('div');
+    badge.className='moving-player';
+    badge.setAttribute('aria-hidden','true');
+    const player=dragIdx!=null ? D[dragIdx] : null;
+    badge.textContent=player?.n || _devyDragName || row.querySelector('.player-name')?.textContent || 'Player';
+    document.body.appendChild(badge);
+    return badge;
   }
-
+  function moveBadge() {
+    // Keep the insertion point and adjacent rows in view.
+    const y=Math.max(4,Math.min(innerHeight-46,pointerY-51));
+    clone.style.transform='translate3d('+cloneX+'px,'+y+'px,0)';
+  }
+  function dropSite(y) {
+    const row=getRowAtY(y);
+    if(!row || row.classList.contains('premium-blur') || (row.dataset.devyIdx!==undefined) !== !!_devyDragName)return null;
+    const box=row.getBoundingClientRect();
+    return {row,below:y>=box.top+box.height/2};
+  }
+  function updateDragCache() {
+    if(dragPaneY!==dragPane.scrollTop || dragWrapY!==scrollContainer.scrollTop)cacheRowRects();
+  }
+  function abortDrag() {onPointerUp({type:'pointercancel',pointerId:dragPointer})}
+  function cancelKey(e){if(e.key==='Escape'){e.preventDefault();abortDrag()}}
   function cacheRowRects() {
+    dragPaneY=dragPane.scrollTop;
+    dragWrapY=scrollContainer.scrollTop;
     _rowRects = [];
     const rows = tbody.querySelectorAll('tr[data-idx], tr[data-devy-idx]');
     for (let i = 0; i < rows.length; i++) {
@@ -13145,23 +13160,24 @@ function attachTierListeners() {
 
   function tick() {
     if (!isDragging) return;
-    if (clone) clone.style.transform = `translate3d(${cloneX}px, ${pointerY - cloneOffsetY}px, 0) scale(1.015)`;
-
-    const rect = _dragScroller.getBoundingClientRect();
-    const zone = 80;
-    let scrolled = false;
-    if (pointerY < rect.top + zone) {
-      _dragScroller.scrollTop -= Math.round(2 + Math.pow(1 - (pointerY - rect.top) / zone, 2) * 18);
-      scrolled = true;
-    } else if (pointerY > rect.bottom - zone) {
-      _dragScroller.scrollTop += Math.round(2 + Math.pow(1 - (rect.bottom - pointerY) / zone, 2) * 18);
-      scrolled = true;
+    if (!dragRow.isConnected || !canEdit()) { abortDrag(); return; }
+    if (clone) moveBadge();
+    const rect=_dragScroller.getBoundingClientRect();
+    const top=Math.max(0,rect.top), bottom=Math.min(innerHeight,rect.bottom);
+    const zone=Math.min(72,(bottom-top)*0.18);
+    if(zone>0) {
+      const speed=dist=>Math.round(1+Math.min(1,1-dist/zone)**2*13);
+      if(pointerY<top+zone)_dragScroller.scrollTop-=speed(pointerY-top);
+      else if(pointerY>bottom-zone)_dragScroller.scrollTop+=speed(bottom-pointerY);
     }
-    if (scrolled) cacheRowRects();
-
-    clearIndicators();
-    const target = getRowAtY(pointerY);
-    if (target) { target.classList.add('drag-indicator'); lastIndicatorRow = target; }
+    updateDragCache();
+    const dest=dropSite(pointerY);
+    if(lastIndicatorRow!==dest?.row)clearIndicators();
+    if (dest) {
+      dest.row.classList.add('drag-indicator');
+      dest.row.classList.toggle('drag-below',dest.below);
+      lastIndicatorRow=dest.row;
+    }
 
     // POS LOCK: tint exactly the mates the pointer has crossed — those are
     // the ones the drop will push along. A below-mate lights up once the
@@ -13180,6 +13196,7 @@ function attachTierListeners() {
   }
 
   function onPointerDown(e) {
+    if(isDragging || e.button!==0 || !e.isPrimary || !canEdit())return;
     const handle = e.target.closest('.drag-handle');
     if (!handle) return;
     const row = handle.closest('tr[data-idx]') || handle.closest('tr[data-devy-idx]');
@@ -13198,19 +13215,20 @@ function attachTierListeners() {
     }
     e.preventDefault();
 
+    dragPointer=e.pointerId;
     dragRow = row;
     dragIdx = row.dataset.idx != null ? +row.dataset.idx : null;
     _devyDragName = row.dataset.devyName || null;
     pointerY = e.clientY;
 
     const rowRect = row.getBoundingClientRect();
-    cloneX = rowRect.left; // == table left on desktop; card's inset left on phones
-    cloneOffsetY = e.clientY - rowRect.top;
+    cloneX = Math.max(8,Math.min(innerWidth-246,rowRect.left+Math.max(265,rowRect.width*0.32)));
     // Ask the DOM which element actually scrolls rather than guessing from a
     // breakpoint: since 2026-08-18 #pageRankings owns the vertical scroll at
     // every width, and this probe keeps working if .table-wrap ever gets it
     // back (it still does at some widths / in other layouts).
     const _pg = document.getElementById('pageRankings');
+    dragPane = _pg;
     _dragScroller = (scrollContainer.scrollHeight > scrollContainer.clientHeight + 1)
       ? scrollContainer
       : (_pg || scrollContainer);
@@ -13234,10 +13252,10 @@ function attachTierListeners() {
     }
 
     clone = createClone(row);
-    clone.style.left = '0px';
-    clone.style.top = '0px';
-    clone.style.transform = `translate3d(${cloneX}px, ${pointerY - cloneOffsetY}px, 0) scale(1.015)`;
-
+    moveBadge();
+    window.addEventListener('blur',abortDrag);
+    window.addEventListener('resize',abortDrag);
+    document.addEventListener('keydown',cancelKey,true);
     cacheRowRects();
     isDragging = true;
     rafId = requestAnimationFrame(tick);
@@ -13249,11 +13267,17 @@ function attachTierListeners() {
     document.addEventListener('pointercancel', onPointerUp);
   }
 
-  function onPointerMove(e) { e.preventDefault(); pointerY = e.clientY; }
+  function onPointerMove(e) { if(e.pointerId===dragPointer){e.preventDefault(); pointerY=e.clientY;} }
 
   function onPointerUp(e) {
-    if (!isDragging) return;
-    isDragging = false;
+    if (!isDragging || e.pointerId!==dragPointer) return;
+    isDragging=false;
+    window.removeEventListener('blur',abortDrag);
+    window.removeEventListener('resize',abortDrag);
+    document.removeEventListener('keydown',cancelKey,true);
+    updateDragCache();
+    const dest=e.type==='pointercancel'||!dragRow.isConnected||!canEdit()?null:dropSite(e.clientY);
+    dragPointer=null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
 
     dragRow.classList.remove('dragging');
@@ -13266,20 +13290,12 @@ function attachTierListeners() {
     document.removeEventListener('pointercancel', onPointerUp);
 
     // pointercancel = aborted drag (browser reclaimed the gesture): no drop.
-    let target = e.type === 'pointercancel' ? null : getRowAtY(e.clientY);
-    // Block drops onto blurred rows — prevents non-premium users from swapping a top-12 player past the cutoff
-    if (target && target.classList && target.classList.contains('premium-blur')) {
-      if (currentVersion === 'mine' && window._authCurrentUser) {
-        toast('Upgrade to PRO to rank beyond the top ' + (filter === 'ALL' ? 36 : 12));
-      }
-      target = null;
-    }
+    const target=dest?.row;
     // Devy drag-and-drop
     if (_devyDragName && target && target !== dragRow && target.dataset.devyIdx !== undefined) {
       const fromIdx = +dragRow.dataset.devyIdx;
       const toIdx = +target.dataset.devyIdx;
-      const targetRect = target.getBoundingClientRect();
-      const dropAbove = e.clientY < targetRect.top + targetRect.height / 2;
+      const dropAbove = !dest.below;
       let targetPos = toIdx;
       if (!dropAbove && fromIdx < toIdx) { /* stays */ }
       else if (!dropAbove) targetPos = toIdx + 1;
@@ -13298,8 +13314,7 @@ function attachTierListeners() {
     // Normal drag-and-drop
     else if (target && target !== dragRow && target.dataset.idx !== undefined) {
       const targetIdx = +target.dataset.idx;
-      const targetRect = target.getBoundingClientRect();
-      const dropAbove = e.clientY < targetRect.top + targetRect.height / 2;
+      const dropAbove = !dest.below;
       let targetPos = board.indexOf(targetIdx);
       const dragPos = board.indexOf(dragIdx);
       if (!dropAbove && dragPos < targetPos) { /* stays */ }
@@ -13322,6 +13337,8 @@ function attachTierListeners() {
       }
     }
     dragRow = null; dragIdx = null; _devyDragName = null;
+    if(resumeBoardPaint)render();
+    window._finishWeekEdit?.();
     _rowRects = []; _grpAbove = new Set(); _grpBelow = new Set();
   }
 
@@ -13342,7 +13359,7 @@ function attachTierListeners() {
     tbody.querySelectorAll('tr.mv-slot').forEach(r => r.remove());
     tbody.querySelectorAll('tr.mv-picked').forEach(r => r.classList.remove('mv-picked'));
   }
-  function _mvExit() { _mvIdx = null; _mvClear(); document.body.classList.remove('rnk-moving'); }
+  function _mvExit() { _mvIdx = null; _mvClear(); document.body.classList.remove('rnk-moving'); window._finishWeekEdit?.(); if(resumeBoardPaint)queueMicrotask(()=>{ if(resumeBoardPaint)render(); }); }
   function _mvSlot(targetIdx, side) {
     const tr = document.createElement('tr');
     tr.className = 'mv-slot';
@@ -13384,6 +13401,7 @@ function attachTierListeners() {
     render();
     const r = tbody.querySelector('tr[data-idx="' + from + '"]');
     if (r) {
+      r.scrollIntoView({block:'nearest',inline:'nearest'});
       r.classList.add('just-dropped');
       r.addEventListener('animationend', () => r.classList.remove('just-dropped'), {once:true});
       const rk = r.querySelector('.myrank-num');
@@ -13431,9 +13449,11 @@ function attachTierListeners() {
       e.stopPropagation(); e.preventDefault();
       if (_mvIdx === idx) { _mvExit(); return; }
       if (window._rnkFlushTail) window._rnkFlushTail();   // slots need every row
+      const pane=document.getElementById('pageRankings'), anchor=row.getBoundingClientRect().top;
       _mvIdx = idx;
       document.body.classList.add('rnk-moving');
       _mvPaint();
+      pane.scrollTop += row.getBoundingClientRect().top-anchor;
       return;
     }
     if (_mvIdx != null) {
@@ -13461,6 +13481,7 @@ function attachTierListeners() {
     const row = tbody.querySelector('tr[data-idx="' + _kbGrabbedIdx + '"]');
     if (row) row.classList.remove('kb-grabbed');
     _kbGrabbedIdx = null;
+    window._finishWeekEdit?.();
   }
   tbody.addEventListener('keydown', e => {
     const handle = e.target.closest && e.target.closest('.drag-handle');
@@ -16009,8 +16030,10 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
   }
 
   function _weeklyLoadActiveWeek() {
-    let stored = 1;
-    try { stored = parseInt(localStorage.getItem('mff_active_week') || '1', 10); } catch (e) { stored = 1; }
+    // Auth can finish after the schedule has selected the current week.
+    // A visitor with no saved selection should keep that week.
+    let stored;
+    try { stored = parseInt(localStorage.getItem('mff_active_week'), 10); } catch (_) {}
     if (stored >= 1 && stored <= 18) window._weeklyActiveWeek = stored;
     const sel = document.getElementById('activeWeekSelect');
     if (sel) sel.value = String(window._weeklyActiveWeek);
@@ -21230,6 +21253,7 @@ window._seasonStripRefresh = _seasonStrip;
       && ((typeof currentVersion !== 'undefined' && currentVersion === 'sims') || (typeof rnkStatMode !== 'undefined' && rnkStatMode === 'vor')));
   }
   function surfaceOpen() {
+    if (document.getElementById('pageHome')?.classList.contains('active')) return true;
     const rk = document.getElementById('pageRankings');
     if (rk && rk.classList.contains('active') && (window.MffHome?.scoresOpen() || (typeof currentMode !== 'undefined' && currentMode === 'weekly'))) return true;
     if (vorOpen()) return true;
@@ -21382,18 +21406,50 @@ window._seasonStripRefresh = _seasonStrip;
   };
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const f1 = v => (typeof v === 'number' && isFinite(v)) ? (Math.round(v * 10) / 10).toFixed(1) : null;
+  function chipInfo(d,g,fmt) {
+    const pts=f1(window._liveActualFor(d,fmt));
+    const score=g.pts!=null&&g.oppPts!=null?(g.home?'vs ':'@ ')+g.opp+' '+g.pts+'–'+g.oppPts:'';
+    const live=g.st==='in';
+    return {cls:live?'in':'post',label:(live?'LIVE '+g.tag:'FINAL')+(pts!=null?' · '+pts:''),
+      title:(live?'In progress — '+g.tag:'Final')+(score?' · '+score:'')+(pts!=null?' · '+pts+(live?' pts so far':' pts'):'')};
+  }
   window._wkStatusChipHtml = function(d, fmt) {
     const g = window._liveGameFor(d);
     if (!g) return '';
     if (g.st === 'pre') {
       return g.kickLbl ? '<span class="wk-live wk-live-pre" title="Kicks off ' + esc(g.kickLbl) + ' ET">' + esc(g.kickLbl) + '</span>' : '';
     }
-    const pts = f1(window._liveActualFor(d, fmt));
-    const score = (g.pts != null && g.oppPts != null) ? (g.home ? 'vs ' : '@ ') + esc(g.opp) + ' ' + g.pts + '–' + g.oppPts : '';
-    if (g.st === 'in') {
-      return '<span class="wk-live wk-live-in" title="In progress — ' + esc(g.tag) + (score ? ' · ' + score : '') + (pts != null ? ' · ' + pts + ' pts so far' : '') + '">LIVE ' + esc(g.tag) + (pts != null ? ' · ' + pts : '') + '</span>';
+    const chip=chipInfo(d,g,fmt);
+    return '<span class="wk-live wk-live-'+chip.cls+'" title="'+esc(chip.title)+'">'+esc(chip.label)+'</span>';
+  };
+  let boardPhase='', pendingBoard=false;
+  const phaseKey=()=>activeWeek()+'|'+S.sbWeek+'|'+Object.keys(S.games).sort().map(k=>k+S.games[k].st).join('|');
+  window._weeklyBoardRendered=()=>{boardPhase=phaseKey();};
+  window._weeklyBoardShown=()=>{if(currentMode==='weekly')refreshWeekRows();};
+  function refreshWeekRows() {
+    if(document.querySelector('#tbody.is-dragging, #tbody .kb-grabbed') || document.body.classList.contains('rnk-moving')){
+      pendingBoard=true;
+      return;
     }
-    return '<span class="wk-live wk-live-post" title="Final' + (score ? ' — ' + score : '') + (pts != null ? ' · ' + pts + ' pts' : '') + '">FINAL' + (pts != null ? ' · ' + pts : '') + '</span>';
+    pendingBoard=false;
+    const phase=phaseKey();
+    if(phase!==boardPhase || !document.querySelector('#tbody .wk-live') || document.querySelector('#tbody .tcv-root')){
+      boardPhase=phase;
+      render();
+      return;
+    }
+    for(const chip of document.querySelectorAll('#tbody .opp-cell .wk-live-in, #tbody .opp-cell .wk-live-post')){
+      const row=chip.closest('tr[data-idx]');
+      if(!row)continue;
+      const d=D[+row.dataset.idx], g=window._liveGameFor(d);
+      if(!g)continue;
+      const {label:t,title:desc}=chipInfo(d,g);
+      if(chip.textContent!==t)chip.textContent=t;
+      if(chip.title!==desc)chip.title=desc;
+    }
+  }
+  window._finishWeekEdit=()=>{
+    if(pendingBoard && currentMode==='weekly' && document.querySelector('#pageRankings.active')) refreshWeekRows();
   };
   function signature() {
     const g = S.games, keys = Object.keys(g).sort();
@@ -21414,7 +21470,7 @@ window._seasonStripRefresh = _seasonStrip;
     // Something changed — repaint whichever weekly surface is showing.
     try {
       const rk = document.getElementById('pageRankings');
-      if (rk && rk.classList.contains('active') && typeof currentMode !== 'undefined' && currentMode === 'weekly' && typeof render === 'function') render();
+      if (rk && rk.classList.contains('active') && typeof currentMode !== 'undefined' && currentMode === 'weekly' && typeof render === 'function') refreshWeekRows();
       // VOR window drops games as they kick off — the table re-keys itself.
       else if (vorOpen() && typeof render === 'function') {
         if (typeof window._updateRnkStatHeaders === 'function') window._updateRnkStatHeaders();
@@ -26811,7 +26867,7 @@ const PAGE_CHUNKS = { research: ['prospect', 'research'], draftstrategy: ['draft
 })();
 
 // === Page Navigation ===
-const pageMap = { rankings: 'pageRankings', compare: 'pageCompare', startsit: 'pageStartSit', games: 'pageGames', trade: 'pageTrade', mockdraft: 'pageMockdraft', account: 'pageAccount', prospect: 'pageProspect', trivia: 'pageTrivia', myteams: 'pageMyTeams', askjack: 'pageAskJack', backtest: 'pageBacktest', draftstrategy: 'pageDraftStrategy', research: 'pageResearch' };
+const pageMap = { home: 'pageHome', rankings: 'pageRankings', compare: 'pageCompare', startsit: 'pageStartSit', games: 'pageGames', trade: 'pageTrade', mockdraft: 'pageMockdraft', account: 'pageAccount', prospect: 'pageProspect', trivia: 'pageTrivia', myteams: 'pageMyTeams', askjack: 'pageAskJack', backtest: 'pageBacktest', draftstrategy: 'pageDraftStrategy', research: 'pageResearch' };
 const anchorMap = { home: 'authAnchorHome', rankings: 'authAnchorRankings', compare: 'authAnchorCompare', startsit: 'authAnchorStartSit', games: 'authAnchorGames', trade: 'authAnchorTrade', mockdraft: 'authAnchorMockdraft', account: 'authAnchorAccount', prospect: 'authAnchorProspect', trivia: 'authAnchorTrivia', myteams: 'authAnchorMyTeams', askjack: 'authAnchorAskJack', backtest: 'authAnchorBacktest', draftstrategy: 'authAnchorDraftStrategy', research: 'authAnchorResearch' };
 function switchPage(page) {
   // Admin-only pages — silently redirect non-admins to home. Trivia is public
@@ -26823,7 +26879,7 @@ function switchPage(page) {
   const ADMIN_ONLY_PAGES = ['backtest', 'research', 'trivia'];
   if (ADMIN_ONLY_PAGES.includes(page)) {
     const admin = typeof window.isAdmin === 'function' && window.isAdmin();
-    if (!admin) { page = 'rankings'; } // 'home' isn't in pageMap — it renders a blank page
+    if (!admin) { page = 'home'; }
   }
   Object.values(pageMap).forEach(id => {
     const el = document.getElementById(id);
@@ -26839,12 +26895,11 @@ function switchPage(page) {
   if (target) target.classList.add('active');
   // Move auth bar into this page's anchor
   const authBar = document.getElementById('globalAuthBar');
-  const anchor = document.getElementById(anchorMap[page]);
+  const anchor = document.getElementById(matchMedia('(min-width: 960px)').matches ? 'topAccount' : anchorMap[page]);
   if (authBar && anchor) anchor.appendChild(authBar);
-  // Update URL hash so the tab is shareable / bookmarkable. Skip the rankings
-  // landing page (default — keeps URLs clean for new visitors).
+  // Home owns the bare URL. #rankings links directly to the player table.
   try {
-    let targetHash = page && page !== 'rankings' ? '#' + page : '';
+    let targetHash = page && page !== 'home' ? '#' + page : '';
     // #games-<tab> deep links keep their tab suffix (the Games tab router owns it).
     if (page === 'games' && /^#games-[a-z0-9]+$/i.test(location.hash || '')) targetHash = location.hash;
     if (location.hash !== targetHash) {
@@ -26870,6 +26925,7 @@ function switchPage(page) {
     }
   } catch(_) {}
   _pageEnterHooks(page);
+  if(page==='rankings') window._weeklyBoardShown?.();
   window.MffHome?.navigate(page);
   // Lazy chunk(s) for this page not loaded yet: the page shell is already showing;
   // load them, then re-run the (guarded, repeat-safe) enter hooks if still here.
@@ -26923,7 +26979,7 @@ function _pageEnterHooks(page) {
   // Retired-player enrichment (all_players.js + legend_careers.js, lazy) is read by every
   // non-rankings surface (Compare, Trivia, Prospect, Mock, Games, retired cards), so fire it
   // on any non-rankings navigation as a catch-all. Idempotent + idle-preloaded, so it's a net.
-  if (page !== 'rankings' && typeof window._loadRetiredData === 'function') window._loadRetiredData();
+  if (page !== 'rankings' && page !== 'home' && typeof window._loadRetiredData === 'function') window._loadRetiredData();
   // Draft Strategy reads DRAFT_HISTORY, which is lazy — render once the file lands.
   // _ensureDraftHistory memoizes, so repeat visits resolve immediately and just re-render.
   if (page === 'draftstrategy' && typeof window._ensureDraftHistory === 'function') {
@@ -26983,8 +27039,8 @@ window.switchPage = switchPage;
         if (typeof window._gamesShowTab === 'function') window._gamesShowTab(h.slice(6), { keepHash: true });
       }
       else if (h) switchPage('rankings'); // unknown hash (e.g. #mock) → fall back to rankings landing + clean the URL
-      // Back to the bare URL (Rankings has no hash) — only when another page is showing
-      else if (!document.getElementById(pageMap.rankings)?.classList.contains('active')) switchPage('rankings');
+      // Embedded rankings stay on the board.
+      else if (!document.body.classList.contains('mff-embed') && !document.getElementById(pageMap.home)?.classList.contains('active')) switchPage('home');
     } finally { window._mffRouterNav = false; }
   }
   window.addEventListener('hashchange', _applyHash);
@@ -27318,47 +27374,57 @@ document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
   });
 })();
 // === Phone MORE tab (≤600px) ===
-// Toggles .more-open on the sidebar so tier-2 tabs render as a grid sheet above
-// the five primary tabs (styles/main.css ≤600px block). Any tab tap, or a tap
-// outside the bar, closes it. Desktop never shows #navMoreBtn.
+// One Tools dropdown on desktop and mobile.
 (function () {
   const side = document.querySelector('.sidebar');
   const more = document.getElementById('navMoreBtn');
   if (!side || !more) return;
-  const set = o => {
-    side.classList.toggle('more-open', o);
-    more.classList.toggle('active', o);
-    more.setAttribute('aria-expanded', o ? 'true' : 'false');
-  };
-  more.addEventListener('click', e => {
-    e.stopPropagation();
-    const opening = !side.classList.contains('more-open');
-    set(opening);
-    if (opening && e.detail === 0) {
-      [...side.querySelectorAll('[data-page="askjack"],[data-nav-tier="2"]')].find(b => b.offsetWidth)?.focus();
+  const links=document.getElementById('toolLinks');
+  const box=more.closest('.toolbox');
+  const visible=()=>[...links.querySelectorAll('.nav-btn')].filter(b=>b.offsetWidth && !b.disabled);
+  function set(open){
+    links.hidden=!open;
+    more.setAttribute('aria-expanded',String(open));
+  }
+  more.addEventListener('click',e=>{
+    set(links.hidden);
+    if(!links.hidden && !e.detail)visible()[0]?.focus();
+  });
+  box.addEventListener('keydown',e=>{
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    set(true);
+    const items=visible(), i=items.indexOf(document.activeElement);
+    const next=e.key==='Home'?0:e.key==='End'?items.length-1:e.key==='ArrowDown'?(i+1)%items.length:i<1?items.length-1:i-1;
+    items[next]?.focus();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !links.hidden){e.preventDefault();set(false);more.focus();}
+  });
+  document.addEventListener('click',e=>{
+    if(!links.hidden && (!box.contains(e.target) || e.target.closest('#toolLinks .nav-btn'))) {
+      const keyboard=!e.detail && links.contains(e.target);
+      set(false);
+      if(keyboard)more.focus({preventScroll:true});
     }
   });
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !side.classList.contains('more-open')) return;
-    set(false);
-    more.focus();
-  });
-  window.matchMedia('(max-width:600px)').addEventListener('change', () => set(false));
-  side.addEventListener('click', e => { const b = e.target.closest('.nav-btn'); if (b && b !== more) set(false); });
-  document.addEventListener('click', e => { if (side.classList.contains('more-open') && !side.contains(e.target)) set(false); });
+  document.addEventListener('focusin',e=>{if(!links.hidden&&!box.contains(e.target))set(false)});
+  window.addEventListener('hashchange',()=>set(false));
 })();
 document.querySelectorAll('[data-goto]').forEach(el => {
   el.addEventListener('click', () => switchPage(el.dataset.goto));
 });
-// Move auth bar into the default active page (Rankings) on load.
-// authAnchorRankings sits inside the rankings header toolbar, which renders
-// below the live ticker / trending players. Previous code targeted
-// `authAnchorHome` (no such element exists), so the move silently failed and
-// the SIGN IN button stayed above the ticker.
+// Use the top bar on wide screens and the current page anchor elsewhere.
 (function() {
   const authBar = document.getElementById('globalAuthBar');
-  const anchor = document.getElementById('authAnchorRankings');
-  if (authBar && anchor) anchor.appendChild(authBar);
+  const desktop=matchMedia('(min-width: 960px)');
+  function placeAuth() {
+    const current=document.querySelector('.nav-btn.active[data-page]')?.dataset.page||'rankings';
+    const anchor=document.getElementById(desktop.matches?'topAccount':anchorMap[current]);
+    if(authBar && anchor && authBar.parentElement!==anchor)anchor.appendChild(authBar);
+  }
+  desktop.addEventListener('change',placeAuth);
+  placeAuth();
 })();
 
 // === Shared bad image tracking for Guess Who games (picture + type name) ===
@@ -43588,6 +43654,65 @@ window.fmtHeight = fmtHeight;
   function hideSaving() { savingIndicator.classList.remove('show'); }
 
   // Save user's personal "mine" rankings to their own document
+  // The existing explicit Save action publishes a personal board. Keep another
+  // open device in sync without ever replacing a local edit or a drag in progress.
+  let stopMine = null, mineGeneration = 0, mineLoaded = false;
+  let mineWrite = false, minePending = null, mineTimer = null, editNumber = 0;
+  function stopPersonalSync() {
+    mineGeneration++;
+    if (stopMine) stopMine();
+    stopMine = null;
+    clearTimeout(mineTimer);
+    minePending = null;
+    mineWrite = mineLoaded = false;
+    window._mineUpdatedAt = null;
+    _hasUnsavedChanges = false;
+    editNumber = 0;
+    for (const store of [window._weeklySessionBoards, window._weeklyOwnedPos,
+      window._weeklySessionOwned, window._weeklySaved, window._weeklyBaseline]) {
+      if (store) delete store.mine;
+    }
+    const btn = document.getElementById('btnSave');
+    btn.classList.remove('has-changes');
+    resetSaveBtn();
+  }
+  function applyPendingMine() {
+    const doc = minePending;
+    if (!doc || doc.id !== currentUser?.uid || mineWrite) return;
+    if (doc.data().updatedAt === window._mineUpdatedAt) { minePending=null; return; }
+    if (_hasUnsavedChanges) {
+      toast('My ranks changed on another device. Your unsaved changes are still here.');
+      return;
+    }
+    if (document.querySelector('#tbody.is-dragging,#tbody .kb-grabbed,body.rnk-moving,.tcv-dragging')) {
+      clearTimeout(mineTimer);
+      mineTimer=setTimeout(applyPendingMine,300);
+      return;
+    }
+    minePending=null;
+    try {
+      applyPersonalBoard(doc);
+      if (currentVersion === 'mine') {
+        syncMode(); renumber(); render();
+        if (document.querySelector('#pageRankings.active')) toast('My ranks updated from another device');
+      }
+    } catch (err) {
+      console.warn('[Rankings] Could not apply saved board',err.code || err.message);
+      toast('Could not load the latest rankings. Reload before editing.');
+    }
+  }
+  function listenToPersonalBoard(user, generation) {
+    if (!user || currentUser?.uid !== user.uid || generation!==mineGeneration) return;
+    if (stopMine) stopMine();
+    stopMine=db.collection('rankings').doc(user.uid).onSnapshot({includeMetadataChanges:true}, doc=>{
+      if (generation!==mineGeneration || doc.metadata.hasPendingWrites || doc.metadata.fromCache ||
+          !doc.exists || !doc.data().data || !doc.data().updatedAt) return;
+      if (doc.data().updatedAt===window._mineUpdatedAt) return;
+      minePending=doc;
+      applyPendingMine();
+    }, err=>console.warn('[Rankings] Device sync unavailable',err.code));
+  }
+
   async function saveUserRankings() {
     if (!currentUser || !db) { console.warn('[Save] No user or db'); return; }
     showSaving();
@@ -43624,31 +43749,43 @@ window.fmtHeight = fmtHeight;
         data.mineMeta = window._mineMetaForSave();
       }
       console.log('[Save] Writing user doc (' + JSON.stringify(data).length + ' bytes)...');
-      const _savedAt = new Date().toISOString();
-      await db.collection('rankings').doc(currentUser.uid).set({
-        data: JSON.stringify(data),
-        email: currentUser.email || '',
-        updatedAt: _savedAt
-      }, {merge: true});
-      console.log('[Save] User rankings saved OK');
-
-      // ── POST-SAVE SERVER VERIFY ─────────────────────────────────────────
-      // Confirm the write actually reached the server. Offline persistence
-      // made rules-rejected user saves look successful for ~3 months (fixed
-      // 2026-08-11) — this catches any future regression loudly instead.
+      const user=currentUser, generation=mineGeneration;
+      if (!mineLoaded) throw new Error('Please wait for your personal rankings to load.');
+      const ref=db.collection('rankings').doc(user.uid);
+      const expected=window._mineUpdatedAt, savedAt=new Date().toISOString();
+      const payload=JSON.stringify(data);
+      // A board includes several formats. A stale device must not silently
+      // replace an entire newer board, even when both saves race.
+      mineWrite=true;
       try {
-        const ver = await db.collection('rankings').doc(currentUser.uid).get({ source: 'server' });
-        if (!ver.exists || ver.data().updatedAt !== _savedAt) {
-          console.error('[Save] USER VERIFY FAILED: server updatedAt='
-            + (ver.exists ? ver.data().updatedAt : '(missing)') + ' expected ' + _savedAt);
-          toast('WARNING: rankings save not confirmed on server — try again');
+        await db.runTransaction(async tx=>{
+          const old=await tx.get(ref);
+          if (generation!==mineGeneration) throw new Error('Account changed');
+          if ((old.data()?.updatedAt || null)!==expected) {
+            throw new Error('Another device saved first. Reload to see that order before making your move again.');
+          }
+          tx.set(ref,{data:payload,email:user.email||'',updatedAt:savedAt},{merge:true});
+        });
+        if (generation!==mineGeneration) throw new Error('Account changed');
+        // A normal get() can reuse the still-open listener's previous snapshot.
+        // Read through a separate transaction before telling the user it saved.
+        const verified=await db.runTransaction(tx=>tx.get(ref));
+        if (generation!==mineGeneration || verified.data()?.updatedAt!==savedAt || verified.data()?.data!==payload) {
+          throw new Error('Could not confirm this ranking order on the server. Reload to check.');
         }
-      } catch(vfErr) { console.warn('[Save] Could not verify user save on server:', vfErr); }
+        window._mineUpdatedAt=savedAt;
+      } finally {
+        if (generation===mineGeneration) {
+          mineWrite=false;
+          applyPendingMine();
+        }
+      }
     } catch(e) {
-      console.error('[Save] User save error:', e.code, e.message, e);
+      console.error('[Save] User save error:',e.code,e.message);
       throw e;
+    } finally {
+      hideSaving();
     }
-    hideSaving();
   }
 
   // ── PUBLIC SLICE (board-gating Phase A, 2026-08-11) ───────────────────
@@ -44338,60 +44475,76 @@ window.fmtHeight = fmtHeight;
   }
 
   // Load user's personal "mine" rankings
-  async function loadUserRankings() {
-    if (!currentUser || !db) return;
+  function applyPersonalBoard(doc) {
     try {
-      const doc = await db.collection('rankings').doc(currentUser.uid).get();
-      if (doc.exists && doc.data().data) {
-        const obj = JSON.parse(doc.data().data);
-        window._mineUpdatedAt = doc.data().updatedAt || null;
-        // Custom-format flags first — they decide which saved orders below are
-        // the user's own work vs. mirrored Jack's copies to be re-seeded fresh.
-        if (typeof window._mineMetaLoad === 'function') window._mineMetaLoad(obj.mineMeta, !!obj.mine);
-        // Only load "mine" data from user doc (Jack's comes from shared doc)
-        if (obj.mine) {
-          const _isCust = m => (typeof window._mineIsCustom !== 'function') || window._mineIsCustom(m);
-          _bypassEditCheck = true;
-          if (obj.mine.redraft && _isCust('redraft')) loadModeData('redraft', obj.mine.redraft, 'mine');
-          if (obj.mine.bestball && _isCust('bestball')) loadModeData('bestball', obj.mine.bestball, 'mine');
-          if (obj.mine.superflex && _isCust('superflex')) loadModeData('superflex', obj.mine.superflex, 'mine');
-          if (obj.mine.dynasty && _isCust('dynasty')) loadModeData('dynasty', obj.mine.dynasty, 'mine');
-          if (obj.mine.dynastysf && _isCust('dynastysf')) loadModeData('dynastysf', obj.mine.dynastysf, 'mine');
-          if (obj.mine.devy) window._devyApplySaved('mine', obj.mine.devy);
-          _bypassEditCheck = false;
-          if (typeof window._weeklyStashSaved === 'function') {
-            // Only stash the weekly snapshot if the week it belongs to was
-            // actually saved by the user — mirrored copies re-derive instead.
-            const _wkSaved = obj.mine.weekly && obj.mine.weekly._week;
-            const _wkCustom = (typeof window._mineWeeklyVirgin !== 'function')
-              || (_wkSaved != null && !window._mineWeeklyVirgin(_wkSaved));
-            if (obj.mine.weekly && _wkCustom) window._weeklyStashSaved(obj.mine.weekly, 'mine');
-            else if (typeof window._weeklyReconcileBoard === 'function') window._weeklyReconcileBoard('mine');
+      const obj = JSON.parse(doc.data().data);
+
+      // Custom-format flags first — they decide which saved orders below are
+      // the user's own work vs. mirrored Jack's copies to be re-seeded fresh.
+      if (typeof window._mineMetaLoad === 'function') window._mineMetaLoad(obj.mineMeta, !!obj.mine);
+      // Only load "mine" data from user doc (Jack's comes from shared doc)
+      if (obj.mine) {
+        const _isCust = m => (typeof window._mineIsCustom !== 'function') || window._mineIsCustom(m);
+        _bypassEditCheck = true;
+        if (obj.mine.redraft && _isCust('redraft')) loadModeData('redraft', obj.mine.redraft, 'mine');
+        if (obj.mine.bestball && _isCust('bestball')) loadModeData('bestball', obj.mine.bestball, 'mine');
+        if (obj.mine.superflex && _isCust('superflex')) loadModeData('superflex', obj.mine.superflex, 'mine');
+        if (obj.mine.dynasty && _isCust('dynasty')) loadModeData('dynasty', obj.mine.dynasty, 'mine');
+        if (obj.mine.dynastysf && _isCust('dynastysf')) loadModeData('dynastysf', obj.mine.dynastysf, 'mine');
+        if (obj.mine.devy) window._devyApplySaved('mine', obj.mine.devy);
+        _bypassEditCheck = false;
+        if (typeof window._weeklyStashSaved === 'function') {
+          // Only stash the weekly snapshot if the week it belongs to was
+          // actually saved by the user — mirrored copies re-derive instead.
+          const _wkSaved = obj.mine.weekly && obj.mine.weekly._week;
+          const _wkCustom = (typeof window._mineWeeklyVirgin !== 'function')
+            || (_wkSaved != null && !window._mineWeeklyVirgin(_wkSaved));
+          if (obj.mine.weekly && _wkCustom) {
+            window._weeklyDropSessionStash?.('mine', obj.mine.weekly);
+            window._weeklyStashSaved(obj.mine.weekly, 'mine');
           }
-          console.log('[Auth] Loaded user rankings from cloud');
+          else if (typeof window._weeklyReconcileBoard === 'function') window._weeklyReconcileBoard('mine');
         }
-        // Legacy support: if old format had both jacks+mine in user doc, migrate mine data
-        if (obj.jacks && !obj.mine) {
-          console.log('[Auth] Legacy data detected — no personal rankings to migrate');
-        }
-      } else {
-        console.log('[Auth] No personal rankings found — starting fresh (seeded from Jack\'s)');
-        if (typeof window._mineMetaLoad === 'function') window._mineMetaLoad(null, false);
-        saveUserRankings();
+        console.log('[Auth] Loaded user rankings from cloud');
       }
-      // Seed any still-virgin formats from Jack's boards (loadFromCloud loads
-      // Jack's before this runs; the snapshot listener re-seeds on his saves).
-      if (typeof window._mineSeedFromJacks === 'function') window._mineSeedFromJacks();
+      // Legacy support: if old format had both jacks+mine in user doc, migrate mine data
+      if (obj.jacks && !obj.mine) {
+        console.log('[Auth] Legacy data detected — no personal rankings to migrate');
+      }
+
+      window._mineSeedFromJacks?.();
+      window._mineUpdatedAt = doc.data().updatedAt || null;
+    } finally {
+      _bypassEditCheck=false;
+    }
+  }
+
+  async function loadUserRankings(user, generation) {
+    if (!user || !db || generation!==mineGeneration) return;
+    try {
+      const doc=await db.collection('rankings').doc(user.uid).get();
+      if (generation!==mineGeneration || user.uid!==currentUser?.uid) return;
+      if (doc.exists && doc.data().data) {
+        applyPersonalBoard(doc);
+      } else {
+        window._mineMetaLoad?.(null,false);
+        window._mineSeedFromJacks?.();
+      }
+      mineLoaded=true;
+      window._personalBoardLoading=false;
+      updateToolbarVisibility();
+      listenToPersonalBoard(user,generation);
     } catch(e) {
-      console.error('[Auth] User cloud load error:', e);
-      // Doc read failed — freeze seeding + flag writes so a later save can't
-      // mark this user's real rankings as virgin (see _mineSeedAllowed).
-      window._mineMetaState = 'error';
+      if (generation!==mineGeneration) return;
+      console.error('[Auth] User cloud load error:',e);
+      window._mineMetaState='error';
+      toast('Could not load your rankings. Reload to try again.');
     }
   }
 
   async function loadFromCloud() {
     if (!currentUser || !db) return;
+    const user=currentUser, generation=mineGeneration;
     // Load Jack's shared rankings first (for all users)
     await loadJacksFromCloud();
     // Admin: the official board is the whole point of the session — retry a
@@ -44405,7 +44558,8 @@ window.fmtHeight = fmtHeight;
     // Admin session: bootstrap/repair the public slice doc (fire-and-forget)
     if (isAdmin()) { try { _ensureJacksPublicFresh(); } catch (_) {} }
     // Then load user's personal rankings
-    await loadUserRankings();
+    await loadUserRankings(user, generation);
+    if (generation!==mineGeneration || !mineLoaded) return;
     syncMode();
     renumber();
     render();
@@ -44577,6 +44731,7 @@ window.fmtHeight = fmtHeight;
   function markUnsaved() {
     if (!currentUser) return;
     _hasUnsavedChanges = true;
+    editNumber++;
     const btn = document.getElementById('btnSave');
     if (btn) { btn.classList.add('has-changes'); btn.classList.remove('saved'); }
   }
@@ -44649,21 +44804,25 @@ window.fmtHeight = fmtHeight;
   document.getElementById('btnSave').addEventListener('click', async () => {
     if (!currentUser || !db) { toast('Sign in to save to cloud'); return; }
     const btn = document.getElementById('btnSave');
+    if (btn.classList.contains('saving')) return;
+    if (!mineLoaded) { toast('Wait for your rankings to load before saving.'); return; }
+    const generation=mineGeneration, atEdit=editNumber;
     btn.classList.add('saving');
     btn.classList.remove('has-changes', 'saved', 'save-error');
     btn.innerHTML = _saveIcon + ' SAVING...';
     try {
-      // With persistence enabled, writes resolve from cache even if offline.
-      // Add a safety timeout — if it takes >15s, the write is cached and will sync later.
-      let done = false, refused = false, refused27 = false;
-      const savePromise = saveToCloud().then(r => { done = true; refused27 = (r === 'j27'); refused = (r === false) || refused27; });
-      const timer = new Promise(resolve => setTimeout(() => {
-        if (!done) console.warn('[Save] Still waiting — write is cached, will sync when online');
-        resolve();
-      }, 15000));
-      await Promise.race([savePromise, timer]);
-      // A safety check refused/cancelled the official-board save: the edits
-      // are still unsaved — never show SAVED (2026-09-15).
+      const timer=setTimeout(()=>{
+        if (generation===mineGeneration) toast('Still saving. Keep this page open until the save finishes.');
+      },15000);
+      let result;
+      try { result=await saveToCloud(); } finally { clearTimeout(timer); }
+      if (generation!==mineGeneration) return;
+      const refused27=result==='j27', refused=result===false || refused27;
+      if (editNumber!==atEdit) {
+        resetSaveBtn();
+        toast('Earlier changes saved. Save again to include your latest edit.');
+        return;
+      }
       if (refused) {
         if (!refused27) _hasUnsavedChanges = true;   // a refused 2027 save leaves the regular boards' flag alone
         resetSaveBtn();
@@ -44673,9 +44832,10 @@ window.fmtHeight = fmtHeight;
       btn.classList.remove('saving');
       btn.classList.add('saved');
       btn.innerHTML = _checkIcon + ' SAVED';
-      if (!done) toast('Saved locally — will sync to cloud when online');
-      setTimeout(() => { if (!_hasUnsavedChanges && !_j27.dirty) { btn.classList.remove('saved'); btn.innerHTML = _saveIcon + ' SAVE'; } }, 3000);
+      applyPendingMine();
+      setTimeout(() => { if (generation===mineGeneration && !_hasUnsavedChanges && !_j27.dirty) { btn.classList.remove('saved'); btn.innerHTML = _saveIcon + ' SAVE'; } }, 3000);
     } catch(e) {
+      if (generation!==mineGeneration) return;
       console.error('[Save] Error:', e);
       btn.classList.remove('saving');
       btn.classList.add('save-error');
@@ -45064,6 +45224,8 @@ window.fmtHeight = fmtHeight;
   _whenFirebaseReady(function() {
    if (isConfigured && auth) {
     auth.onAuthStateChanged(user => {
+      stopPersonalSync();
+      window._personalBoardLoading=!!user;
       updateAccountUI(user);
       document.body.classList.toggle('mff-admin', !!user && isAdmin());
       if (user && isAdmin()) setTimeout(() => { if (typeof window._lbAdminPurge === 'function') window._lbAdminPurge(); }, 4000);

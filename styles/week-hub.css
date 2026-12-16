@@ -452,11 +452,13 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 #pageHome .home-sync:disabled,.mt-check-now:disabled{color:var(--text2);cursor:wait}
 #homeTeamLabel strong{display:block;font-size:clamp(15px,4.2cqw,19px);font-weight:750;letter-spacing:-.02em}
 .home-club{min-width:0}
+#homeTeamLabel{height:auto;min-height:51px}
+#homeTeamLabel .home-club small{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 .home-club :is(strong,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .home-club small,.home-total small{font-size:clamp(11px,3cqw,13px)}
 #pageHome .home-player{box-sizing:border-box;display:grid;grid-template-columns:4% minmax(0,1fr) 10% 14% 11%;align-items:center;gap:1.7cqw;padding:5px var(--in);width:100%;min-height:clamp(48px,12.3cqw,56px);text-align:left;background:none;color:var(--text);border:0;border-top:1px solid var(--border);border-radius:0;font-size:clamp(12px,3.5cqw,15px);font-weight:600;font-variant-numeric:tabular-nums}
 #pageHome #homeRanks.home-ros .home-player{grid-template-columns:4% minmax(0,1fr) 11% 13%}
-#pageHome #homeTeam .home-player{grid-template-columns:10% minmax(0,1fr) 15% 12%}
+#pageHome #homeTeam .home-player{grid-template-columns:max(30px,10%) minmax(0,1fr) 15% max(32px,12%)}
 #pageHome #homeMatch .home-player{grid-template-columns:6% minmax(0,1fr) 13%}
 #pageHome #homeMatch.home-playing .home-player{grid-template-columns:6% minmax(0,1fr) 14% 13%}
 #pageHome button.home-player:hover{background:var(--surface2)}
@@ -772,7 +774,7 @@ body:not(.rnk-readonly) #pageRankings #tbody .drag-handle:is(:hover,:focus-visib
 @media(max-width:600px){
   body.rnk-edit #pageRankings #tbody tr[data-idx] td:first-child{flex-basis:32px}
   body.rnk-edit #pageRankings #tbody tr[data-idx] td:first-child .drag-handle{width:32px;min-height:44px;color:var(--accent)}
-  body.rnk-moving #rnkEditToggle,body:has(#tbody.is-dragging) #rnkEditToggle{display:none!important}
+  body.rnk-moving #rnkEditToggle,body:has(#tbody.is-dragging) #rnkEditToggle{visibility:hidden}
   body.rnk-moving #rnkMoveBar .mv-txt{line-height:1.25;color:var(--accent)}
   #rnkMoveBar .mv-txt b{color:var(--text)}
   #rnkMoveBar .mv-txt small{display:block;font-size:.76rem;color:var(--text2);margin-top:2px}

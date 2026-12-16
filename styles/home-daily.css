@@ -1,0 +1,35 @@
+/* Daily Challenge follows the fantasy boards during the regular season. */
+#homeDaily{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin:16px 0;scroll-margin-top:12px;color:var(--text)}
+#homeDaily summary{padding:12px 18px;font-size:14px;color:var(--accent);cursor:pointer;border-top:1px solid var(--border);font-weight:700}
+#homeDaily [hidden]{display:none!important}
+#homeDaily .hd-strip{display:flex;align-items:center;gap:20px;padding:20px 24px;background:linear-gradient(106deg,#14685c44,transparent 64%)}
+#homeDaily .hd-field{width:66px;height:66px;flex:none;color:#4adcc6}
+#homeDaily .hd-info{flex:1;min-width:0}
+#homeDaily h2{margin:3px 0;font:750 clamp(20px,2vw,25px)/1.14 'DM Sans',sans-serif;letter-spacing:-.03em}
+#homeDaily .hd-info small,#homeDaily .hd-prompt{color:#6bead7;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em}
+html[data-theme=light] #homeDaily :is(.hd-field,.hd-info small,.hd-prompt){color:#056758}
+#homeDaily p{font-size:14px;line-height:1.45;margin:0;color:var(--text2)}
+#homeDaily .hd-actions,#homeDaily .hd-picks{display:flex;align-items:center;gap:10px}
+#homeDaily button{cursor:pointer}
+#homeDaily .hd-actions button,#homeDaily [data-answer]{border-radius:9px;padding:10px 16px;min-height:44px;border:1px solid var(--border);background:var(--surface2);font-size:14px;color:var(--text);font-weight:750}
+#homeDaily .hd-actions :is([data-do=play],[data-do=share]),#homeDaily .hd-feedback button{color:var(--accent-ink);background:var(--accent);border-color:transparent}
+#homeDaily .hd-actions button:hover,#homeDaily [data-answer]:hover{border-color:var(--accent);filter:brightness(1.1)}
+#homeDaily .archive-game{width:min(100%,570px);margin:0 auto;padding:16px 20px 24px;box-sizing:border-box;outline:none}
+#hdGame .br-title h2{display:none}
+#hdGame .br-title{justify-content:end}
+#hdGame p{margin:4px 0 12px}
+#hdGame .hd-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#hdGame .hd-picks button{padding:9px 5px;overflow-wrap:anywhere}
+#hdGame .hd-picks button:last-child:nth-child(odd){grid-column:1/-1}
+#hdGame h3{font-size:18px;line-height:1.35;margin:8px 0 18px}
+#hdGame h3 .hl-photo,#hdGame>.hl-photo{width:84px;height:84px;margin:0 auto 12px}
+#hdGame .hd-feedback{text-align:center}
+#hdGame .hd-feedback strong{display:block;margin:0 0 15px}
+@media (max-width:700px){
+  #homeDaily .hd-strip{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;padding:16px}
+  #homeDaily .hd-field{width:42px;height:48px}
+  #homeDaily .hd-actions{grid-column:1/-1}
+  #homeDaily .hd-actions button{flex:auto;padding-inline:10px}
+  #homeDaily .archive-game{padding:10px 12px 16px}
+  #homeDaily p{font-size:13px}
+}

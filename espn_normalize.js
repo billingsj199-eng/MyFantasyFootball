@@ -48,8 +48,8 @@
   // site's _mtDetectFormat / _mtBestLineup already understand). IDP and other
   // exotic slots map to null and are skipped.
   var LINEUP_SLOT = {
-    0: "QB", 1: "QB" /* TQB */, 2: "RB", 3: "FLEX" /* RB/WR */, 4: "WR",
-    5: "FLEX" /* WR/TE */, 6: "TE", 7: "SUPER_FLEX" /* OP */, 16: "DEF",
+    0: "QB", 1: "QB" /* TQB */, 2: "RB", 3: "WRRB_FLEX" /* RB/WR */, 4: "WR",
+    5: "REC_FLEX" /* WR/TE */, 6: "TE", 7: "SUPER_FLEX" /* OP */, 16: "DEF",
     17: "K", 20: "BN", 23: "FLEX" /* RB/WR/TE */
     // 21 (IR) intentionally absent — not a roster spot the site should count.
   };

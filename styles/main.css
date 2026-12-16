@@ -715,7 +715,6 @@ tbody tr{border-bottom:1px solid rgba(30,42,66,.5);transition:none}
    so it doesn't bleed into smaller inline-styled tables elsewhere. Drag clone / hover / ranked
    row backgrounds all win via specificity or order. */
 .table-wrap tbody tr:nth-child(even){background:rgba(255,255,255,.018)}
-tbody.is-dragging tr{transition:transform .18s cubic-bezier(.2,.9,.3,1);pointer-events:none}
 tbody.is-dragging{user-select:none;-webkit-user-select:none}
 tbody tr:hover{background:rgba(245,158,11,.08)}
 .pm-table tbody tr:hover td{background:rgba(245,158,11,.08)}

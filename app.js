@@ -12161,15 +12161,63 @@ window._shortName = _shortName;
   else if (typeof mq.addListener === 'function') mq.addListener(onChange);
 })();
 
-let resumeBoardPaint=false;
+let resumeBoardPaint=false, boardPending=false, routeReady=false;
+let lastEditorRows=null;
+// Editors often change only two rows. Keep the rest of the table (including
+// loaded photos) in place. Compare rendered markup so tier/cut moves, ranks,
+// premium boundaries and changed stat cells always travel with the edit.
+function patchEditorRows(tbody, previous, next) {
+  if (!previous || !next || tbody.rows.length!==previous.length) return false;
+  let first=0, end=previous.length, stop=next.length;
+  while (first<end && first<stop && previous[first]===next[first]) first++;
+  while (end>first && stop>first && previous[end-1]===next[stop-1]) {end--;stop--;}
+  if (!first && end===previous.length) return false;
+  if (first===end && first===stop) return true;
+  const after=tbody.rows[end];
+  const range=document.createRange();
+  if (end>first) {
+    range.setStartBefore(tbody.rows[first]);
+    range.setEndAfter(tbody.rows[end-1]);
+    range.deleteContents();
+  }
+  if (stop>first) (after || tbody).insertAdjacentHTML(after?'beforebegin':'beforeend',next.slice(first,stop).join(''));
+  return true;
+}
 function render() {
+  // The shell starts on Rankings until the hash router selects the real
+  // page. Data and account callbacks still refresh Home while it is visible.
+  if (!document.getElementById('pageRankings')?.classList.contains('active') ||
+      (!routeReady && !document.body.classList.contains('mff-embed') &&
+       !/^#\/?premium\b/i.test(location.hash))) {
+    boardPending=true;
+    if (document.getElementById('pageHome')?.classList.contains('active')) window.MffHome?.refresh();
+    return;
+  }
+  if (window._weekPending && !window._modeUserPicked && !document.body.classList.contains('mff-embed')) {
+    let pref;
+    try { pref=localStorage.getItem('mff_board_mode'); } catch (_) {}
+    if (currentMode==='weekly' || (currentMode==='redraft' && (!pref || pref==='weekly'))) {
+      boardPending=true;
+      document.getElementById('statsBar').textContent='Loading rankings…';
+      return;
+    }
+  }
+  boardPending=false;
+  if (currentVersion==='mine' && window._personalBoardLoading) {
+    window._rnkObserver?.disconnect();
+    window._renderSeq=(window._renderSeq||0)+1;
+    window._rnkFlushTail=null;
+    document.getElementById('tbody').replaceChildren();
+    document.getElementById('statsBar').textContent='Loading your rankings…';
+    lastEditorRows=null;
+    return;
+  }
   if(document.getElementById('tbody')?.classList.contains('is-dragging') || (document.body.classList.contains('rnk-moving') && canEdit())){
     resumeBoardPaint=true;
     return;
   }
   resumeBoardPaint=false;
   window._refreshRankHistory?.();
-  if (document.getElementById('pageHome')?.classList.contains('active')) window.MffHome?.refresh();
   // ROS PTS header follows the board (mode switches do not always rebuild the stat headers)
   try { const _ph = document.getElementById('ppgProjHeader'); if (_ph && typeof rnkStatMode !== 'undefined' && rnkStatMode === 'fantasy' && /ROS Pts/i.test(_ph.textContent) !== _rosPtsOn() && typeof window._updateRnkStatHeaders === 'function') window._updateRnkStatHeaders(); } catch (_) {}
   _consRankCache.board = null;   // boards can be reordered in place — rebuild per paint
@@ -12245,6 +12293,12 @@ function render() {
   const tbody = document.getElementById('tbody');
   const empty = document.getElementById('empty');
   const editable = canEdit();
+  // Invalidate old scroll and idle callbacks even for empty searches or
+  // tier views that return before the normal table paint.
+  const seq = window._renderSeq = (window._renderSeq || 0)+1;
+  window._rnkObserver?.disconnect();
+  window._rnkObserver=null;
+  window._rnkFlushTail=null;
 
   // Tier-card view (2026-10-15: every viewer, not just admin): render to a
   // separate container and skip the table render. Non-premium viewers get the
@@ -12482,8 +12536,7 @@ function render() {
   // Premium wall row (sign-in / upgrade card) — goes right above the first blurred row.
   const _premiumWallHtml = () => '<tr id="premiumWallRow"><td colspan="17" style="padding:0;border:none;white-space:normal">' + _premiumWallCardHtml(_blurPol) + '</td></tr>';
   let html = '';
-  let _chunkLen = 0; // progressive render: html length at the ~120-row boundary
-  const _marks = [];  // …and every 100 rows after it (phones append the tail in these batches)
+  const _marks = [], batchSize = editable ? 48 : 120;
   let _devyWallDone = false; // DEVY rows: premium wall emitted once, above the first blurred row
   let _injWallDone = false;  // INJURIES view: same, above the first row ranked past the free window
   data.forEach((d, i) => {
@@ -12515,7 +12568,7 @@ function render() {
       if (editable && showTiers && !_dBlur && !tierMap[_dRank]) {
         html += `<tr class="add-tier-row" data-after-rank="${_dRank}"><td colspan="17">${_tierButton(_dRank)}</td></tr>`;
       }
-      if (i >= 119 && (i - 119) % 100 === 0) { _marks.push(html.length); if (!_chunkLen) _chunkLen = html.length; }
+      if ((i+1)%batchSize===0 && i+1<data.length) _marks.push(html.length);
       return;
     }
     // Bye players the BYE block already shows (they sit below the cut) — once only
@@ -12969,7 +13022,7 @@ function render() {
     }
     // Progressive-render chunk boundary: snapshot at end of an iteration so
     // the split always lands between complete <tr>s (tier/cut rows included).
-    if (i >= 119 && (i - 119) % 100 === 0) { _marks.push(html.length); if (!_chunkLen) _chunkLen = html.length; }
+    if ((i+1)%batchSize===0 && i+1<data.length) _marks.push(html.length);
   });
   // No cut line on this board → the BYE block closes the list
   if (_byeBlk && !_byeBlkDone) html += _byeBlockHtml();
@@ -12993,89 +13046,43 @@ function render() {
     });
   }
 
-  // Progressive render (viewers only): paint the first ~120 rows now — covers
-  // the viewport plus the premium wall — and append the tail on the next tick,
-  // re-running the cell-visibility pass over the late rows. Layout/paint of
-  // 500+ rows dominates sort/filter latency (~300ms measured), so chunking
-  // cuts the blocking paint to the visible slice. Editors always get the full
-  // synchronous render: drag rect-caching and the keyboard-reorder re-grab
-  // (setTimeout 0 after render) assume every row exists immediately.
-  // _renderSeq discards a stale append when another render lands in the gap.
-  window._renderSeq = (window._renderSeq || 0) + 1;
-  // Reader already at/past the ~120-row cut (scrolled deep, or a short list on a tall
-  // screen): render everything synchronously — truncating to the first chunk would
-  // collapse the page under them and clamp their scroll until the tail lands.
-  let _deep = false;
-  try {
-    const _cut = tbody.rows && tbody.rows[119];
-    _deep = !!(_cut && _cut.getBoundingClientRect().top < window.innerHeight + 1200);
-  } catch (e) {}
-  // Phones (2026-10-17): the tail waits for the reader to scroll near it — no idle
-  // timeout — and editors chunk too. All 570 rows were ~25k elements, enough for iOS
-  // Safari to discard the backgrounded tab (a "random" reload on return). Drag and
-  // scroll-restore call window._rnkFlushTail() first so every row exists when needed.
-  const _phoneTail = window.matchMedia && window.matchMedia('(max-width:600px)').matches;
-  window._rnkFlushTail = null;
-  if ((!editable || _phoneTail) && !_deep && _chunkLen > 0 && (html.length - _chunkLen) > 20000) {
-    const _seq = window._renderSeq;
-    tbody.innerHTML = html.slice(0, _chunkLen);
-    const _rest = html.slice(_chunkLen);
-    // Phones: hand the tail out 100 rows at a time as the reader nears the end of
-    // what's built, instead of all ~450 at once.
-    const _bounds = _marks.concat(html.length);
-    let _bi = 1;
-    if (_phoneTail && window.IntersectionObserver && _bounds.length > 2) {
-      let _pio = null;
-      const _next = () => {
-        if (_pio) _pio.disconnect();
-        if (window._renderSeq !== _seq || _bi >= _bounds.length) { if (window._rnkFlushTail === _flushAll) window._rnkFlushTail = null; return; }
-        tbody.insertAdjacentHTML('beforeend', html.slice(_bounds[_bi - 1], _bounds[_bi]));
-        _bi++;
-        if (typeof window._applyCellVisibility === 'function') window._applyCellVisibility();
-        if (_bi >= _bounds.length) { if (window._rnkFlushTail === _flushAll) window._rnkFlushTail = null; return; }
-        _pio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) _next(); }, { rootMargin: '0px 0px 1200px 0px' });
-        _pio.observe(tbody.lastElementChild);
-      };
-      const _flushAll = () => {
-        if (_pio) _pio.disconnect();
-        if (window._renderSeq === _seq && _bi < _bounds.length) {
-          tbody.insertAdjacentHTML('beforeend', html.slice(_bounds[_bi - 1]));
-          _bi = _bounds.length;
-          if (typeof window._applyCellVisibility === 'function') window._applyCellVisibility();
-        }
-        if (window._rnkFlushTail === _flushAll) window._rnkFlushTail = null;
-      };
-      window._rnkFlushTail = _flushAll;
-      _pio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) _next(); }, { rootMargin: '0px 0px 1200px 0px' });
-      _pio.observe(tbody.lastElementChild);
-    } else {
-    // Tail waits for idle (≤1.2s) or for the reader to scroll near row ~120,
-    // whichever is first (2026-10-13 mobile perf: a page load renders ~6 times
-    // as data arrives, and the old 30ms tail ran for every one — ~1.3s of main
-    // thread at mobile CPU speed for rows nobody had reached). A newer render
-    // bumps _renderSeq, so superseded tails are dropped without touching the DOM.
-    let _done = false, _io = null, _idle = 0;
-    const _append = () => {
-      if (_done) return; _done = true;
-      if (window._rnkFlushTail === _append) window._rnkFlushTail = null;
-      if (_io) _io.disconnect();
-      if (_idle && window.cancelIdleCallback) cancelIdleCallback(_idle);
-      if (window._renderSeq !== _seq) return;
-      tbody.insertAdjacentHTML('beforeend', _rest);
-      if (typeof window._applyCellVisibility === 'function') window._applyCellVisibility();
-    };
-    const _last = tbody.lastElementChild;
-    if (_last && window.IntersectionObserver) {
-      _io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) _append(); }, { rootMargin: '0px 0px 1200px 0px' });
-      _io.observe(_last);
+  // Only build the next editor rows near the scroll edge. Keep the current
+  // depth on reorder so the scrollbar never jumps back to the first batch.
+  const previous=lastEditorRows;
+  const chunked=!!window.IntersectionObserver;
+  const bounds=_marks.concat(html.length);
+  const context=[currentVersion,currentMode,filter,query,editable].join('|');
+  const depth=chunked && window._rnkContext===context ? window._rnkDepth || 1 : 1;
+  window._rnkContext=context;
+  let batch=window._rnkDepth=chunked ? Math.min(depth,bounds.length) : bounds.length;
+  const first=html.slice(0,bounds[batch-1]);
+  lastEditorRows=editable ? first.match(/<tr\b[\s\S]*?<\/tr>/g) : null;
+  if (!patchEditorRows(tbody,previous,lastEditorRows)) tbody.innerHTML=first;
+  if (batch<bounds.length) {
+    const observer=window._rnkObserver=new IntersectionObserver(entries=>{
+      if (entries.some(e=>e.isIntersecting)) append(false);
+    },{rootMargin:'0px 0px 860px 0px'});
+    function append(all) {
+      observer.disconnect();
+      if (window._renderSeq!==seq || batch>=bounds.length) return;
+      const start=bounds[batch-1];
+      batch=window._rnkDepth=all ? bounds.length : batch+1;
+      const next=html.slice(start,bounds[batch-1]);
+      tbody.insertAdjacentHTML('beforeend',next);
+      if (lastEditorRows) lastEditorRows.push(...next.match(/<tr\b[\s\S]*?<\/tr>/g));
+      window._applyCellVisibility?.();
+      window._refreshDragRows?.();
+      if (batch<bounds.length) observer.observe(tbody.lastElementChild);
+      else window._rnkFlushTail=null;
     }
-    window._rnkFlushTail = _append;
-    if (_phoneTail && _io) { /* scroll-triggered only */ }
-    else if (window.requestIdleCallback) _idle = requestIdleCallback(_append, { timeout: 1200 });
-    else setTimeout(_append, 300);
+    window._rnkFlushTail=()=>append(true);
+    if (!editable && !matchMedia('(max-width:600px)').matches) {
+      // Readers can use browser Find on the full list after the first paint.
+      const finish=()=>{if (document.getElementById('pageRankings').classList.contains('active')) append(true);};
+      if (window.requestIdleCallback) requestIdleCallback(finish,{timeout:1200});
+      else setTimeout(finish,300);
     }
-  } else {
-    tbody.innerHTML = html;
+    observer.observe(tbody.lastElementChild);
   }
 
   updateStats(data);
@@ -13567,10 +13574,10 @@ function attachTierListeners() {
       ? scrollContainer
       : (_pg || scrollContainer);
 
+    cacheRowRects();
     row.classList.add('dragging');
     tbody.classList.add('is-dragging');
     row.setPointerCapture(e.pointerId);
-    if (window._rnkFlushTail) window._rnkFlushTail();   // phone tail: every row must exist for rect caching
 
     // POS LOCK: collect the position-mates on each side of the dragged row.
     // tick() tints only the ones the pointer has crossed.
@@ -13585,12 +13592,18 @@ function attachTierListeners() {
       });
     }
 
+    window._refreshDragRows=()=>{
+      if (!isDragging) return;
+      cacheRowRects();
+      if (window._posLockEnabled && (filter==='ALL' || filter==='FLEX') && D[dragIdx]) {
+        for (const box of _rowRects) if (box.top>dragStartTop && D[box.row.dataset.idx]?.s===D[dragIdx].s) _grpBelow.add(box.row);
+      }
+    };
     clone = createClone(row);
     moveBadge();
     window.addEventListener('blur',abortDrag);
     window.addEventListener('resize',abortDrag);
     document.addEventListener('keydown',cancelKey,true);
-    cacheRowRects();
     isDragging = true;
     rafId = requestAnimationFrame(tick);
 
@@ -13606,6 +13619,7 @@ function attachTierListeners() {
   function onPointerUp(e) {
     if (!isDragging || e.pointerId!==dragPointer) return;
     isDragging=false;
+    window._refreshDragRows=null;
     window.removeEventListener('blur',abortDrag);
     window.removeEventListener('resize',abortDrag);
     document.removeEventListener('keydown',cancelKey,true);
@@ -13763,7 +13777,7 @@ function attachTierListeners() {
   _edBtn.type = 'button';
   _edBtn.id = 'rnkEditToggle';
   _edBtn.addEventListener('click', () => _edSet(!document.body.classList.contains('rnk-edit')));
-  document.body.appendChild(_edBtn);
+  document.querySelector('#weekHome .wh-actions').before(_edBtn);
   function _edSet(on) {
     document.body.classList.toggle('rnk-edit', on);
     _edBtn.textContent = on ? '✓ Done' : '✎ Edit';
@@ -13903,6 +13917,7 @@ function attachTierListeners() {
       const curPos = board.indexOf(idx);
       const delta = e.key === 'ArrowUp' ? -1 : 1;
       const newPos = curPos + delta;
+      if (delta>0 && tbody.querySelector('tr[data-idx]:nth-last-child(-n+3)')?.dataset.idx===String(idx)) window._rnkFlushTail?.();
       if (newPos < 0 || newPos >= board.length) return;
       movePlayer(idx, newPos);
       render();
@@ -16381,12 +16396,34 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     if (typeof window._sstRefresh === 'function') window._sstRefresh();
   }
 
+  // A cached snapshot can precede the current week, injury overrides and
+  // published board. Keep the shell usable while the first server read runs.
+  function weekReady(fallback=false) {
+    window._weekSettingsSettled=true;
+    window._weekUsingSnapshot=fallback;
+    const pending=window._weekPending;
+    window._weekPending=false;
+    window.MffHome?.refresh();
+    if (pending && boardPending && document.getElementById('pageRankings')?.classList.contains('active')) render();
+    if (document.getElementById('pageMyTeams')?.classList.contains('active')) window._mtLiveRefresh?.();
+  }
+  window._beginWeekLoad=()=>{
+    if (window._weekSettingsSettled || window._fbBlocked || !navigator.onLine) return;
+    window._weekPending=true;
+    window._whenFirebaseReady(()=>{
+      if (!window.firebase?.firestore || window._fbBlocked) weekReady(true);
+    });
+    setTimeout(()=>{if(window._weekPending) weekReady(true);},3000);
+  };
   function _weeklyLoadActiveWeek() {
     // Auth can finish after the schedule has selected the current week.
     // A visitor with no saved selection should keep that week.
     let stored;
     try { stored = parseInt(localStorage.getItem('mff_active_week'), 10); } catch (_) {}
-    if (stored >= 1 && stored <= 18) window._weeklyActiveWeek = stored;
+    if (stored >= 1 && stored <= 18 && !window._weeklyLastSettings) {
+      const current=window._WEEKLY_AUTO_ROLL && window._weeklyScheduleWeek();
+      window._weeklyActiveWeek=current && stored<current ? current : stored;
+    }
     const sel = document.getElementById('activeWeekSelect');
     if (sel) sel.value = String(window._weeklyActiveWeek);
     let db = null;
@@ -16400,10 +16437,13 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       // every open tab without requiring a refresh. Single shared doc — cheap.
       if (!window._weeklySettingsUnsub) {
         window._weeklySettingsUnsub = db.collection('settings').doc('active_week')
-          .onSnapshot(doc => {
-            if (!doc.exists) { window._weeklyPublishedWeek = null; if (typeof _weeklyAdminCheck === 'function') _weeklyAdminCheck(); return; }
-            _weeklyApplySettings(doc.data() || {});
-          }, () => {});
+          .onSnapshot({includeMetadataChanges:true},doc => {
+            if (doc.metadata?.fromCache) return;
+            try {
+              if (!doc.exists) { window._weeklyPublishedWeek=null; _weeklyAdminCheck(); }
+              else _weeklyApplySettings(doc.data() || {});
+            } finally { weekReady(); }
+          }, () => weekReady(true));
       }
     } catch(_e) {}
   }
@@ -21409,7 +21449,13 @@ if (window._WEEKLY_AUTO_ROLL && !window._weeklyPublishedWeek && !document.docume
   const scheduled = window._weeklyScheduleWeek();
   let stored = false;
   try { stored = !!localStorage.getItem('mff_active_week'); } catch (_) {}
-  if (scheduled && !stored) window._weeklyActiveWeek = scheduled;
+  if (scheduled && (!stored || window._weeklyActiveWeek<scheduled)) window._weeklyActiveWeek = scheduled;
+  if (scheduled) {
+    window._beginWeekLoad();
+    document.addEventListener('DOMContentLoaded',()=>{
+      if (!window._weeklyLastSettings) window._rebuildConsensusWeekly?.();
+    },{once:true});
+  }
 }
 
 // EARLY-LOCK HINT (site audit 11-23 #6, Jack 11-24). Weeks with more than one
@@ -27153,6 +27199,7 @@ const PAGE_CHUNKS = { research: ['prospect', 'research'], draftstrategy: ['draft
 const pageMap = { home: 'pageHome', rankings: 'pageRankings', compare: 'pageCompare', startsit: 'pageStartSit', games: 'pageGames', trade: 'pageTrade', mockdraft: 'pageMockdraft', account: 'pageAccount', prospect: 'pageProspect', trivia: 'pageTrivia', myteams: 'pageMyTeams', askjack: 'pageAskJack', backtest: 'pageBacktest', draftstrategy: 'pageDraftStrategy', research: 'pageResearch' };
 const anchorMap = { home: 'authAnchorHome', rankings: 'authAnchorRankings', compare: 'authAnchorCompare', startsit: 'authAnchorStartSit', games: 'authAnchorGames', trade: 'authAnchorTrade', mockdraft: 'authAnchorMockdraft', account: 'authAnchorAccount', prospect: 'authAnchorProspect', trivia: 'authAnchorTrivia', myteams: 'authAnchorMyTeams', askjack: 'authAnchorAskJack', backtest: 'authAnchorBacktest', draftstrategy: 'authAnchorDraftStrategy', research: 'authAnchorResearch' };
 function switchPage(page) {
+  routeReady=true;
   // Admin-only pages — silently redirect non-admins to home. Trivia is public
   // since 2026-10-28: players get the daily board, the builder controls carry
   // class trivia-admin-only and hide unless body.mff-admin is set.
@@ -27208,7 +27255,10 @@ function switchPage(page) {
     }
   } catch(_) {}
   _pageEnterHooks(page);
-  if(page==='rankings') window._weeklyBoardShown?.();
+  if(page==='rankings') {
+    if (boardPending) render();
+    window._weeklyBoardShown?.();
+  }
   window.MffHome?.navigate(page);
   // Lazy chunk(s) for this page not loaded yet: the page shell is already showing;
   // load them, then re-run the (guarded, repeat-safe) enter hooks if still here.
@@ -27308,6 +27358,7 @@ window.switchPage = switchPage;
 // Read #<page> from URL on initial load and on hashchange (back/forward).
 (function _initHashRouter() {
   function _applyHash() {
+    document.documentElement.classList.remove('mff-starting');
     const h = (location.hash || '').replace(/^#\/?/, '').toLowerCase();
     // #premium / #premium?src=<id> (C-20261121-1): the plan-page deep link. Not a page
     // of its own, so it must not fall through to the unknown-hash -> rankings branch.
@@ -27538,10 +27589,10 @@ document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
   function mark(node) {
     if (!node || node.nodeType !== 1) return;
     const t = node.closest('table');
-    if (t) dirty.add(t); else node.querySelectorAll('table').forEach(x => dirty.add(x));
+    if (t) dirty.add(t); else if (node.tagName!=='BODY') node.querySelectorAll('table').forEach(x => dirty.add(x));
     if (!pending) pending = requestAnimationFrame(flush);
   }
-  const mo = new MutationObserver(ms => { for (const m of ms) { m.addedNodes.forEach(mark); mark(m.target); } });
+  const mo = new MutationObserver(ms => { for (const m of ms) { m.addedNodes.forEach(mark); if (m.target!==document.body) mark(m.target); } });
   function start() {
     document.querySelectorAll('table').forEach(t => dirty.add(t)); if (!pending) pending = requestAnimationFrame(flush);
     mo.observe(document.body, { childList: true, subtree: true });
@@ -27901,23 +27952,23 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   return pool[Math.abs((seed + (seedOffset || 0)) * 2654435761 >>> 0) % pool.length];
 };
 
-//#chunk games
-// Shared UI and progression live in the lazy Games bundle.
+// Shared progress is also used by Home. The game engines remain lazy.
 window.MffArcade = (() => {
   const $ = id => document.getElementById(id);
-  const day = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const day = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const dailyKey = new URLSearchParams(location.search).get('gday');
   const keyFor = game => 'mff_played_'+game;
   const entries = [...document.querySelectorAll('.games-tab')];
   const names = Object.fromEntries(entries.map(b=>[b.dataset.gamesTab,b.querySelector('strong').textContent]));
+  names.trivia='NFL Trivia';
   const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower'];
   const read = (key,fallback='')=>{try{return localStorage.getItem(key)||fallback;}catch(_){return fallback;}};
   const save = (key,val)=>{try{localStorage.setItem(key,val);}catch(_){}};
   const daily = id=>dailyGames.includes(id) && dailyKey===id;
-  function randomFor(id) {
-    if (!daily(id)) return Math.random;
+  function randomFor(id,seedDay) {
+    if (!seedDay && !daily(id)) return Math.random;
     let state=5381;
-    for(const c of day+id) state=(Math.imul(state,33)+c.charCodeAt(0))>>>0;
+    for(const c of (seedDay||day)+id) state=(Math.imul(state,33)+c.charCodeAt(0))>>>0;
     return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
   }
   const titles=['Rookie','Starter','Playmaker','All-Pro','MVP','Hall of Fame'];
@@ -27933,7 +27984,13 @@ window.MffArcade = (() => {
   function clean(data={}) {
     const v=data||{};
     const p={xp:count(v.xp),wins:count(v.wins),perfect:count(v.perfect),dates:count(v.dates),
-      last:date(v.last),days:[],daily:{},best:{},rev:count(v.rev),receipts:[]};
+      last:date(v.last),days:[],daily:{},featured:{},best:{},rev:count(v.rev),receipts:[]};
+    for (const key of Object.keys(v.featured||{}).filter(date).sort().slice(-90)) {
+      const r=v.featured[key];
+      if (r && Object.hasOwn(names,r.id) && Number.isFinite(r.score)) {
+        p.featured[key]={id:r.id,score:r.score,xp:count(r.xp),detail:String(r.detail||'').slice(0,140)};
+      }
+    }
     if(Array.isArray(v.receipts)) p.receipts=v.receipts.filter(x=>typeof x==='string').slice(-256);
     p.days=[...new Set([...(Array.isArray(v.days)?v.days:[]),p.last].filter(date))].sort().slice(-3);
     for(const id of Object.keys(names)) {
@@ -27959,7 +28016,11 @@ window.MffArcade = (() => {
       if(p.receipts.includes(change.token)) continue;
       p.receipts.push(change.token);
       const part=clean(change.data);
-      if(change.challenge && p.daily[change.challenge]===part.last) continue;
+      const duplicate=change.challenge && (p.daily[change.challenge]===part.last || p.featured[part.last]?.id===change.challenge);
+      for (const [key,r] of Object.entries(part.featured)) {
+        if (!p.featured[key]) p.featured[key]=duplicate ? {...r,xp:0} : r;
+      }
+      if (duplicate) continue;
       p.xp+=part.xp;
       p.wins+=part.wins;
       p.perfect+=part.perfect;
@@ -27972,6 +28033,7 @@ window.MffArcade = (() => {
       for(const [k,d] of Object.entries(part.daily)) if(!p.daily[k]||d>p.daily[k]) p.daily[k]=d;
     }
     p.receipts=p.receipts.slice(-256);
+    for (const k of Object.keys(p.featured).sort().slice(0,-90)) delete p.featured[k];
     return p;
   }
   function profile() {
@@ -28077,9 +28139,11 @@ window.MffArcade = (() => {
     subscribe(a);
     flush(a);
   }
-  function award(id,score,xp,win,perfect) {
-    const change={token:nonce(),challenge:daily(id)?id:'',
-      data:{xp,wins:+win,perfect:+perfect,best:{[id]:score},last:day,daily:daily(id)?{[id]:day}:{}}};
+  function award(id,score,xp,win,perfect,featuredDay,detail) {
+    const stamp=featuredDay||day, challenge=!!featuredDay||daily(id);
+    const change={token:nonce(),challenge:challenge?id:'',
+      data:{xp,wins:+win,perfect:+perfect,best:{[id]:score},last:stamp,daily:challenge?{[id]:stamp}:{},
+        featured:featuredDay?{[stamp]:{id,score,xp,detail}}:{}}};
     if(account) {
       stage(account,change);
       flush(account);
@@ -28116,6 +28180,7 @@ window.MffArcade = (() => {
 
   function paint() {
     paintStatus();
+    document.dispatchEvent(new Event('mff-arcade-profile'));
     const p=profile(), level=1+Math.floor(p.xp/100);
     const earned=[
       ['Kickoff',p.xp>0,'Finish a game'],['Versatile',Object.keys(p.best).length>=5,'Try five games'],
@@ -28200,11 +28265,12 @@ window.MffArcade = (() => {
   // Scope results to this round so replaying or repainting can't double-award.
   function finish(root,id,score,detail,win=false,perfect=false,field='') {
     if(!root || root.querySelector('.arc-result')) return;
-    const replay=daily(id) && profile().daily[id]===day;
+    const featuredDay=date(root.dataset?.challengeDay);
+    const replay=(featuredDay || daily(id)) && profile().daily[id]===(featuredDay||day);
     const xp=replay?0:perfect?40:win?20:5;
-    if(!replay) {
-      award(id,score,xp,win,perfect);
-      if(field && score>0) window._mffArcSave?.(field,score);
+    if(!replay || featuredDay) {
+      award(id,score,xp,win,perfect,featuredDay,detail);
+      if(!replay && field && score>0) window._mffArcSave?.(field,score);
     }
     paint();
     if(daily(id)) paintMode(id);
@@ -28239,16 +28305,24 @@ window.MffArcade = (() => {
     if(account) resume();
     else $('globalSigninBtn')?.click();
   };
-  window._whenFirebaseReady(()=>{
-    if(window.firebase?.auth && firebase.firestore) firebase.auth().onAuthStateChanged(connect);
-  });
+  let watching=false;
+  function watch() {
+    if (watching) return;
+    watching=true;
+    window._whenFirebaseReady(()=>{
+      if(window.firebase?.auth && firebase.firestore) firebase.auth().onAuthStateChanged(connect);
+    });
+  }
+  if (!$('homeDaily')) watch();
   $('arcBack').onclick=()=>window._gamesShowTab('hub');
   $('arcBoard').onclick=()=>window._gamesShowTab('leaderboard');
   $('arcLevel').onclick=()=>{window._gamesShowTab('hub');$('arcProfile').open=true;};
   route(document.querySelector('.games-tab.active')?.dataset.gamesTab);
-  return {finish,route,daily,randomFor,tone,celebrate,forget};
+  return {finish,route,daily,randomFor,tone,celebrate,forget,watch,profile};
 })();
 
+//#chunk games
+window.MffArcade.watch();
 // === GUESS WHO — Daily Player Guessing Game (picture + type name) ===
 // NOTE: HTML IDs use ep* prefix and localStorage uses ep_* / ep_v3_* keys — legacy from pre-swap naming.
 (function() {
@@ -28981,6 +29055,7 @@ window.MffArcade = (() => {
     epuImage.style.filter='blur('+blur+'px) brightness(1.05)';
     if(MAX_GUESSES_U>1) epuStats.textContent=(3-guessesU.length)+' guesses left · '+(3-guessesU.length)+' points available';
   }
+  photoMode.disabled=false;
   photoMode.onchange=()=>{
     MAX_GUESSES_U=photoMode.value==='classic'?1:3;
     document.querySelector('#gamesElitepull .elite-pull-subtitle').textContent=MAX_GUESSES_U===1?'Identify the player in one guess.':'Each miss sharpens the photo. Score up to 3 points.';
@@ -33407,8 +33482,8 @@ window.MffArcade = (() => {
   if (pane.classList.contains('active')) start();   // deep link / chunk landed after the tab opened
 
   // Blind Rank shares Higher / Lower's completed-season pool and portrait rules.
-  const board = $('gamesBlindrank');
-  if (!board) return;
+  function blindGame(board,arc,inline=false) {
+  const $ = id=>board.querySelector('#'+id);
   let hand, slots, turn, bestRank = lsNum('mff_blind_best');
   let rankStat='pts';
   function deal() {
@@ -33462,7 +33537,7 @@ window.MffArcade = (() => {
           ${player ? '<span>Locked</span>' : `<em>${p.pts.toFixed(1)}</em><b class="${rank===i?'br-hit':'br-miss'}">#${rank+1}</b>`}</div>`
           : `<button class="br-slot" data-slot="${i}" aria-label="Rank ${name(player)} number ${i+1}"><b>${i+1}</b>Place here<span>+</span></button>`;
       }).join('')}
-      ${player ? '' : '<div class="br-actions"><button id="brAgain">Play again</button><button id="brCopy">Copy score</button></div>'}`;
+      ${player || inline ? '' : '<div class="br-actions"><button id="brAgain">Play again</button><button id="brCopy">Copy score</button></div>'}`;
     if (player) {
       paintPhoto(board,player);
       if($('brMetric')) $('brMetric').onchange=e=>{rankStat=e.target.value;deal();};
@@ -33480,7 +33555,8 @@ window.MffArcade = (() => {
           hero.style.transform='translate('+(move.clientX-x)+'px,'+(move.clientY-y)+'px) scale(.85)';
           hero.classList.add('moving');
           hover?.classList.remove('arc-hover');
-          hover=document.elementFromPoint(move.clientX,move.clientY)?.closest('#gamesBlindrank [data-slot]');
+          hover=document.elementFromPoint(move.clientX,move.clientY)?.closest('[data-slot]');
+          if (hover && !board.contains(hover)) hover=null;
           hover?.classList.add('arc-hover');
         };
         hero.onpointerup=hero.onpointercancel=up=>{
@@ -33497,6 +33573,7 @@ window.MffArcade = (() => {
     else {
       board.querySelectorAll('.br-slot').forEach((item,i)=>{item.classList.add('arc-flip');item.style.animationDelay=(i*90)+'ms';});
       arc.finish(board,'blindrank',score,units[rankStat]+' · '+score+'/10 pairs',score>=7,score===10,'arcBlind');
+      if (inline) return;
       $('brAgain').onclick = deal;
       $('brCopy').onclick = async function() {
         const summary = 'Blind Rank · '+hand[0].yr+' · '+score+'/10 pairs\n'+slots.map((p,i) => order[i] === p ? '🟩' : '⬛').join('')+'\nhttps://www.myfantasyfootball.co/#games-blindrank';
@@ -33513,6 +33590,7 @@ window.MffArcade = (() => {
     drawRank();
     if (!e.detail) board.querySelector('button').focus({preventScroll:true});
   });
+  if (inline) return deal();
   async function startRank() {
     if (!board.classList.contains('active') || board.childElementCount) return;
     board.innerHTML = '<p>Loading seasons…</p>';
@@ -33526,6 +33604,8 @@ window.MffArcade = (() => {
   }
   new MutationObserver(startRank).observe(board, { attributes:true, attributeFilter:['class'] });
   startRank();
+  }
+  blindGame($('gamesBlindrank'),arc);
 
   // Completed seasons only (2025 teams were corrected by scripts/fix_game_stats.js).
   const archiveYears = Array.from({length:16}, (_,i) => 2010+i);
@@ -33552,7 +33632,7 @@ window.MffArcade = (() => {
 
   // Career Path: one recorded team per season. Build runs before choosing
   // distractors, so two answers with identical visible clues never compete.
-  function careerGame(root) {
+  function careerGame(root,arc=window.MffArcade) {
     const stars = [];
     for (const p of ALL_PLAYERS_DB) {
       if (!DEPTH[p.pos] || p.debut < 1999 || !p.career) continue;
@@ -33655,7 +33735,7 @@ window.MffArcade = (() => {
 
   // Draft Battles. A link contains only the deal seed, five picks and a
   // fingerprint of the choices so a data refresh can't silently change a match.
-  function battleGame(root) {
+  function battleGame(root,arc=window.MffArcade) {
     const positions = ['QB','RB','WR','TE','FLEX'];
     let seed, year, packs, signature, mine, theirs, mode, second;
     function dealPacks(value) {
@@ -33841,7 +33921,7 @@ window.MffArcade = (() => {
     return null;
   }
 
-  function connectionsGame(root) {
+  function connectionsGame(root,arc=window.MffArcade) {
     let groups, tiles, year, solved, chosen, mistakes, attempts, hints;
     let difficulty='classic',usedClues=false;
     const lives=()=>difficulty==='pro'?2:difficulty==='rookie'?6:4;
@@ -33872,7 +33952,7 @@ window.MffArcade = (() => {
         <div class="ag-note" role="status">${message}</div>
         <div class="ag-actions">${action('shuffle','Shuffle')}${difficulty==='pro'?'':action('hint',hints?'Hide clues':'Clues')}${action('check','Check',true)}</div>
         ${hints?'<p>'+groups.filter(g=>!solved.includes(g)).map(g=>esc(g.clue)).join(' · ')+'</p>':''}`}`;
-      if($('arcDifficulty')) $('arcDifficulty').onchange=e=>{difficulty=e.target.value;render();};
+      if(root.querySelector('#arcDifficulty')) root.querySelector('#arcDifficulty').onchange=e=>{difficulty=e.target.value;render();};
       if(over) {
         const points=Math.max(0,solved.length*15+(win?({rookie:10,classic:25,pro:40}[difficulty]):0)-mistakes*4-(usedClues?10:0));
         arc.finish(root,'connections',points,points+' pts · '+difficulty,win,win&&!mistakes&&!usedClues,'arcConnect');
@@ -34040,6 +34120,15 @@ window.MffArcade = (() => {
     };
     menu();
   }
+
+  arc.playHome=async (root,id,day)=>{
+    if (!await ensurePool()) {poolPromise=null;throw new Error('Missing seasons');}
+    if (!root.isConnected) return;
+    const featured={...arc,daily:()=>true,randomFor:key=>arc.randomFor(key,day)};
+    const engine={blindrank:blindGame,careerpath:careerGame,draftbattle:battleGame,connections:connectionsGame}[id];
+    if (engine) return engine(root,featured,true);
+    window.MffHomeRound(root,id,featured,{seasonRows,mix,paintPhoto,showName,esc,teamLabel});
+  };
 
   // The games chunk may load before or after a permalink activates a panel.
   for (const [id, init] of Object.entries({
@@ -45073,12 +45162,14 @@ window.fmtHeight = fmtHeight;
       }
       mineLoaded=true;
       window._personalBoardLoading=false;
+      if (currentVersion==='mine') render();
       updateToolbarVisibility();
       listenToPersonalBoard(user,generation);
     } catch(e) {
       if (generation!==mineGeneration) return;
       console.error('[Auth] User cloud load error:',e);
       window._mineMetaState='error';
+      if(currentVersion==='mine') document.getElementById('statsBar').textContent='Could not load your rankings. Reload to try again.';
       toast('Could not load your rankings. Reload to try again.');
     }
   }
@@ -69715,13 +69806,26 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   }
 
   // Detect format from Sleeper league data
+  // Map Sleeper slot names to which positions can fill them
+  function _mtCanFill(slot, pos) {
+    if (slot === pos) return true;
+    if (slot === 'FLEX' && (pos === 'RB' || pos === 'WR' || pos === 'TE')) return true;
+    if (slot === 'SUPER_FLEX' && (pos === 'QB' || pos === 'RB' || pos === 'WR' || pos === 'TE')) return true;
+    if (slot === 'REC_FLEX' && (pos === 'WR' || pos === 'TE')) return true;
+    if (slot === 'WRRB_FLEX' && (pos === 'WR' || pos === 'RB')) return true;
+    if (slot === 'DEF' && pos === 'DST') return true; // Sleeper calls the slot DEF
+    if (slot === 'IDP_FLEX') return false; // skip IDP
+    return false;
+  }
+
+  const _mtStarterSlot = slot => slot && !['BN','BE','BENCH','IR','TAXI','RESERVE'].includes(slot);
   function _mtDetectFormat(league) {
     const rp = league.roster_positions || [];
     const sf = rp.includes('SUPER_FLEX') || rp.filter(p => p === 'QB').length >= 2;
     const type = league.settings && league.settings.type === 2 ? 'dynasty' : (league.settings && league.settings.type === 1 ? 'keeper' : 'redraft');
     const ss = league.scoring_settings || {};
     const ppr = league.scoring_settings ? (ss.rec || 0) : 1;
-    const starters = rp.filter(p => p !== 'BN').length;
+    const starters = rp.filter(_mtStarterSlot).length;
     const bestBall = !!(league.settings && league.settings.best_ball);
     // Scoring-aware projections (Jack 2026-09-02): TE premium (Sleeper
     // bonus_rec_te = extra points per TE reception) and passing-TD points
@@ -69730,25 +69834,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const tep = Math.max(0, Number(ss.bonus_rec_te) || 0);
     const passTd = (ss.pass_td != null && isFinite(Number(ss.pass_td))) ? Number(ss.pass_td) : 4;
 
-    _mtFormat = { type, sf, ppr, starters, rosterPositions: rp, bestBall, tep, passTd };
-
-    // Update format display
-    const fmtEl = document.getElementById('mtFormatDisplay');
-    if (fmtEl) {
-      const labels = [];
-      if (bestBall) labels.push('Best Ball');
-      labels.push(type.charAt(0).toUpperCase() + type.slice(1));
-      if (sf) labels.push('Superflex');
-      labels.push(ppr === 1 ? 'PPR' : ppr === 0.5 ? 'Half PPR' : ppr === 0 ? 'Standard' : ppr + ' PPR');
-      if (tep) labels.push('TEP +' + tep);
-      if (passTd !== 4) labels.push(passTd + 'pt pass TD');
-      labels.push(starters + ' starters');
-      fmtEl.textContent = labels.join(' · ');
-    }
-
-    // Format change can hide ESPN/Yahoo (redraft-only sources) — run before
-    // scoring so a fallback to consensus applies to this league's grades.
-    _mtUpdateAdpSrcVisibility();
+    // Background sync also calls this for leagues other than the visible one.
+    return { type, sf, ppr, starters, rosterPositions: rp, bestBall, tep, passTd };
   }
 
   // Project PPG for a single player, matching the priority hierarchy used by
@@ -69806,7 +69893,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const d = _mtLookupD(name);
     if (!d) return 0;
     const isKDst = d.s === 'K' || d.s === 'DST';
-    const pprVal = _mtFormat.bestBall ? 1 : (_mtFormat.ppr != null ? _mtFormat.ppr : 0.5);
+    const pprVal = _mtFormat.ppr ?? 0.5;
     // SIM LAB FIRST (Jack 2026-08-31, matching the rankings-page convention):
     // the daily export's per-player season sim means (SIM_PROJ_2026.seasonPpg,
     // [half, ppr, std] — K/DST included) beat Clay wherever a row exists. No
@@ -69814,7 +69901,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (typeof _simSeasonPpgRow === 'function') {
       const sp = _simSeasonPpgRow(d);
       if (sp) {
-        const v = sp[pprVal === 1 ? 1 : pprVal === 0 ? 2 : 0];
+        const v = pprVal===0.5 ? sp[0] : sp[2] + pprVal * (sp[1]-sp[2]);
         if (typeof v === 'number' && isFinite(v) && v > 0) return v;
       }
     }
@@ -69839,7 +69926,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const cp = clayLookup(name);
       if (cp && cp.gm > 0) {
         const recs = cp.rec || 0;
-        const clayAdj = pprVal === 1 ? 0 : pprVal === 0 ? -1.0 : -0.5;
+        const clayAdj = pprVal - 1;
         return Math.round(((cp.pts + recs * clayAdj) / cp.gm) * 10) / 10;
       }
     }
@@ -69862,12 +69949,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (!leagueResp.ok) throw new Error('League not found');
       const league = await leagueResp.json();
 
-      // Detect format via the shared detector without clobbering the active
-      // league's global — background refreshes run while another league is up.
-      const prevFormat = _mtFormat;
-      _mtDetectFormat(league);
-      const fmt = { ..._mtFormat };
-      _mtFormat = prevFormat;
+      const fmt = _mtDetectFormat(league);
 
       // 2. Get rosters
       const rostersResp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/rosters`);
@@ -70170,6 +70252,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       // The interactive import makes this league active — its format becomes
       // the global one (the headless builder deliberately doesn't set it).
       _mtFormat = { ...built.fmt };
+      _mtUpdateAdpSrcVisibility();
 
       // Score all teams
       teams.forEach(t => {
@@ -70329,15 +70412,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     };
   }
   function _mtNormalizedFormat(lg) {
-    const prevFormat = _mtFormat;
-    _mtDetectFormat({
+    return _mtDetectFormat({
       roster_positions: lg.rosterPositions || [],
       settings: { type: lg.keeper ? 1 : 0 },
       scoring_settings: _mtNormalizedScoring(lg)
     });
-    const fmt = { ..._mtFormat };
-    _mtFormat = prevFormat;
-    return fmt;
   }
 
   // Normalized payload → cloud-save team shape: name-resolved rosters, with
@@ -70347,13 +70426,40 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // Sleeper-style `slot` (normalizers since 2026-09-02); anything not BN/IR
   // is a starter. Payloads without slot info (older extension builds) yield
   // null so the LINEUP CHECK can say "re-sync" instead of guessing.
-  function _mtNormalizedStarters(t) {
-    const roster = (t && t.roster) || [];
-    if (!roster.some(r => r && r.slot)) return null;
-    return roster.filter(r => r && r.slot && r.slot !== 'BN' && r.slot !== 'IR').map(r => {
-      const res = _mtResolveEspnName(r.name);
-      return res ? res.name : '';
+  function _mtNormalizedStarters(t, positions) {
+    const roster = t?.roster || [];
+    if (!roster.some(r => r?.slot)) return null;
+    const slots = (positions || []).filter(_mtStarterSlot);
+    const remaining = roster.filter(r => _mtStarterSlot(r?.slot));
+    const resolve = r => _mtResolveEspnName(r.name)?.name || '';
+    // A player's natural position does not identify their actual FLEX slot.
+    const starters = slots.map(slot => {
+      const i = remaining.findIndex(r => r.slot === slot);
+      return i < 0 ? '' : resolve(remaining.splice(i,1)[0]);
     });
+    return starters.concat(remaining.map(resolve));
+  }
+
+  // Older imports saved names in roster order without their slot IDs. Keep
+  // valid snapshots verbatim and only arrange the same starters for display.
+  function _mtOrderedStarters(lg, names) {
+    if (!/^(espn|yahoo)_/.test(lg.leagueId) || !Array.isArray(names)) return names;
+    const slots = (lg.format?.rosterPositions || []).filter(_mtStarterSlot);
+    if (!slots.length) return names;
+    const players = names.map(name => ({name,pos:name && _mtLookupD(name)?.s}));
+    if (slots.length===names.length && players.every((p,i)=>!p.pos || _mtCanFill(slots[i],p.pos))) return names;
+    const result = slots.map(()=>'');
+    const priority = s => ({REC_FLEX:1,WRRB_FLEX:1,FLEX:2,SUPER_FLEX:3}[s] || 0);
+    const pending = players.filter(p=>p.name);
+    slots.map((_,i)=>i).sort((i,j)=>priority(slots[i])-priority(slots[j])).forEach(i=>{
+      const n=pending.findIndex(p=>_mtCanFill(slots[i],p.pos));
+      if (n>=0) result[i]=pending.splice(n,1)[0].name;
+    });
+    for (const p of pending) {
+      const i=result.indexOf('');
+      if (i<0) result.push(p.name); else result[i]=p.name;
+    }
+    return result;
   }
 
   function _mtNormalizedSaveTeams(lg, savedMine) {
@@ -70368,7 +70474,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         const res = _mtResolveEspnName(r && r.name);
         return res ? res.name : null;
       }).filter(Boolean),
-      starters: _mtNormalizedStarters(t),
+      starters: _mtNormalizedStarters(t,lg.rosterPositions),
       draftPicks: [],
       wins: t.wins || 0,
       losses: t.losses || 0,
@@ -70482,13 +70588,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // extension, Yahoo extension — one contract, see espn-extension/normalize.js).
   function _mtImportNormalized(lg, source, status) {
     try {
-      // Shape a Sleeper-style league object so _mtDetectFormat (and therefore
-      // the whole Sleeper scoring/lineup/render pipeline) can be reused as-is.
-      _mtDetectFormat({
-        roster_positions: lg.rosterPositions || [],
-        settings: { type: lg.keeper ? 1 : 0 },
-        scoring_settings: _mtNormalizedScoring(lg)
-      });
+      _mtFormat = _mtNormalizedFormat(lg);
+      _mtUpdateAdpSrcVisibility();
 
       let matchedCount = 0, totalCount = 0;
       const teams = (lg.teams || []).map(t => {
@@ -70506,7 +70607,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           logo: t.logo || '',
           isMyTeam: !!t.isMine,
           players: players,
-          starters: _mtNormalizedStarters(t),
+          starters: _mtNormalizedStarters(t,lg.rosterPositions),
           draftPicks: [],
           wins: t.wins || 0,
           losses: t.losses || 0,
@@ -72271,12 +72372,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // Format info
     const fmtParts = [];
     fmtParts.push(teams.length + ' teams');
+    if (_mtFormat.bestBall) fmtParts.push('Best Ball');
     fmtParts.push(_mtFormat.type.charAt(0).toUpperCase() + _mtFormat.type.slice(1));
     if (_mtFormat.sf) fmtParts.push('Superflex');
-    fmtParts.push(_mtFormat.ppr === 1 ? 'PPR' : _mtFormat.ppr === 0.5 ? 'Half PPR' : 'Standard');
+    fmtParts.push(_mtFormat.ppr === 1 ? 'PPR' : _mtFormat.ppr === 0.5 ? 'Half PPR' : _mtFormat.ppr ? _mtFormat.ppr + ' PPR' : 'Standard');
     if (_mtFormat.tep) fmtParts.push('TEP +' + _mtFormat.tep);
     if (_mtFormat.passTd != null && _mtFormat.passTd !== 4) fmtParts.push(_mtFormat.passTd + 'pt pass TD');
-    fmtParts.push(league.season || '');
+    if (league.season) fmtParts.push(league.season);
     document.getElementById('mtLeagueInfo').textContent = fmtParts.join(' · ');
 
     window._mtTeams = teams;
@@ -72324,19 +72426,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // snapshot of this league (posRanks/strength were just computed).
     try { const _hl = _mtActiveSavedLeague(); if (_hl) _mtRecordHistoryPoint(_hl, teams); } catch (e) { console.warn('[MyTeams] history point failed:', e); }
 
-    // Update format display
-    const fmtEl = document.getElementById('mtFormatDisplay');
-    if (fmtEl) {
-      const labels = [];
-      labels.push(_mtFormat.type.charAt(0).toUpperCase() + _mtFormat.type.slice(1));
-      if (_mtFormat.sf) labels.push('SF');
-      labels.push(_mtFormat.ppr === 1 ? 'PPR' : _mtFormat.ppr === 0.5 ? '.5 PPR' : 'STD');
-      if (_mtFormat.tep) labels.push('TEP +' + _mtFormat.tep);
-      if (_mtFormat.passTd != null && _mtFormat.passTd !== 4) labels.push(_mtFormat.passTd + 'pt pass TD');
-      const modeNames = { redraft: 'Redraft', superflex: 'Superflex', dynasty: 'Dynasty 1QB', dynastysf: 'Dynasty SF' };
-      labels.push('Using: ' + (modeNames[_mtGetRankingMode()] || 'Redraft') + ' Rankings');
-      fmtEl.textContent = labels.join(' · ');
-    }
   }
 
   // Which teams' inline details are expanded, keyed by String(team index).
@@ -72792,8 +72881,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       });
       html += `</div></div>`;
     }
-    const _fmtPrev = (document.getElementById('mtFormatDisplay') || {}).textContent || '';
-    html += `<span id="mtFormatDisplay" style="margin-left:auto;font-size:.6875rem;color:var(--text2)">${_esc(_fmtPrev)}</span>`;
+    const rankModes = { redraft: 'Redraft', superflex: 'Superflex', dynasty: 'Dynasty 1QB', dynastysf: 'Dynasty SF' };
+    const formatNote = [_mtFormat.starters && _mtFormat.starters + ' starters', rankModes[_mtGetRankingMode()] + ' rankings'].filter(Boolean).join(' · ');
+    html += `<span id="mtFormatDisplay" style="margin-left:auto;font-size:.6875rem;color:var(--text2)">${_esc(formatNote)}</span>`;
     html += `</div>`;
     // Toolbar lives in its own slot under the league header, ABOVE the tool
     // panels — so the tabs stay put when a panel opens.
@@ -73053,8 +73143,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       while (rp.length < _mtFormat.starters) rp.push('FLEX');
       while (rp.length > _mtFormat.starters && rp.length > 1) rp.pop();
     }
-    const slots = rp.filter(p => p !== 'BN'); // starting slots only
-    console.log('[BestLineup] rosterPositions:', rp.length, 'slots:', slots.length, 'players:', playerNames.length);
+    const slots = rp.filter(_mtStarterSlot); // starting slots only
     if (!slots.length) {
       console.log('[BestLineup] No slots found — rosterPositions empty');
       return null;
@@ -73076,14 +73165,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       });
     }
 
-    let _dbgFound = 0, _dbgNoD = 0, _dbgNoPpg = 0;
+
     const pool = playerNames.map(name => {
       // _mtLookupD, not a strict D.find: Sleeper names the unit "Denver
       // Broncos" while the board says "Denver Broncos D/ST" — the strict
       // match left every DEF slot empty and D/ST PPG out of lineup totals
       // (found via the LINEUP CHECK, 2026-09-02).
       const d = _mtLookupD(name);
-      if (!d) { _dbgNoD++; return { name, pos: '?', ppg: 0, wkRank: null, d: null }; }
+      if (!d) { return { name, pos: '?', ppg: 0, wkRank: null, d: null }; }
       const wkRank = wkRankByName ? (wkRankByName[name] != null ? wkRankByName[name] : null) : null;
       // Bye/ruled-out gate (weekly basis only): keep them in the pool so they
       // show on the bench, but never start them regardless of Jack's rank.
@@ -73094,7 +73183,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         const entry = sched && sched[wkNum || 1];
         if (entry && entry.bye) out = 'BYE';
       }
-      _dbgFound++;
       // Sim-first season PPG via _mtGetPlayerPpg (SIM_PROJ_2026.seasonPpg
       // → Clay → K/DST s25/career fallbacks). K/DST now carry real values
       // into K/DEF slots instead of a hardcoded 0 — lineup totals include
@@ -73104,13 +73192,18 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         // Weekly sources price standard scoring — adjust the base, then
         // re-add the league's TE-premium / pass-TD delta.
         const sDelta = _mtScoringDelta(d);
-        const adj = window._weeklyAdjustPpg(d, Math.max(0, ppg - sDelta), { mt: true, scoringFmt: pprVal === 1 ? 'ppr' : pprVal === 0 ? 'std' : 'half' });
+        const weekly = scoringFmt => window._weeklyAdjustPpg(d, Math.max(0,ppg-sDelta), {mt:true,scoringFmt});
+        let adj;
+        if ([0,0.5,1].includes(pprVal)) adj=weekly(pprVal===1?'ppr':pprVal===0?'std':'half');
+        else {
+          const std=weekly('std');
+          adj=std + pprVal*(weekly('ppr')-std);
+        }
         // Adjusted 0 with a real season projection = the injury gate fired
         // (IR/PUP/Out in-season) — bench them like a bye.
         if (!adj && !out) out = 'OUT';
         ppg = adj ? Math.round((adj + sDelta) * 10) / 10 : 0;
       }
-      if (!ppg) _dbgNoPpg++;
       // Game lock: kicked off → frozen in place. Final games swap the
       // projection for the actual score so lineup totals reflect reality.
       let locked = null, live = null;
@@ -73119,29 +73212,18 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         if (g && g.st !== 'pre') {
           const si = lockStarters.indexOf(name);
           locked = si >= 0 ? 'start' : 'bench';
-          const act = (typeof window._liveActualFor === 'function') ? window._liveActualFor(d, _mtFormat.ppr === 1 ? 'ppr' : _mtFormat.ppr === 0 ? 'std' : 'half') : null;
+          let act = window._liveActualFor?.(d,'half') ?? null;
+          const recPts=pprVal+(d.s==='TE'?(_mtFormat.tep||0):0);
+          if (recPts!==0.5) {
+            const std=window._liveActualFor?.(d,'std'), full=window._liveActualFor?.(d,'ppr');
+            act=std==null || full==null ? null : std+recPts*(full-std);
+          }
           live = { st: g.st, tag: g.tag, slotIdx: si >= 0 ? si : null, actual: act };
           if (g.st === 'post' && act != null) ppg = Math.round(act * 10) / 10;
         }
       }
       return { name, pos: d.s, ppg, wkRank, out, d, locked, live };
     }).filter(p => p.locked || (basis === 'weekly' ? (p.wkRank != null || p.ppg > 0) : p.ppg > 0));
-    console.log('[BestLineup] Found in D:', _dbgFound, 'Not in D:', _dbgNoD, 'No PPG:', _dbgNoPpg, 'Pool after filter:', pool.length);
-    if (pool.length > 0) {
-      console.log('[BestLineup] Top 3:', pool.slice(0,3).map(p => p.name + '=' + p.ppg).join(', '));
-    } else if (_dbgFound > 0) {
-      // Debug: show what a sample player looks like
-      const sampleName = playerNames.find(n => { const d = _mtLookupD(n); return d && d.s !== 'K' && d.s !== 'DST'; });
-      if (sampleName) {
-        const sd = _mtLookupD(sampleName);
-        console.log('[BestLineup] Sample player:', sampleName, 'p:', sd.p, 's25:', !!sd.s25, 'career:', sd.career ? sd.career.length : 0);
-        if (sd.career && sd.career.length) {
-          const last = sd.career[sd.career.length - 1];
-          console.log('[BestLineup] Last career season:', JSON.stringify(last));
-        }
-      }
-    }
-
     // Sort for greedy assignment. Weekly basis: Jack's weekly rank ascending
     // (unranked sink to the bottom, PPG tiebreak), bye/out players dead last.
     // PPG basis: projected PPG descending.
@@ -73150,18 +73232,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       pool.sort((a, b) => rk(a) - rk(b) || b.ppg - a.ppg);
     } else {
       pool.sort((a, b) => b.ppg - a.ppg);
-    }
-
-    // Map Sleeper slot names to which positions can fill them
-    function canFill(slot, pos) {
-      if (slot === pos) return true;
-      if (slot === 'FLEX' && (pos === 'RB' || pos === 'WR' || pos === 'TE')) return true;
-      if (slot === 'SUPER_FLEX' && (pos === 'QB' || pos === 'RB' || pos === 'WR' || pos === 'TE')) return true;
-      if (slot === 'REC_FLEX' && (pos === 'WR' || pos === 'TE')) return true;
-      if (slot === 'WRRB_FLEX' && (pos === 'WR' || pos === 'RB')) return true;
-      if (slot === 'DEF' && pos === 'DST') return true; // Sleeper calls the slot DEF
-      if (slot === 'IDP_FLEX') return false; // skip IDP
-      return false;
     }
 
     // Greedy assignment: fill required slots first (QB, RB, WR, TE), then flex
@@ -73174,8 +73244,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     pool.forEach(p => {
       if (!p.locked) return;
       if (p.locked === 'bench') { used.add(p.name); return; }
-      let si = (p.live && p.live.slotIdx != null && p.live.slotIdx < slots.length && !filled[p.live.slotIdx] && canFill(slots[p.live.slotIdx], p.pos)) ? p.live.slotIdx : -1;
-      if (si < 0) si = slots.findIndex((s, i) => !filled[i] && canFill(s, p.pos));
+      let si = (p.live && p.live.slotIdx != null && p.live.slotIdx < slots.length && !filled[p.live.slotIdx] && _mtCanFill(slots[p.live.slotIdx], p.pos)) ? p.live.slotIdx : -1;
+      if (si < 0) si = slots.findIndex((s, i) => !filled[i] && _mtCanFill(s, p.pos));
       if (si < 0) return; // no slot fits (IDP etc.) — leave him for the bench list
       filled[si] = p; used.add(p.name);
     });
@@ -73201,7 +73271,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (exactSlots.includes(slots[si])) continue; // already handled
       for (const p of pool) {
         if (used.has(p.name)) continue;
-        if (canFill(slots[si], p.pos)) {
+        if (_mtCanFill(slots[si], p.pos)) {
           filled[si] = p;
           used.add(p.name);
           break;
@@ -73828,6 +73898,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       _mtRosterVersion=version;
       const key=_mtActiveLeagueKey();
       const before=window._mtSavedLeagues?.find(l=>String(l.leagueId)===key);
+      window._mtRosterLoadError=null;
       window._mtSavedOwner = user.uid;
       if (!doc.exists || !data.savedLeagues) {
         window._mtSavedLeagues = [];
@@ -73868,6 +73939,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     },e=>{
       if (firebase.auth().currentUser?.uid!==user.uid) return;
       _mtRosterOff=null;
+      window._mtRosterLoadError=user.uid;
+      window.MffHome?.refresh();
       console.warn('[MyTeams] Load error:',e);
     });
   }
@@ -74168,6 +74241,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   function _mtScoreSnapshotTeams(lg) {
     const teams = (lg.teams || []).map(t => ({
       ...t,
+      starters: _mtOrderedStarters(lg,t.starters),
       players: t.players || [],
       draftPicks: (t.draftPicks || []).map(p => ({ ...p }))
     }));
@@ -74201,7 +74275,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       // Live signature: a kickoff / final flips lineup locks, so the memo
       // must not outlive the scoreboard state it was computed under.
       const meKey = lg.teams.find(t => t && t.isMyTeam);
-      const key = JSON.stringify([lg.leagueId || lg.name, lg.savedAt, meKey.id, meKey.players, meKey.starters, lg.format, _mtValueSrc]) + '|wk' + _mtLineupWeek() + '|' + ((window._liveWeekState && window._liveWeekState.sig) || '');
+      const key = JSON.stringify([lg.leagueId || lg.name, lg.savedAt, meKey.id, meKey.players, meKey.starters, lg.format, _mtValueSrc,
+        window._weeklyActivatedSig?.(), window._weeklyAssumeOutMap?.[window._weeklyActiveWeek], !!window._lateDataLoaded]) + '|wk' + _mtLineupWeek() + '|' + ((window._liveWeekState && window._liveWeekState.sig) || '');
       const hit = _mtSavedTierCache.get(key);
       if (hit && Date.now() - hit.ts < 10 * 60 * 1000) return hit.info;
       const prevFormat = _mtFormat;
@@ -74387,13 +74462,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   function _mtEspnLiveSig(norm) {
     return (norm.teams || []).map(t => {
       const names = (t.roster || []).map(r => _mtResolveEspnName(r && r.name)).filter(Boolean).map(x => x.name).sort().join(',');
-      const st = _mtNormalizedStarters(t);
-      const stSig = st ? st.filter(Boolean).sort().join(',') : '';
+      const st = _mtNormalizedStarters(t,norm.rosterPositions);
+      const stSig = st ? st.join(',') : '';
       return names + '#' + (t.wins || 0) + '-' + (t.losses || 0) + '-' + (Number(t.fpts) || 0).toFixed(2) + '#' + stSig;
     }).sort().join('|');
   }
   function _mtEspnSavedSig(lg) {
-    return (lg.teams || []).map(t => (t.players || []).slice().sort().join(',') + '#' + (t.wins || 0) + '-' + (t.losses || 0) + '-' + (Number(t.fpts) || 0).toFixed(2) + '#' + (Array.isArray(t.starters) ? t.starters.filter(Boolean).slice().sort().join(',') : '')).sort().join('|');
+    return (lg.teams || []).map(t => (t.players || []).slice().sort().join(',') + '#' + (t.wins || 0) + '-' + (t.losses || 0) + '-' + (Number(t.fpts) || 0).toFixed(2) + '#' + (Array.isArray(t.starters) ? t.starters.join(',') : '')).sort().join('|');
   }
 
   // One check per account/league. Only the visible league is polled.
@@ -74480,10 +74555,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         norm = await _mtFetchYahooLeague(id,{myTeamId:savedMine?.id ?? null});
       }
       if (!norm || String(norm.leagueId)!==id || !norm.teams?.length) throw new Error('incomplete');
-      if (_mtEspnLiveSig(norm)===_mtEspnSavedSig(lg)) return;
+      const fmt=_mtNormalizedFormat(norm), old=lg.format || {};
+      if (_mtEspnLiveSig(norm)===_mtEspnSavedSig(lg) &&
+          fmt.ppr===old.ppr && fmt.type===old.type && fmt.tep===(old.tep??0) && fmt.passTd===(old.passTd??4) &&
+          fmt.rosterPositions.join(',')===(old.rosterPositions||[]).join(',')) return;
       league = _mtNormalizedLeagueMeta(norm);
       teams = _mtNormalizedSaveTeams(norm,savedMine);
-      format = _mtNormalizedFormat(norm);
+      format = fmt;
     } else {
       const rosters = await read('https://api.sleeper.app/v1/league/'+key+'/rosters');
       if (!Array.isArray(rosters) || !rosters.length) throw new Error('incomplete');

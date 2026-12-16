@@ -209,7 +209,12 @@ test('Undo during a pending write saves the restored order on the next pass', as
 test('phone Undo fits at 320px and restores the player before autosave', async ({page})=>{
   await page.setViewportSize({width:320,height:740});
   const names = await order(page);
-  await page.click('#rnkEditToggle');
+  const edit = page.locator('#weekHome #rnkEditToggle');
+  await expect(edit).toBeInViewport({ratio:1});
+  const bounds = await edit.boundingBox();
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual((await rows(page).first().boundingBox()).y);
+  await edit.click();
+  await expect(edit).toContainText('Done');
   await rows(page).nth(2).locator('.myrank-cell').click();
   await page.getByRole('button',{name:'Move to #1',exact:true}).click();
   const undo = page.locator('#btnUndoMove');
@@ -232,7 +237,12 @@ test('Undo is cleared by a saved order arriving from a second device',async ({pa
   await move(page);
   await move(page);
   await page.click('#btnUndoMove');
-  await saved(page);
+  await expect(page.locator('#btnSave')).toHaveText(/Saved/,{timeout:20000});
+  // A slow render can leave time for autosave to run between local moves.
+  // Receiving the remote order must not write anything back.
+  const beforeRemote = await writes(page);
+  expect(beforeRemote.length).toBeGreaterThan(0);
+  expect(await cloud(page)).toEqual(await order(page));
   await expect(page.locator('#btnRedoMove')).toBeEnabled();
   await expect(page.locator('#btnUndoMove')).toBeEnabled();
   await page.evaluate(()=>{
@@ -243,7 +253,8 @@ test('Undo is cleared by a saved order arriving from a second device',async ({pa
   });
   await expect(page.locator('#btnUndoMove')).toBeDisabled();
   await expect(page.locator('#btnRedoMove')).toBeDisabled();
-  expect(await writes(page)).toHaveLength(1);
+  expect(await order(page)).toEqual(await cloud(page));
+  expect(await writes(page)).toEqual(beforeRemote);
 });
 
 test('Undo remains reachable below the toolbar and restores a whole position group', async ({page})=>{
@@ -263,4 +274,30 @@ test('Undo remains reachable below the toolbar and restores a whole position gro
   await expect(undo).toBeInViewport();
   await undo.click();
   expect(await page.evaluate(()=>board.slice())).toEqual(original);
+});
+
+
+test('scrolling while dragging loads the next batch and drops on the newly visible player',async({page})=>{
+  await page.evaluate(()=>{
+    window._weeklyActiveWeek=window._weeklyPublishedWeek=15;
+    window._weeklyAdminCheck();
+    document.getElementById('weeklyModeTab').click();
+    document.querySelector('.pos-btn[data-pos=WR]').click();
+    window._rankBlurPolicy=()=>({blur:false});
+    render();
+  });
+  const list=rows(page);
+  const first=await list.first().getAttribute('data-idx');
+  await list.first().locator('.drag-handle').hover();
+  await page.mouse.down();
+  await page.mouse.move(250,430);
+  await list.nth(46).evaluate(el=>el.scrollIntoView({block:'center'}));
+  await expect.poll(()=>list.count()).toBeGreaterThan(50);
+  await list.nth(50).evaluate(el=>el.scrollIntoView({block:'center'}));
+  const b=await list.nth(50).boundingBox();
+  await page.mouse.move(b.x+120,b.y+b.height*.55);
+  await expect(page.locator('.moving-player')).toContainText('→ #51');
+  await page.mouse.up();
+  await expect(list.nth(50)).toHaveAttribute('data-idx',first);
+  await saved(page);
 });

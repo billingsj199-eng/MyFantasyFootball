@@ -1,0 +1,124 @@
+const {test,expect}=require('@playwright/test');
+
+const games=['higherlower','careerpath','blindrank','trivia','connections','guesswho','draftbattle'];
+async function open(page,i,width) {
+  await page.setViewportSize({width,height:860});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.clock.setFixedTime(new Date(Date.UTC(2026,11,14+i,18)));
+  await page.route('https://**/*',r=>r.abort());
+  await page.addInitScript(()=>localStorage.setItem('mff_seen_intro','1'));
+  await page.goto('/');
+  const card=page.locator('#homeDaily');
+  await expect(card).toHaveAttribute('data-game',games[i]);
+  await expect(page.locator('#homeBoards + #homeDaily')).toBeAttached();
+  expect(await page.evaluate(()=>window._chunkLoaded('games'))).toBeFalsy();
+  await card.locator('[data-do=play]').click();
+  await expect(card.locator('#hdGame button').first()).toBeVisible({timeout:15000});
+  return card;
+}
+for (const [i,game] of games.entries()) test('Home round · '+game,async({page})=>{
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const card=await open(page,i,320);
+  for(const width of [320,1440,390]){
+    await page.setViewportSize({width,height:860});
+    expect(await card.evaluate(c=>c.scrollWidth<=c.clientWidth+1 && [...c.querySelectorAll('button')].every(b=>b.getBoundingClientRect().right<=innerWidth+1))).toBeTruthy();
+  }
+  await card.locator('[data-do=fold]').click();
+  await expect(card.locator('#hdGame')).toBeHidden();
+  await card.locator('[data-do=fold]').click();
+  const click=sel=>card.locator(sel).first().click({timeout:3000});
+  if(game==='connections'){
+    for (let n=0;n<9 && await card.locator('[data-tile]').count();n++){
+      const tiles=card.locator('[data-tile]');
+      while (await card.locator('[data-tile][aria-pressed=true]').count()) await click('[data-tile][aria-pressed=true]');
+      const indices=[0,1,2,3+n%(await tiles.count()-3)];
+      for(const k of indices) await tiles.nth(k).click();
+      await click('[data-act=check]');
+    }
+  }else if(game==='careerpath'){
+    for(let j=0;j<5;j++){await click('[data-pick]');if(j<4) await click('[data-act=next]');}
+  }else if(game==='blindrank' || game==='draftbattle'){
+    for(let j=0;j<5;j++) await click(game==='blindrank'?'[data-slot]':'[data-pick]');
+  }else{
+    for(let j=0;j<10 && await card.locator('[data-answer]').count();j++) await click('[data-answer]');
+  }
+  await expect(card).toContainText('1 day streak');
+  await expect(card.locator('[data-do=share]')).toBeVisible();
+  await expect(page.locator('#pageHome')).toBeVisible();
+  const xp=await page.evaluate(()=>MffArcade.profile().xp);
+  expect(xp).toBeGreaterThan(0);
+  await page.reload();
+  await expect(card.locator('[data-do=share]')).toBeVisible();
+  expect(await page.evaluate(()=>MffArcade.profile().xp)).toBe(xp);
+  expect(errors).toEqual([]);
+});
+test('Home waits for the route and skips the archive and hidden player table', async({page})=>{
+  await page.route('https://**/*',r=>r.abort());
+  await page.clock.setFixedTime(new Date('2026-12-16T18:00:00Z'));
+  await page.addInitScript(()=>{localStorage.setItem('mff_active_week','1');localStorage.setItem('mff_seen_intro','1');});
+  let unblock;
+  const delayed=new Promise(resolve=>unblock=resolve);
+  await page.route('**/app.js*',async r=>{await delayed;r.continue();});
+  const loaded=page.goto('/');
+  await page.locator('#pageRankings').waitFor({state:'attached'});
+  await expect(page.locator('#pageRankings')).toBeHidden();
+  unblock();
+  await loaded;
+  await expect(page.locator('#homeTitle')).toHaveText('Week 15');
+  await expect(page.locator('#tbody [data-idx]')).toHaveCount(0);
+  await expect(page.locator('#homeRankPreview .preview-player').first()).toBeVisible();
+  expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(t=>/all_players\.js|legend_careers\.js|weekly_stats_19/.test(t.name)))).toBeFalsy();
+});
+
+
+test('account challenge result reaches another device and cannot award XP twice',async({browser})=>{
+  let profile;
+  const create=async width=>{
+    const page=await browser.newPage({viewport:{width,height:860}});
+    await page.route('https://**/*',route=>route.request().url().includes('/firebasejs/')
+      ? route.fulfill({contentType:'application/javascript',body:''}) : route.abort());
+    await page.clock.setFixedTime(new Date('2026-12-16T18:00:00Z'));
+    await page.exposeFunction('writeRound',value=>{profile=value;});
+    await page.addInitScript(saved=>{
+      localStorage.setItem('mff_seen_intro','1');
+      const user={uid:'challenge-fixture',email:'challenge@example.invalid'};
+      const auth={currentUser:user,onAuthStateChanged(cb){queueMicrotask(()=>cb(user));return ()=>{};}};
+      const path='/users/challenge-fixture/data/arcade';
+      const snap=()=>({exists:!!saved,data:()=>saved,metadata:{fromCache:false,hasPendingWrites:false}});
+      const ref=id=>({id,collection:n=>ref(id+'/'+n),doc:n=>ref(id+'/'+n),
+        settings(){},enablePersistence:async()=>{},get:async()=>({exists:false,data:()=>undefined}),set:async()=>{},
+        onSnapshot(options,cb){
+          if(id===path) queueMicrotask(()=>cb(snap()));
+          if(id==='/settings/active_week') queueMicrotask(()=>cb({exists:true,data:()=>({week:15,publishedWeek:15})}));
+          return ()=>{};
+        }});
+      const db=ref('');
+      db.runTransaction=async fn=>fn({get:async()=>snap(),set:(target,data)=>{
+        if(target.id===path){saved=data;window.writeRound(data);}
+      }});
+      window.firebase={apps:[{}],app:()=>({}),auth:()=>auth,firestore:()=>db};
+    },profile);
+    await page.goto('/');
+    await page.locator('#homeDaily').scrollIntoViewIfNeeded();
+    await expect(page.locator('#arcSync')).toHaveText('Synced to account');
+    return page;
+  };
+  const desktop=await create(1440);
+  await desktop.locator('#homeDaily [data-do=play]').click();
+  for(let i=0;i<5;i++) await desktop.locator('#hdGame [data-slot]').first().click();
+  await expect.poll(()=>profile?.xp||0).toBeGreaterThan(0);
+  const xp=profile.xp;
+  await desktop.close();
+  const mobile=await create(390);
+  await expect(mobile.locator('#homeDaily [data-do=share]')).toBeVisible();
+  await expect(mobile.locator('#homeDaily')).toContainText('+'+xp+' XP');
+  await mobile.evaluate(()=>{
+    const root=document.createElement('div');
+    root.dataset.challengeDay='2026-12-16';
+    window.MffArcade.finish(root,'blindrank',10,'Replay',true,true);
+  });
+  await expect(mobile.locator('#arcSync')).toHaveText('Synced to account');
+  expect(await mobile.evaluate(()=>window.MffArcade.profile().xp)).toBe(xp);
+  await mobile.close();
+});

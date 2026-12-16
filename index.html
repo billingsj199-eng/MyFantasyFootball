@@ -2,6 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>document.documentElement.classList.add('mff-starting');
+window.addEventListener('load',function(){setTimeout(function(){
+  if(document.documentElement.classList.contains('mff-starting')){
+    document.documentElement.classList.remove('mff-starting');
+    document.getElementById('pageRankings')?.classList.remove('active');
+    const retry=document.createElement('a');
+    retry.href=location.href;
+    retry.textContent='MFF could not load. Tap to retry.';
+    retry.style.cssText='position:fixed;inset:45% 10% auto;text-align:center;color:var(--accent)';
+    document.body.appendChild(retry);
+  }
+},50)});</script>
+<style>
+  html.mff-starting body{visibility:hidden}
+  html.mff-starting body::before{content:"Loading MFF…";visibility:visible;position:fixed;inset:0;display:grid;place-items:center;font:600 16px system-ui;color:var(--text,#f2f5fa);background:var(--bg,#0d101a)}
+</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- DYN SIM data version (data/dynasty_sim_2026.js, lazy-loaded) — bumped by sim_lab/tuesday_stats.ps1 -->
 <meta name="mff-dyn-sim-v" content="2026-12-15">
@@ -91,12 +107,12 @@
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-16-homeB" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-16-daily1" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-homeB" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-daily1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -107,8 +123,9 @@
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-16-speed" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-16-homeB">
-<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-homeB">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-16-daily1">
+<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-daily1">
+<link rel="stylesheet" href="styles/home-daily.css?v=2026-12-16-daily1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -984,6 +1001,7 @@ PREMIUM ACTIVE
        <div id="homeGameMore" class="home-more"></div>
      </section>
    </div>
+   <section id="homeDaily" aria-label="Daily challenge" hidden></section>
    <div id="homeContinue"></div>
  </div>
 </div>
@@ -1360,11 +1378,11 @@ CLEAR ALL
     a[href="/privacy.html"],a[href^="mailto:jackbillings16"]{position:relative}
     a[href="/privacy.html"]::after,a[href^="mailto:jackbillings16"]::after{content:"";position:absolute;inset:-14px -8px}
     /* Edit mode (app.js _edSet): browsing hides the grip column and tier controls;
-       the floating ✎ EDIT / ✓ DONE pill shows on boards the user can edit. */
+       the Edit / Done button sits beside the heading, clear of player scores. */
     body:not(.rnk-edit) #pageRankings tbody tr:is([data-idx],[data-devy-idx]) td:first-child{display:none!important}
     body:not(.rnk-edit) #pageRankings tbody .tier-controls{display:none!important}
     body.rnk-can-edit:has(#pageRankings.active) #rnkEditToggle{display:flex}
-    #rnkEditToggle{position:fixed;right:14px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:8000;align-items:center;min-height:42px;padding:0 18px;border-radius:21px;border:1px solid var(--accent);background:var(--surface2);color:var(--accent);font-family:'DM Sans',sans-serif;font-weight:700;font-size:.85rem;letter-spacing:.04em;box-shadow:0 6px 18px rgba(0,0,0,.55)}
+    #rnkEditToggle{min-height:44px;min-width:78px;border-color:var(--wh-gold);color:var(--accent)}
     body.rnk-edit #rnkEditToggle{background:var(--accent);color:#0a0a0a}
     /* Tap-to-move (app.js _mvPaint): picked card, MOVE HERE slots, top banner. */
     #pageRankings tbody tr.mv-picked{border-color:var(--accent)!important;box-shadow:0 0 0 2px var(--accent);background:rgba(245,158,11,.12)!important}
@@ -2517,7 +2535,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="elite-pull-header">
 <div class="elite-pull-title">GUESS WHO — UNLIMITED</div>
 <div class="elite-pull-subtitle">Guess the player from their picture &middot; 1 attempt &middot; Play as many as you want</div>
-<label class="arc-control">Mode <select id="photoMode"><option value="classic">Classic · one guess</option><option value="focus">Focus · three guesses</option></select></label>
+<label class="arc-control">Mode <select id="photoMode" disabled><option value="classic">Classic · one guess</option><option value="focus">Focus · three guesses</option></select></label>
 <div id="epuStats" class="ep-streak-display" style="margin-top:6px"></div>
 </div>
 <div class="elite-pull-img-wrap">
@@ -6281,38 +6299,19 @@ window._loadLateData = function(opts) {
   if (document.readyState !== 'loading') go(); else document.addEventListener('DOMContentLoaded', go);
 })();
 
-// Idle preload: warm both lazy bundle sets after first paint so the common paths have data
-// ready without blocking the initial load. stagger:true spreads the ~28 MB parse across many
-// idle windows (one file each) instead of one ~640 ms burst, so it no longer freezes the UI
-// while the user is clicking around right after load. Retired enrichment first (smaller +
-// needed by more surfaces), then the larger weekly game-log bundles. On-demand navigation to
-// Games/Compare still calls these with no opts → fast parallel load (dedup'd if warm-up
-// already started them).
+// The active-player slice is useful on any device. Games, historical
+// comparisons and player cards request the archive only when they need it.
 window.addEventListener('load', function() {
-  // Phones / Data Saver skip the warm-up (2026-10-13 mobile perf): it is ~4.4 MB
-  // gzipped (~28 MB of JS to parse) for surfaces the phone Rankings view does not
-  // show, and parsing it froze the page for seconds right after first paint on a
-  // mid-range phone. Every consumer still loads on demand (player card open,
-  // switchPage to Games/Compare/etc.); phones warm only the ~350 KB core slice the
-  // Rankings cards read (xFP / L4 PPG).
-  var conn = navigator.connection || {};
-  if (conn.saveData || (window.matchMedia && matchMedia('(max-width:600px)').matches)) {
-    var core = function() { try { window._loadWeeklyCore({ stagger: true }); } catch (e) {} };
-    if (window.requestIdleCallback) requestIdleCallback(core, { timeout: 3000 }); else setTimeout(core, 1200);
-    return;
-  }
-  var kick = function() {
-    try { window._loadRetiredData({ stagger: true }); } catch (e) {}
-    try { window._loadWeeklyData({ stagger: true }); } catch (e) {}
-  };
-  if (window.requestIdleCallback) requestIdleCallback(kick, { timeout: 3000 });
-  else setTimeout(kick, 1200);
+  var core = function() { window._loadWeeklyCore({stagger:true}).catch(function(){}); };
+  if (window.requestIdleCallback) requestIdleCallback(core, {timeout:3000});
+  else setTimeout(core,1200);
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-16-homeB"></script>
-<script defer src="week-hub.js?v=2026-12-16-homeB"></script>
+<script defer src="app.js?v=2026-12-16-daily1"></script>
+<script defer src="week-hub.js?v=2026-12-16-daily1"></script>
+<script defer src="home-daily.js?v=2026-12-16-daily1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

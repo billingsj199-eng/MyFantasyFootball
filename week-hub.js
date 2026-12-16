@@ -25,7 +25,10 @@
   const fmt = () => ({ppr:'PPR',half:'Half PPR',std:'Standard'})[rankingScoringFmt] || 'PPR';
   const btn = (action, label, cls='') => `<button type="button" class="${cls}" data-hub="${esc(action)}">${esc(label)}</button>`;
   const find = n => D.find(d => d.n === n && !d._retired) || D.find(d => d.n === n);
-  const list = () => (window._mtSavedLeagues || []).filter(lg => lg?.leagueId && Array.isArray(lg.teams));
+  const accountId = () => window._authCurrentUser?.uid || uid;
+  const matchingOwner = () => !window._mtSavedOwner || window._mtSavedOwner===accountId();
+  const waitingForRoster = () => accountId() && window._mtSavedOwner!==accountId();
+  const list = () => (matchingOwner() && window._mtSavedLeagues || []).filter(lg => lg?.leagueId && Array.isArray(lg.teams));
   const mine = lg => lg?.teams.find(t => t.isMyTeam);
   const picked = () => list().find(lg => String(lg.leagueId) === _rnkLgId);
   const indexOf = lg => (window._mtSavedLeagues || []).indexOf(lg);
@@ -451,7 +454,7 @@
     const title = name || 'Empty slot';
     const tag = d ? 'button' : 'div';
     const text = pos==='DST' ? _shortName(name) : name;
-    const secondary = game ? [pos,team].filter(Boolean).join(' · ') : team;
+    const secondary = game || ['FLEX','SF','W/T','W/R'].includes(slot) ? [pos,team].filter(Boolean).join(' · ') : team;
     return `<${tag} class="home-player ${slot?'preview-starter':'preview-player'}${empty?' empty':''}" ${d?'type="button" data-hub="player:'+esc(d.n)+'"':''} title="${esc(title)}">
       <span class="${slot?'preview-slot':'preview-rank'}">${esc(slot || rank)}</span>
       <span class="home-person">${photo(d)}<span><span class="preview-name">${esc(text || title)}</span>${secondary?'<small>'+esc(secondary)+'</small>':''}</span></span>
@@ -483,6 +486,12 @@
       (rankCount>previewSize ? btn('less','Show fewer ↑') : ''));
   }
   function teamPreview(lg,status) {
+    if (waitingForRoster()) {
+      for (const id of ['homeTeamLabel','homeTeamDate','homeSyncNotice','homeReview']) show(id,'');
+      show('homeTeamPreview','<div class="home-empty" role="status">'+
+        (window._mtRosterLoadError===accountId() ? 'Couldn’t load your saved leagues. Open My Teams to retry.' : 'Loading your leagues…')+'</div>');
+      return;
+    }
     const t = mine(lg), l = status?.l;
     const saved = lg?.savedAt && new Date(lg.savedAt);
     const updated = saved && !isNaN(saved) ? 'Synced '+saved.toLocaleDateString([],{month:'short',day:'numeric'}) : '';
@@ -497,9 +506,14 @@
       show('homeSyncNotice',note && !sync.busy ? esc(note+(sync.issue?' · Showing saved roster':'')):'');
     }
     const league = t?.owner || lg?.name || 'Starting lineup';
-    const scoring = lg?.format?.ppr;
-    const label = scoring===0 ? 'Standard' : scoring===1 ? 'PPR' : 'Half PPR';
-    const info = [opponent(lg), l && label].filter(Boolean).join(' · ');
+    const f = lg?.format || {};
+    const slots = (f.rosterPositions || []).filter(p=>!['BN','BE','BENCH','IR','TAXI','RESERVE'].includes(p));
+    const scoring = f.ppr ?? 0.5;
+    const label = scoring===0 ? 'Standard' : scoring===1 ? 'PPR' : scoring===0.5 ? 'Half PPR' : scoring+' PPR';
+    const format = [label, f.tep>0 && 'TE +'+f.tep, f.passTd!=null && f.passTd!==4 && f.passTd+' pt pass TD',
+      slots.includes('SUPER_FLEX') ? 'Superflex' : slots.filter(s=>s==='QB').length>1 ? '2QB' : f.sf && 'Superflex',
+      f.bestBall ? 'Best ball' : ({dynasty:'Dynasty',keeper:'Keeper',redraft:'Redraft'})[f.type]];
+    const info = [opponent(lg), ...format].filter(Boolean).join(' · ');
     show('homeTeamLabel',lg ? `<span class="home-club"><strong>${esc(league)}</strong><small>${esc(info)}</small></span>`+
       (l ? `<span class="home-total"><strong class="projected">${number(l.actualPts)}</strong><small>${l.locked?'Lineup pts*':'Projected'}</small></span>` : '') : 'Your starting lineup');
     if (!l?.starters?.length) {
@@ -510,9 +524,7 @@
       show('homeReview',btn('myteams',lg?'View league →':'Open My Teams →'));
       return;
     }
-    // ESPN and Yahoo preserve roster order. Only Sleeper has ordered slots.
-    const slots = /^\d+$/.test(lg.leagueId) ? (lg.format?.rosterPositions || []).filter(p=>!['BN','BE','BENCH','IR','TAXI','RESERVE'].includes(p)) : [];
-    const labels = {SUPER_FLEX:'SF',REC_FLEX:'Flex',WRRB_FLEX:'Flex',FLEX:'Flex',DEF:'DST'};
+    const labels = {SUPER_FLEX:'SF',REC_FLEX:'W/T',WRRB_FLEX:'W/R',FLEX:'FLEX',DEF:'D/ST',DST:'D/ST'};
     const rows = l.starters.map(({name,player,pts},i)=>{
       const d = player && find(player);
       const slot = slots[i] || d?.s || '—';
@@ -626,6 +638,10 @@
     } else {
       advice = poster('quarterbacks','blue','Weekly leaders',['Top QBs','this week'],'See projected points',qb[0]);
     }
+    if (waitingForRoster() && !draft()) {
+      const message=window._mtRosterLoadError===accountId()?'Open My Teams to retry':'Loading your leagues…';
+      advice='<div class="home-poster blue"><small>My Teams</small><strong>'+message+'</strong></div>';
+    }
     show('whSummary',advice);
     show('homeKick',game ? `<button type="button" class="home-poster game" data-hub="match" aria-label="${esc(game.away+' at '+game.home+' '+game.detail+' · View player projections')}">
       ${photo(game.left,'away')}${photo(game.right,'home')}
@@ -647,6 +663,13 @@
   }
   function front(lg,lgs) {
     const wk=week(), pre=draft();
+    if (waitingForRoster()) lg=null;
+    if (!pre && window._weekPending) {
+      show('homeWeek','Updating projections…');
+      const progress='<p class="home-note" role="status">Loading this week’s players…</p>';
+      for (const id of ['homeRankPreview','homeTeamPreview','homeGamePreview']) show(id,progress);
+      return;
+    }
     $('homeBoards').classList.toggle('home-draft',pre);
     tabs.querySelector('[data-hub="view:game"]').hidden=pre;
     if (view==='game' && pre) setView('rank');
@@ -660,7 +683,7 @@
     const dates=pairs.map(([,g])=>Date.parse(g.kick)).filter(Number.isFinite);
     const dateLabel=ms=>new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/New_York'});
     const datesText=dates.length ? [...new Set([dateLabel(Math.min(...dates)),dateLabel(Math.max(...dates))])].join(' – ') : '';
-    show('homeWeek',esc(datesText));
+    show('homeWeek',esc([datesText,!pre && window._weekUsingSnapshot && 'Saved data'].filter(Boolean).join(' · ')));
     show('homeTitle',pre?'Draft room':wk?'Week '+wk:'This week');
     // The Home controls only read the public consensus lists. Leave the
     // selected rankings version, personal order, filters and edits alone.
@@ -702,7 +725,7 @@
     if (!$('pageRankings').classList.contains('active')) return;
     const wk = week();
     show('whWeek', [!draft() && wk && (window._weeklyPublishedWeek || window._weeklyScheduleWeek?.() || currentMode==='weekly') ? 'Week '+wk : '',fmt()].filter(Boolean).join(' · '));
-    show('whHeading', (modeNames[currentMode] ? modeNames[currentMode]+' rankings' : 'Player rankings'));
+    show('whHeading', window._weekPending && !window._renderSeq ? 'Rankings' : (modeNames[currentMode] ? modeNames[currentMode]+' rankings' : 'Player rankings'));
     show('whSelect','<option value="">No league</option>'+lgs.map(l=>`<option value="${indexOf(l)}">${esc(l.name||'League')}</option>`).join(''));
     $('whSelect').hidden = !lgs.length;
     $('whMine').textContent=currentVersion==='mine'?'Consensus':'My ranks';
@@ -791,12 +814,13 @@
     },
     scoresOpen:()=>$('pageHome').classList.contains('active') && panel==='scores'
   };
+  document.addEventListener('mff:latedata',refresh);
   restore();
   paint();
   window._whenFirebaseReady?.(()=>{
     window.firebase?.auth?.().onAuthStateChanged(user=>{
       const next = user?.uid || '';
-      if(uid===next) return;
+      if(uid===next) {refresh();return;}
       uid=next;
       setView('rank');
       rankCount=previewSize;

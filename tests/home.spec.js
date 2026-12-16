@@ -5,7 +5,8 @@ async function home(page, width=375) {
   await page.addInitScript(()=>localStorage.setItem('mff_seen_intro','1'));
   await page.goto('/');
   await expect(page.locator('#pageHome')).toBeVisible();
-  await expect(page.locator('#tbody tr[data-idx]').first()).toBeAttached();
+  await expect(page.locator('#homeRankPreview .preview-player').first()).toBeVisible();
+  await expect(page.locator('#tbody tr[data-idx]')).toHaveCount(0);
   await page.evaluate(()=>{
     document.documentElement.classList.remove('nav-draft-phase');
     window.MffHome.refresh();
@@ -30,7 +31,7 @@ async function savedLeagues(page) {
   });
 }
 
-test('home uses actual player positions for imports and slot order for Sleeper', async ({page})=>{
+test('home restores league slot order for legacy imports and preserves Sleeper slots', async ({page})=>{
   await home(page,320);
   await savedLeagues(page);
   const positions=page.locator('#homeTeamPreview .preview-slot');
@@ -42,7 +43,8 @@ test('home uses actual player positions for imports and slot order for Sleeper',
       lg.teams[0].starters=["Ja'Marr Chase",'Jahmyr Gibbs','Josh Allen','Brock Bowers'];
       window.MffHome.leagues();
     },platform);
-    await expect(positions).toHaveText(['WR','RB','QB','TE']);
+    await expect(positions).toHaveText(['QB','RB','WR','TE']);
+    await expect(page.locator('#homeTeamPreview .preview-name')).toHaveText(['Josh Allen','Jahmyr Gibbs',"Ja'Marr Chase",'Brock Bowers']);
   }
 });
 
@@ -341,4 +343,33 @@ test('selected rosters recheck without redundant writes, follow account updates 
   await page.evaluate(()=>window.logoutFixture());
   await expect(roster).toContainText('Connect a league');
   await expect(page.locator('#whSummary')).not.toContainText('Corum');
+});
+
+
+test('a late injury override invalidates the same saved lineup and its projected total',async({page})=>{
+  await home(page,390);
+  await savedLeagues(page);
+  await page.evaluate(()=>{
+    const d=D.find(p=>p.n==='Jahmyr Gibbs');
+    d.inj='Ankle, IR';
+    const lg=window._mtSavedLeagues[0];
+    lg.teams[0].starters=['Josh Allen','Jahmyr Gibbs',"Ja'Marr Chase",'Brock Bowers'];
+    lg.format={...lg.format,type:'keeper',ppr:.75,tep:.5,passTd:6,rosterPositions:['QB','FLEX','WR','TE','BN']};
+    window.MffHome.leagues();
+  });
+  const rows=page.locator('#homeTeamPreview .preview-starter');
+  await expect(rows.nth(1).locator('.preview-slot')).toHaveText('FLEX');
+  await expect(page.locator('#homeTeamLabel')).toContainText('0.75 PPR · TE +0.5 · 6 pt pass TD · Keeper');
+  const total=page.locator('#homeTeamLabel .projected');
+  await expect(rows.nth(1).locator('strong')).toHaveText('0.0');
+  const before=Number(await total.textContent());
+  await page.evaluate(()=>{
+    window._weeklyActivatedApply({15:['Jahmyr Gibbs']});
+    window._weeklyActivatedSync();
+    window.MffHome.refresh();
+  });
+  await expect.poll(async()=>Number(await total.textContent())).toBeGreaterThan(before);
+  expect(Number(await rows.nth(1).locator('strong').textContent())).toBeCloseTo(Number(await total.textContent())-before,1);
+  await page.setViewportSize({width:1440,height:900});
+  await expect(rows.nth(1).locator('.preview-name')).toHaveText('Jahmyr Gibbs');
 });

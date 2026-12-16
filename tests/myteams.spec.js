@@ -28,6 +28,20 @@ test.beforeEach(async({page})=>{
 
 const sizes=[1440,1024,768,600,390,320];
 
+test('league switch updates the toolbar from the selected format',async({page})=>{
+  await page.evaluate(()=>{
+    const other=window._mtSavedLeagues[1];
+    other.format={...other.format,type:'dynasty',sf:true,starters:10,
+      rosterPositions:['SUPER_FLEX',...other.format.rosterPositions]};
+    window._mtLoadSavedLeague(1);
+  });
+  await expect(page.locator('#mtLeagueInfo')).toContainText('Dynasty');
+  await expect(page.locator('#mtFormatDisplay')).toHaveText('10 starters · Dynasty SF rankings');
+  await page.evaluate(()=>window._mtLoadSavedLeague(0));
+  await expect(page.locator('#mtLeagueInfo')).toContainText('Redraft');
+  await expect(page.locator('#mtFormatDisplay')).toHaveText('9 starters · Redraft rankings');
+});
+
 async function flush(page,selector) {
   const list=page.locator(selector);
   await expect(list.first()).toBeVisible();

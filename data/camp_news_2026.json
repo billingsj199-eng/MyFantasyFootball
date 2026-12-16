@@ -1,6 +1,178 @@
 {
- "updated": "2026-12-15T23:15:14Z",
+ "updated": "2026-12-16T23:15:00Z",
  "items": [
+  {
+   "player": "Tommy DeVito",
+   "team": "NE",
+   "pos": "QB",
+   "date": "2026-12-16",
+   "headline": "DeVito (ribs) uncertain for Week 15 vs. Chiefs, Vrabel 'would imagine' he plays",
+   "take": "Patriots starter's Monday-night availability still murky; Behren Morton next man up if he can't go.",
+   "url": "https://nfl.com/news/tommy-devito-rib-injury-patriots-chiefs-availability",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 15
+   },
+   "src_type": "insider"
+  },
+  {
+   "player": "Patrick Mahomes",
+   "team": "KC",
+   "pos": "QB",
+   "date": "2026-12-13",
+   "headline": "Mahomes hurt hamstring in loss to Bengals, expects to play Week 15 vs. Patriots",
+   "take": "Stayed in the game; officially Questionable but he says he'll be ready for Monday's Arrowhead matchup.",
+   "url": "https://www.kctv5.com/2026/12/14/chiefs-mahomes-has-3-turnovers-deals-with-hamstring-injury-30-20-loss/",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Mike Evans",
+   "team": "SF",
+   "pos": "WR",
+   "date": "2026-12-16",
+   "headline": "Evans (Achilles) listed Questionable for Thursday vs. Chargers",
+   "take": "Same recurring Achilles tendinitis; expected to play, still a flex-level risk in a short week.",
+   "url": "https://www.fantasypros.com/nfl/news/627055/mike-evans-achilles-listed-questionable-week-15.php",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Deebo Samuel",
+   "team": "SF",
+   "pos": "WR",
+   "date": "2026-12-16",
+   "headline": "Deebo Samuel (shoulder) Questionable for Thursday vs. Chargers",
+   "take": "Limited in practice; trending toward playing after missing time with the shoulder.",
+   "url": "https://www.fantasypros.com/nfl/news/627054/deebo-samuel-sr-shoulder-listed-questionable-week-15.php",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Tre' Harris",
+   "team": "LAC",
+   "pos": "WR",
+   "date": "2026-12-16",
+   "headline": "Tre' Harris (back) Questionable for Thursday vs. 49ers",
+   "take": "Didn't practice Wednesday; fringe WR4/5 if he's cleared, watch Thursday's final report.",
+   "url": "https://www.fantasypros.com/nfl/news/627058/tre-harris-back-listed-questionable-week-15.php",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "David Njoku",
+   "team": "LAC",
+   "pos": "TE",
+   "date": "2026-12-16",
+   "headline": "David Njoku (shoulder) off injury report for Thursday vs. 49ers",
+   "take": "Full clearance; streamable TE1 in a Chargers offense that needs pass-catchers.",
+   "url": "https://www.fantasypros.com/nfl/news/627057/david-njoku-shoulder-off-injury-report-week-15.php",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Malik Nabers",
+   "team": "NYG",
+   "pos": "WR",
+   "date": "2026-12-16",
+   "headline": "Malik Nabers (finger) off injury report, full practice Wednesday",
+   "take": "No Week 15 designation vs. Browns — big clearance for the Giants' top target.",
+   "url": "https://www.fantasypros.com/nfl/news/627052/malik-nabers-finger-off-injury-report-week-15.php",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Isaiah Likely",
+   "team": "NYG",
+   "pos": "TE",
+   "date": "2026-12-16",
+   "headline": "Isaiah Likely (calf) logs full practice, good to go for Week 15",
+   "take": "Clears the calf issue; streaming option at TE vs. Browns.",
+   "url": "https://www.fantasypros.com/nfl/news/627048/isaiah-likely-calf-logs-full-practice-wednesday.php",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Darnell Mooney",
+   "team": "NYG",
+   "pos": "WR",
+   "date": "2026-12-16",
+   "headline": "Darnell Mooney (knee) misses practice again Wednesday",
+   "take": "Second straight absence; Xavier Gipson and Malachi Fields would see more work if he sits Week 15.",
+   "url": "https://www.fantasypros.com/nfl/news/627045/darnell-mooney-knee-misses-practice-wednesday.php",
+   "tag": "injury",
+   "src_type": "team"
+  },
+  {
+   "player": "Quinshon Judkins",
+   "team": "CLE",
+   "pos": "RB",
+   "date": "2026-12-16",
+   "headline": "Judkins (concussion) doesn't practice Wednesday, 'less likely' for Week 15",
+   "take": "Rookie RB still in protocol; Raheim Sanders is the likely fill-in vs. the Giants.",
+   "url": "https://www.fantasypros.com/nfl/news/627043/quinshon-judkins-concussion-doesnt-practice-wednesday.php",
+   "tag": "injury",
+   "avail": {
+    "k": "doubt",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Denzel Boston",
+   "team": "CLE",
+   "pos": "WR",
+   "date": "2026-12-16",
+   "headline": "Denzel Boston (concussion/quad) absent from practice Wednesday",
+   "take": "Uphill battle to play Week 15; KC Concepcion Jr. would see more work if he sits.",
+   "url": "https://www.fantasypros.com/nfl/news/627042/denzel-boston-concussionquad-absent-from-practice-wednesday.php",
+   "tag": "injury",
+   "avail": {
+    "k": "doubt",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Justin Tucker",
+   "team": "KC",
+   "pos": "K",
+   "date": "2026-12-16",
+   "headline": "Tucker signed to Chiefs' active roster after starting last two games",
+   "take": "Butker is also back on the 53-man — a crowded, unsettled Chiefs K battle; fade for streaming.",
+   "url": "https://www.fantasypros.com/nfl/news/627051/justin-tucker-signs-with-chiefs-active-roster.php",
+   "tag": "transaction",
+   "src_type": "team"
+  },
   {
    "player": "Trevor Lawrence",
    "team": "JAX",
@@ -262,7 +434,7 @@
    "pos": "RB",
    "date": "2026-12-12",
    "headline": "Gibbs (ankle) officially listed Questionable for Week 14 vs. Titans",
-   "take": "First formal tag of the week after days of no designation \u2014 treat as a game-time call, with Pacheco as the Detroit contingency.",
+   "take": "First formal tag of the week after days of no designation — treat as a game-time call, with Pacheco as the Detroit contingency.",
    "url": "https://www.draftsharks.com/fantasy-football-news/84795/good-news-on-jahmyr-gibbs-ankle-but-caution-as-well",
    "tag": "injury",
    "avail": {
@@ -276,7 +448,7 @@
    "team": "DET",
    "pos": "RB",
    "date": "2026-12-12",
-   "headline": "Pacheco (back) listed Questionable for Week 14 \u2014 Lions' activation plan if Gibbs sits",
+   "headline": "Pacheco (back) listed Questionable for Week 14 — Lions' activation plan if Gibbs sits",
    "take": "Would be Pacheco's 2026 debut off IR; only matters for fantasy if Gibbs is actually out, in which case Pacheco leads the Detroit backfield.",
    "url": "https://fieldlevelmedia.com/news/lions-set-to-activate-isiah-pacheco-if-jahmyr-gibbs-cant-play/",
    "tag": "injury",
@@ -292,7 +464,7 @@
    "pos": "WR",
    "date": "2026-12-12",
    "headline": "Evans (Achilles) again Questionable for Week 14 vs. Rams",
-   "take": "Recurring Achilles tendinitis management continues, but he's played through it for weeks \u2014 fine as a WR2 if active.",
+   "take": "Recurring Achilles tendinitis management continues, but he's played through it for weeks — fine as a WR2 if active.",
    "url": "https://www.nfl.com/injuries/league/2026/REG14",
    "tag": "injury",
    "avail": {
@@ -307,7 +479,7 @@
    "pos": "WR",
    "date": "2026-12-12",
    "headline": "Samuel (shoulder) upgraded to Questionable for Week 14 vs. Rams",
-   "take": "First time back on the injury report with a game status since his Week 13 absence \u2014 worth checking Saturday's practice word before starting him.",
+   "take": "First time back on the injury report with a game status since his Week 13 absence — worth checking Saturday's practice word before starting him.",
    "url": "https://www.nbcsportsbayarea.com/nfl/san-francisco-49ers/deebo-samuel-practice-absence-week-14/1986982/",
    "tag": "injury",
    "avail": {
@@ -322,7 +494,7 @@
    "pos": "TE",
    "date": "2026-12-12",
    "headline": "Goedert (shoulder) ruled Out again for Week 14 vs. Panthers",
-   "take": "Third straight missed game since the Thanksgiving shoulder injury \u2014 Eagles' streaming TE options stay in play.",
+   "take": "Third straight missed game since the Thanksgiving shoulder injury — Eagles' streaming TE options stay in play.",
    "url": "https://www.nbcsportsphiladelphia.com/nfl/philadelphia-eagles/eagles-injury-update-dallas-goedert-riq-woolen-miss-start-of-week-14/773035/",
    "tag": "injury",
    "avail": {
@@ -337,7 +509,7 @@
    "pos": "TE",
    "date": "2026-12-12",
    "headline": "Waller (knee) again Questionable for Week 14",
-   "take": "Same knee issue lingering for a third week \u2014 have a streaming TE ready if he sits.",
+   "take": "Same knee issue lingering for a third week — have a streaming TE ready if he sits.",
    "url": "https://www.nfl.com/injuries/league/2026/REG14",
    "tag": "injury",
    "avail": {
@@ -352,7 +524,7 @@
    "pos": "RB",
    "date": "2026-12-12",
    "headline": "Dowdle (concussion/illness) Questionable for Week 14",
-   "take": "Still working through concussion protocol from the Texans hit \u2014 monitor Saturday's clearance before relying on him.",
+   "take": "Still working through concussion protocol from the Texans hit — monitor Saturday's clearance before relying on him.",
    "url": "https://www.nfl.com/injuries/league/2026/REG14",
    "tag": "injury",
    "avail": {
@@ -382,7 +554,7 @@
    "pos": "RB",
    "date": "2026-12-12",
    "headline": "Tuten (ankle/foot) upgraded to Questionable for Week 14",
-   "take": "First appearance off the 'Out' line in three weeks \u2014 a positive sign, but confirm active status before plugging him in.",
+   "take": "First appearance off the 'Out' line in three weeks — a positive sign, but confirm active status before plugging him in.",
    "url": "https://www.nfl.com/injuries/league/2026/REG14",
    "tag": "injury",
    "avail": {
@@ -412,7 +584,7 @@
    "pos": "WR",
    "date": "2026-12-12",
    "headline": "Dell (shoulder) Questionable for Week 14 vs. Commanders",
-   "take": "Missed Wednesday's session but on track per team reporting \u2014 deep-league flex if active, have a backup plan either way.",
+   "take": "Missed Wednesday's session but on track per team reporting — deep-league flex if active, have a backup plan either way.",
    "url": "https://www.nfl.com/injuries/league/2026/REG14",
    "tag": "injury",
    "avail": {
@@ -427,7 +599,7 @@
    "pos": "RB",
    "date": "2026-12-12",
    "headline": "Vidal (knee) ruled Out again for Week 14",
-   "take": "Still sidelined by the MCL sprain \u2014 Chargers' backfield work behind Hampton stays with others.",
+   "take": "Still sidelined by the MCL sprain — Chargers' backfield work behind Hampton stays with others.",
    "url": "https://www.nfl.com/injuries/league/2026/REG14",
    "tag": "injury",
    "avail": {
@@ -442,7 +614,7 @@
    "pos": "WR",
    "date": "2026-12-12",
    "headline": "Bateman (illness) Doubtful for Week 14 vs. Buccaneers",
-   "take": "Missed practice with illness, not a structural injury \u2014 still worth a bench-leaning lineup call given the Doubtful tag.",
+   "take": "Missed practice with illness, not a structural injury — still worth a bench-leaning lineup call given the Doubtful tag.",
    "url": "https://www.baltimoreravens.com/news/injury-report-ravens-trey-hendrickson-rashod-bateman-buccaneers-elbow-week-14-2026",
    "tag": "injury",
    "avail": {
@@ -457,7 +629,7 @@
    "pos": "RB",
    "date": "2026-12-12",
    "headline": "Swift (knee) newly Questionable for Week 14",
-   "take": "New injury to track in the Bears backfield \u2014 have Khalil Herbert-type contingencies ready if he sits.",
+   "take": "New injury to track in the Bears backfield — have Khalil Herbert-type contingencies ready if he sits.",
    "url": "https://www.nfl.com/injuries/league/2026/REG14",
    "tag": "injury",
    "avail": {
@@ -472,7 +644,7 @@
    "pos": "WR",
    "date": "2026-12-12",
    "headline": "Harris (back) newly Questionable for Week 14",
-   "take": "New addition to the injury report for the Chargers' receiver corps \u2014 confirm before starting as more than a flex flier.",
+   "take": "New addition to the injury report for the Chargers' receiver corps — confirm before starting as more than a flex flier.",
    "url": "https://www.nfl.com/injuries/league/2026/REG14",
    "tag": "injury",
    "avail": {
@@ -502,7 +674,7 @@
    "pos": "RB",
    "date": "2026-12-12",
    "headline": "Gordon (ankle) downgraded to Doubtful for Week 14 vs. Bears",
-   "take": "Worse than Friday's day-to-day language \u2014 plan for a diminished role or a healthy scratch; have a Dolphins backfield alternative ready.",
+   "take": "Worse than Friday's day-to-day language — plan for a diminished role or a healthy scratch; have a Dolphins backfield alternative ready.",
    "url": "https://www.nfl.com/injuries/league/2026/REG14",
    "tag": "injury",
    "avail": {
@@ -648,7 +820,7 @@
    "pos": "RB",
    "date": "2026-12-10",
    "headline": "Harbaugh 'pretty optimistic' Skattebo (calf) plays Week 14 at Seattle, but calls it 'up in the air'",
-   "take": "Trending up after being ruled out Week 13 \u2014 don't start him until he's actually listed active.",
+   "take": "Trending up after being ruled out Week 13 — don't start him until he's actually listed active.",
    "url": "https://bolavip.com/en/nfl/ny-giants-john-harbaugh-is-optimistic-about-imminent-return-of-cam-skattebo-tyrone-tracy-jr",
    "tag": "injury",
    "avail": {
@@ -663,7 +835,7 @@
    "pos": "RB",
    "date": "2026-12-10",
    "headline": "Harbaugh also 'pretty optimistic' Tracy (hamstring, on IR) is activated for Week 14, but it's 'up in the air'",
-   "take": "Giants backfield still murky \u2014 Devin Singletary remains the safer floor play until one of them is confirmed active.",
+   "take": "Giants backfield still murky — Devin Singletary remains the safer floor play until one of them is confirmed active.",
    "url": "https://bolavip.com/en/nfl/ny-giants-john-harbaugh-is-optimistic-about-imminent-return-of-cam-skattebo-tyrone-tracy-jr",
    "tag": "injury",
    "avail": {
@@ -689,7 +861,7 @@
    "pos": "RB",
    "date": "2026-12-09",
    "headline": "Placed on IR with foot injury; season is over",
-   "take": "Career-low season (417 total yards, 3 TDs on 114 touches) ends early \u2014 Woody Marks becomes Houston's clear lead back the rest of the way.",
+   "take": "Career-low season (417 total yards, 3 TDs on 114 touches) ends early — Woody Marks becomes Houston's clear lead back the rest of the way.",
    "url": "https://www.nfl.com/news/nfl-news-roundup-latest-league-updates-from-wednesday-dec-9",
    "tag": "injury",
    "avail": {
@@ -703,7 +875,7 @@
    "pos": "QB",
    "date": "2026-12-09",
    "headline": "Placed on IR with left shoulder injury; no surgery needed, out at least 4 games",
-   "take": "Per Schefter, Penix avoids surgery but is sidelined into at least Week 18 contention \u2014 Kirk Cousins/Easton Stick continue running Atlanta's offense.",
+   "take": "Per Schefter, Penix avoids surgery but is sidelined into at least Week 18 contention — Kirk Cousins/Easton Stick continue running Atlanta's offense.",
    "url": "https://sicscore.com/news/2026-nfl-week-14-injury-report",
    "tag": "injury",
    "avail": {
@@ -731,7 +903,7 @@
    "pos": "QB",
    "date": "2026-12-09",
    "headline": "New rib injury added to ankle issue; Limited Wednesday, Questionable for Week 14 vs. Chiefs",
-   "take": "Two ailments now on Cincinnati's injury report for its QB1 \u2014 monitor Thursday/Friday practice status closely before locking him in.",
+   "take": "Two ailments now on Cincinnati's injury report for its QB1 — monitor Thursday/Friday practice status closely before locking him in.",
    "url": "https://atozsports.com/nfl/cincinnati-bengals-news/bengals-wednesday-injury-report-vs-chiefs-nfl-week-14-joe-burrow-tee-higgins-limited",
    "tag": "injury",
    "avail": {
@@ -746,7 +918,7 @@
    "pos": "WR",
    "date": "2026-12-09",
    "headline": "Upgraded to Limited practice Wednesday; Questionable for Week 14 vs. Chiefs",
-   "take": "First real positive practice signal after missing two games with a hamstring issue \u2014 trending toward a return but still not locked in.",
+   "take": "First real positive practice signal after missing two games with a hamstring issue — trending toward a return but still not locked in.",
    "url": "https://atozsports.com/nfl/cincinnati-bengals-news/bengals-wednesday-injury-report-vs-chiefs-nfl-week-14-joe-burrow-tee-higgins-limited",
    "tag": "injury",
    "avail": {
@@ -761,7 +933,7 @@
    "pos": "QB",
    "date": "2026-12-09",
    "headline": "Limited Wednesday on ankle; Quinn targets full practice Thu/Fri, expects him to play Sunday barring setback",
-   "take": "Strongest signal yet he starts vs. Houston after Monday's clean MRI \u2014 still needs to clear Thursday/Friday without a setback.",
+   "take": "Strongest signal yet he starts vs. Houston after Monday's clean MRI — still needs to clear Thursday/Friday without a setback.",
    "url": "https://www.fantasypros.com/nfl/news/625296/jayden-daniels-ankle-to-be-limited-practice-wednesday.php",
    "tag": "injury",
    "avail": {
@@ -776,7 +948,7 @@
    "pos": "QB",
    "date": "2026-12-08",
    "headline": "Ravens see a 'chance' he returns Week 16 vs. Browns, per ESPN's Graziano",
-   "take": "First concrete target since thumb surgery \u2014 still just a chance at the short end of the 6-10 week window, not a lock; Jacoby Brissett keeps starting until then.",
+   "take": "First concrete target since thumb surgery — still just a chance at the short end of the 6-10 week window, not a lock; Jacoby Brissett keeps starting until then.",
    "url": "https://www.4for4.com/news/ravens-see-possible-week-16-return-lamar-jackson",
    "tag": "injury",
    "avail": {
@@ -791,7 +963,7 @@
    "pos": "QB",
    "date": "2026-12-08",
    "headline": "Monday MRI on ankle comes back clean; Quinn expects him to practice this week",
-   "take": "No structural damage found, but Quinn won't yet guarantee a Week 14 start vs. Houston \u2014 soreness/swelling over the next 48 hours will decide it.",
+   "take": "No structural damage found, but Quinn won't yet guarantee a Week 14 start vs. Houston — soreness/swelling over the next 48 hours will decide it.",
    "url": "https://www.espn.com/nfl/story/_/id/50716323/commanders-qb-daniels-mri-ankle-comes-back-clean",
    "tag": "injury",
    "src_type": "team"
@@ -813,7 +985,7 @@
    "pos": "WR",
    "date": "2026-12-08",
    "headline": "Has missed last two games with hamstring injury; Taylor noncommittal on Week 14",
-   "take": "Still unresolved for Sunday vs. Kansas City \u2014 boom/bust WR2 if he's activated, but don't bank on it until Friday's report.",
+   "take": "Still unresolved for Sunday vs. Kansas City — boom/bust WR2 if he's activated, but don't bank on it until Friday's report.",
    "url": "https://www.nbcsports.com/fantasy/football/news/nfl-week-14-injury-report-michael-penix-out-all-eyes-on-jahmyr-gibbs-ankle-tee-higgins-hamstring",
    "tag": "injury",
    "src_type": "team"
@@ -824,7 +996,7 @@
    "pos": "WR",
    "date": "2026-12-08",
    "headline": "Patriots targeting Week 16 as earliest possible return from hamstring IR stint",
-   "take": "A firmer target within his previously reported 4-6 game window \u2014 DeMario Douglas and the rest of NE's receivers keep the extra target share through at least Week 15.",
+   "take": "A firmer target within his previously reported 4-6 game window — DeMario Douglas and the rest of NE's receivers keep the extra target share through at least Week 15.",
    "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
    "tag": "injury",
    "avail": {
@@ -854,7 +1026,7 @@
    "pos": "TE",
    "date": "2026-12-08",
    "headline": "Placed on IR after tearing his ACL; done for the season",
-   "take": "Low-end TE2 value even healthy \u2014 mainly a note that Mike Gesicki is Cincinnati's clear early-down/red-zone TE the rest of the way.",
+   "take": "Low-end TE2 value even healthy — mainly a note that Mike Gesicki is Cincinnati's clear early-down/red-zone TE the rest of the way.",
    "url": "https://dknetwork.draftkings.com/2026/12/08/nfl-injury-report-week-14/",
    "tag": "injury",
    "avail": {
@@ -868,7 +1040,7 @@
    "pos": "RB",
    "date": "2026-12-08",
    "headline": "Playing through turf toe for about a month; lost 15 carries to Corum in Week 13",
-   "take": "No official Week 14 injury tag yet, but his touch share keeps shrinking \u2014 4 carries in the Chiefs loss was his lowest since 2022. Monitor Thursday/Friday practice status.",
+   "take": "No official Week 14 injury tag yet, but his touch share keeps shrinking — 4 carries in the Chiefs loss was his lowest since 2022. Monitor Thursday/Friday practice status.",
    "url": "https://www.rotowire.com/football/headlines/kyren-williams-news-completely-overshadowed-by-corum-649902",
    "tag": "injury",
    "src_type": "report"
@@ -878,7 +1050,7 @@
    "team": "LAR",
    "pos": "RB",
    "date": "2026-12-08",
-   "headline": "Clearly the Rams' lead back right now \u2014 19 carries for 107 yards in Week 13",
+   "headline": "Clearly the Rams' lead back right now — 19 carries for 107 yards in Week 13",
    "take": "With Kyren Williams limited by turf toe, Corum is the preferred flex/RB2 play heading to San Francisco in Week 14.",
    "url": "https://www.cbssports.com/fantasy/football/news/rams-blake-corum-big-day-in-week-13-loss",
    "tag": "riser",
@@ -915,7 +1087,7 @@
    "pos": "RB",
    "date": "2026-12-05",
    "headline": "Rookie RB tore his ACL in a non-contact practice injury; out for the season",
-   "take": "Backfilled \u2014 this slipped through prior scans. Zach Charbonnet remains Seattle's clear lead back; minimal fantasy ripple beyond deeper dynasty/devy formats.",
+   "take": "Backfilled — this slipped through prior scans. Zach Charbonnet remains Seattle's clear lead back; minimal fantasy ripple beyond deeper dynasty/devy formats.",
    "url": "https://www.fox13seattle.com/sports/price-out-season-torn-acl-seahawks",
    "tag": "injury",
    "avail": {
@@ -929,7 +1101,7 @@
    "pos": "QB",
    "date": "2026-12-07",
    "headline": "Falcons rule Penix out for Week 14 with new throwing-shoulder injury",
-   "take": "Hurt on a Sunday sack after already being questionable with a back issue \u2014 Dalton starts in his place, no standalone value.",
+   "take": "Hurt on a Sunday sack after already being questionable with a back issue — Dalton starts in his place, no standalone value.",
    "url": "https://www.fantasyalarm.com/articles/nfl/injury-report/nfl-injury-report-2026-fantasy-football-week-14-jahmyr-gibbs-michael-penix/199734",
    "tag": "injury",
    "avail": {
@@ -944,7 +1116,7 @@
    "pos": "WR",
    "date": "2026-12-07",
    "headline": "Rams keep Adams' 21-day IR window closed, ruling him out for Week 14",
-   "take": "Best-case return slides to Week 15 if the Rams open his practice window next week \u2014 hold, don't drop.",
+   "take": "Best-case return slides to Week 15 if the Rams open his practice window next week — hold, don't drop.",
    "url": "https://www.fantasyalarm.com/articles/nfl/injury-report/nfl-injury-report-2026-fantasy-football-week-14-jahmyr-gibbs-michael-penix/199734",
    "tag": "injury",
    "avail": {
@@ -959,7 +1131,7 @@
    "pos": "RB",
    "date": "2026-12-07",
    "headline": "Jaguars sign free-agent RB J.K. Dobbins after Broncos release",
-   "take": "Immediate priority waiver add behind an injured Tuten \u2014 Chris Rodriguez is the lead back for now, but Dobbins could factor as soon as Week 14 vs. Pittsburgh.",
+   "take": "Immediate priority waiver add behind an injured Tuten — Chris Rodriguez is the lead back for now, but Dobbins could factor as soon as Week 14 vs. Pittsburgh.",
    "url": "https://sports.yahoo.com/nfl/articles/jaguars-signing-j-k-dobbins-163244340.html",
    "tag": "transaction",
    "src_type": "insider"
@@ -970,7 +1142,7 @@
    "pos": "RB",
    "date": "2026-12-07",
    "headline": "Gibbs carted off vs. Falcons as a precaution, Monday scan to decide Week 14",
-   "take": "Campbell said he 'could've come back in'; Schefter calls it a low ankle sprain and day-to-day \u2014 treat as a game-time call until scan results land.",
+   "take": "Campbell said he 'could've come back in'; Schefter calls it a low ankle sprain and day-to-day — treat as a game-time call until scan results land.",
    "url": "https://bvmsports.com/2026/12/07/nfl-week-14-injury-report-gibbs-daniels-and-key-updates/",
    "tag": "injury",
    "avail": {
@@ -985,7 +1157,7 @@
    "pos": "QB",
    "date": "2026-12-07",
    "headline": "Stafford playing through a shoulder jar from Thursday's loss, no tests done",
-   "take": "ESPN's Sarah Barshop reports no imaging was needed \u2014 he's on track to start Week 14 vs. San Francisco.",
+   "take": "ESPN's Sarah Barshop reports no imaging was needed — he's on track to start Week 14 vs. San Francisco.",
    "url": "https://www.fantasyalarm.com/articles/nfl/injury-report/nfl-injury-report-2026-fantasy-football-week-14-jahmyr-gibbs-michael-penix/199734",
    "tag": "injury",
    "avail": {
@@ -1000,7 +1172,7 @@
    "pos": "QB",
    "date": "2026-12-07",
    "headline": "Williams playing through a splinted finger injury, 4-6 weeks to fully heal",
-   "take": "Hasn't missed a snap and says it 'has not bothered me' \u2014 no expected absence, just monitor accuracy on deep throws.",
+   "take": "Hasn't missed a snap and says it 'has not bothered me' — no expected absence, just monitor accuracy on deep throws.",
    "url": "https://www.fantasyalarm.com/articles/nfl/injury-report/nfl-injury-report-2026-fantasy-football-week-14-jahmyr-gibbs-michael-penix/199734",
    "tag": "injury",
    "src_type": "report"
@@ -1011,7 +1183,7 @@
    "pos": "QB",
    "date": "2026-12-07",
    "headline": "Schefter: Maye could return for season finale or Patriots' first playoff game",
-   "take": "Still recovering from his fractured fibula \u2014 a firmer target date than the six-to-eight-week range given in late November.",
+   "take": "Still recovering from his fractured fibula — a firmer target date than the six-to-eight-week range given in late November.",
    "url": "https://www.fantasyalarm.com/articles/nfl/injury-report/nfl-injury-report-2026-fantasy-football-week-14-jahmyr-gibbs-michael-penix/199734",
    "tag": "injury",
    "src_type": "insider"
@@ -1033,7 +1205,7 @@
    "pos": "WR",
    "date": "2026-12-06",
    "headline": "Falcons' Collins enters concussion protocol after Sunday's loss to Detroit",
-   "take": "No clearance yet \u2014 a depth name to watch in Atlanta's beat-up receiver room, not a lineup factor until he clears.",
+   "take": "No clearance yet — a depth name to watch in Atlanta's beat-up receiver room, not a lineup factor until he clears.",
    "url": "https://www.fantasyalarm.com/articles/nfl/injury-report/nfl-injury-report-2026-fantasy-football-week-14-jahmyr-gibbs-michael-penix/199734",
    "tag": "injury",
    "src_type": "report"
@@ -1055,7 +1227,7 @@
    "pos": "RB",
    "date": "2026-12-06",
    "headline": "Dowdle in concussion protocol after Sunday's hit from Texans' Jalen Pitre",
-   "take": "Steelers get an extra day before their Week 14 Monday-nighter at Jacksonville \u2014 check practice reports before locking in a Week 14 starter.",
+   "take": "Steelers get an extra day before their Week 14 Monday-nighter at Jacksonville — check practice reports before locking in a Week 14 starter.",
    "url": "https://www.fantasyalarm.com/articles/nfl/injury-report/nfl-injury-report-2026-fantasy-football-week-14-jahmyr-gibbs-michael-penix/199734",
    "tag": "injury",
    "src_type": "report"
@@ -1066,7 +1238,7 @@
    "pos": "TE",
    "date": "2026-12-06",
    "headline": "McBride enters concussion protocol in Sunday's game; Cardinals bye in Week 14",
-   "take": "The bye gives him two extra weeks to clear protocol before Arizona's next game \u2014 no Week 14 fantasy impact either way.",
+   "take": "The bye gives him two extra weeks to clear protocol before Arizona's next game — no Week 14 fantasy impact either way.",
    "url": "https://www.fantasyalarm.com/articles/nfl/injury-report/nfl-injury-report-2026-fantasy-football-week-14-jahmyr-gibbs-michael-penix/199734",
    "tag": "injury",
    "src_type": "report"
@@ -1087,8 +1259,8 @@
    "team": "LAR",
    "pos": "WR",
    "date": "2026-11-20",
-   "headline": "Correction: Nacua had knee surgery, out for rest of 2026 \u2014 not a Week 15 return",
-   "take": "Schefter reported the Tuesday surgery before the Rams confirmed it; the 4-5 month recovery buries the earlier Week 15 target \u2014 drop him in season-long formats.",
+   "headline": "Correction: Nacua had knee surgery, out for rest of 2026 — not a Week 15 return",
+   "take": "Schefter reported the Tuesday surgery before the Rams confirmed it; the 4-5 month recovery buries the earlier Week 15 target — drop him in season-long formats.",
    "url": "https://www.si.com/nfl/rams/onsi/rams-puka-nacua-out-season-knee-surgery",
    "tag": "injury",
    "avail": {
@@ -1102,7 +1274,7 @@
    "pos": "QB",
    "date": "2026-12-06",
    "headline": "New back injury has him Questionable vs. Lions; Dalton would start if he sits",
-   "take": "Unrelated to his prior knee recovery \u2014 monitor pregame warmups, Dalton is replacement-level if forced into action.",
+   "take": "Unrelated to his prior knee recovery — monitor pregame warmups, Dalton is replacement-level if forced into action.",
    "url": "https://www.thefantasyfootballers.com/news/651347/michael-penix-jr-questionable-due-to-back-injury/",
    "tag": "injury",
    "avail": {
@@ -1117,7 +1289,7 @@
    "pos": "WR",
    "date": "2026-12-06",
    "headline": "Ruled Out again (hamstring) vs. Lions, second straight missed game",
-   "take": "No practice all week \u2014 treat as a confirmed scratch; Falcons' No. 3 WR spot stays open.",
+   "take": "No practice all week — treat as a confirmed scratch; Falcons' No. 3 WR spot stays open.",
    "url": "https://www.yourvalley.net/stories/falcons-quarterback-michael-penix-jr-listed-as-questionable-with-new-back-injury-against-lions,746836",
    "tag": "injury",
    "avail": {
@@ -1132,7 +1304,7 @@
    "pos": "WR",
    "date": "2026-12-06",
    "headline": "Questionable (hamstring) for SNF at Pittsburgh after re-aggravating the injury",
-   "take": "Beat reporters say he's fine if he practices Friday \u2014 he didn't, so lean toward a game-time scratch.",
+   "take": "Beat reporters say he's fine if he practices Friday — he didn't, so lean toward a game-time scratch.",
    "url": "https://www.rotoballer.com/?p=2012656",
    "tag": "injury",
    "avail": {
@@ -1147,7 +1319,7 @@
    "pos": "WR",
    "date": "2026-12-06",
    "headline": "Questionable (shoulder) for SNF at Pittsburgh",
-   "take": "Added to the injury mix alongside Harrison \u2014 Texans' passing game could be shorthanded tonight.",
+   "take": "Added to the injury mix alongside Harrison — Texans' passing game could be shorthanded tonight.",
    "url": "https://www.rotoballer.com/?p=2012656",
    "tag": "injury",
    "avail": {
@@ -1162,7 +1334,7 @@
    "pos": "WR",
    "date": "2026-12-06",
    "headline": "Ruled Out (hip) at Pittsburgh, second straight missed game; eyeing a Dec. 13 return",
-   "take": "Hip still not right since the Thanksgiving-week TNF injury \u2014 fade him again this week.",
+   "take": "Hip still not right since the Thanksgiving-week TNF injury — fade him again this week.",
    "url": "https://www.thefantasyfootballers.com/news/651415/kayshon-boutte-wont-play-sunday/",
    "tag": "injury",
    "avail": {
@@ -1177,7 +1349,7 @@
    "pos": "WR",
    "date": "2026-12-06",
    "headline": "Ruled Out (toe) for Monday's game vs. Seahawks",
-   "take": "Didn't practice all week \u2014 Cowboys' return/gadget role shelved for MNF.",
+   "take": "Didn't practice all week — Cowboys' return/gadget role shelved for MNF.",
    "url": "https://www.dallascowboys.com/news/kavontae-turpin-ruled-out-vs-seahawks-cowboys-options",
    "tag": "injury",
    "avail": {
@@ -1192,7 +1364,7 @@
    "pos": "WR",
    "date": "2026-12-06",
    "headline": "Ruled Out again (ankle) for Monday's game vs. Seahawks",
-   "take": "Third game out with the ankle injury \u2014 no fantasy relevance until he returns to practice.",
+   "take": "Third game out with the ankle injury — no fantasy relevance until he returns to practice.",
    "url": "https://www.seahawks.com/news/week-13-injury-report-seahawks-vs-cowboys",
    "tag": "injury",
    "avail": {
@@ -1207,7 +1379,7 @@
    "pos": "TE",
    "date": "2026-12-06",
    "headline": "Still out (knee/ankle) for Monday vs. Seahawks, hasn't returned to practice",
-   "take": "No fantasy streaming value again \u2014 Cowboys lean on other pass-catchers at TE for a third straight game.",
+   "take": "No fantasy streaming value again — Cowboys lean on other pass-catchers at TE for a third straight game.",
    "url": "https://www.seahawks.com/news/week-13-injury-report-seahawks-vs-cowboys",
    "tag": "injury",
    "avail": {
@@ -1221,7 +1393,7 @@
    "team": "SF",
    "pos": "QB",
    "date": "2026-12-05",
-   "headline": "Full practice participant, no injury designation \u2014 cleared to start Sunday vs. Giants",
+   "headline": "Full practice participant, no injury designation — cleared to start Sunday vs. Giants",
    "take": "Fully clears the ankle injury that cost him last week; locks in San Francisco's full offense (McCaffrey, Kittle, Jennings, Watkins) with its starting QB back.",
    "url": "https://www.nfl.com/injuries/?team=sf",
    "tag": "injury",
@@ -1282,7 +1454,7 @@
    "pos": "RB",
    "date": "2026-12-05",
    "headline": "Questionable (knee) vs. Dolphins despite a full practice off IR",
-   "take": "Encouraging sign for a Week 13 return \u2014 full practice participation even with the tag; confirm Sunday before trusting him over Denver's other backs.",
+   "take": "Encouraging sign for a Week 13 return — full practice participation even with the tag; confirm Sunday before trusting him over Denver's other backs.",
    "url": "https://www.nfl.com/injuries/?team=den",
    "tag": "injury",
    "avail": {
@@ -1326,7 +1498,7 @@
    "team": "DET",
    "pos": "RB",
    "date": "2026-12-05",
-   "headline": "Designated for return from IR and practicing again, but not activated \u2014 still Out vs. Falcons",
+   "headline": "Designated for return from IR and practicing again, but not activated — still Out vs. Falcons",
    "take": "First practice reps since September back surgery, but Detroit held him out again; Sione Vaki remains Jahmyr Gibbs' primary backup for now.",
    "url": "https://www.thefantasyfootballers.com/news/650990/isaih-pacheco-cleared-to-return-to-practice/",
    "tag": "injury",
@@ -1357,7 +1529,7 @@
    "pos": "RB",
    "date": "2026-12-05",
    "headline": "Out again (ankle/foot) at Chicago, a second straight missed game",
-   "take": "No practice all week for the second consecutive week \u2014 treat as a weekly check until he's back on the field.",
+   "take": "No practice all week for the second consecutive week — treat as a weekly check until he's back on the field.",
    "url": "https://www.nfl.com/injuries/league/2026/REG13",
    "tag": "injury",
    "avail": {
@@ -1432,7 +1604,7 @@
    "pos": "QB",
    "date": "2026-12-04",
    "headline": "Officially ruled Out for Sunday vs. Eagles (back); Kedon Slovis to start",
-   "take": "Beck's recurring back issue costs him a third start this season \u2014 Slovis makes his Cardinals debut, so keep Arizona's passing-game pieces off your lineup card.",
+   "take": "Beck's recurring back issue costs him a third start this season — Slovis makes his Cardinals debut, so keep Arizona's passing-game pieces off your lineup card.",
    "url": "https://arizonasports.com/nfl/arizona-cardinals/cardinals-to-start-kedon-slovis-at-qb-if-carson-beck-cannot-go",
    "tag": "injury",
    "avail": {
@@ -1447,7 +1619,7 @@
    "pos": "WR",
    "date": "2026-12-04",
    "headline": "Upgraded to Questionable after limited Friday practice",
-   "take": "Trending back toward available Sunday vs. Carolina after Thursday's downgrade to Out \u2014 worth a last check before lineup lock in return-yardage/best-ball formats.",
+   "take": "Trending back toward available Sunday vs. Carolina after Thursday's downgrade to Out — worth a last check before lineup lock in return-yardage/best-ball formats.",
    "url": "https://www.nfl.com/injuries/?team=min",
    "tag": "injury",
    "avail": {
@@ -1494,7 +1666,7 @@
    "pos": "WR",
    "date": "2026-12-04",
    "headline": "Ruled Out at Giants with shoulder injury suffered vs. Seahawks",
-   "take": "49ers' already-thin receiver room loses its top option again \u2014 Jauan Jennings/Jordan Watkins see a target bump, and it muddies an uncertain Brock Purdy outlook further.",
+   "take": "49ers' already-thin receiver room loses its top option again — Jauan Jennings/Jordan Watkins see a target bump, and it muddies an uncertain Brock Purdy outlook further.",
    "url": "https://www.thefantasyfootballers.com/news/650604/deebo-samuel-leads-pass-catchers-hurts-shoulder-sunday/",
    "tag": "injury",
    "avail": {
@@ -2159,7 +2331,7 @@
    "pos": "QB",
    "date": "2026-12-01",
    "headline": "Managing an ankle injury; team not overly concerned, expected to play Sunday if he handles practice",
-   "take": "Mild game-time-decision risk, but the lean is he plays \u2014 treat him as a starter for now.",
+   "take": "Mild game-time-decision risk, but the lean is he plays — treat him as a starter for now.",
    "url": "https://www.fantasyalarm.com/articles/nfl/injury-report/nfl-injury-report-2026-fantasy-football-week-13-deshaun-watson-tee-higgins/199531",
    "tag": "injury",
    "avail": {
@@ -2272,7 +2444,7 @@
    "pos": "WR",
    "date": "2026-11-30",
    "headline": "ACL intact, but needs meniscus surgery; expected out a few weeks",
-   "take": "Short-term IR stash, not a season-long loss \u2014 Fowler reports the ACL is clean.",
+   "take": "Short-term IR stash, not a season-long loss — Fowler reports the ACL is clean.",
    "url": "https://sports.yahoo.com/nfl/live/nfl-news-injury-updates-week-12-125952417.html",
    "tag": "injury",
    "avail": {
@@ -2773,7 +2945,7 @@
    "pos": "RB",
    "date": "2026-11-25",
    "headline": "Officially Questionable (finger) for Thanksgiving Eve vs. Rams on Packers' final injury report",
-   "take": "Tonight's game-time call for a weekly RB1 \u2014 have a contingency ready for the early kickoff.",
+   "take": "Tonight's game-time call for a weekly RB1 — have a contingency ready for the early kickoff.",
    "url": "https://www.nfl.com/injuries/league/2026/reg12",
    "tag": "injury",
    "avail": {
@@ -2803,7 +2975,7 @@
    "pos": "TE",
    "date": "2026-11-25",
    "headline": "Ruled Out again for Thanksgiving Eve vs. Packers with lingering ankle/hamstring",
-   "take": "Setback continues \u2014 still not back to retake Rams' starting TE snaps.",
+   "take": "Setback continues — still not back to retake Rams' starting TE snaps.",
    "url": "https://www.nfl.com/injuries/league/2026/reg12",
    "tag": "injury",
    "avail": {
@@ -2833,7 +3005,7 @@
    "pos": "TE",
    "date": "2026-11-25",
    "headline": "Questionable (thumb/ankle) for Thanksgiving night vs. Chiefs, Bills' final Week 12 report",
-   "take": "Trending back from injury \u2014 confirm he's active before trusting him in lineups.",
+   "take": "Trending back from injury — confirm he's active before trusting him in lineups.",
    "url": "https://www.nfl.com/injuries/league/2026/reg12",
    "tag": "injury",
    "avail": {
@@ -2863,7 +3035,7 @@
    "pos": "WR",
    "date": "2026-11-25",
    "headline": "Ruled Out for Thanksgiving vs. Eagles with an ankle injury",
-   "take": "Deep-league WR4 only \u2014 trims an already thin Cowboys receiver room further.",
+   "take": "Deep-league WR4 only — trims an already thin Cowboys receiver room further.",
    "url": "https://www.nfl.com/injuries/league/2026/reg12",
    "tag": "injury",
    "avail": {
@@ -2878,7 +3050,7 @@
    "pos": "TE",
    "date": "2026-11-25",
    "headline": "Questionable (rib) for Thanksgiving night vs. Bills",
-   "take": "Streaming TE option only if he's active \u2014 check pregame inactives.",
+   "take": "Streaming TE option only if he's active — check pregame inactives.",
    "url": "https://www.nfl.com/injuries/league/2026/reg12",
    "tag": "injury",
    "avail": {
@@ -2893,7 +3065,7 @@
    "pos": "QB",
    "date": "2026-11-25",
    "headline": "Not starting Friday at Broncos; Mason Rudolph confirmed as QB1, per Rapoport",
-   "take": "Off the fantasy radar for Black Friday \u2014 reason for the switch wasn't stated in today's reporting, so don't assume injury severity.",
+   "take": "Off the fantasy radar for Black Friday — reason for the switch wasn't stated in today's reporting, so don't assume injury severity.",
    "url": "https://www.nbcsports.com/nfl/mike-mccarthy/00000188-9cf0-da6b-abd8-fcfd30c702d9",
    "tag": "role",
    "avail": {
@@ -2919,7 +3091,7 @@
    "pos": "QB",
    "date": "2026-11-25",
    "headline": "Full practice Wednesday on standing left elbow/hand issue, trending to play Week 12 vs. Cardinals",
-   "take": "No new setback on the chronic elbow \u2014 still a high-end QB1 play in a favorable matchup.",
+   "take": "No new setback on the chronic elbow — still a high-end QB1 play in a favorable matchup.",
    "url": "https://www.nbcsports.com/jayden-daniels/00000188-9cf1-da6b-abd8-fcfd31fa0066",
    "tag": "injury",
    "avail": {
@@ -2934,7 +3106,7 @@
    "pos": "RB",
    "date": "2026-11-25",
    "headline": "Full practice Wednesday (heel), trending to play Week 12 vs. Cardinals as the No. 2 back",
-   "take": "Health is no longer the question \u2014 touch-share behind Croskey-Merritt and Perine still is.",
+   "take": "Health is no longer the question — touch-share behind Croskey-Merritt and Perine still is.",
    "url": "https://www.nbcsports.com/nfl/rachaad-white/7450",
    "tag": "injury",
    "avail": {
@@ -2966,94 +3138,6 @@
    "headline": "Limited again Wednesday (ankle) ahead of Sunday vs. Browns; coach optimistic he plays",
    "take": "Trending toward playing, but confirm Friday's tag before locking him in as a must-start TE1.",
    "url": "https://www.nbcsports.com/brock-bowers/00000188-9cf1-da6b-abd8-fcfd8ec50342",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Brandon Aiyuk",
-   "team": "SF",
-   "pos": "WR",
-   "date": "2026-11-24",
-   "headline": "Schefter: released by 49ers, expected to visit and likely sign with Washington",
-   "take": "Speculative stash only -- hasn't practiced in over a year recovering from a knee injury; watch for a practice-squad or short-term deal before adding in most leagues.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news",
-   "tag": "transaction",
-   "src_type": "insider"
-  },
-  {
-   "player": "Saquon Barkley",
-   "team": "PHI",
-   "pos": "RB",
-   "date": "2026-11-24",
-   "headline": "Logged a full practice Tuesday (neck/illness) after being limited Monday",
-   "take": "Encouraging trajectory for Philadelphia's RB1 entering the short week before Thursday's Thanksgiving game at Dallas.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Will Shipley",
-   "team": "PHI",
-   "pos": "RB",
-   "date": "2026-11-24",
-   "headline": "Limited Tuesday (foot/illness) as Saquon Barkley returns to full practice",
-   "take": "Change-of-pace value keeps shrinking now that Barkley looks on track for a full workload on Thanksgiving.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news",
-   "tag": "role",
-   "src_type": "report"
-  },
-  {
-   "player": "Dallas Goedert",
-   "team": "PHI",
-   "pos": "TE",
-   "date": "2026-11-24",
-   "headline": "Logged a full practice Tuesday on his shin injury",
-   "take": "Good early-week sign for Philadelphia's TE1 ahead of the short Thanksgiving-week turnaround vs. Dallas.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Pat Bryant",
-   "team": "DEN",
-   "pos": "WR",
-   "date": "2026-11-24",
-   "headline": "Full practice Tuesday (ankle) ahead of Friday's game at Pittsburgh",
-   "take": "Trending toward clearing the injury report in time for Denver's Black Friday game -- a positive sign for his snap share.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Tyler Badie",
-   "team": "DEN",
-   "pos": "RB",
-   "date": "2026-11-24",
-   "headline": "Designated to return from IR (thumb); 21-day practice window opened with a full practice Tuesday",
-   "take": "Deep-league watch -- Badie now has up to three weeks to be activated into Denver's backfield mix.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news",
-   "tag": "transaction",
-   "src_type": "report"
-  },
-  {
-   "player": "Roschon Johnson",
-   "team": "CHI",
-   "pos": "RB",
-   "date": "2026-11-24",
-   "headline": "Did not practice Tuesday (ankle) ahead of Thursday's home game vs. the Lions; team may consider IR",
-   "take": "Worth tracking before Chicago's short Thanksgiving week locks lineups -- bench until a clearer practice report emerges.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Sam LaPorta",
-   "team": "DET",
-   "pos": "TE",
-   "date": "2026-11-24",
-   "headline": "Full practice Tuesday (ankle) ahead of Thursday's Thanksgiving game vs. Bears",
-   "take": "On track to play for Detroit's TE1 entering the short week.",
-   "url": "https://www.nbcsports.com/fantasy/football/player-news",
    "tag": "injury",
    "src_type": "report"
   },
@@ -3139,7 +3223,7 @@
    "pos": "WR",
    "date": "2026-10-20",
    "headline": "Tore patellar tendon in MNF loss to 49ers, out for the season per Schefter",
-   "take": "Correction: an earlier scan reported McLaurin played Monday night with no designation; he was actually carted off in the first quarter and is done for 2026 \u2014 treat Washington's WR room as missing its WR1 rest of season",
+   "take": "Correction: an earlier scan reported McLaurin played Monday night with no designation; he was actually carted off in the first quarter and is done for 2026 — treat Washington's WR room as missing its WR1 rest of season",
    "url": "https://x.com/AdamSchefter/status/2112621538369245562",
    "tag": "injury",
    "avail": {
@@ -3153,7 +3237,7 @@
    "pos": "TE",
    "date": "2026-10-23",
    "headline": "Placed on IR with season-ending knee injury suffered vs. Patriots",
-   "take": "Done for 2026 \u2014 Colston Loveland becomes the clear TE1 in Chicago's passing game, with rookie Sam Roush the No. 2.",
+   "take": "Done for 2026 — Colston Loveland becomes the clear TE1 in Chicago's passing game, with rookie Sam Roush the No. 2.",
    "url": "https://chicago.suntimes.com/bears/2026/10/23/bears-lose-te-cole-kmet-for-the-season-with-knee-injury",
    "tag": "injury",
    "avail": {
@@ -3252,7 +3336,7 @@
    "pos": "QB",
    "date": "2026-09-25",
    "headline": "Officially out for rest of regular season; surgery for MCL/PCL/meniscus damage",
-   "take": "Season is over \u2014 bench in all formats; Jameis Winston is the full-time starter",
+   "take": "Season is over — bench in all formats; Jameis Winston is the full-time starter",
    "url": "https://www.giants.com/news/jaxson-dart-to-miss-rest-of-regular-season-jameis-winston-to-start-quarterback-injury-john-harbaugh",
    "tag": "injury",
    "avail": {

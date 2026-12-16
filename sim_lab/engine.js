@@ -4334,7 +4334,7 @@
         for (var gi2 = 0; gi2 < keys.length; gi2++) { var q = _poolByNorm[keys[gi2]]; if (q !== p && q.tm === p.tm && !q.isDST && (skillP ? !!POOL[q.pos] : q.pos === 'QB')) grp.push(q); }
         _ncPass = true;
         try { for (var gj = 0; gj < grp.length; gj++) if (!C[grp[gj].norm]) weeklyProjection(grp[gj], wk, sc, schedule); } finally { _ncPass = false; }
-        var all = grp.concat([p]).filter(function (q) { return !!C[q.norm]; }), meC = C[p.norm], gained = 0, gainedU = 0, vfSeen = 0, bestQb = null, bestQbC = null, whCap = false;
+        var qbSwapCap = 0, qbSwapFull = 0, all = grp.concat([p]).filter(function (q) { return !!C[q.norm]; }), meC = C[p.norm], gained = 0, gainedU = 0, vfSeen = 0, bestQb = null, bestQbC = null, whCap = false;
         if (!skillP) {
           // ONE QB SLOT (2026-10-09, Jack "test the backup QB double count"; backtest_qb_fillin_double.py): only one QB plays, so the
           // room's lost level is the BEST absent QB's, not the sum - Caleb + Bagent out had Keenum 18.7, above Caleb's own 17.0.
@@ -4344,6 +4344,14 @@
           if (lost > 0) {
             all.filter(function (q) { return C[q.norm].cap === 1; }).forEach(function (q) { var c = C[q.norm], s = c.str == null ? 99 : c.str; if (!bestQb || s < (bestQbC.str == null ? 99 : bestQbC.str) || (s === (bestQbC.str == null ? 99 : bestQbC.str) && c.own > bestQbC.own)) { bestQb = q; bestQbC = c; } });
             if (bestQb === p) gained = INJ_SHARE.QB * lost;   // the next man up inherits outright (no cap, as live)
+            // CHART-SWAP RETURN (P-20261216-7, Jack 'Ship both'): the chart lists the fill-in ABOVE an injured starter who has a return
+            // curve (BAL: Brissett QB1, Lamar QB3 at .6/.8/.9) - the fill-in projected as a full starter while Lamar kept his curve, room 27 pts.
+            // The fill-in starts only if the starter does not: (1 - starter's chance) x his per-start level, max(own, 85% of the starter's). Needs a better absent QB (full >= own full)
+            // listed BELOW him on the chart with 0 < cap < 1 (a ruled-out week stays the plain fill-in case). Kill: window.SIM_QB_CHART_SWAP = false.
+            if (bestQb === p && !(typeof window !== 'undefined' && window.SIM_QB_CHART_SWAP === false)) {
+              var pDs = depthString(p);
+              all.forEach(function (q) { var c = C[q.norm]; if (q === p || !(c.cap > 0 && c.cap < 1) || !(c.full >= meC.full)) return; var qDs = depthString(q); if (pDs != null && qDs != null && qDs > pDs && c.cap > qbSwapCap) { qbSwapCap = c.cap; qbSwapFull = c.full; } });
+            }
           }
         } else {
           // v2.13 EXACT CROSS-POSITION FLOW in shadow units, mirroring the live POOL rules: an absent pass catcher's lost
@@ -4393,6 +4401,8 @@
         var bAlloc = (skillP && typeof window !== 'undefined' && window.SIM_NC_BUDGET_ALLOC === true && _inj && !(wk > cwOf(p))) ? budgetAllocRatio(p, wk, schedule) : null;   // P-20261013-1 (OFF by default)
         if (bAlloc) { ncBalloc = Math.min(BUDGET_ALLOC.clip[1], Math.max(BUDGET_ALLOC.clip[0], Math.pow(bAlloc.ratio, BUDGET_ALLOC.e))); ncMean = ncOwn * ncBalloc; ncSrc += '+balloc'; gained = 0; gainedU = 0; }
         else if (gained > 0) { ncMean = skillP ? ncOwn + Math.min(whCap ? Math.max(ncOwn, WORKHORSE.cap) : ncOwn, ncVk * gained) : (qbMax ? Math.max(ncOwn, gained) : ncOwn + gained); ncSrc += whCap ? '+vacx+wh' : '+vacx'; }
+        // only a fill-in the engine is not already hedging (not docked, no +qb2/+qbx hold): NE DeVito / ATL Dalton W18 already get the return hedge
+        if (!skillP && qbSwapCap > 0 && iA >= 1 - 1e-9 && !/\+qb[0-9x]/.test(ncSrc)) { ncMean = (1 - qbSwapCap) * Math.max(ncOwn, INJ_SHARE.QB * qbSwapFull); ncSrc += '+qbxswap'; }   // P-20261216-7 (see CHART-SWAP RETURN)
         if (skillP && gainedU > gained + 1e-9) {   // P-20261013-2 later-week fade: what the unfaded gain would have added
           var ncMeanU = ncOwn + Math.min(whCap ? Math.max(ncOwn, WORKHORSE.cap) : ncOwn, ncVk * gainedU);
           ncVfadeD = Math.max(0, ncMeanU - Math.max(ncMean, ncOwn)); ncVfadeSeen = vfSeen;
@@ -4478,6 +4488,9 @@
     if (p.pos === 'QB' && ncMean != null && ncMean > 0 && !ncOut && !(effectiveString(p, wk) >= 2) && !/\+qb[0-9x]/.test(ncSrc)
         && !(typeof window !== 'undefined' && window.SIM_QB_OPP_LEG === false)) {
       var qbLeg = qbOppLeg(p, wk, sc, schedule, slot);
+      // P-20261216-6 (Jack 'Ship both'): the leg is a full-health number - scale it by availability like the rest of the shadow, or a QB at
+      // 17% to play keeps half a healthy game (Shough ROS 27.6). iA >= 1 (fill-ins) untouched. Kill: window.SIM_QB_LEG_AVAIL = false.
+      if (qbLeg != null && qbLeg > 0 && iA < 1 && !(typeof window !== 'undefined' && window.SIM_QB_LEG_AVAIL === false)) qbLeg *= Math.max(0, iA);
       if (qbLeg != null && qbLeg > 0) { var qoW = NC_SHADOW.qbOppLeg.w; ncMean = qoW * qbLeg + (1 - qoW) * ncMean; ncSrc += '+qbopp'; }
     }
     if (ncOut) { ncMean = 0; ncSrc += '+out:' + ncOut; }

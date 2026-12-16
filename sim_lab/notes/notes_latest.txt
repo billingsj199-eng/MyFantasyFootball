@@ -1,7 +1,7 @@
-# Sim Lab notes — Week 15 (half) — generated 2026-12-16 14:36Z
-# 569 players · 272 Vegas games · avg implied 22.4 · data 2026-12-16 09:35 · wk 15 injury layer: 82 out/docked · in/out list: 19 assumed out, 19 questionable played in
+# Sim Lab notes — Week 15 (half) — generated 2026-12-16 15:29Z
+# 569 players · 272 Vegas games · avg implied 22.4 · data 2026-12-16 09:36 · wk 15 injury layer: 82 out/docked · in/out list: 19 assumed out, 19 questionable played in
 
-SIM LAB NOTES — Week 15 (half) — 2026-12-16 14:36
+SIM LAB NOTES — Week 15 (half) — 2026-12-16 15:29
 
 TD LUCK (top 5 each way):
   QB DUE UP: Tyson Bagent (0 TD on 2.5 xTD, +0.0); Case Keenum (2 TD on 3.6 xTD, +0.0); Jacoby Brissett (15 TD on 24.0 xTD, +0.0); Kyle McCord (3 TD on 6.4 xTD, +0.0); Andy Dalton (3 TD on 4.6 xTD, +0.0)

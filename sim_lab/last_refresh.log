@@ -1,4 +1,4 @@
-===== Sim Lab refresh Wed 12/16/2026  9:34:11.68 ===== 
+===== Sim Lab refresh Wed 12/16/2026  9:36:37.75 ===== 
 copied mike_clay_projections.js  (36 KB)
 copied player_weekly_sigma.js  (61 KB)
 copied betting_lines_2026.js  (1871 KB)
@@ -94,7 +94,7 @@ stat shapes: 634 players ({'TE': 114, 'WR': 259, 'RB': 166, 'QB': 95}); engine u
   cam ward         g26 13 lvl  14.7/g  per half-pt: py 13.436 ptd 0.069 ry 0.912 rtd 0.016
 wrote data/sim_stat_shape.js
 wrote sim_team_weeks.js  (942 players, 23 with 2+ teams)
-wrapped sleeper_players.js  (635 players, exported 2026-12-16 09:34:10)
+wrapped sleeper_players.js  (635 players, exported 2026-12-16 09:36:22)
 wrapped sim_snaps.js  (463 players with 2026 snaps, 379 with a 2025 late snap share)
 wrapped sim_2026.js  (528 players with 2026 games, 32 defenses; FPA fpa_2026.js (complete league))
 defense availability: 32 teams, 394 regular defenders, 64 with a status
@@ -105,8 +105,8 @@ wrapped sim_weather.js  (21 outdoor kickoffs in forecast window · site weather_
 wrapped sim_injury_signals.js  (week 15: 174 diagnoses, 13 on the practice report, news: 35 timelines / 1 ruled out / 1 play-or-doubt flags, 0 lines-log rows, 69 pre-injury chart spots)
 own team totals: current week 15, 240 in-season lines observed, 208 results, 32 future games built from our ratings, 16 fresh book lines kept, quarterback context ON -> sim_future_totals.js
 wrapped sim_actuals_2026.js  (wk 1: 32 teams final / 328 stat lines, wk 2: 32 teams final / 343 stat lines, wk 3: 32 teams final / 336 stat lines, wk 4: 32 teams final / 327 stat lines, wk 5: 30 teams final / 304 stat lines, wk 6: 28 teams final / 285 stat lines, wk 7: 28 teams final / 269 stat lines, wk 8: 28 teams final / 279 stat lines, wk 9: 30 teams final / 302 stat lines, wk 10: 28 teams final / 283 stat lines, wk 11: 26 teams final / 267 stat lines, wk 12: 32 teams final / 306 stat lines, wk 13: 28 teams final / 290 stat lines, wk 14: 30 teams final / 304 stat lines)
-cache-busted index.html scripts (?v=1797431659)
-stamped 2026-12-16 09:34
+cache-busted index.html scripts (?v=1797431803)
+stamped 2026-12-16 09:36
 wrote E:\MyFantasyFootball\sim_lab\data\sim_context.js - 416 team-weeks, 115 with 6+ garbage plays
 wrote E:\MyFantasyFootball\sim_lab\data\sim_routes.js — 325 players with 2026 route data (325 from repo route_pct.js / PFF weekly), 32 defenses with pressure data, 145 RBs + 340 WR/TEs + 76 QBs with TD-luck data, 52 kickers with FG-luck data, 32 DSTs, 564 players with xFP components
 wrote E:\MyFantasyFootball\sim_lab\data\zones_2026.js - 32 defenses, 482 receivers with 2026 targets, 249 with 2025 priors
@@ -120,9 +120,6 @@ wrote E:\MyFantasyFootball\sim_lab\notes\notes_w15_half.txt (296256 chars, 16 ga
 i  deploying hosting
 i  hosting[jb-simlab-2026]: beginning deploy...
 i  hosting[jb-simlab-2026]: found 3208 files in sim_lab
-i  hosting: adding files to version [3000/3208] (93%)
-i  hosting: adding files to version [3000/3208] (93%)
-i  hosting: adding files to version [3000/3208] (93%)
 i  hosting: upload complete
 +  hosting[jb-simlab-2026]: file upload complete
 i  hosting[jb-simlab-2026]: finalizing version...
@@ -134,4 +131,4 @@ i  hosting[jb-simlab-2026]: releasing new version...
 
 Project Console: https://console.firebase.google.com/project/jackb933-website/overview
 Hosting URL: https://jb-simlab-2026.web.app
-===== done Wed 12/16/2026  9:35:28.48 ===== 
+===== done Wed 12/16/2026  9:37:40.33 ===== 

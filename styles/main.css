@@ -197,16 +197,11 @@ thead [data-gloss]::after{bottom:auto;top:calc(100% + 6px)}
 /* Headshots: locked aspect ratio + min sizes so nothing can squish them. */
 .udexp-headshot,
 .mt-roster-grouped .mt-roster-headshot{aspect-ratio:1/1!important;flex-shrink:0!important;object-fit:cover!important;object-position:center 18%!important;border:2px solid var(--border)!important;background:var(--surface)!important}
-.mt-roster-grouped .mt-roster-headshot{width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important}
 /* My Teams page chrome + power rankings on phones (2026-09-02): the stat
    mini-columns drop under the team name instead of crushing it, the
    portfolio panels stack, the league switcher takes the full row. */
 @media (max-width:600px){
-  .mt-pr-row{flex-wrap:wrap!important;gap:8px 10px!important;padding:10px 12px!important}
-  .mt-pr-main{flex:1 1 140px!important}
-  .mt-pr-stats{flex:1 1 100%!important;justify-content:space-between!important;padding-top:6px;border-top:1px solid var(--border)}
   .mt-pf-grid{grid-template-columns:1fr!important}
-  .mt-pr-mine{right:8px!important;top:-7px!important;font-size:.6875rem!important;white-space:nowrap!important;max-width:none!important}
   #mtLeagueHeader{gap:8px!important}
   #mtLeagueSwitchWrap{flex:1 1 100%}
   #mtLeagueSwitch{width:100%}
@@ -233,42 +228,9 @@ thead [data-gloss]::after{bottom:auto;top:calc(100% + 6px)}
   /* Power-rankings SORT BY buttons measured 24px tall. */
   #mtPowerRankings button[onclick^="window._mtSortTeams"]{min-height:30px}
 }
-/* Mobile — tightest layout, drop PPG/ADP extras */
-@media (max-width:600px){
-  .mt-roster-grouped .mt-roster-stat-extra{display:none}
-  .mt-roster-grouped .mt-pos-section{margin-bottom:10px!important}
-  .mt-roster-grouped .mt-pos-header{padding:0 2px 2px!important;margin-bottom:3px!important;gap:8px!important}
-  .mt-roster-grouped .mt-pos-header > span:first-child{font-size:1.05rem!important;letter-spacing:1.5px!important}
-  .mt-roster-grouped .mt-pos-header > span:nth-child(2){font-size:.6875rem!important}
-  .mt-roster-grouped .mt-roster-row{gap:6px!important;padding:4px 4px!important}
-  .mt-roster-grouped .mt-roster-headshot{width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important}
-  .mt-roster-grouped .mt-roster-name{font-size:.78rem!important}
-  .mt-roster-grouped .mt-roster-name-wrap > div:nth-child(2){font-size:.6875rem!important}
-  .mt-roster-grouped .mt-roster-stats{gap:6px!important}
-}
 /* Underdog exposure (separate component) */
 @media (min-width:760px){
   .udexp-headshot{width:44px!important;height:44px!important}
-}
-/* Mid widths (small laptop / iPad landscape / narrow window, 2026-09-02): five
-   side-by-side columns leave names ~50px, so wrap to three per row here. */
-@media (min-width:760px) and (max-width:1000px){
-  .mt-roster-grouped{flex-wrap:wrap!important}
-  .mt-roster-grouped .mt-pos-section{flex:1 1 30%!important;min-width:30%!important;margin-bottom:12px!important}
-}
-/* Desktop — all positions (plus PICKS) side by side as columns, players fall
-   underneath (Flock-style). Each player is a single line: headshot + name
-   (truncates) + RANK / POS RANK / PPG stat blocks on the right. */
-@media (min-width:760px){
-  .mt-roster-grouped{display:flex;align-items:flex-start;gap:14px}
-  .mt-roster-grouped .mt-pos-section{flex:1 1 0;min-width:0;margin-bottom:0!important}
-  .mt-roster-grouped .mt-pos-header{padding:0 2px 3px!important;margin-bottom:4px!important;gap:8px!important}
-  .mt-roster-grouped .mt-pos-header > span:first-child{font-size:1.1rem!important;letter-spacing:1.5px!important}
-  .mt-roster-grouped .mt-pos-header > span:nth-child(2){font-size:.6875rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mt-roster-grouped .mt-roster-row{gap:6px!important;padding:6px 4px!important}
-  .mt-roster-grouped .mt-roster-headshot{width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important}
-  .mt-roster-grouped .mt-roster-name{font-size:.76rem!important;line-height:1.15}
-  .mt-roster-grouped .mt-roster-stats{gap:6px!important}
 }
 
 @media (max-width:760px){.home-action-row{grid-template-columns:repeat(2,1fr)}.live-ticker{font-size:.6875rem;padding:3px 0}.amb-sub{display:none}.amb-fixed{padding:0 10px}}
@@ -3111,7 +3073,6 @@ tbody td{font-size:.8125rem}
 
 /* Standings rows: rank as a plain number, score as a coloured figure (grade hue kept)
    with no box, tinted tags without outlines, lighter stat weights. */
-.mt-pr-row{border-radius:10px!important;padding:10px 14px!important}
 .mt-pr-row>div:first-child{font-family:'DM Sans',sans-serif!important;font-weight:600!important;font-size:.85rem!important;color:var(--text3)!important;font-variant-numeric:tabular-nums}
 .mt-pr-row>div:nth-child(2){background:transparent!important;border:none!important;width:auto!important;min-width:52px;height:auto!important;font-family:'DM Sans',sans-serif!important;font-weight:700!important;font-size:1.05rem!important;letter-spacing:0!important;font-variant-numeric:tabular-nums;justify-content:flex-start!important}
 .mt-pr-main span[style*="border:1px solid"]{border-color:transparent!important;font-weight:600!important;border-radius:4px!important;padding:1px 6px!important}
@@ -3123,6 +3084,149 @@ tbody td{font-size:.8125rem}
 
 /* Expanded team: same treatment for the big grade box and the position tiles. */
 .mt-team-detail-inline{border-radius:10px!important}
+/* Roster columns follow the available team width, including in the draft-picks view. */
+.mt-roster-grouped{display:grid;align-items:start;gap:10px 16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mt-pos-section{min-width:0}
+.mt-pos-header{display:flex;align-items:baseline;gap:8px;padding:0 4px 3px}
+.mt-pos-header>span:first-child{font-size:1.1rem!important;letter-spacing:1px!important}
+.mt-pos-header>span+span{line-height:1.35;letter-spacing:0!important}
+.mt-roster-row,.mt-lineup-row,.mt-check-row{
+  display:flex;align-items:center;gap:6px;min-width:0;min-height:36px;padding:4px 5px;
+  border-bottom:1px solid var(--border);font-size:.81rem;line-height:1.3;font-variant-numeric:tabular-nums
+}
+.mt-roster-row{cursor:pointer}
+.mt-roster-name,.mt-lineup-name,.mt-check-name{min-width:0;overflow-wrap:anywhere;color:var(--text);font-weight:600}
+.mt-lineup-name,.mt-check-name{flex:1}
+.mt-roster-stats{display:grid;grid-template-columns:27px 25px 54px;align-items:center;flex:none;font-size:.76rem;text-align:center;font-weight:700}
+.mt-roster-stats>div:last-child{text-align:right!important}
+.mt-roster-grouped .mt-roster-headshot{width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important}
+@media(min-width:1180px){
+  .mt-roster-grouped{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:12px}
+  .mt-roster-row{padding-inline:2px;gap:4px;font-size:.78rem}
+}
+@media(max-width:680px){
+  .mt-roster-grouped{grid-template-columns:minmax(0,1fr)}
+  .mt-roster-row,.mt-lineup-row,.mt-check-row{min-height:40px}
+}
+
+/* A team's optimal starters and bench use the same rank and points columns. */
+.mt-optimal,.mt-check-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px 20px;align-items:start}
+.mt-optimal{margin-top:8px}
+.mt-optimal>*,.mt-check-lists>*{min-width:0}
+.mt-lineup-total,.mt-bench>summary{
+  font:700 .75rem/1.4 'DM Sans',sans-serif;letter-spacing:.035em;text-transform:uppercase;
+  color:var(--text2);border-bottom:1px solid var(--border);padding:9px 4px
+}
+.mt-bench>summary{cursor:pointer}
+.mt-lineup-total strong,.mt-bench>summary strong{float:right;color:var(--green);font-variant-numeric:tabular-nums;letter-spacing:0}
+.mt-lineup-total::after,.mt-bench>summary::after{content:'';display:block;clear:both}
+.mt-slot{flex:0 0 34px;padding:2px 1px;text-align:center;border-radius:4px;font-size:.69rem;font-weight:700;overflow-wrap:anywhere}
+.mt-slot-pos,.mt-lineup-status{font-size:.69rem;font-weight:700}
+.mt-lineup-status{color:var(--red)}
+.mt-lineup-name button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:4px 0;overflow-wrap:anywhere;text-align:left}
+.mt-lineup-name button:is(:hover,:focus-visible){color:var(--accent)}
+.mt-lineup-points,.mt-week-rank{font-size:.77rem;white-space:nowrap;font-weight:700;text-align:right}
+.mt-week-rank{min-width:34px;color:var(--accent)}
+.mt-check-row>span:first-child{flex:none;width:10px;text-align:center}
+.mt-check-row>span:nth-child(2){min-width:30px;text-align:center}
+.mt-check-row>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Lineup Check keeps the two players and the projected gain together. */
+.mt-suggestions{margin-bottom:12px;border-top:1px solid var(--border)}
+.mt-suggestion{display:grid;grid-template-columns:1fr 1fr 60px;align-items:center;gap:4px 16px;padding:6px 5px;border-bottom:1px solid var(--border)}
+.mt-suggestion-side{display:flex;align-items:center;min-width:0;gap:6px;font-size:.81rem;line-height:1.35}
+.mt-suggestion-side>span:first-child{flex:0 0 52px;white-space:nowrap}
+.mt-suggestion-side>span:nth-child(2){min-width:30px;text-align:center}
+.mt-suggestion-side>span:nth-child(3){min-width:0;overflow-wrap:anywhere;flex:1}
+.mt-suggestion-side>span:nth-child(n+4){white-space:nowrap}
+.mt-suggestion .mt-gain{grid-column:3;justify-self:end;font-variant-numeric:tabular-nums}
+.mt-suggestion>span:not(.mt-suggestion-side,.mt-gain){grid-column:2/-1}
+@media(max-width:780px){
+  .mt-suggestion{grid-template-columns:minmax(0,1fr) auto;padding:6px 2px;column-gap:6px}
+  .mt-suggestion-side{grid-column:1;min-height:26px;gap:4px}
+  .mt-suggestion .mt-gain{grid-column:2;grid-row:1/3}
+  .mt-suggestion>span:not(.mt-suggestion-side,.mt-gain){grid-column:1/-1}
+  .mt-suggestion-side>span:first-child{flex-basis:45px;font-size:.65rem!important}
+  .mt-suggestion-side>span:nth-child(2){min-width:24px}
+  .mt-check-row{padding-inline:2px;gap:4px}
+}
+
+/* Power rankings share a single list. The current team keeps its gold edge. */
+#mtPowerRankings{margin-bottom:14px}
+.mt-pr-row{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--surface);border-bottom:1px solid var(--border);cursor:pointer}
+.mt-pr-row:hover{background-color:var(--surface2)}
+.mt-pr-row.mt-pr-own{box-shadow:inset 3px 0 var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.mt-pr-main{overflow-wrap:anywhere}
+.mt-pr-main>div:first-child>span,.mt-detail-title>div:first-child>span{display:inline-block;white-space:nowrap}
+.mt-pr-mine{color:var(--accent);margin-left:6px;font-size:.68rem;letter-spacing:.03em}
+.mt-team-detail-inline{margin-block:6px}
+.mt-detail-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.mt-detail-title{min-width:0;overflow-wrap:anywhere}
+.mt-detail-head button{white-space:nowrap}
+.mt-strengths{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.mt-strengths>div{padding:5px 2px!important}
+.mt-strength-value::before{content:' · '}
+.mt-ww-name{white-space:normal!important;overflow-wrap:anywhere}
+.mt-ww-stats{font-size:.8rem;font-variant-numeric:tabular-nums}
+.mt-ww-stats>div{white-space:nowrap}
+.mt-ww-stats>div:nth-last-child(-n+2){min-width:100px!important}
+#mtLeagueSwitch>span:not(:first-child){flex:none;white-space:nowrap}
+#mtLeagueSwitch>span:first-child{white-space:normal!important;text-align:left;overflow-wrap:anywhere}
+#mtToolMore{right:0;left:auto!important;width:310px}
+#mtMyTeamSelect{max-width:min(230px,100%);text-overflow:ellipsis}
+@media(max-width:1030px){
+  #mtToolbar{position:relative}
+  #mtToolMoreWrap{position:static!important}
+  #mtToolMore{width:min(100%,390px);left:0!important}
+}
+@media(max-width:760px){
+  .mt-team-detail-inline{padding:10px!important}
+  .mt-detail-head{gap:6px}
+  .mt-detail-title>div:first-child{font:700 1rem/1.35 'DM Sans',sans-serif!important;letter-spacing:normal!important}
+  .mt-detail-title>div:last-child{margin-top:3px;line-height:1.4;font-size:.71rem!important}
+  .mt-detail-head button{padding:7px!important}
+  .mt-view-tab,.mt-lineup-basis button{min-height:36px;padding:5px 10px!important}
+  .mt-pr-row{padding:8px;gap:6px;flex-wrap:wrap}
+  .mt-pr-stats{flex:1 1 100%!important;justify-content:space-between;gap:2px!important}
+  .mt-pr-stats>div{min-width:0!important;flex:1}
+  .mt-pr-main{flex:1 1 0!important}
+  .mt-pr-row>div:nth-child(2){min-width:36px!important}
+  #mtToolbar{gap:5px!important;margin-bottom:10px!important}
+  #mtToolbar>button,#mtToolMoreWrap>button{min-height:34px;padding:5px 9px!important}
+  #mtToolbar>span[style*="width:1px"]{display:none}
+  #mtMyTeamSelect{flex:1 1 200px;min-width:0;min-height:36px}
+  .mt-team-sort{row-gap:4px!important;margin-bottom:7px!important}
+  #mtWaiverWire .mt-ww-row{gap:3px 8px!important;padding:6px 8px!important}
+  #mtWaiverWire .mt-ww-stats{font-size:.76rem;gap:4px 8px!important;flex-wrap:wrap;justify-content:flex-end}
+  .mt-ww-stats>div:nth-last-child(-n+2){min-width:0!important}
+}
+@media(max-width:600px){
+  #mtLeagueHeader{gap:6px!important}
+  #mtLeagueSwitch{gap:6px!important;padding:6px 8px!important}
+  #mtMyTeamSelect{flex-basis:53%;max-width:none}
+  #mtToolbar>button:not(:first-of-type),#mtToolMoreWrap{flex:1 1 27%}
+  #mtToolMoreWrap>button{width:100%}
+  .mt-strengths{gap:4px}
+  .mt-strength-value{display:block}
+  .mt-strength-value::before{content:none}
+  .mt-detail-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+  .mt-detail-title{grid-column:1;grid-row:1}
+  .mt-detail-head>div:first-child{grid-column:2;grid-row:1}
+  .mt-detail-head>img,.mt-detail-head>div:nth-child(2),.mt-detail-head>img+div{display:none!important}
+  .mt-check-panel{padding:8px!important}
+  .mt-pr-main>div:first-child{line-height:1.35}
+  .mt-pr-main>div:last-child{line-height:1.4}
+  .mt-ww-stats{flex:1 0 100%}
+}
+@media(max-width:400px){
+  #pageMyTeams #mtSrcSleeper,#pageMyTeams #mtSrcUnderdog{padding:5px 7px!important;font-size:.72rem!important}
+  #pageMyTeams .mt-page-head,#pageMyTeams .mt-page-head>div:last-child{gap:6px!important}
+  .mt-lineup-basis button,.mt-view-tab{padding:4px 7px!important}
+  .mt-roster-row,.mt-lineup-row{padding-inline:2px;gap:4px}
+  .mt-lineup-total,.mt-bench>summary{font-size:.69rem;letter-spacing:0}
+  #mtLeagueSwitch{flex-wrap:wrap}
+  #mtLeagueSwitch>span:first-child{flex:1 0 100%}
+}
 .mt-team-detail-inline>div:first-child>div:first-child[style*="border:3px solid"]{background:transparent!important;border:none!important;width:auto!important;height:auto!important;min-width:56px}
 .mt-team-detail-inline>div:first-child>div:first-child[style*="border:3px solid"]>div{font-family:'DM Sans',sans-serif!important;font-weight:700!important;font-size:1.5rem!important;font-variant-numeric:tabular-nums}
 .mt-team-detail-inline div[style*="border:1px solid #"][style*="border-radius:8px"]{border-color:transparent!important}
@@ -3982,7 +4086,7 @@ html.aj-onair .aj-pass{display:none}
   #mtAskJack [id^="qaAddBtn-"]{min-height:32px;padding:6px 0!important}
   /* WAIVER WIRE: position chips 22px; the stats group (▲ upgrade + VAL + PPG
      + WK with ranks) is ~320px with a ▲ chip — let it wrap inside the row. */
-  #mtWaiverWire .mt-ww-pos{min-height:32px;padding-left:12px!important;padding-right:12px!important}
+  #mtWaiverWire .mt-ww-pos{flex:1;min-height:34px;padding-inline:4px!important}
   #mtWaiverWire .mt-ww-stats{flex-wrap:wrap;justify-content:flex-end;row-gap:4px;max-width:100%}
   #ajInboxList button{min-height:36px}
   #ajInboxList summary{padding:6px 0}

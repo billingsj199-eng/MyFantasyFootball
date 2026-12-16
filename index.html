@@ -91,12 +91,12 @@
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-16-ros1" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-16-teams1" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-redo1" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-teams1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -107,7 +107,7 @@
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-16-speed" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-16-ros1">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-16-teams1">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-redo3">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
@@ -3585,7 +3585,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <div id="mtShareCard" style="display:none;margin-bottom:16px"></div>
 
 <!-- Power Rankings -->
-<div id="mtPowerRankings" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px"></div>
+<div id="mtPowerRankings"></div>
 
 <!-- Expanded Team View -->
 <!-- Team details now render inline below each standings row (#mtTeamDetailInline-N inside #mtPowerRankings) -->
@@ -6273,7 +6273,7 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-16-redo1"></script>
+<script defer src="app.js?v=2026-12-16-teams1"></script>
 <script defer src="week-hub.js?v=2026-12-16-redo1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->

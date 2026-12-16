@@ -72199,11 +72199,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const val = valByName[d.n] != null ? Math.round(valByName[d.n]) : 0;
       // Stats ride in one group that wraps under the name on phones (the
       // position ranks made a one-line row squeeze names to ~15px at 375).
-      html += `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:6px 12px;${i ? 'border-top:1px solid var(--border);' : ''}">` +
+      html += `<div class="mt-ww-row" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:6px 12px;${i ? 'border-top:1px solid var(--border);' : ''}">` +
         `<div style="width:30px;text-align:right;font-family:'Bebas Neue',sans-serif;color:var(--text2)">#${f.rank}</div>` +
         // Name on its own line, POS · TEAM abbr under it (full team names wrapped
         // into the name on phones: "Tre' Harris WR Los / Angeles Chargers").
-        `<div style="flex:1 1 130px;min-width:0;line-height:1.2"><div style="font-weight:600;font-size:.8rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(d.n)}</div>` +
+        `<div style="flex:1 1 130px;min-width:0;line-height:1.2"><div class="mt-ww-name" style="font-weight:600;font-size:.8rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(d.n)}</div>` +
         `<div style="font-size:.6875rem;color:var(--text2);white-space:nowrap"><span style="font-weight:700;color:${posColors[d.s] || 'var(--text2)'}">${d.s}</span> · ${_esc(_tfAbbr(d.t || 'FA'))}</div></div>` +
         `<div class="mt-ww-stats" style="display:flex;align-items:center;gap:10px;margin-left:auto">` +
         upgrade +
@@ -72835,7 +72835,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const _tools = _mtToolList(teams);
     const _tbStart = html.length;
     html += `<div id="mtToolbar" style="display:flex;align-items:center;gap:6px;margin-bottom:10px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;flex-wrap:wrap">`;
-    html += `<select id="mtMyTeamSelect" onchange="window._mtSelectMyTeam(this.value)" title="Which team is yours" style="max-width:170px;padding:4px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.72rem">`;
+    html += `<select id="mtMyTeamSelect" onchange="window._mtSelectMyTeam(this.value)" title="Which team is yours" style="padding:4px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.72rem">`;
     html += `<option value="">— Pick your team —</option>`;
     teams.forEach((t, i) => {
       html += `<option value="${i}" ${t.isMyTeam ? 'selected' : ''}>${t.isMyTeam ? '⭐ ' : ''}${_esc(t.owner)}</option>`;
@@ -72867,7 +72867,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // Value vs Contender toggle (dynasty only)
     const isDynasty = _mtFormat.type === 'dynasty' || _mtFormat.type === 'keeper';
     if (isDynasty) {
-      html += `<div style="display:flex;gap:3px;margin-bottom:10px;align-items:center;flex-wrap:wrap">`;
+      html += `<div class="mt-team-sort" style="display:flex;gap:3px;margin-bottom:10px;align-items:center;flex-wrap:wrap">`;
       html += `<span style="font-size:.6875rem;color:var(--text2);margin-right:4px">VIEW:</span>`;
       const valActive = _mtViewMode === 'value';
       const conActive = _mtViewMode === 'contender';
@@ -72968,7 +72968,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const isMe = t.isMyTeam;
       const _tier = _tierInfo ? _tierInfo.byTeam.get(t) : null;
       const _tierChip = _tier ? _mtTeamTierChip(_tier) : '';
-      const meStyle = isMe ? `border:2px solid var(--accent);background:rgba(245,158,11,.06)` : `border:1px solid var(--border);background:var(--surface)`;
+      const mine = isMe ? '<span class="mt-pr-mine">MY TEAM</span>' : '';
       const isPosSort = _mtSortBy !== 'total' && _mtSortBy !== 'ppg' && _mtSortBy !== 'picks' && _mtSortBy !== 'week' && _mtSortBy !== 'vor';
       const posRankEntry = isPosSort ? ((t.posRanks || {})[_mtSortBy] || { rank: teams.length, strength: 0 }) : null;
       const displayScore = _mtSortBy === 'total' ? (t.strengthTotal || 0) : _mtSortBy === 'ppg' ? (t.lineupPpg || 0) : _mtSortBy === 'week' ? (t.weekPpg || 0) : _mtSortBy === 'vor' ? (t.vorRos || 0) : _mtSortBy === 'picks' ? (sc.pickTotal || 0) : posRankEntry.strength;
@@ -72986,7 +72986,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const scoreLabel = isPosSort ? _mtOrdinal(posRankEntry.rank) : displayScore;
       // Find original index for click handler
       const origIdx = teams.indexOf(t);
-      html += `<div class="mt-pr-row" onclick="window._mtShowTeam(${origIdx})" style="display:flex;align-items:center;gap:12px;padding:10px 14px;${meStyle};border-radius:8px;cursor:pointer;transition:all .15s;position:relative" onmouseover="this.style.opacity='.9'" onmouseout="this.style.opacity='1'">`;
+      html += `<div class="mt-pr-row${isMe ? ' mt-pr-own' : ''}" onclick="window._mtShowTeam(${origIdx})">`;
       html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:var(--text2);width:24px;text-align:center">${i + 1}</div>`;
       html += `<div ${chipTip} style="width:48px;height:48px;border-radius:10px;background:${scoreColor}15;border:2px solid ${scoreColor};display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:1.1rem;color:${scoreColor};letter-spacing:1px">${scoreLabel}</div>`;
       html += _mtTeamLogoHtml(t, 28);
@@ -72996,7 +72996,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const _injChip = _injOut.length
         ? ` <span title="Projected starters ruled out: ${_esc(_injOut.map(x => x.name + ' (' + x.tag + ')').join(', '))}" style="font-size:.6875rem;font-weight:700;color:var(--red);background:#ef444418;border:1px solid var(--red);border-radius:3px;padding:0 5px;vertical-align:1px">${_injOut.length} OUT</span>`
         : '';
-      html += `<div style="font-weight:600;font-size:.85rem;color:var(--text)">${_esc(t.owner)}${_tierChip}${_injChip}</div>`;
+      html += `<div style="font-weight:600;font-size:.85rem;color:var(--text)">${_esc(t.owner)}${mine}${_tierChip}${_injChip}</div>`;
       // Record line: W-L(-T) · PF · PA · streak once the season has points
       // (Flock-audit item 4); offseason it stays "0-0 · N players".
       const _recHtml = _mtRecordHtml(t);
@@ -73025,10 +73025,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         html += `<div style="text-align:center;min-width:28px"><div style="font-size:.6875rem;color:var(--text2)">PICKS</div><div style="${pickHighlight};font-weight:700;color:var(--te)">${sc.pickTotal || 0}</div></div>`;
       }
       html += `</div>`;
-      // MY TEAM badge is the row's LAST child — the mobile stylesheet styles
-      // :first-child (rank) and :nth-child(2) (score chip) by position, and
-      // the badge squeezed to "MY / TEA" when it came first.
-      if (isMe) html += `<div class="mt-pr-mine" style="position:absolute;top:-6px;right:10px;font-size:.6875rem;background:var(--accent);color:#000;padding:1px 6px;border-radius:3px;font-weight:700;letter-spacing:.5px;white-space:nowrap;line-height:1.4">MY TEAM</div>`;
       html += `</div>`;
       // Inline detail container — the team expands here, directly below its
       // row, when clicked. Sibling of the row so row clicks can't bubble in.
@@ -73341,67 +73337,40 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b', K: '#a855f7', DST: '#94a3b8' };
     const slotLabels = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', FLEX: 'FLX', SUPER_FLEX: 'SF', REC_FLEX: 'RF', WRRB_FLEX: 'WF', DEF: 'DST', BN: 'BN' };
 
-    let html = `<div style="margin-top:18px;margin-bottom:8px">`;
-    html += `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">`;
-    html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:.95rem;letter-spacing:1.5px;color:var(--accent)">${isWeekly ? `BEST LINEUP · JACK'S WK ${lineup.week || 1}` : 'BEST LINEUP'}</div>`;
-    html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:var(--green)">${lineup.totalPpg} <span style="font-size:.6875rem;color:var(--text2);font-weight:400">${isWeekly ? 'WK PROJ PPG' : 'PROJ PPG'}</span></div>`;
-    html += `</div>`;
+    const slotColors = { ...posColors, FLEX:'#a78bfa', SUPER_FLEX:'#f472b6', REC_FLEX:'#38bdf8' };
+    const row = (p, slot) => {
+      const label = slotLabels[slot] || slot || '—';
+      const color = slotColors[slot] || slotColors[label] || '#94a3b8';
+      const badge = `<span class="mt-slot" style="color:${color};background:${color}15">${_esc(label)}</span>`;
+      if (!p) return `<div class="mt-lineup-row">${badge}<span class="mt-lineup-name">Empty slot</span><span>—</span></div>`;
 
-    // Starter slots
-    html += `<div style="display:flex;flex-direction:column;gap:3px">`;
-    lineup.slots.forEach(s => {
-      const p = s.player;
-      const slotLbl = slotLabels[s.slot] || s.slot;
-      const slotColor = posColors[s.slot] || (s.slot === 'FLEX' ? '#a78bfa' : s.slot === 'SUPER_FLEX' ? '#f472b6' : s.slot === 'REC_FLEX' ? '#38bdf8' : '#94a3b8');
+      const ppgColor = p.ppg >= 15 ? '#22c55e' : p.ppg >= 10 ? '#4ade80' : p.ppg >= 6 ? '#facc15' : '#f59e0b';
+      const pos = p.pos && p.pos !== label
+        ? `<span class="mt-slot-pos" style="color:${posColors[p.pos] || 'var(--text2)'}">${_esc(p.pos)}</span> ` : '';
+      const injury = typeof window._injPillByName === 'function' ? window._injPillByName(p.name) : '';
+      const status = isWeekly && p.out ? ` <span class="mt-lineup-status">${_esc(p.out)}</span>` : '';
+      const points = p.ppg > 0 ? p.ppg + _mtPosRankTag(p.pos, p.ppg, isWeekly) : '—';
+      const rank = isWeekly ? `<span class="mt-week-rank" title="Jack's weekly rank">${p.wkRank != null ? '#' + p.wkRank : '—'}</span>` : '';
+      return `<div class="mt-lineup-row">${badge}<span class="mt-lineup-name">${pos}<button type="button" data-player="${_esc(p.name)}" onclick="window._mtOpenCardByName(this.dataset.player, true)">${_esc(p.name)}</button>${injury}${status}</span>
+        <span class="mt-lineup-points" style="color:${ppgColor}">${points}</span>${rank}</div>`;
+    };
 
-      html += `<div style="display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--surface);border:1px solid var(--border);border-radius:6px">`;
-      html += `<div style="min-width:28px;text-align:center;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.6875rem;letter-spacing:.04em;color:${slotColor};padding:2px 4px;border-radius:3px;background:${slotColor}15">${slotLbl}</div>`;
-
-      if (p) {
-        const ppgColor = p.ppg >= 15 ? '#22c55e' : p.ppg >= 10 ? '#4ade80' : p.ppg >= 6 ? '#facc15' : '#f59e0b';
-        html += `<div style="flex:1;display:flex;align-items:center;gap:6px">`;
-        html += `<span style="font-size:.6875rem;font-weight:700;color:${posColors[p.pos] || 'var(--text2)'};padding:1px 4px;border-radius:3px;background:${(posColors[p.pos] || '#666')}20">${p.pos}</span>`;
-        html += `<span onclick="window._mtOpenCardByName('${String(p.name).replace(/\\/g, '').replace(/"/g, '').replace(/'/g, "\\'")}', true)" title="Open player card" style="font-size:.78rem;font-weight:600;color:var(--text);cursor:pointer">${_esc(p.name)}</span>`;
-        html += (typeof window._injPillByName === 'function') ? window._injPillByName(p.name) : '';
-        if (isWeekly && p.out) html += `<span style="font-size:.6875rem;font-weight:700;color:var(--red)">${p.out}</span>`;
-        html += `</div>`;
-        if (isWeekly) {
-          html += `<div style="display:flex;align-items:baseline;gap:8px">`;
-          if (p.ppg > 0) html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:.78rem;color:${ppgColor}">${p.ppg}${_mtPosRankTag(p.pos, p.ppg, true)}</span>`;
-          html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:.85rem;color:var(--accent);min-width:34px;text-align:right" title="Jack's weekly rank">${p.wkRank != null ? '#' + p.wkRank : '—'}</span>`;
-          html += `</div>`;
-        } else {
-          html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:.85rem;color:${ppgColor}">${p.ppg}${_mtPosRankTag(p.pos, p.ppg, false)}</div>`;
-        }
-      } else {
-        html += `<div style="flex:1;font-size:.72rem;color:var(--text2);opacity:.5">EMPTY</div>`;
-        html += `<div style="font-size:.72rem;color:var(--text2);opacity:.4">—</div>`;
-      }
-      html += `</div>`;
-    });
-    html += `</div>`;
-
-    // Bench (collapsed by default)
-    if (lineup.bench.length > 0) {
-      const benchPpg = lineup.bench.reduce((s, p) => s + p.ppg, 0);
-      html += `<div style="margin-top:8px">`;
-      html += `<div onclick="var el=document.getElementById('mtBenchList');el.style.display=el.style.display==='none'?'':'none'" style="cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.7rem;letter-spacing:.04em;color:var(--text2);padding:4px 0">BENCH (${lineup.bench.length}) · ${Math.round(benchPpg * 10) / 10} PPG ▾</div>`;
-      html += `<div id="mtBenchList" style="display:none;display:flex;flex-direction:column;gap:2px">`;
-      lineup.bench.forEach(p => {
-        const ppgColor = p.ppg >= 10 ? '#4ade80' : p.ppg >= 6 ? '#facc15' : 'var(--text2)';
-        html += `<div style="display:flex;align-items:center;gap:8px;padding:3px 8px;opacity:.65">`;
-        html += `<div style="min-width:28px;text-align:center;font-size:.6875rem;color:var(--text2)">BN</div>`;
-        html += `<span style="font-size:.6875rem;font-weight:700;color:${posColors[p.pos] || 'var(--text2)'}">${p.pos}</span>`;
-        html += `<span style="flex:1;font-size:.72rem;color:var(--text2)"><span onclick="window._mtOpenCardByName('${String(p.name).replace(/\\/g, '').replace(/"/g, '').replace(/'/g, "\\'")}', true)" title="Open player card" style="cursor:pointer">${_esc(p.name)}</span>${(typeof window._injPillByName === 'function') ? window._injPillByName(p.name) : ''}${isWeekly && p.out ? ' <span style="color:var(--red);font-size:.6875rem;font-weight:700">' + p.out + '</span>' : ''}</span>`;
-        if (isWeekly) html += `<span style="font-size:.72rem;color:var(--accent);min-width:30px;text-align:right" title="Jack's weekly rank">${p.wkRank != null ? '#' + p.wkRank : '—'}</span>`;
-        html += `<span style="font-size:.72rem;color:${ppgColor}">${p.ppg > 0 ? p.ppg + _mtPosRankTag(p.pos, p.ppg, isWeekly) : '—'}</span>`;
-        html += `</div>`;
-      });
-      html += `</div></div>`;
+    const starters = lineup.slots.map(s => row(s.player, s.slot)).join('');
+    let bench = '';
+    if (lineup.bench.length) {
+      const total = Math.round(lineup.bench.reduce((sum, p) => sum + p.ppg, 0) * 10) / 10;
+      bench = `<details class="mt-bench" open>
+        <summary>Bench (${lineup.bench.length}) <strong>${total} PPG</strong></summary>
+        ${lineup.bench.map(p => row(p, p.pos)).join('')}
+      </details>`;
     }
-
-    html += `</div>`;
-    return html;
+    return `<div class="mt-optimal">
+      <div class="mt-starters">
+        <div class="mt-lineup-total">Best lineup${isWeekly ? " · Jack's Wk " + (lineup.week || 1) : ''} <strong>${lineup.totalPpg} proj PPG</strong></div>
+        ${starters}
+      </div>
+      ${bench}
+    </div>`;
   }
 
   // Toggle between BY POSITION (grouped roster) and OPTIMAL LINEUP (best lineup).
@@ -73466,7 +73435,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const stVal = t.strengthTotal || 0;
     const scoreColor = stVal >= maxScore ? '#22c55e' : stVal >= avgScore ? '#4ade80' : stVal >= avgScore * 0.7 ? '#f59e0b' : '#ef4444';
 
-    let html = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">`;
+    let html = `<div class="mt-detail-head">`;
     html += `<div title="Starter-weighted team strength · roster value ${sc.total} (win-now = above replacement) · league avg ${avgScore}" style="width:56px;height:56px;border-radius:12px;background:${scoreColor}15;border:3px solid ${scoreColor};display:flex;flex-direction:column;align-items:center;justify-content:center">`;
     html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:${scoreColor};line-height:1">${stVal}</div>`;
     if (sc.pickTotal) html += `<div style="font-size:.6875rem;color:var(--text2)">+${sc.pickTotal} picks</div>`;
@@ -73474,7 +73443,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     html += _mtTeamLogoHtml(t, 40);
     const _dtTiers = _mtTeamTiers(teams);
     const _dtTierChip = _dtTiers ? _mtTeamTierChip(_dtTiers.byTeam.get(t)).replace('font-size:.6875rem', 'font-size:.6875rem') : '';
-    html += `<div><div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:2px;color:var(--text)">${_esc(t.owner)}${t.isMyTeam ? ' <span style="font-size:.7rem;color:var(--accent)">⭐ MY TEAM</span>' : ''}<span style="font-family:'DM Sans',sans-serif;letter-spacing:0;vertical-align:middle">${_dtTierChip}</span></div>`;
+    html += `<div class="mt-detail-title"><div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:2px;color:var(--text)">${_esc(t.owner)}${t.isMyTeam ? ' <span style="font-size:.7rem;color:var(--accent)">⭐ MY TEAM</span>' : ''}<span style="font-family:'DM Sans',sans-serif;letter-spacing:0;vertical-align:middle">${_dtTierChip}</span></div>`;
     // Team playoff SOS: avg W15-17 rank of projected starters, league-relative
     let _psosHtml = '';
     const _myPsos = _mtTeamPlayoffSos(t);
@@ -73485,14 +73454,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       _psosHtml = ` · <span title="Average W15-17 playoff-SOS rank of this team's projected starters (1 = easiest NFL schedule) — ${_mtOrdinal(pos)} easiest in this league" style="cursor:help">P-SOS <span style="color:${col};font-weight:700">${_myPsos}</span> <span style="color:${col}">(${_mtOrdinal(pos)} easiest)</span></span>`;
     }
     html += `<div style="font-size:.75rem;color:var(--text2)">${_mtRecordHtml(t)} · Player val: ${sc.playerTotal}${sc.pickTotal ? ' · Picks: ' + sc.pickTotal : ''}${sc.dynastyNote ? ' · ' + sc.dynastyNote : ''} · <span style="color:${stVal >= avgScore ? '#22c55e' : '#ef4444'};font-weight:700">${stVal - avgScore >= 0 ? '+' : ''}${stVal - avgScore} vs avg</span>${_psosHtml}</div></div>`;
-    html += `<button onclick="window._mtCloseTeam(${idx})" style="margin-left:auto;padding:6px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text2);cursor:pointer;font-size:.7rem">✕ Close</button>`;
+    html += `<button aria-label="Close team details" onclick="window._mtCloseTeam(${idx})" style="margin-left:auto;padding:6px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text2);cursor:pointer;font-size:.7rem">✕ Close</button>`;
     html += `</div>`;
 
     // Position breakdown — starter-weighted league rank per position (raw
     // summed value demoted to the subtext; total value keeps the big number
     // treatment in the header box above).
     if (!t.posRanks) _mtComputePosRanks(teams);
-    html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:8px;margin-bottom:16px">`;
+    html += `<div class="mt-strengths">`;
     const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
     // Skill positions only — K/DST rank cards removed 2026-08-11 per Jack
     // (a 1-slot K/DST "rank" is noise).
@@ -73505,13 +73474,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       html += `<div${tip} style="text-align:center;padding:8px;background:${posColors[pos]}10;border:1px solid ${posColors[pos]}40;border-radius:8px">`;
       html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;letter-spacing:1px;color:var(--text2)">${pos}</div>`;
       html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:${posColors[pos]}">${big}</div>`;
-      html += `<div style="font-size:.6875rem;color:var(--text2)">${ps.count} player${ps.count !== 1 ? 's' : ''} · ${ps.pts} val</div>`;
+      html += `<div style="font-size:.6875rem;color:var(--text2)">${ps.count} player${ps.count !== 1 ? 's' : ''}<span class="mt-strength-value">${ps.pts} val</span></div>`;
       html += `</div>`;
     });
     html += `</div>`;
 
     // View toggle — BY POSITION vs OPTIMAL LINEUP
-    html += `<div class="mt-view-tabs" style="display:flex;gap:2px;margin-bottom:12px;background:var(--surface2);padding:3px;border-radius:8px;width:fit-content">`;
+    html += `<div class="mt-view-tabs" style="display:flex;gap:2px;margin-bottom:8px;background:var(--surface2);padding:3px;border-radius:8px;width:fit-content">`;
     html += `<button class="mt-view-tab" data-mtview="position" onclick="window._mtSwitchTeamView('position', ${idx})" style="padding:6px 16px;font-family:'Bebas Neue',sans-serif;font-size:.78rem;letter-spacing:1.2px;border:none;border-radius:5px;cursor:pointer;background:var(--accent);color:#000;transition:all .15s">BY POSITION</button>`;
     html += `<button class="mt-view-tab" data-mtview="lineup" onclick="window._mtSwitchTeamView('lineup', ${idx})" style="padding:6px 16px;font-family:'Bebas Neue',sans-serif;font-size:.78rem;letter-spacing:1.2px;border:none;border-radius:5px;cursor:pointer;background:transparent;color:var(--text2);transition:all .15s">OPTIMAL LINEUP</button>`;
     html += `</div>`;
@@ -73521,7 +73490,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const lineupBasis = window._mtLineupBasis === 'weekly' ? 'weekly' : 'ppg';
     const lineup = _mtBestLineup(t.players, lineupBasis);
     html += `<div class="mt-team-view-lineup" style="display:none">`;
-    html += `<div style="display:flex;align-items:center;gap:2px;margin-top:14px;background:var(--surface2);padding:2px;border-radius:6px;width:fit-content">`;
+    html += `<div class="mt-lineup-basis" style="display:flex;align-items:center;gap:2px;background:var(--surface2);padding:2px;border-radius:6px;width:fit-content">`;
     html += `<span style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px;padding:0 6px">RANK BY</span>`;
     [['ppg', 'PROJ PPG'], ['weekly', `JACK'S WEEKLY`]].forEach(pair => {
       const on = lineupBasis === pair[0];
@@ -73549,9 +73518,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const secRank = (t.posRanks || {})[pos];
       // Section total PPG: sum of every player's projected PPG at this position.
       const posPpgTotal = Math.round(posPlayers.reduce((s, p) => s + (ppgByName[p.name] || 0), 0) * 10) / 10;
-      html += `<div class="mt-pos-section" style="margin-bottom:14px">`;
+      html += `<div class="mt-pos-section">`;
       // Section header
-      html += `<div class="mt-pos-header" style="display:flex;align-items:baseline;gap:10px;padding:0 4px 4px;margin-bottom:6px;border-bottom:2px solid ${posColors[pos]}40">`;
+      html += `<div class="mt-pos-header" style="border-bottom:2px solid ${posColors[pos]}40">`;
       html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:1.25rem;letter-spacing:2px;color:${posColors[pos]}">${pos}</span>`;
       html += `<span style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px">${ps.count} player${ps.count!==1?'s':''}${posPpgTotal > 0 ? ' · ' + posPpgTotal + ' PPG' : ''}${secRank ? ' · <b style="color:' + _mtPosRankColor(secRank.rank, teams.length) + '">' + _mtOrdinal(secRank.rank) + '</b> in league' : ''}</span>`;
       html += `</div>`;
@@ -73565,7 +73534,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         // Fallback: digits of the rankings-page pos rank if the board lookup fails.
         const posRank = _mtGetPlayerPosRank(p.name) ||
           (dEntry && (dEntry.myPosRank || dEntry.r) ? String(dEntry.myPosRank || dEntry.r).replace(/\D/g, '') : null);
-        html += `<div class="mt-roster-row" style="display:flex;align-items:center;gap:8px;padding:7px 6px;border-bottom:1px solid rgba(30,42,66,.4);cursor:pointer" data-mtname="${_esc(p.name)}">`;
+        html += `<div class="mt-roster-row" data-mtname="${_esc(p.name)}">`;
         // Player headshot. ESPN URLs ship with &w=64&h=64 which renders blurry
         // at 56px on desktop — swap for a 200-wide variant so the circle stays
         // sharp. Falls back to a colour-block circle if no image.
@@ -73577,7 +73546,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         }
         // Name only — team/bye/age all dropped per Jack (Flock-style one-liner).
         html += `<div class="mt-roster-name-wrap" style="flex:1 1 auto;min-width:0" data-mtname="${_esc(p.name)}">`;
-        html += `<div class="mt-roster-name" style="font-size:.85rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(p.name)}${dEntry && dEntry.inj ? '<span data-injname="' + _esc(dEntry.n) + '">' + _injPill(dEntry) + '</span>' : ''}</div>`;
+        html += `<div class="mt-roster-name">${_esc(p.name)}${dEntry && dEntry.inj ? '<span data-injname="' + _esc(dEntry.n) + '">' + _injPill(dEntry) + '</span>' : ''}</div>`;
         html += `</div>`;
         // Stat blocks — bare numbers, labels dropped 2026-07-21 per Jack
         // (hover titles disambiguate): overall rank · pos rank · PPG.
@@ -73591,10 +73560,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           : posRankNum <= (_prDeep ? 36 : 18) ? '#facc15'
           : posRankNum <= (_prDeep ? 48 : 24) ? '#f59e0b'
           : '#ef4444';
-        html += `<div class="mt-roster-stats" style="flex:0 0 auto;display:flex;gap:8px;align-items:center">`;
-        html += `<div title="Overall rank" style="text-align:center;min-width:26px;font-size:.8rem;font-weight:700;color:${rankColor};line-height:1.05">${p.rank <= 500 ? p.rank : '—'}</div>`;
-        html += `<div title="Position rank" style="text-align:center;min-width:26px;font-size:.8rem;font-weight:700;color:${posRankColor};line-height:1.05">${posRankNum || '—'}</div>`;
-        html += `<div title="Projected PPG" style="text-align:center;min-width:30px;font-size:.8rem;font-weight:700;color:${ppgColor};line-height:1.05;white-space:nowrap">${projPpg > 0 ? projPpg + _mtPosRankTag(pos, projPpg, false) : '—'}</div>`;
+        html += `<div class="mt-roster-stats">`;
+        html += `<div title="Overall rank" style="color:${rankColor};line-height:1.05">${p.rank <= 500 ? p.rank : '—'}</div>`;
+        html += `<div title="Position rank" style="color:${posRankColor};line-height:1.05">${posRankNum || '—'}</div>`;
+        html += `<div title="Projected PPG" style="color:${ppgColor};line-height:1.05;white-space:nowrap">${projPpg > 0 ? projPpg + _mtPosRankTag(pos, projPpg, false) : '—'}</div>`;
         html += `</div>`;
         html += `</div>`;
       });
@@ -73604,8 +73573,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // positions, Flock-style. Replaces the old DRAFT PICKS chip section that
     // sat below the roster.
     if (sc.picks && sc.picks.length > 0) {
-      html += `<div class="mt-pos-section" style="margin-bottom:14px">`;
-      html += `<div class="mt-pos-header" style="display:flex;align-items:baseline;gap:10px;padding:0 4px 4px;margin-bottom:6px;border-bottom:2px solid var(--accent)40">`;
+      html += `<div class="mt-pos-section">`;
+      html += `<div class="mt-pos-header" style="border-bottom:2px solid var(--accent)">`;
       html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:1.25rem;letter-spacing:2px;color:var(--accent)">PICKS</span>`;
       html += `<span style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px">${sc.picks.length} · +${sc.pickTotal} val</span>`;
       html += `</div>`;
@@ -74928,7 +74897,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const posBadge = p => `<span style="font-size:.6875rem;font-weight:700;color:${posColors[p] || 'var(--text2)'};padding:1px 4px;border-radius:3px;background:${(posColors[p] || '#666')}20">${_esc(p || '?')}</span>`;
     const wk = _mtLineupWeek();
     const basisLbl = wk ? 'WK ' + wk + ' PROJ' : 'SEASON PROJ';
-    let html = `<div style="padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px">`;
+    let html = `<div class="mt-check-panel" style="padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px">`;
     html += `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">`;
     html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:.95rem;letter-spacing:1.5px;color:#22d3ee">LINEUP CHECK · ${basisLbl}</span>`;
     html += `<span style="font-size:.6875rem;color:var(--text2)">your set lineup vs the best lineup for your roster${wk ? ' — weekly props/Vegas/sim-adjusted, byes and ruled-out players benched, players whose game has kicked off locked where they are' : ''}</span>`;
@@ -74955,15 +74924,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         html += `</div>`;
         if (a.moves.length) {
           html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1px;color:var(--text2);margin-bottom:4px">SUGGESTED MOVES</div>`;
-          html += `<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:12px">`;
+          html += `<div class="mt-suggestions">`;
           a.moves.forEach(m => {
-            html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px">`;
-            // START and "over SIT" are each one unbreakable group, so a phone wraps
-            // between them instead of mid-phrase ("7.2 over ▼ SIT" / "WR Justin Jefferson").
-            const grp = '<span style="display:inline-flex;align-items:center;gap:8px;white-space:nowrap">';
+            html += `<div class="mt-suggestion">`;
+            // Keep each player with their projection. Stack the two sides on narrow screens.
+            const grp = '<span class="mt-suggestion-side">';
             if (m.start) html += `${grp}<span style="color:var(--green);font-weight:700;font-size:.6875rem">▲ START</span>${posBadge(m.start.pos)}${_mtNameLink(m.start.name)}<span style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;color:var(--green)">${m.start.ppg}</span></span>`;
-            if (m.sit) html += `${grp}${m.start ? '<span style="color:var(--text2);font-size:.7rem">over</span>' : ''}<span style="color:var(--red);font-weight:700;font-size:.6875rem">▼ SIT</span>${posBadge(m.sit.pos)}${_mtNameLink(m.sit.name)}<span style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;color:var(--red)">${m.sit.ppg > 0 ? m.sit.ppg : '—'}</span>${m.sit.out ? '<span style="font-size:.6875rem;font-weight:700;color:var(--red)">' + m.sit.out + '</span>' : ''}</span>`;
-            if (m.start && m.gain > 0) html += `<span style="margin-left:auto;font-family:'Bebas Neue',sans-serif;font-size:.85rem;color:var(--green)">+${m.gain}</span>`;
+            if (m.sit) html += `${grp}<span style="color:var(--red);font-weight:700;font-size:.6875rem">▼ SIT</span>${posBadge(m.sit.pos)}${_mtNameLink(m.sit.name)}<span style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;color:var(--red)">${m.sit.ppg > 0 ? m.sit.ppg : '—'}</span>${m.sit.out ? '<span style="font-size:.6875rem;font-weight:700;color:var(--red)">' + m.sit.out + '</span>' : ''}</span>`;
+            if (m.start && m.gain > 0) html += `<span class="mt-gain" style="font-family:'Bebas Neue',sans-serif;font-size:.85rem;color:var(--green)">+${m.gain}</span>`;
             if (!m.start && m.sit) html += `<span style="margin-left:auto;font-size:.6875rem;color:var(--text2)">${m.sit.out ? 'not playing' : 'no projection'} — nobody better on your bench</span>`;
             html += `</div>`;
           });
@@ -74974,17 +74942,17 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         const row = (n, mark) => {
           const p = a.entry(n);
           const col = p.ppg >= 15 ? '#22c55e' : p.ppg >= 10 ? '#4ade80' : p.ppg >= 6 ? '#facc15' : p.ppg > 0 ? '#f59e0b' : 'var(--text2)';
-          return `<div style="display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid rgba(30,42,66,.4);${mark === 'sit' ? 'background:rgba(239,68,68,.07)' : mark === 'start' ? 'background:rgba(34,197,94,.08)' : ''}">${mark === 'sit' ? '<span style="color:var(--red);font-size:.6875rem;font-weight:700">▼</span>' : mark === 'start' ? '<span style="color:var(--green);font-size:.6875rem;font-weight:700">▲</span>' : '<span style="width:8px"></span>'}${posBadge(p.pos)}<span style="flex:1;min-width:0;font-size:.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_mtNameLink(n)}</span>${p.out ? '<span style="font-size:.6875rem;font-weight:700;color:var(--red)">' + p.out + '</span>' : ''}${(p.d && typeof window._wkStatusChipHtml === 'function') ? window._wkStatusChipHtml(p.d, _mtFormat.ppr === 1 ? 'ppr' : _mtFormat.ppr === 0 ? 'std' : 'half') : ''}${p.locked ? '<span title="Game kicked off — locked ' + (p.locked === 'start' ? 'in your lineup' : 'on your bench') + '" style="font-size:.6875rem;cursor:help">🔒</span>' : ''}<span style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;color:${col}">${p.ppg > 0 ? p.ppg : '—'}</span></div>`;
+          return `<div class="mt-check-row" style="${mark === 'sit' ? 'background:rgba(239,68,68,.07)' : mark === 'start' ? 'background:rgba(34,197,94,.08)' : ''}">${mark === 'sit' ? '<span style="color:var(--red);font-size:.6875rem;font-weight:700">▼</span>' : mark === 'start' ? '<span style="color:var(--green);font-size:.6875rem;font-weight:700">▲</span>' : '<span style="width:8px"></span>'}${posBadge(p.pos)}<span class="mt-check-name">${_mtNameLink(n)}</span>${p.out ? '<span style="font-size:.6875rem;font-weight:700;color:var(--red)">' + p.out + '</span>' : ''}${(p.d && typeof window._wkStatusChipHtml === 'function') ? window._wkStatusChipHtml(p.d, _mtFormat.ppr === 1 ? 'ppr' : _mtFormat.ppr === 0 ? 'std' : 'half') : ''}${p.locked ? '<span title="Game kicked off — locked ' + (p.locked === 'start' ? 'in your lineup' : 'on your bench') + '" style="font-size:.6875rem;cursor:help">🔒</span>' : ''}<span style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;color:${col}">${p.ppg > 0 ? p.ppg : '—'}</span></div>`;
         };
         const sitSet = new Set(a.shouldSit.map(p => p.name));
         const startSet = new Set(a.shouldStart.map(p => p.name));
-        html += `<div style="display:flex;gap:12px;flex-wrap:wrap">`;
-        html += `<div style="flex:1 1 260px;min-width:0"><div style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1px;color:var(--text2);margin-bottom:4px">YOUR SET LINEUP · ${a.actualPts}</div>`;
+        html += `<div class="mt-check-lists">`;
+        html += `<div><div style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1px;color:var(--text2);margin-bottom:4px">YOUR SET LINEUP · ${a.actualPts}</div>`;
         a.actual.forEach(n => {
-          html += n ? row(n, sitSet.has(n) ? 'sit' : '') : `<div style="padding:4px 8px;border-bottom:1px solid rgba(30,42,66,.4);font-size:.7rem;color:var(--red);font-weight:700">EMPTY SLOT</div>`;
+          html += n ? row(n, sitSet.has(n) ? 'sit' : '') : `<div class="mt-check-row" style="font-size:.7rem;color:var(--red);font-weight:700">EMPTY SLOT</div>`;
         });
         html += `</div>`;
-        html += `<div style="flex:1 1 260px;min-width:0"><div style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1px;color:var(--text2);margin-bottom:4px">BENCH</div>`;
+        html += `<div><div style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1px;color:var(--text2);margin-bottom:4px">BENCH</div>`;
         benchNames.map(n => ({ n, p: a.entry(n) })).sort((x, y) => y.p.ppg - x.p.ppg).forEach(x => { html += row(x.n, startSet.has(x.n) ? 'start' : ''); });
         if (!benchNames.length) html += `<div style="font-size:.7rem;color:var(--text2);padding:4px 8px">Empty bench.</div>`;
         html += `</div></div>`;

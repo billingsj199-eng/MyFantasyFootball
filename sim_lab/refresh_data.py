@@ -711,13 +711,23 @@ try:
     # (weather layer silently inert) until this was caught.
     try:
         _site_wx = json.load(open(os.path.join(REPO, "data", "weather_2026.json"), encoding="utf-8"))
+        def _iso(s):
+            try:
+                return datetime.datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+            except Exception:
+                return None
+        _wx_upd = _iso(_site_wx.get("updated"))
         for wk_s, games in (_site_wx.get("weeks") or {}).items():
             for home, g in (games or {}).items():
-                if not g or g.get("indoor") or g.get("wind") is None:
+                # PR-3 (2026-12-16): SoFi Stadium is roofed - never a weather entry, whatever the feed says
+                if not g or g.get("indoor") or g.get("wind") is None or "SoFi" in str(g.get("venue") or ""):
                     continue
                 home2 = {"WSH": "WAS", "LA": "LAR", "OAK": "LV", "SD": "LAC", "JAC": "JAX"}.get(home, home)
+                # PR-2 (2026-12-16): forecast lead time in days = forecast pull (per-game `fc`, else the file's `updated`) -> kickoff
+                _ko, _fc = _iso(g.get("kick")), (_iso(g.get("fc")) or _wx_upd)
+                _lead = round((_ko - _fc).total_seconds() / 86400.0, 2) if (_ko and _fc) else None
                 weather.setdefault(home2, {})[str(wk_s)] = {
-                    "wind": g["wind"], "temp": g.get("temp"), "gust": g.get("gust"), "pop": g.get("pop")}
+                    "wind": g["wind"], "temp": g.get("temp"), "gust": g.get("gust"), "pop": g.get("pop"), "lead": _lead}
         if weather:
             wx_src = "site weather_2026.json (%s)" % str(_site_wx.get("updated", ""))[:16]
     except Exception as e_wx:
@@ -755,7 +765,8 @@ try:
                 if winds:
                     weather.setdefault(tm2, {})[wk_s] = {
                         "wind": round(sum(winds) / len(winds), 1),
-                        "temp": round(sum(temps) / len(temps)) if temps else None}
+                        "temp": round(sum(temps) / len(temps)) if temps else None,
+                        "lead": round((ko - now).total_seconds() / 86400.0, 2)}   # PR-2: fresh forecast, lead = now -> kickoff
             except Exception as e_st:
                 wx_err = e_st  # one stadium failing shouldn't kill the rest — but say so below
     if wx_err is not None:

@@ -84,20 +84,56 @@ window.IN_SEASON_OUT_OVERRIDES = {
   'James Conner': [3, 11, '2026-11-15', 14],   // 2026-11-15 recheck: foot, still IR, window not opened, out W9 (RotoWire 11/5); no timeline (low)
   'Christian Kirk': [9, 12, '2026-11-15', 15],   // 2026-11-15 recheck: right meniscus (practice ~11/5), back on IR 11/7 = out W9-W12 min; surgery undecided, SF short on DTR slots (49ers Webzone / NBCS Bay Area, med)
   'Jeremiyah Love': [9, 12, '2026-11-15', 14],   // 2026-11-15 add: high ankle (re-injured W8), IR 11/3, out 4-5 weeks (NFL Network / azfamily 11/3-4, med-high)
-  'Brian Robinson Jr.': [9, 15, '2026-12-16', 17],   // 2026-12-16 Jack 'fix the IR guys': still IR, 21-day window NOT opened (Stefanski 12-09 'won't be activated W14, should return before season end', RotoWire via ESPN); out W15, 50% W16 -> 90% W17 (was stale [9,12] -> 4.6 W15)
+  // 'Brian Robinson Jr.': [9, 15, '2026-12-16', 17],   // 2026-12-16 later: replaced by INJ_SET_2026 (Jack 'Do all three')   // 2026-12-16 Jack 'fix the IR guys': still IR, 21-day window NOT opened (Stefanski 12-09 'won't be activated W14, should return before season end', RotoWire via ESPN); out W15, 50% W16 -> 90% W17 (was stale [9,12] -> 4.6 W15)
   'Romeo Doubs': [7, 11, '2026-11-15', 13],   // 2026-11-15 add: right shoulder, IR 10/19; targeting post-bye return W12 vs LAC (FantasyNerds 10/20), Vrabel no timeline (Boston.com 10/20, low-med)
   'Aaron Rodgers': [12, 12, '2026-11-25', 'firm'],   // 2026-11-25 add: benched, INACTIVE (coach's decision, not injury) Fri W12 vs DEN; Rudolph starts (NFL.com / ESPN 11-24, high). Later weeks: chart backup.
   'Daniel Jones': [12, 12, '2026-11-25', 'firm'],   // 2026-11-25 add: released by IND 11-20 (free agent, no team for W12); Richardson Sr. starts (high). Re-check if he signs.
   'Caleb Williams': { healthy: '2026-12-08' },   // 2026-12-08 Jack: "just have him as healthy" - 12-07 news ("playing through a splinted finger, 4-6 weeks to fully heal") misread as a W14-16 absence; played W13 (21.2), Sleeper Q. Newer news still wins (P-20261208-1).
   'RJ Harvey': [9, 12, '2026-11-15', 13],   // 2026-11-15 add: knee (practice), short-term IR, 'not severe or long term', can't return before W13 vs MIA (Denver Post via TFF, low-med; season dating unclear)
   // 2026-12-16 Jack 'fix Davante Adams and the IR guys too' + Bucky Irving (W15 recheck: Sleeper status 12-16 00:18Z + ESPN/RotoWire notes)
-  'Davante Adams': [14, 15, '2026-12-16', 17],   // hamstring, IR; McVay 12-14 'not that I'm aware of' re opening the 21-day window; Rapoport: if opened, target W16 (Christmas) not W15 (Athletic / NFLN via ESPN, med-high)
+  // 'Davante Adams': [14, 15, '2026-12-16', 17],   // 2026-12-16 later: replaced by INJ_SET_2026 (Jack 'Do all three')   // hamstring, IR; McVay 12-14 'not that I'm aware of' re opening the 21-day window; Rapoport: if opened, target W16 (Christmas) not W15 (Athletic / NFLN via ESPN, med-high)
   "Wan'Dale Robinson": [11, 18, '2026-12-16'],   // ankle, IR 11-17; Saleh 11-18: out for the rest of the season (TitanInsider via ESPN, high) - the news-return parse gave him a W15 return curve
   'Will Mallory': [15, 15, '2026-12-16'],   // hamstring, Out W10-14 (5 straight), DNP all last week, ruled out Fri 12-11 (Steichen); no W15 practice yet - out W15, soft landing after (low-med)
   'Mo Alie-Cox': [11, 15, '2026-12-16'],   // groin, IR 11-14, first eligible W15; no designation to return (Sleeper IR 12-16) - out W15, soft landing after (med)
   'Davis Allen': [13, 16, '2026-12-16'],   // high-ankle, IR 11-28, 4-6 weeks, earliest return W17 (RotoWire via ESPN, high)
   "D'Andre Swift": { healthy: '2026-12-16', wk: 15 },   // Jack 12-16 'also assume dandre swift is playing': W15 ONLY, lifts the Out-last-week 50% hold (knee, Sleeper Out from W14); W16+ the report decides again
   'Bucky Irving': [15, 18, '2026-12-16'],   // Jack 12-16: publicly retired - OUT rest of season but KEEP on the board (row stays at 0; TB RBs get the usual redistribution). TB moving on without him (Palmer, B/R 12-15)
+};
+
+// INJ_SET_2026 (2026-12-16, Jack 'Do all three'; sim_lab/_tmp/injury_return_1216/CURRENT_INJURIES.md): researched P(plays) per week.
+// NOT a freeze (engine.js INJURY SET VALUES): the current week yields to a newer NFL report day / game status; newer news drops the
+// entry; expires '2027-01-05'. seen.15 = report days already known when set. Kill: window.SIM_INJ_SET = false.
+window.INJ_SET_2026 = {
+  'Trevor Lawrence': { p: { 15: 0.4, 16: 0.78, 17: 0.9 }, date: '2026-12-16', exp: '2027-01-05', src: 'concussion after MNF 12-14, in protocol, self-reported symptoms (SI Shipley, ESPN DiRocco 12-15); QBs w/ new concussion played next game 30% 2019-25, 2026 9/13' },
+  'Malik Willis': { p: { 15: 0.45, 16: 0.65, 17: 0.75 }, date: '2026-12-16', exp: '2027-01-05', src: "IR, 21-day window opened 12-9, 3 LP, not activated W14; 'reasonably hopeful' (ESPN Louis-Jacques 12-14, Palm Beach Post Schad)" },
+  'TreVeyon Henderson': { p: { 15: 0.45, 16: 0.7, 17: 0.8 }, date: '2026-12-16', exp: '2027-01-05', src: 'IR illness, designated to return + practiced Tue 12-15 (patriots.com Lazar; ESPN)' },
+  "De'Zhaun Stribling": { p: { 15: 0, 16: 0.4, 17: 0.6 }, date: '2026-12-16', exp: '2027-01-05', src: 'ankle surgery IR; on track to be designated W16 (Shanahan 12-15 via NBCS Chan; Lynch 12-10)' },
+  'Kenneth Gainwell': { p: { 15: 0, 16: 0, 17: 0.4 }, date: '2026-12-16', exp: '2027-01-05', src: 'shoulder IR 12-2; earliest return W17 (Auman, Fox Sports 12-2) - games not days' },
+  'Antonio Williams': { p: { 15: 0.55, 16: 0.75, 17: 0.85 }, date: '2026-12-16', exp: '2027-01-05', src: "partial meniscus removal 12-1, missed W13-14; 'encouraged' (Quinn 12-14, commanders.com Selby)" },
+  'Quinshon Judkins': { p: { 15: 0.55, 16: 0.8, 17: 0.88 }, date: '2026-12-16', exp: '2027-01-05', src: 'concussion 12-7, still in protocol Mon 12-14 (Monken via Petrak); one-game concussion misses played next 54% (n 93)' },
+  'Denzel Boston': { p: { 15: 0.4, 16: 0.75, 17: 0.87 }, date: '2026-12-16', exp: '2027-01-05', src: 'concussion 12-13, ruled out in game (Russo, The Athletic 12-13); WRs new concussion played next 30% (n 106)' },
+  'Jack Bech': { p: { 15: 0.4, 16: 0.75, 17: 0.87 }, date: '2026-12-16', exp: '2027-01-05', src: 'concussion 12-13, must clear protocol (Warren, The Athletic 12-14)' },
+  'Jake Ferguson': { p: { 15: 0.45, 16: 0.65, 17: 0.75 }, date: '2026-12-16', exp: '2027-01-05', src: 'MCL+PCL, missed 4; light work Mon bonus practice (Archer, ESPN 12-14)' },
+  'Kimani Vidal': { p: { 15: 0.03, 16: 0.4, 17: 0.6 }, seen: { 15: 'Tue' }, date: '2026-12-16', exp: '2027-01-05', src: 'MCL, no practice Mon/Tue, trending to 3rd miss (Insdorf 12-15; ESPN Doubtful); Thu game - Wed final report wins' },
+  'Ollie Gordon II': { p: { 15: 0.3, 16: 0.6, 17: 0.75 }, date: '2026-12-16', exp: '2027-01-05', src: 'ankle, out W13-14, no practice last week (Furones 12-11/13)' },
+  'Rashid Shaheed': { p: { 15: 0.6, 16: 0.9, 17: 0.95 }, date: '2026-12-16', exp: '2027-01-05', src: 'ankle, new; estimated DNP Mon (Boyle, seahawks.com 12-16); Sat game' },
+  'Kayshon Boutte': { p: { 15: 0.35, 16: 0.55, 17: 0.7 }, date: '2026-12-16', exp: '2027-01-05', src: 'hip, missed 3 straight, no practice all week (Wilson, KPRC 12-11)' },
+  'Seth McGowan': { p: { 15: 0.4, 16: 0.6, 17: 0.7 }, date: '2026-12-16', exp: '2027-01-05', src: 'hamstring, out since W11, downgraded to out W14 after 2 missed practices (12-12)' },
+  'Lamar Jackson': { p: { 15: 0, 16: 0.25, 17: 0.4 }, date: '2026-12-16', exp: '2027-01-05', src: 'thumb surgery IR, window not opened, BAL 4-9 (Hensley, ESPN 12-16; Pelissero 12-12)' },
+  'Davante Adams': { p: { 15: 0, 16: 0.35, 17: 0.65 }, date: '2026-12-16', exp: '2027-01-05', src: "hamstring IR, window still shut - McVay 'not that I'm aware of' (Atkins 12-14); Dec 25 target if he practices (Rapoport 12-13). Was Jack's override [14,15,17]" },
+  'Brian Robinson Jr.': { p: { 15: 0, 16: 0.4, 17: 0.65 }, date: '2026-12-16', exp: '2027-01-05', src: "hamstring IR 11-7, not activated W14, should return before season end (Stefanski 12-9). Was Jack's override [9,15,17]" },
+  'Jeremiyah Love': { p: { 15: 0.75, 16: 0.88, 17: 0.92 }, date: '2026-12-16', exp: '2027-01-05', src: "high ankle IR, window opened 12-3, 'looking good' after bye (LaFleur 12-7)" },
+  'Jahmyr Gibbs': { p: { 15: 0.85, 16: 0.93, 17: 0.95 }, date: '2026-12-16', exp: '2027-01-05', src: "ankle W13; 'early plan' is back this week (Campbell 12-15) - same plan fell through last week" },
+  'Parker Washington': { p: { 15: 0.78, 16: 0.9, 17: 0.95 }, date: '2026-12-16', exp: '2027-01-05', src: "AC sprain 11-26, 3 LP last week, 'hope and expectation' W15 (Garafolo 12-13)" },
+  'Tommy DeVito': { p: { 15: 0.6, 16: 0.8, 17: 0.88 }, date: '2026-12-16', exp: '2027-01-05', src: "ribs 12-10, no practice Tue (Daniels, MassLive); Vrabel 'would imagine' he plays; Rapoport: in doubt" },
+  'Chris Godwin': { p: { 15: 0.85, 16: 0.92, 17: 0.94 }, date: '2026-12-16', exp: '2027-01-05', src: 'shoulder, close in W14, expected back W15 (Bowles 12-14)' },
+  'Darren Waller': { p: { 15: 0.6, 16: 0.75, 17: 0.8 }, date: '2026-12-16', exp: '2027-01-05', src: 'knee, inactive W14 (Person, The Athletic 12-13)' },
+  'Caleb Douglas': { p: { 15: 0.75, 16: 0.88, 17: 0.92 }, date: '2026-12-16', exp: '2027-01-05', src: 'quad, left W14 game, day-to-day (Hafley 12-14)' },
+  'Darnell Mooney': { p: { 15: 0.65, 16: 0.8, 17: 0.85 }, date: '2026-12-16', exp: '2027-01-05', src: 'knee, left W14 game, more tests Mon, expects to play (Stapleton 12-14)' },
+  'Carson Beck': { p: { 15: 0.8, 16: 0.85, 17: 0.85 }, date: '2026-12-16', exp: '2027-01-05', src: 'back spasms out W11-13; return after bye, LaFleur did not commit to him as starter (12-7)' },
+  'Tyquan Thornton': { p: { 15: 0, 16: 0.05, 17: 0.15 }, date: '2026-12-16', exp: '2027-01-05', src: 'dislocated ankle 10-4 IR, 3-4 month recovery (10-12), no window' },
+  'Colston Loveland': { p: { 15: 0, 16: 0.3, 17: 0.5 }, date: '2026-12-16', exp: '2027-01-05', src: 'MCL 11-26, kept off IR, no practice this week (Johnson via Cronin, ESPN 12-15)' },
+  'Tyjae Spears': { p: { 15: 0, 16: 0.2, 17: 0.3 }, date: '2026-12-16', exp: '2027-01-05', src: 'knee IR 11-21, eligible from W15, no report since' },
 };
 
 // ELITE_CBS_2026: the shadow-corner list (backtest_cb_shadow.py — an elite

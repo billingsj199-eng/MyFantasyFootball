@@ -450,27 +450,8 @@
   (Vidal 0). W15 moves .70 -> .60 of base. **Evidence:** official report via feed item 12-12 + export `gs` Out. Ruled-out players played
   6% per news_status.log. **Confidence:** high on the fact, low points impact. **Expires:** 2026-12-15 (after LAC W14).
 
-## P-20261216-6 - QB opportunity leg ignores availability: injured QBs' ROS PPG inflated (Shough ROS #1 QB at 27.6) - research 2026-12-16
-- **What:** engine.js shadow, v2.34 QB OPPORTUNITY LEG (`ncMean = qoW*qbLeg + (1-qoW)*ncMean`, ~line 4481). `ncMean` is already
-  scaled by availability `iA` (return-curve chance), the leg is a full-health number and is NOT scaled, so a QB at 17% to play gets
-  half a healthy game anyway. Shough W16-18 (iA .17/.28/.41) = 6.5/7.9/9.4; seasonPpg divides by availability (n += injAvail), so
-  his ROS PPG = 27.6 = QB1 on the site ROS board and in the helpers' PPG column. Same for Maye 19.9 (W18 only), Penix 13.7.
-- **Change:** one line before the blend: `if (qbLeg != null && qbLeg > 0 && iA < 1) qbLeg *= Math.max(0, iA);` (iA >= 1 fill-ins
-  untouched). Kill switch to add: `window.SIM_QB_LEG_AVAIL = false`.
-- **Size (dry run, live inputs, _tmp/probe_qbleg.js):** only 4 QBs move >= .3 in W15-18: Shough W16 6.55 -> 3.08, W17 8.06 -> 5.22,
-  W18 9.35 -> 7.16 (ROS PPG 27.6 -> ~17.8); Maye W18 12.96 -> 11.16 (19.9 -> ~18.6); Lamar W16 9.08 -> 8.20, W17 13.65 -> 13.15;
-  Penix W18 8.01 -> 7.17 (13.7 -> ~12.0). No W15 change (no Q-docked QB this week).
-- **Evidence:** a consistency bug, not a new layer - the harness that fit the leg graded starters at iA = 1, so the history fit is
-  unchanged. No backtest run. **Confidence:** high it is a bug; low weekly impact, real ROS-board impact. **Expires:** 2026-12-23.
 
-## P-20261216-7 - Chart-swap backup QB double count: BAL room 26-27 pts W16-17 (Brissett full starter + Lamar return curve) - research 2026-12-16
-- **What:** ESPN's chart now lists Brissett QB1 and Lamar QB3, so Brissett projects as a healthy starter (12.5 / 14.2 / 12.2 W16-18)
-  while Lamar carries a return curve (.6 / .8 / .9 -> 9.1 / 13.2 / 13.6). Only one QB plays: the room sums to 21.6 / 27.4 / 25.8 vs
-  ~15-16 for one starter. Pre-existing (yesterday's export had the same), not from today's ships. Only room flagged in a W16-18 scan
-  (NO is fine: Shough stays chart QB1 and Rattler gets the vacated share).
-- **Change (needs a build + check):** in the one-QB-slot room pass, when an absent QB with a return curve was the room's starter
-  before the injury, cap the chart starter's own availability at `1 - curve` for those weeks (Brissett W16 ~.4, W17 ~.2, W18 ~.1).
-  Quick fix for this week only instead: overrides.js entry for Brissett with the inverse curve.
-- **Size:** Brissett W16 12.5 -> ~5, W17 14.2 -> ~3, W18 12.2 -> ~1.5; BAL pass catchers unchanged (team totals already one QB).
-- **Evidence:** room-sum check on the live export; no backtest (history rows of chart-swapped returns not built). **Confidence:** high on
-  the fact; matters for anyone starting Brissett in the playoffs. **Expires:** 2026-12-22 (re-check after BAL W16 report).
+## P-20261216-8 (OFFSEASON) PR-1 QB opponent adjustment, schedule-adjusted + TD-neutral - HELD by Jack 12-16 (not approved for 2026)
+- From _tmp/playoff_research_1216/PROPOSALS.md PR-1: QB-only, weeks 5+, replace raw points-allowed ratio with 1 + .35 x D (ridge-adjusted,
+  TD-neutral). History passes (2013-25 MAE -0.35% 11/13, rho 10/13) but the 2026 W5-14 check leans the wrong way (MAE 5.965 -> 6.000).
+- Re-test in the offseason with 2026 complete. Kill switch name if built: SIM_QB_OPP_ADJ. **Expires:** 2027-08-01.

@@ -332,3 +332,43 @@ Jack: "just have him as healthy". engine.js dated-healthy support + overrides.js
 - **Confidence:** medium (consistent direction, small size). **Expires:** none.
 
 **SHIPPED 2026-12-16 (Jack: "Ship it").** K=16, all early-DNP/LP weeks. build_injury_signals.py prac[cw][n].hist; engine.js history shift inside the prac-model block (kill SIM_PLAY_HIST=false), why text appended to the note (app chip + site inj.nt show it). Backups *.bak_pre_playhist_20261216. W15 at ship (export 09:36): Evans plays 54% -> 63%, 5.4 -> 6.3 pts; Njoku 3.8 -> 3.9; D. Robinson (SF) 5.1 -> 4.7 (less Evans vacancy); others +-0.2; W16-17 unchanged.
+
+## P-20261216-6 - QB opportunity leg ignores availability: injured QBs' ROS PPG inflated (Shough ROS #1 QB at 27.6) - research 2026-12-16
+- **What:** engine.js shadow, v2.34 QB OPPORTUNITY LEG (`ncMean = qoW*qbLeg + (1-qoW)*ncMean`, ~line 4481). `ncMean` is already
+  scaled by availability `iA` (return-curve chance), the leg is a full-health number and is NOT scaled, so a QB at 17% to play gets
+  half a healthy game anyway. Shough W16-18 (iA .17/.28/.41) = 6.5/7.9/9.4; seasonPpg divides by availability (n += injAvail), so
+  his ROS PPG = 27.6 = QB1 on the site ROS board and in the helpers' PPG column. Same for Maye 19.9 (W18 only), Penix 13.7.
+- **Change:** one line before the blend: `if (qbLeg != null && qbLeg > 0 && iA < 1) qbLeg *= Math.max(0, iA);` (iA >= 1 fill-ins
+  untouched). Kill switch to add: `window.SIM_QB_LEG_AVAIL = false`.
+- **Size (dry run, live inputs, _tmp/probe_qbleg.js):** only 4 QBs move >= .3 in W15-18: Shough W16 6.55 -> 3.08, W17 8.06 -> 5.22,
+  W18 9.35 -> 7.16 (ROS PPG 27.6 -> ~17.8); Maye W18 12.96 -> 11.16 (19.9 -> ~18.6); Lamar W16 9.08 -> 8.20, W17 13.65 -> 13.15;
+  Penix W18 8.01 -> 7.17 (13.7 -> ~12.0). No W15 change (no Q-docked QB this week).
+- **Evidence:** a consistency bug, not a new layer - the harness that fit the leg graded starters at iA = 1, so the history fit is
+  unchanged. No backtest run. **Confidence:** high it is a bug; low weekly impact, real ROS-board impact. **Expires:** 2026-12-23.
+
+## P-20261216-7 - Chart-swap backup QB double count: BAL room 26-27 pts W16-17 (Brissett full starter + Lamar return curve) - research 2026-12-16
+- **What:** ESPN's chart now lists Brissett QB1 and Lamar QB3, so Brissett projects as a healthy starter (12.5 / 14.2 / 12.2 W16-18)
+  while Lamar carries a return curve (.6 / .8 / .9 -> 9.1 / 13.2 / 13.6). Only one QB plays: the room sums to 21.6 / 27.4 / 25.8 vs
+  ~15-16 for one starter. Pre-existing (yesterday's export had the same), not from today's ships. Only room flagged in a W16-18 scan
+  (NO is fine: Shough stays chart QB1 and Rattler gets the vacated share).
+- **Change (needs a build + check):** in the one-QB-slot room pass, when an absent QB with a return curve was the room's starter
+  before the injury, cap the chart starter's own availability at `1 - curve` for those weeks (Brissett W16 ~.4, W17 ~.2, W18 ~.1).
+  Quick fix for this week only instead: overrides.js entry for Brissett with the inverse curve.
+- **Size:** Brissett W16 12.5 -> ~5, W17 14.2 -> ~3, W18 12.2 -> ~1.5; BAL pass catchers unchanged (team totals already one QB).
+- **Evidence:** room-sum check on the live export; no backtest (history rows of chart-swapped returns not built). **Confidence:** high on
+  the fact; matters for anyone starting Brissett in the playoffs. **Expires:** 2026-12-22 (re-check after BAL W16 report).
+
+- **SHIPPED 2026-12-16 10:31 (Jack 'Ship both').** engine.js (backup .bak_pre_qbfix_20261216): P-6 leg x iA (kill SIM_QB_LEG_AVAIL); P-7 CHART-SWAP RETURN in the one-QB-slot pass: fill-in listed above a better injured QB with 0 < cap < 1, not docked, no +qb2/+qbx hold -> (1 - cap) x max(own, .85 x starter full), tag +qbxswap (kill SIM_QB_CHART_SWAP); NOTES chip in app.js. Export 15:29Z, commit 4b4feb48. Diff vs 14:36Z: only Brissett 12.5/14.2/12.2 -> 5.1/3.1/1.4, Lamar W16 9.1 -> 8.2 / W17 13.2 -> 12.7, Shough ROS 27.6 -> 17.8, Maye 19.9 -> 17.2, Penix 13.7 -> 12.2, Dalton W18 6.7 -> 4.4 (ATL is also a chart-swap room). W15 unchanged. Extensions 0.29.77 / 0.20.87 / 0.9.76.
+
+## PR-2 + PR-3 (playoff research 12-16): weather fixes - SHIPPED 2026-12-16 11:06 ET (Jack "Ship both", relayed by the coordinator)
+- **PR-2 wind x forecast lead:** engine.js weatherMult - wind part scaled by forecast lead (pull -> kickoff): <=5 days full, 6 half, 7+ none
+  (windLeadWeight; kill window.SIM_WX_LEAD = false). Kicker cold cut unchanged. refresh_data.py writes `lead` per game into sim_weather.js
+  (site feed: per-game `fc` pull stamp, else file `updated`); pull_weather.py stamps `fc` on each forecast. weatherNote says "half cut" /
+  "too far out to trust, no cut yet"; Sim Lab NOTES chip for the skipped case. Evidence: _tmp/playoff_research_1216/fcskill.py (wind r .84/.71/.59/.31
+  at 1/3/5/7 days; 7-day 15+ docks scored 1.045 of proj, n 108). Data-quality fix; archive 2024-25 only, cannot meet the 7-season bar.
+- **PR-3 SoFi indoor:** pull_weather.py FORCE_INDOOR ('SoFi Stadium') - any ESPN pull keeps it indoor; refresh_data.py also skips SoFi rows.
+  Commit fdbd576a (pull_weather.py). LAR/LAC W15 now DOME, no sim_weather entry.
+- **Movers (vs 15:29Z live):** W15 none from weather. W16 GB@CHI (18 mph, 9 days out) Caleb Williams 18.6->19.6, Love 17.7->18.6, Odunze 10.0->10.7,
+  Burden 10.6->11.4, Watson 11.7->12.5, Golden 11.8->12.7, Santos 8.4->8.9; HOU@PHI Stroud 18.3->18.8, Fairbairn 8.9->9.4; LAC@MIA ~+3% (<0.5).
+  Same export also carried the 11:03 betting/practice pull: Evans W15 6.3->9.9 (practice DNP->LP fixed at source), Beck, Ewers, Shaheed.
+- Backups: engine.js / refresh_data.py / app.js .bak_pre_weather_20261216; scripts/pull_weather.py.bak_pre_weather_20261216. Export commit 2027c383.

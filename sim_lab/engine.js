@@ -1083,19 +1083,32 @@
     if (!w) return 1;
     var m = 1;
     if (w.wind != null) { if (w.wind >= 15) m = d.w15; else if (w.wind >= 10) m = d.w10; }
+    // WIND x FORECAST LEAD (PR-2, Jack "Ship both" 2026-12-16; playoff_research_1216 fcskill.py): a wind forecast is only worth a dock
+    // when it is close enough to trust - forecast vs game-hour wind r .84 / .71 / .59 / .31 at 1 / 3 / 5 / 7 days; players docked off a
+    // 7-day 15+ mph forecast scored 1.045 of projection (n 108). Full cut at 5 days or less, half at 6, none at 7+. Lead = forecast pull
+    // -> kickoff (refresh_data.py), so the cut grows by itself as the game nears and the forecast is re-pulled. Kicker cold cut unchanged.
+    // Kill: window.SIM_WX_LEAD = false.
+    if (m !== 1) m = 1 - (1 - m) * windLeadWeight(w);
     // KICKER COLD DOCK (P-20261216-2, Jack "Ship both" 12-16): kickoff temp <= 32F outdoors (domes have no entry) x0.92 on top of
     // the wind dock. _tmp/wk_acc_1216/k_cold_pbp.py: pbp team kicker games 2013-25 cold MAE 3.531 -> 3.464 (9/13, fwd 4/4), rank
     // rho +.003; kicker_weekly 2020/22-25 5/5, fwd 4/4. Frigid <=20F extra step failed. Kill: window.SIM_K_COLD = false.
     if (p.pos === 'K' && d.cold && w.temp != null && w.temp <= 32 && wnd.SIM_K_COLD !== false) m *= d.cold;
     return m;
   }
+  function windLeadWeight(w) {
+    if (!w || w.lead == null || (typeof window !== 'undefined' && window.SIM_WX_LEAD === false)) return 1;
+    var dd = Math.round(w.lead);
+    return dd <= 5 ? 1 : dd === 6 ? 0.5 : 0;
+  }
   // plain-words reason for a weather multiplier (NOTES chip + waterfall label)
   function weatherNote(p, wk, slot) {
-    if (weatherMult(p, wk, slot) === 1) return '';
-    var m = window.SIM_WEATHER_2026 || {}, home = slot.home ? p.tm : slot.opp, t = m[home] || m[normTeam(home)], w = t && (t[wk] || t[String(wk)]);
-    if (!w) return '';
+    var m = window.SIM_WEATHER_2026 || {}, home = slot && (slot.home ? p.tm : slot.opp), t = home && (m[home] || m[normTeam(home)]), w = t && (t[wk] || t[String(wk)]);
+    if (!w || !WEATHER_DOCK[p.pos]) return '';
+    var lw = windLeadWeight(w), windy = w.wind != null && w.wind >= 10;
+    // PR-2: say so when a wind forecast was cut back or skipped because it is too far out to trust
+    if (weatherMult(p, wk, slot) === 1) return (windy && lw === 0) ? 'wind ' + w.wind + ' mph forecast ' + Math.round(w.lead) + ' days out - too far out to trust, no cut yet' : '';
     var parts = [];
-    if (w.wind != null && w.wind >= 10) parts.push('wind ' + w.wind + ' mph');
+    if (windy) parts.push('wind ' + w.wind + ' mph' + (lw < 1 ? ' (forecast ' + Math.round(w.lead) + ' days out - half cut)' : ''));
     if (p.pos === 'K' && w.temp != null && w.temp <= 32 && window.SIM_K_COLD !== false) parts.push('cold ' + w.temp + '\u00b0F');
     return parts.join(', ');
   }
@@ -1452,6 +1465,12 @@
       var im = _inj.map[p.norm];
       if (im && /-unconfirmed$/.test(im.src || '') && im.mult > 0) return null;
     }
+    // INJ_SET_2026 (2026-12-16): a researched chance for this week (Willis IR with the window open at 45%) is the injury layer's
+    // number - the shadow follows it (own cap = that chance, teammates see the rest vacated) instead of a Sleeper IR / Out zero
+    // (which made the blend publish the chain x chance while the room priced him fully absent). Kill: SIM_INJ_SET = false.
+    // Not for QBs: the room's chart logic reads a Sleeper-IR QB as the absent starter (Willis IR -> McCord fill-in, Willis back W16+);
+    // letting the shadow see Willis in W15 re-read him as McCord's backup for W16-18 (8.7 -> 3.0). QBs keep the IR read this week.
+    if (p.pos !== 'QB' && _inj && wk === _inj.week && _inj.map && _inj.map[p.norm] && _inj.map[p.norm].set && _inj.map[p.norm].mult > 0) return null;
     if (/^(IR|PUP|NFI|Out|Sus|DNR|COV)$/i.test(inj)) return inj.toLowerCase();
     if (st && !/^Active$/i.test(st)) return st.toLowerCase();
     if (/^NA$/i.test(inj) && injAdj(p, wk) === 0) return 'na';
@@ -3683,6 +3702,50 @@
         if (ahead) { m.curve = curve; m.missed = k; m.g = g || m.g || ''; }
       });
     }
+    // INJURY SET VALUES (2026-12-16, Jack "Do all three"; _tmp/injury_return_1216/CURRENT_INJURIES.md): window.INJ_SET_2026[name] =
+    // { p: { wk: P(plays) }, seen: { wk: 'Tue' }, date: 'YYYY-MM-DD', exp: 'YYYY-MM-DD', src: '...' } - a researched chance to play per
+    // week (latest report + how often players in that spot really played, 2019-25). NOT a freeze - newer information wins:
+    //   - the CURRENT week's value yields to that week's NFL report once it has a day after `seen[wk]` (none listed = any day), or a
+    //     game status (Out / Doubtful / Questionable) - then the practice model / designation rules above price the week;
+    //   - a news item dated after `date` (window or ruled out) drops the whole entry; scenario forces and an expired entry are skipped.
+    // Later weeks in `p` replace what the rules above would give; weeks after the last listed one keep max(last set, rules).
+    // Kill: window.SIM_INJ_SET = false.
+    var SET = wnd.SIM_INJ_SET !== false ? (wnd.INJ_SET_2026 || null) : null;
+    // the NFL week a date falls in (Wed..Tue), from the kickoff file: the first week whose last kickoff is on/after that date
+    var wkOfDate = function (ds) { var K = wnd.SIM_KICKOFFS_2026 || {}, best = null; Object.keys(K).map(Number).sort(function (a, b) { return a - b; }).some(function (w) { var last = 0; Object.keys(K[w] || {}).forEach(function (t) { last = Math.max(last, Date.parse(K[w][t]) || 0); }); if (last && new Date(last).toISOString().slice(0, 10) >= ds) { best = w; return true; } return false; }); return best == null ? currentWeek : best; };
+    if (SET) {
+      var DAYN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], todayS = new Date(+wnd.SIM_NOW_MS || Date.now()).toISOString().slice(0, 10);
+      list.forEach(function (p) {
+        var e = SET[p.name]; if (!e || !e.p || (force && force[p.name])) return;
+        if (e.exp && todayS > String(e.exp)) return;
+        var sn = newsOn ? SIG.news[p.norm] : null, sd = String(e.date || '');
+        if (sn && ((sn.win && sn.win.date > sd) || (sn.out && sn.out.date > sd))) return;
+        var m0 = map[p.norm] || null;
+        var ruleAt = function (w) { if (!m0) return 1; if (w >= m0.from && w <= m0.to) return m0.mult; return (m0.curve && m0.curve[w] != null) ? m0.curve[w] : 1; };
+        // does this week's report already say more than the entry knew?
+        var rr = SIG && SIG.prac && SIG.prac[currentWeek] ? SIG.prac[currentWeek][p.norm] : null, rpr = prMap[p.norm] || null;
+        var rgs = String((rr && rr.gs) || (rpr && rpr.gs) || '').toLowerCase();
+        var rdays = String((rr && rr.rdn) || '').split(',').filter(Boolean), seenD = e.seen && e.seen[currentWeek] ? DAYN.indexOf(e.seen[currentWeek]) : (sd && currentWeek === wkOfDate(sd) ? (new Date(sd + 'T12:00:00Z').getUTCDay() + 5) % 7 : -1);   // no seen: reports through the day before `date` were known
+        var newer = !!rgs || rdays.some(function (d) { return DAYN.indexOf(d) > seenD; });
+        var keys = Object.keys(e.p).map(Number).sort(function (a, b) { return a - b; }), lastK = keys[keys.length - 1];
+        var gw = (players.schedule && players.schedule.gameWeeks && players.schedule.gameWeeks[p.tm]) || [];
+        var curW = (newer || e.p[currentWeek] == null) ? ruleAt(currentWeek) : +e.p[currentWeek];
+        var curve = {};
+        gw.forEach(function (w) {
+          if (w <= currentWeek) return;
+          var v = e.p[w] != null ? +e.p[w] : (w > lastK ? Math.max(+e.p[lastK], ruleAt(w)) : ruleAt(w));
+          if (v < 0.999) curve[w] = +v.toFixed(3);
+        });
+        var curNote = (newer || e.p[currentWeek] == null) ? (m0 && m0.note ? m0.note : '') : '';
+        var setTxt = 'set ' + sd + ': ' + keys.map(function (k) { return 'W' + k + ' ' + Math.round(100 * e.p[k]) + '%'; }).join(' / ') + (e.src ? ' (' + e.src + ')' : '') + (newer ? ' - W' + currentWeek + ' from the newer report' : '');
+        if (newer && m0 && m0.from === currentWeek && m0.to === currentWeek) {
+          m0.curve = curve; m0.note = (m0.note ? m0.note + '; ' : '') + setTxt; m0.set = 1;
+        } else {
+          map[p.norm] = { from: currentWeek, to: currentWeek, mult: +curW.toFixed(3), play: +curW.toFixed(3), cond: 1, src: newer && m0 ? m0.src : 'inj-set', curve: curve,
+            g: (m0 && m0.g) || '', note: (curNote ? curNote + '; ' : '') + setTxt, set: 1 };
+        }
+      });
+    }
     var weeks = {};
     Object.keys(map).forEach(function (n) { for (var w = map[n].from; w <= map[n].to; w++) weeks[w] = 1; if (map[n].curve) Object.keys(map[n].curve).forEach(function (cw) { weeks[cw] = 1; }); });
     Object.keys(weeks).forEach(function (wkS) {
@@ -4344,6 +4407,17 @@
           if (lost > 0) {
             all.filter(function (q) { return C[q.norm].cap === 1; }).forEach(function (q) { var c = C[q.norm], s = c.str == null ? 99 : c.str; if (!bestQb || s < (bestQbC.str == null ? 99 : bestQbC.str) || (s === (bestQbC.str == null ? 99 : bestQbC.str) && c.own > bestQbC.own)) { bestQb = q; bestQbC = c; } });
             if (bestQb === p) gained = INJ_SHARE.QB * lost;   // the next man up inherits outright (no cap, as live)
+            // QB CASCADE (2026-12-16, Jack "Do all three" - 'no QB room has two full starters'): a QB ranked ABOVE the next man up on the
+            // chart who is himself only partly available (0 < cap < 1: DeVito .60 with Maye out) still starts when he can, so the next man
+            // (Morton) inherits only in the games every such QB misses: gained x PRODUCT(1 - cap). Before: Morton 12.8 W16 next to DeVito 10.7.
+            // A ruled-out QB (cap 0) and QBs listed below keep the old rule; the chart-swap case below is the reverse order. Kill: SIM_QB_CASCADE = false.
+            if (bestQb === p && gained > 0 && !(typeof window !== 'undefined' && window.SIM_QB_CASCADE === false)) {
+              // two or more absent / partial QBs listed above him, at least one partial: he starts only if ALL of them miss ->
+              // 85% x the best one's level x PRODUCT(1 - cap) (a single absent QB is the plain rule: lost already = full x (1 - cap))
+              var csS = meC.str == null ? 99 : meC.str, csP = 1, csN = 0, csPart = 0, csFull = 0;
+              all.forEach(function (q) { var c = C[q.norm]; if (q === p || !(c.cap < 1) || !((c.str == null ? 99 : c.str) < csS)) return; csN++; if (c.cap > 0) csPart++; csP *= (1 - c.cap); csFull = Math.max(csFull, c.full); });
+              if (csN >= 2 && csPart >= 1) { var csG = INJ_SHARE.QB * csFull * csP; if (csG < gained) { gained = csG; ncSrc += '+qbcasc'; } }
+            }
             // CHART-SWAP RETURN (P-20261216-7, Jack 'Ship both'): the chart lists the fill-in ABOVE an injured starter who has a return
             // curve (BAL: Brissett QB1, Lamar QB3 at .6/.8/.9) - the fill-in projected as a full starter while Lamar kept his curve, room 27 pts.
             // The fill-in starts only if the starter does not: (1 - starter's chance) x his per-start level, max(own, 85% of the starter's). Needs a better absent QB (full >= own full)

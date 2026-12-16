@@ -458,14 +458,35 @@
     });
     return suggestions.length?'<div class="wh-line"><h3>Quick comparisons</h3></div><div class="wh-pairs">'+buttons.join('')+'</div>':'';
   }
-  function rail(lg) {
-    const rows = list().map(l=>btn('league:'+indexOf(l),l.name||'League',l===lg?'wh-active':''));
-    return `<section class="wh-block"><div class="wh-line"><h3>My leagues</h3>${btn('myteams',rows.length?'Manage':'Import','wh-link')}</div>
-      ${rows.length?'<div class="wh-list">'+rows.join('')+'</div>':'<p>Connect a league in My Teams to switch between rosters here.</p>'}</section>
-      ${history(4)}
-      <div class="wh-block"><h3>${draft()?'Draft room':'Weekly tools'}</h3><div class="wh-list">
-        ${draft()?btn('mockdraft','Mock draft')+btn('draftstrategy','Draft strategy'):btn('startsit','Start / Sit')+btn('trade','Trade calculator')}
-        ${btn('compare','Compare players')}</div></div>`;
+  function front(lg,lgs) {
+    const wk=week(), preseason=draft();
+    show('homeWeek',preseason?'Draft season':'NFL · '+(wk?'Week '+wk:'Schedule'));
+    show('homeTitle',preseason?'Draft room':'This week');
+    const select=$('homeSelect');
+    show('homeSelect','<option value="">No league</option>'+lgs.map(l=>'<option value="'+indexOf(l)+'">'+esc(l.name||'League')+'</option>').join(''));
+    select.hidden=!lgs.length;
+    select.value=lg ? String(indexOf(lg)) : '';
+    show('homeTeamLabel',lg?esc(lg.name || 'My league'):'Leagues');
+    show('whSummary',lg?summary(lg):'');
+    const state=window._liveWeekState;
+    const games=Object.entries(state?.games||{}).filter(([,g])=>g.home);
+    const next=games.filter(([,g])=>g.st!=='post').sort(([,a],[,b])=>Number(b.st==='in')-Number(a.st==='in') || Date.parse(a.kick)-Date.parse(b.kick))[0];
+    let info='';
+    if (!preseason && next) {
+      const [tm,g]=next;
+      const live=g.st==='in';
+      const stale=live && Date.now()-state.at>120000;
+      const label=live?(stale?'Last known score':'Live'):'Next kickoff';
+      const score=live?g.opp+' '+g.oppPts+' @ '+tm+' '+g.pts:g.opp+' @ '+tm;
+      info='<small>'+label+'</small><strong>'+esc(score)+'</strong><span>'+esc(live?g.tag:(g.kickLbl||'')+' ET')+'</span>';
+    }
+    show('homeKick',info || '<strong>'+(preseason?'Draft prep':'Game center')+'</strong>');
+    $('whScores').hidden=preseason;
+    if(panel==='scores' && preseason) panel='';
+    for(const id of ['whScores','whRecent']) $(id).setAttribute('aria-expanded',panel===$(id).dataset.hub);
+    $('whPanel').hidden=!panel;
+    show('whPanel',panel==='scores'?gameDay(lg):panel==='recent'?history(10):'');
+    show('homeContinue',!panel && recent.length?history(3):'');
   }
   function paint() {
     frame = 0;
@@ -474,6 +495,7 @@
     if ($('pageStartSit').classList.contains('active')) show('sstSuggestions',quickPairs(lg));
     const c = recent.findIndex(r => r.type === 'compare');
     show('cmpContinue', !cmpNames.length && c>=0 ? btn('resume:'+c,'Resume · '+recent[c].names.map(_shortName).join(' vs ')) : '');
+    if ($('pageHome').classList.contains('active')) return front(lg,lgs);
     if (!$('pageRankings').classList.contains('active')) return;
     const names = {weekly:'Weekly',redraft:'Redraft',dynasty:'Dynasty',dynastysf:'Dynasty SF',bestball:'Best ball',rookie:'Rookie',superflex:'Superflex'};
     const wk = week();
@@ -481,29 +503,22 @@
     show('whHeading', (names[currentMode] ? names[currentMode]+' rankings' : 'Player rankings'));
     show('whSelect','<option value="">No league</option>'+lgs.map(l=>`<option value="${indexOf(l)}">${esc(l.name||'League')}</option>`).join(''));
     $('whSelect').hidden = !lgs.length;
-    const tools = $('whTools');
-    const target = phone.matches && lgs.length ? document.querySelector('.season-dock') : $('whSelect').parentElement;
-    if (tools.parentElement !== target) target.appendChild(tools);
+    $('whMine').textContent=currentVersion==='mine'?'Consensus':'My ranks';
+    $('whMine').hidden=currentVersion==='sim27'||currentVersion==='jacks27';
     $('whSelect').value = lg ? String(indexOf(lg)) : '';
     $('whScope').hidden = !lg || !lg.teams.some(t=>t.players?.length);
     $('whScope').querySelector('[data-scope=mine]').hidden = !mine(lg)?.players?.length;
     for(const b of $('whScope').querySelectorAll('button')) b.setAttribute('aria-pressed',b.dataset.scope===_rnkLgShow);
-    show('whSummary',summary(lg));
-    if (wide.matches) show('whRail',rail(lg));
-    else show('whRail','');
-    $('whScores').hidden = draft();
-    if(panel==='scores' && draft()) panel='';
-    for(const id of ['whScores','whRecent']) $(id).setAttribute('aria-expanded',panel===$(id).dataset.hub);
-    $('whPanel').hidden = !panel;
-    show('whPanel',panel==='scores'?gameDay(lg):panel==='recent'?history(10):'');
   }
   function refresh() {
     if (!frame) frame = requestAnimationFrame(paint);
   }
-  const phone = matchMedia('(max-width:600px)');
-  phone.addEventListener('change',refresh);
-  const wide = matchMedia('(min-width:1400px)');
-  wide.addEventListener('change',refresh);
+  $('homeSelect').addEventListener('change',e=>selectLeague(e.target.value===''?null:window._mtSavedLeagues[e.target.value]));
+  $('whMine').addEventListener('click',()=>{
+    const ver=currentVersion==='mine'?'consensus':'mine';
+    document.querySelector('.version-tab[data-version="'+ver+'"]')?.click();
+    refresh();
+  });
   $('whSelect').addEventListener('change',e=>selectLeague(e.target.value===''?null:window._mtSavedLeagues[e.target.value]));
   document.addEventListener('click', e=>{
     const b = e.target.closest('.wh button[data-hub],#whScope button');
@@ -553,8 +568,8 @@
       if(save) remember('startsit',names,scoring);
       refresh();
     },
-    navigate() { refresh(); },
-    scoresOpen:()=>panel==='scores'
+    navigate(page) { refresh(); if(page==='home') window._liveWeekPoke?.(); },
+    scoresOpen:()=>$('pageHome').classList.contains('active') && panel==='scores'
   };
   restore();
   paint();

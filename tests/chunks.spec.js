@@ -58,10 +58,10 @@ test.describe('lazy app chunks', () => {
 
   test('a guest opening a restricted Trivia link keeps working navigation', async ({ page }) => {
     const errors = await boot(page, '/?embed=trivia&id=ExampleBoard');
-    await expect(page.locator('#pageRankings')).toHaveClass(/active/);
+    await expect(page.locator('#pageHome')).toHaveClass(/active/);
     await expect(page.locator('#navTriviaBtn')).toBeHidden();
     await expect(page.locator('#pageTrivia')).toBeHidden();
-    await page.locator('.season-dock [data-tool=myteams]').click();
+    await page.locator('.mff-top [data-page=myteams]').click();
     await expect(page.locator('#pageMyTeams')).toHaveClass(/active/);
     if (SPLIT) expect(await chunkRequests(page)).not.toContain('app-chunk-trivia.js');
     expect(errors).toEqual([]);
@@ -88,6 +88,8 @@ test.describe('lazy app chunks', () => {
   test('dynasty board pulls the prospect chunk and attaches JM scores', async ({ page }) => {
     const errors = await boot(page);
     expect(await chunkRequests(page)).toEqual([]);
+    await page.click('.mff-top [data-page=rankings]');
+    await page.click('#rnkMobCtlToggle');
     await page.click('.mode-tab[data-mode="dynasty"]');
     await expect.poll(() => page.evaluate(() => D.filter(d => d._pmJm != null).length), { timeout: 60_000 }).toBeGreaterThan(50);
     if (SPLIT) expect(await chunkRequests(page)).toContain('app-chunk-prospect.js');
@@ -164,7 +166,7 @@ test.describe('lazy app chunks', () => {
     await page.addInitScript(() => { try { localStorage.setItem('mt_last_opened', String(Date.now())); } catch (e) {} });
     const errors = await boot(page);
     await expect.poll(() => page.evaluate(() => window._chunkLoaded('myteams')), { timeout: 30_000 }).toBe(true);
-    expect(await page.evaluate(() => document.getElementById('pageRankings').classList.contains('active'))).toBe(true);
+    await expect(page.locator('#pageHome')).toHaveClass(/active/);
     expect(errors).toEqual([]);
   });
 

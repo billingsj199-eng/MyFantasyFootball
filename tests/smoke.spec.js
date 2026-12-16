@@ -12,8 +12,11 @@ async function bootRankings(page) {
   await page.addInitScript(() => {
     try { localStorage.setItem('mff_seen_intro', '1'); } catch (e) {}
   });
-  await page.goto('/');
+  await page.goto('/#rankings');
   await expect(page.locator('#tbody tr[data-idx]').first()).toBeVisible({ timeout: 60_000 });
+  if(page.viewportSize().width > 600 && await page.locator('#rnkMobCtlToggle').getAttribute('aria-expanded')==='false') {
+    await page.click('#rnkMobCtlToggle');
+  }
   // Progressive render appends the tail on idle — settle it. Phones (<=600px,
   // 2026-10-17) never append on idle: the tail waits for the reader to scroll
   // near it, so there the first ~120-row chunk IS the settled state (the
@@ -30,7 +33,7 @@ test.describe('rankings page', () => {
     const html = await (await page.request.get('/')).text();
     expect(html.split('skel-row').length - 1).toBeGreaterThan(5);
     // …and the first render replaces them wholesale with real rows.
-    await page.goto('/');
+    await page.goto('/#rankings');
     await page.waitForFunction(() => document.querySelectorAll('#tbody tr[data-idx]').length > 400);
     expect(await page.locator('#tbody .skel-row').count()).toBe(0);
     // Roster churn moves the exact count — assert the ballpark, not 502. Polled: a
@@ -108,6 +111,8 @@ test.describe('rankings page', () => {
 
   test("print sheet builds the printable doc from Jack's board", async ({ page }) => {
     await bootRankings(page);
+    await page.click('.mode-tab[data-mode="redraft"]');
+    await page.click('.pos-btn[data-pos="ALL"]');
     await page.click('.version-tab[data-version="jacks"]');
     // Capture the hidden print iframe and stub its print() before it fires.
     await page.evaluate(() => {
@@ -245,17 +250,13 @@ test.describe('rankings page', () => {
 
 test.describe('mobile', () => {
   test.use({ viewport: { width: 375, height: 812 } });
-  test('sidebar tab bar is the single bottom nav and switches pages', async ({ page }) => {
+  test('one top navigation bar switches pages on a phone', async ({ page }) => {
     await bootRankings(page);
-    // The sidebar converts to the full 8-tab bottom bar on <=600px; the old
-    // 4-item #bottomNav is retired (it doubled the nav and its body padding
-    // left a dead band above the tabs — 2026-08-31) and must stay hidden.
     await expect(page.locator('#bottomNav')).toBeHidden();
     const bar = page.locator('nav.sidebar');
     await expect(bar).toBeVisible();
     const box = await bar.boundingBox();
-    const vh = page.viewportSize().height;
-    expect(box.y + box.height).toBeGreaterThan(vh - 2); // pinned to the bottom
+    expect(box.y).toBe(0);
     await bar.locator('.nav-btn[data-page="myteams"]').click();
     await page.waitForFunction(() =>
       document.querySelector('.page.active').id === 'pageMyTeams');

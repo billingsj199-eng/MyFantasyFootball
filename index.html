@@ -96,7 +96,7 @@
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-sync1" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-statmuse2" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -108,7 +108,7 @@
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-16-ros1">
-<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-sync1">
+<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-autosync1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -402,79 +402,78 @@ Continue with Google
 
 <div class="auth-saving" id="authSaving">Saving to cloud...</div>
 
-<!-- Sidebar Navigation -->
-<nav class="sidebar" aria-label="Primary">
-<div class="sidebar-logo" aria-hidden="true"><svg viewBox="0 0 44 44" width="32" height="32" style="display:block"><rect x="7" y="28" width="6" height="9" rx="1.5" fill="#f59e0b" opacity=".25"/><rect x="15" y="22" width="6" height="15" rx="1.5" fill="#f59e0b" opacity=".4"/><rect x="23" y="15" width="6" height="22" rx="1.5" fill="#f59e0b" opacity=".65"/><rect x="31" y="8" width="6" height="29" rx="1.5" fill="#f59e0b" opacity=".9"/><polyline points="10,25 18,19 26,12 34,5" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round"/><circle cx="34" cy="5" r="2.5" fill="#f59e0b"/></svg></div>
-<button class="nav-btn active" aria-current="page" data-page="rankings" title="Rankings" aria-label="Rankings">
+<!-- Primary navigation -->
+<nav class="sidebar mff-top" aria-label="Primary">
+  <div class="sidebar-logo" aria-hidden="true"><svg viewBox="0 0 44 44" width="32" height="32" style="display:block"><rect x="7" y="28" width="6" height="9" rx="1.5" fill="#f59e0b" opacity=".25"/><rect x="15" y="22" width="6" height="15" rx="1.5" fill="#f59e0b" opacity=".4"/><rect x="23" y="15" width="6" height="22" rx="1.5" fill="#f59e0b" opacity=".65"/><rect x="31" y="8" width="6" height="29" rx="1.5" fill="#f59e0b" opacity=".9"/><polyline points="10,25 18,19 26,12 34,5" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round"/><circle cx="34" cy="5" r="2.5" fill="#f59e0b"/></svg></div>
+  <button type="button" class="nav-btn" data-page="home" title="Home" aria-label="Home">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg><span class="nav-label">Home</span>
+</button>
+  <button class="nav-btn active" aria-current="page" data-page="rankings" title="Rankings" aria-label="Rankings">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
 <span class="nav-label">Rankings</span>
 </button>
-<div class="nav-divider" data-navgrp="inseason" role="separator" aria-label="In-Season"><span>In-Season</span></div>
-<button class="nav-btn" data-page="myteams" data-navgrp="inseason" id="navMyTeamsBtn" title="My Teams" aria-label="My Teams">
+  <button class="nav-btn" data-page="myteams" data-navgrp="inseason" id="navMyTeamsBtn" title="My Teams" aria-label="My Teams">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
 <span class="nav-label">My Teams</span>
 </button>
-<button class="nav-btn" data-page="trade" data-navgrp="inseason" title="Trade Calculator" aria-label="Trade Calculator">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
-<span class="nav-label">Trade Calc</span>
-</button>
-<button class="nav-btn" data-page="startsit" data-navgrp="inseason" title="Start/Sit" aria-label="Start / Sit">
+  <div class="toolbox">
+    <button class="nav-btn nav-more" id="navMoreBtn" type="button" aria-controls="toolLinks" aria-expanded="false">
+      <span class="nav-label">Tools</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </button>
+    <div id="toolLinks" hidden><button class="nav-btn" data-page="startsit" data-navgrp="inseason" title="Start/Sit" aria-label="Start / Sit">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7l-3 10H3z"/><path d="M14 7h7v10h-7z"/><path d="M5.5 12l1.5 1.5 3-3"/><path d="M16 10l3 4M19 10l-3 4"/></svg>
 <span class="nav-label">Start/Sit</span>
 </button>
-<!-- Ask Jack (2026-11-04): premium weekly Q&A as its own tab (was a panel at the
-     bottom of My Teams > LEAGUES). Full weight on desktop; on phones it lives in
-     the MORE sheet (main.css ≤600px block) so the bottom bar stays five tabs. -->
-<button class="nav-btn" data-page="askjack" data-navgrp="inseason" id="navAskJackBtn" title="Ask Jack" aria-label="Ask Jack">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9.5 8.2a2.5 2.5 0 0 1 4.9.7c0 1.6-2.4 2.1-2.4 3.3"/><circle cx="12" cy="14.2" r=".6" fill="currentColor" stroke="none"/></svg>
-<span class="nav-label">Ask Jack</span>
+      <button class="nav-btn" data-page="trade" data-nav-tier="2" data-navgrp="inseason" title="Trade Calculator" aria-label="Trade Calculator">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+<span class="nav-label">Trade Calc</span>
 </button>
-<div class="nav-divider" data-navgrp="draft" role="separator" aria-label="Draft"><span>Draft</span><em class="nav-div-note">Draft tools &middot; back in February</em></div>
-<button class="nav-btn" data-nav-tier="2" data-page="mockdraft" data-navgrp="draft" title="Mock Draft" aria-label="Mock Draft">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
-<span class="nav-label">Mock Draft</span>
-</button>
-<button class="nav-btn" data-nav-tier="2" data-page="draftstrategy" data-navgrp="draft" title="Draft Strategy" aria-label="Draft Strategy">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V6"/><path d="M4 6c4-2.5 8 2.5 12 0v8c-4 2.5-8-2.5-12 0"/><circle cx="4" cy="20" r="1.5" fill="currentColor" stroke="none"/></svg>
-<span class="nav-label">Draft Strategy</span>
-</button>
-<div class="nav-divider" data-navgrp="dynasty" role="separator" aria-label="Dynasty"><span>Dynasty</span></div>
-<button class="nav-btn" data-nav-tier="2" data-page="prospect" data-navgrp="dynasty" title="Prospect Model" aria-label="Prospect Model">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/><circle cx="12" cy="7" r="2"/><circle cx="18" cy="2" r="1.5" fill="currentColor" stroke="none"/><circle cx="6" cy="14" r="1.5" fill="currentColor" stroke="none"/></svg>
-<span class="nav-label">Prospect</span>
-</button>
-<div class="nav-divider" data-navgrp="more" role="separator" aria-label="Explore"><span>Explore</span></div>
-<button class="nav-btn" data-nav-tier="2" data-page="backtest" data-navgrp="more" id="navBacktestBtn" title="Model Backtest" aria-label="Model Backtest" style="display:none">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
-<span class="nav-label">Backtest</span>
-</button>
-<button class="nav-btn" data-nav-tier="2" data-page="research" data-navgrp="more" id="navResearchBtn" title="Research" aria-label="Research" style="display:none">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6"/><path d="M11 8v6"/></svg>
-<span class="nav-label">Research</span>
-</button>
-<!-- League Papers (invite-only, myfantasyfootball.co/paper/): shown to Jack and to people on his papers list (app.js _navAdminCheck) -->
-<a class="nav-btn" data-nav-tier="2" href="/paper/" data-navgrp="more" id="navPapersBtn" title="League Papers" aria-label="League Papers" style="display:none;text-decoration:none">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13a1 1 0 0 1 1 1v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M18 8h2v11a2 2 0 0 1-2 2"/><path d="M8 8h6"/><path d="M8 12h6"/><path d="M8 16h4"/></svg>
-<span class="nav-label">Papers</span>
-</a>
-<button class="nav-btn" data-nav-tier="2" data-page="compare" data-navgrp="more" title="Compare" aria-label="Compare Players">
+      <button class="nav-btn" data-nav-tier="2" data-page="compare" data-navgrp="more" title="Compare" aria-label="Compare Players">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/></svg>
 <span class="nav-label">Compare</span>
 </button>
-<button class="nav-btn" data-nav-tier="2" data-page="games" data-navgrp="more" title="Games" aria-label="Games">
+      <button class="nav-btn" data-page="askjack" data-navgrp="inseason" id="navAskJackBtn" title="Ask Jack" aria-label="Ask Jack">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9.5 8.2a2.5 2.5 0 0 1 4.9.7c0 1.6-2.4 2.1-2.4 3.3"/><circle cx="12" cy="14.2" r=".6" fill="currentColor" stroke="none"/></svg>
+<span class="nav-label">Ask Jack</span>
+</button>
+      <button class="nav-btn" data-nav-tier="2" data-page="mockdraft" data-navgrp="draft" title="Mock Draft" aria-label="Mock Draft">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+<span class="nav-label">Mock Draft</span>
+</button>
+      <button class="nav-btn" data-nav-tier="2" data-page="draftstrategy" data-navgrp="draft" title="Draft Strategy" aria-label="Draft Strategy">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V6"/><path d="M4 6c4-2.5 8 2.5 12 0v8c-4 2.5-8-2.5-12 0"/><circle cx="4" cy="20" r="1.5" fill="currentColor" stroke="none"/></svg>
+<span class="nav-label">Draft Strategy</span>
+</button>
+      <button class="nav-btn" data-nav-tier="2" data-page="prospect" data-navgrp="dynasty" title="Prospect Model" aria-label="Prospect Model">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/><circle cx="12" cy="7" r="2"/><circle cx="18" cy="2" r="1.5" fill="currentColor" stroke="none"/><circle cx="6" cy="14" r="1.5" fill="currentColor" stroke="none"/></svg>
+<span class="nav-label">Prospect</span>
+</button>
+      <button class="nav-btn" data-nav-tier="2" data-page="games" data-navgrp="more" title="Games" aria-label="Games">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6-6 6 6"/><path d="M6 15l6 6 6-6"/><circle cx="12" cy="12" r="2"/></svg>
 <span class="nav-label">Games</span>
 </button>
-<button class="nav-btn" data-nav-tier="2" data-page="trivia" data-navgrp="more" id="navTriviaBtn" title="Trivia" aria-label="Trivia">
+      <a class="nav-btn" data-nav-tier="2" href="/paper/" data-navgrp="more" id="navPapersBtn" title="League Papers" aria-label="League Papers" style="display:none;text-decoration:none">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13a1 1 0 0 1 1 1v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M18 8h2v11a2 2 0 0 1-2 2"/><path d="M8 8h6"/><path d="M8 12h6"/><path d="M8 16h4"/></svg>
+<span class="nav-label">Papers</span>
+</a>
+      <button class="nav-btn" data-nav-tier="2" data-page="backtest" data-navgrp="more" id="navBacktestBtn" title="Model Backtest" aria-label="Model Backtest" style="display:none">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
+<span class="nav-label">Backtest</span>
+</button>
+      <button class="nav-btn" data-nav-tier="2" data-page="research" data-navgrp="more" id="navResearchBtn" title="Research" aria-label="Research" style="display:none">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6"/><path d="M11 8v6"/></svg>
+<span class="nav-label">Research</span>
+</button>
+      <button class="nav-btn" data-nav-tier="2" data-page="trivia" data-navgrp="more" id="navTriviaBtn" title="Trivia" aria-label="Trivia">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
 <span class="nav-label">Trivia</span>
 </button>
-<div class="nav-spacer" style="flex:1"></div>
-<button class="nav-btn" data-nav-tier="2" data-page="account" id="navAccountBtn" title="Account" aria-label="Account" style="display:none">
+      <button class="nav-btn" data-nav-tier="2" data-page="account" id="navAccountBtn" title="Account" aria-label="Account" style="display:none">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
 <span class="nav-label">Account</span>
-</button>
-<button class="nav-btn nav-more" id="navMoreBtn" type="button" title="More" aria-label="More pages" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span class="nav-label">More</span></button>
+</button></div>
+  </div>
+  <div id="topAccount" class="auth-anchor"></div>
 </nav>
 <script>/* Sidebar phase order (2026-10-13): draft group first Feb-Aug, in-season group first Sep-Jan (main.css .nav-draft-phase). 2026-11-09: same window swaps the (in-season by default) title + meta description to draft-season copy. */(function(){var m=new Date().getMonth(),draft=m>=1&&m<=7;document.documentElement.classList.toggle("nav-draft-phase",draft);if(draft&&!/[?&](player|ranks|daily)=/.test(location.search)){document.title="MyFantasyFootball — Dynasty Rankings, Mock Drafts & Prospect Model (Free)";var d=document.querySelector('meta[name="description"]');if(d)d.content="Free dynasty and redraft fantasy football rankings, mock draft simulator, JM prospect model, trade calculator, and ESPN / Sleeper / Yahoo league import. Weekly rankings and start/sit in season."}})();</script>
 
@@ -918,64 +917,28 @@ PREMIUM ACTIVE
 
 <!-- HOME PAGE -->
 <!-- RANKINGS PAGE (existing content) -->
-<aside class="wh wh-rail" id="whRail" aria-label="League shortcuts"></aside>
-<div class="page active" id="pageRankings">
-<!-- IN-SEASON STRIP — current week + kickoff countdown + WEEKLY jump.
-     Rendered by _seasonStrip() in app.js from a hardcoded 2026 week calendar
-     (_SEASON_KICKS_2026 — regenerate for 2027); auto-hides after the season.
-     The WEEKLY button only shows when #weeklyModeTab is visible to this user
-     (admin, or a published week — _weeklyAdminCheck re-renders the strip). -->
-<!-- 2026-10-08 stacked-rows collapse: the strip itself now sits inside
-     #tickerRow (right-hand block), below — same ids, same renderer. -->
-<style>
-.season-strip{display:flex;align-items:center;gap:10px;background:var(--ticker-bg);border-bottom:1px solid var(--border);padding:5px 14px;font-family:'DM Sans',sans-serif;font-size:.7rem;letter-spacing:.4px;color:var(--text2);flex-wrap:wrap}
-.ss-week{font-family:'Bebas Neue',sans-serif;font-size:.85rem;letter-spacing:1.5px;color:var(--accent);white-space:nowrap}
-.ss-count{background:var(--surface2);border:1px solid var(--border);border-radius:99px;padding:1px 9px;font-weight:600;color:var(--text1);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ss-btn{margin-left:auto;background:transparent;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:3px 10px;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.7rem;letter-spacing:.04em;cursor:pointer;transition:background .15s,color .15s;white-space:nowrap}
-.ss-btn:hover{background:var(--accent);color:var(--bg)}
-body.mff-embed .season-strip{display:none!important}
-@media (max-width:600px){.season-strip{font-size:.6875rem;padding:4px 10px;gap:7px}.ss-week{font-size:.75rem}}
-</style>
-<!-- === HOME REDESIGN: ticker + teams hero + action row === -->
-<!-- ADP MOVERS top bar — the old rankings-page card promoted to the page-top
-     strip (replacing the WEEKLY MOVERS text ticker, retired 2026-08-24 at
-     Jack's request). Fixed label block at the left, headshot chips scrolling
-     ticker-style behind it; hidden entirely until the ud_adp_history fetch
-     succeeds. Rendered by _adpMovers in app.js, which also scales the scroll
-     duration to the rendered width so speed stays constant. -->
-<!-- 2026-10-08: one ticker row. RANKINGS MOVERS and LINE MOVERS share the
-     strip behind a switch in the label block (localStorage mff_ticker,
-     _tickerSwitch in app.js sets #tickerRow[data-ticker]); the in-season
-     week strip docks at the right end. -->
-<nav class="season-dock" aria-label="Fantasy shortcuts">
-<strong><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 10 10 14 14 21 6M15 6h6v6"/></svg>My Fantasy Football</strong>
-<button type="button" data-tool="rankings" aria-current="page">Rankings</button>
-<button type="button" data-tool="myteams"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-4 4-4h6q4 0 4 4v2M17 4a4 4 0 0 1 0 7M19 15q3 1 3 4v2"/></svg>My Teams</button>
-<button type="button" data-tool="startsit">Start / Sit</button>
-<button type="button" data-tool="trade">Trade Calc</button>
-<button type="button" class="draft-link" data-goto="mockdraft">Mock Draft</button>
-<button type="button" class="draft-link" data-goto="draftstrategy">Draft Strategy</button>
-</nav>
-<section id="weekHome" class="wh" aria-label="Fantasy home">
-  <div class="wh-top">
-    <div><div class="wh-kicker" id="whWeek">My Fantasy Football</div><h1 id="whHeading">Rankings</h1></div>
-    <div class="wh-actions">
-      <select id="whSelect" aria-label="Active league" hidden></select>
-      <div class="wh" id="whTools">
-      <button type="button" id="whScores" data-hub="scores" aria-expanded="false" aria-controls="whPanel">Game day</button>
-      <button type="button" id="whRecent" data-hub="recent" aria-expanded="false" aria-controls="whPanel">Recent</button>
-      </div>
-    </div>
-  </div>
-  <div id="whSummary"></div>
-  <section id="whPanel" hidden></section>
-  <div id="whScope" role="group" aria-label="League player filter" hidden>
-    <button type="button" data-scope="all">All players</button>
-    <button type="button" data-scope="mine">My roster</button>
-    <button type="button" data-scope="fa">Available</button>
-  </div>
-</section>
-<div class="ticker-row" id="tickerRow">
+<div class="page" id="pageHome">
+ <div class="home-inner wh">
+   <header class="home-top"><div class="home-brand">My Fantasy Football</div><div class="auth-anchor" id="authAnchorHome"></div></header>
+   <div class="home-title"><div><div id="homeWeek" class="wh-kicker"></div><h1 id="homeTitle">This week</h1></div>
+     <select id="homeSelect" aria-label="Active league on Home" hidden></select></div>
+   <div id="homeFirst">
+     <div class="home-primary">
+       <button type="button" data-tool="rankings"><span><small>Players</small><strong>Rankings</strong></span><span aria-hidden="true">↗</span></button>
+       <button type="button" data-tool="myteams"><span><small id="homeTeamLabel">Leagues</small><strong>My Teams</strong></span><span aria-hidden="true">↗</span></button>
+     </div>
+     <div id="whSummary"></div>
+   </div>
+   <section class="home-match">
+     <div id="homeKick"></div>
+     <div class="wh" id="whTools">
+       <button type="button" id="whScores" data-hub="scores" aria-expanded="false" aria-controls="whPanel">Game day</button>
+       <button type="button" id="whRecent" data-hub="recent" aria-expanded="false" aria-controls="whPanel">Recent</button>
+     </div>
+   </section>
+   <section id="whPanel" hidden></section>
+   <div id="homeContinue"></div>
+<details class="home-movers"><summary>Rankings and line movers</summary><div class="ticker-row" id="tickerRow">
 <div class="live-ticker" id="adpMoversBar" style="display:none">
 <div class="amb-fixed">
 <span class="amb-icon" style="font-size:1.05rem;line-height:1">📈</span>
@@ -1019,7 +982,56 @@ body.mff-embed .season-strip{display:none!important}
 <span class="ss-count" id="ssCount" style="display:none"></span>
 <button class="ss-btn" id="ssWeeklyBtn" style="display:none" title="Jump to the weekly rankings board">WEEKLY<span class="ss-btn-long"> RANKINGS</span> →</button>
 </div>
-</div><!-- /tickerRow -->
+</div><!-- /tickerRow --></details>
+ </div>
+</div>
+<div class="page active" id="pageRankings">
+<!-- IN-SEASON STRIP — current week + kickoff countdown + WEEKLY jump.
+     Rendered by _seasonStrip() in app.js from a hardcoded 2026 week calendar
+     (_SEASON_KICKS_2026 — regenerate for 2027); auto-hides after the season.
+     The WEEKLY button only shows when #weeklyModeTab is visible to this user
+     (admin, or a published week — _weeklyAdminCheck re-renders the strip). -->
+<!-- 2026-10-08 stacked-rows collapse: the strip itself now sits inside
+     #tickerRow (right-hand block), below — same ids, same renderer. -->
+<style>
+.season-strip{display:flex;align-items:center;gap:10px;background:var(--ticker-bg);border-bottom:1px solid var(--border);padding:5px 14px;font-family:'DM Sans',sans-serif;font-size:.7rem;letter-spacing:.4px;color:var(--text2);flex-wrap:wrap}
+.ss-week{font-family:'Bebas Neue',sans-serif;font-size:.85rem;letter-spacing:1.5px;color:var(--accent);white-space:nowrap}
+.ss-count{background:var(--surface2);border:1px solid var(--border);border-radius:99px;padding:1px 9px;font-weight:600;color:var(--text1);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ss-btn{margin-left:auto;background:transparent;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:3px 10px;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.7rem;letter-spacing:.04em;cursor:pointer;transition:background .15s,color .15s;white-space:nowrap}
+.ss-btn:hover{background:var(--accent);color:var(--bg)}
+body.mff-embed .season-strip{display:none!important}
+@media (max-width:600px){.season-strip{font-size:.6875rem;padding:4px 10px;gap:7px}.ss-week{font-size:.75rem}}
+</style>
+<!-- === HOME REDESIGN: ticker + teams hero + action row === -->
+<!-- ADP MOVERS top bar — the old rankings-page card promoted to the page-top
+     strip (replacing the WEEKLY MOVERS text ticker, retired 2026-08-24 at
+     Jack's request). Fixed label block at the left, headshot chips scrolling
+     ticker-style behind it; hidden entirely until the ud_adp_history fetch
+     succeeds. Rendered by _adpMovers in app.js, which also scales the scroll
+     duration to the rendered width so speed stays constant. -->
+<!-- 2026-10-08: one ticker row. RANKINGS MOVERS and LINE MOVERS share the
+     strip behind a switch in the label block (localStorage mff_ticker,
+     _tickerSwitch in app.js sets #tickerRow[data-ticker]); the in-season
+     week strip docks at the right end. -->
+<section id="weekHome" class="wh" aria-label="Ranking settings">
+  <div class="wh-top">
+    <div><div class="wh-kicker" id="whWeek">My Fantasy Football</div><h1 id="whHeading">Rankings</h1></div>
+    <div class="wh-actions">
+      <select id="whSelect" aria-label="Active league" hidden></select>
+      <button class="tb-btn" id="btnSave" type="button" aria-live="polite" title="Save rankings & tiers to cloud" style="display:none">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+SAVE
+</button>
+      <button type="button" id="whMine">My ranks</button>
+    </div>
+  </div>
+  <div id="whScope" role="group" aria-label="League player filter" hidden>
+    <button type="button" data-scope="all">All players</button>
+    <button type="button" data-scope="mine">My roster</button>
+    <button type="button" data-scope="fa">Available</button>
+  </div>
+</section>
+
 <!-- page header element removed 2026-08-24 (declutter): the toolbar and
      sign-in anchor now live in the .controls row beside the search bar. -->
 
@@ -1041,10 +1053,6 @@ body.mff-embed .season-strip{display:none!important}
      format, week, view and stats rows. Scoring has its own toggle. -->
 <button type="button" id="rnkMobCtlToggle" class="rnk-mob-ctl" onclick="window._toggleRnkMobCtl()" aria-expanded="false" aria-controls="rnkFilterRows"><span class="rmc-lbl">FILTERS</span><span id="rnkMobCtlSummary" class="rmc-sum"></span><span id="rnkMobCtlArrow" class="rmc-arrow">▾</span></button>
 <div class="toolbar">
-<button class="tb-btn" id="btnSave" title="Save rankings & tiers to cloud" style="display:none">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-SAVE
-</button>
 <button class="tb-btn" id="btnShareRanks" title="Generate a shareable URL of your rankings" style="display:none">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
 SHARE
@@ -5076,7 +5084,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <div class="help-section">
 <div class="help-section-icon">📋</div>
 <div class="help-section-title">MY RANKINGS</div>
-<div class="help-section-desc">Your personal custom rankings. <b style="color:var(--accent)">Click a name</b> for the full player card. <b style="color:var(--accent)">Drag rows</b> to reorder. <b style="color:var(--accent)">Hover between rows</b> to add a tier break. <b style="color:var(--accent)">Hit Save</b> to sync to the cloud. Drag and drop players to reorder them, add and remove tiers to organize by position group, export your rankings to a spreadsheet, use the trade calculator powered by your custom values, and mock draft using your personal board.<br><br><b style="color:var(--accent)">Position Sync:</b> Toggle the SYNC switch next to the mode tabs to keep your positional rankings (RB1, RB2, WR1, etc.) and position-specific tiers identical between paired formats — Redraft ↔ Superflex and Dynasty 1QB ↔ Dynasty SF (the two pairs never mix; redraft and dynasty are different timelines). Only the overall interleaving changes (QBs rank higher in SF). Move a player or add a tier in either mode and its pair updates automatically; the 1QB board is the source of truth when you switch formats.</div>
+<div class="help-section-desc">Sign in and choose <b>My ranks</b>. Drag a player by the dotted grip to see the new rank, then release to move them. On phones, tap <b>Edit</b> first. You can also tap a rank and choose a numbered destination. Your changes save automatically. Click a name to open the player card or hover between rows to add a tier break.<br><br><b style="color:var(--accent)">Position Sync:</b> Toggle the SYNC switch next to the mode tabs to keep your positional rankings (RB1, RB2, WR1, etc.) and position-specific tiers identical between paired formats — Redraft ↔ Superflex and Dynasty 1QB ↔ Dynasty SF (the two pairs never mix; redraft and dynasty are different timelines). Only the overall interleaving changes (QBs rank higher in SF). Move a player or add a tier in either mode and its pair updates automatically; the 1QB board is the source of truth when you switch formats.</div>
 </div>
 
 <div class="help-section">
@@ -5112,7 +5120,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <div class="help-section">
 <div class="help-section-icon">💾</div>
 <div class="help-section-title">SAVING</div>
-<div class="help-section-desc">Sign in to save your rankings to the cloud. After making changes, hit the Save button in the toolbar. Your rankings sync across devices and persist between sessions.</div>
+<div class="help-section-desc">When you are signed in, My ranks saves your changes automatically and syncs them across devices. Wait for Saved before closing the page. If you go offline, keep the page open until you reconnect.</div>
 </div>
 
 <div class="help-section">
@@ -6242,8 +6250,8 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-16-statmuse"></script>
-<script defer src="week-hub.js?v=2026-12-16-sync1"></script>
+<script defer src="app.js?v=2026-12-16-statmuse2"></script>
+<script defer src="week-hub.js?v=2026-12-16-board1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

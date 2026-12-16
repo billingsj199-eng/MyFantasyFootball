@@ -47,12 +47,6 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 @media(min-width:601px){
   .nav-draft-phase .season-dock .draft-link{display:inline-flex;align-items:center}
 }
-@media(min-width:1400px){
-  body:not(.mff-embed) .main-content:has(>#pageRankings.active){position:relative;padding-right:clamp(270px,17vw,320px)}
-  body:not(.mff-embed) #whRail:has(+#pageRankings.active){display:block;position:absolute;top:0;bottom:0;right:0;width:clamp(270px,17vw,320px);padding:4px 12px 24px;overflow:auto;border-left:1px solid var(--border)}
-  #whRail .wh-block{padding:11px}
-  #whRail .wh-recent{grid-template-columns:1fr}
-}
 @media(max-width:900px){
   .wh-top{flex-wrap:wrap}
   .wh-top:has(select:not([hidden])) .wh-actions{width:100%}
@@ -161,7 +155,6 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
   #pageRankings .table-wrap table td.ppsos-cell{padding-inline:2px}
 }
 
-
 #whTools{display:flex;align-items:center;gap:6px}
 @media(max-width:600px){
   .season-dock:has(#whTools){justify-content:space-between;gap:3px}
@@ -179,7 +172,6 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
   #pageRankings :is(.controls,.stats-row,.table-wrap,.season-dock),#weekHome{padding-inline:16px}
 }
 
-
 @media(min-width:1400px) and (max-width:1650px){
   #pageRankings :is(.mode-tab,.version-tab){padding-inline:7px;font-size:.71rem}
   #pageRankings .pos-btn{padding-inline:8px;letter-spacing:0}
@@ -188,3 +180,210 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
   #pageRankings .controls,#rnkFilterRows{row-gap:6px}
 }
 .wh .wh-sync{display:block;margin:7px 0 0;font-size:.73rem;font-weight:500;line-height:1.35;color:var(--text2)}
+
+/* Home owns league activity and game day. Rankings keeps the selected league and filters. */
+#pageHome{overflow:auto}
+.home-inner{width:min(100%,1080px);margin:0 auto;padding:20px clamp(14px,3vw,40px) 56px}
+.home-top,.home-title,.home-match,#homeKick,.home-links>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.home-brand{font-size:1rem;font-weight:750;letter-spacing:-.03em}
+.home-top{padding:0 0 16px;border-bottom:1px solid var(--border)}
+.home-title{margin:36px 0 20px}
+.home-title h1{margin:4px 0 0;font:750 clamp(1.7rem,3.2vw,2.6rem)/1.15 'DM Sans',sans-serif;letter-spacing:-.055em;color:var(--text);background:none;-webkit-text-fill-color:currentColor}
+.home-primary{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#pageHome .home-primary button{display:flex;justify-content:space-between;text-align:left;padding:28px;min-height:140px;background:linear-gradient(130deg,var(--surface2),var(--surface));border-radius:16px}
+#pageHome .home-primary button:first-child{background:linear-gradient(120deg,var(--wh-tint),var(--surface));border-color:var(--wh-gold)}
+.home-primary span{min-width:0}
+.home-primary small,#homeKick small{display:block;letter-spacing:.07em;text-transform:uppercase;color:var(--text2);font-weight:700}
+.home-primary strong{display:block;margin-top:6px;font-size:clamp(1.4rem,2.2vw,1.95rem);letter-spacing:-.045em}
+.home-primary button>span+span{font-size:1.55rem;color:var(--accent)}
+.home-match{padding:18px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+#homeKick{justify-content:flex-start;flex-wrap:wrap}
+#homeKick>span{font-size:.85rem;color:var(--text2)}
+#homeKick strong{font-size:1.05rem}
+
+#pageHome .home-links button:hover,#pageHome .home-primary button:hover{border-color:var(--accent)}
+#pageHome #seasonStrip{display:none!important}
+#pageHome #tickerRow{width:100%;margin-top:24px}
+#pageHome #tickerRow:has(#adpMoversBar[style*="display:none"]):has(#lineMoversBar[style*="display:none"]){display:none!important}
+#weekHome{padding:20px 18px 8px}
+#whWeek:before{display:none}
+#pageRankings #whMine{min-width:90px;color:var(--accent);background:transparent;border-color:var(--wh-gold)}
+#pageRankings .rnk-mob-ctl,#pageRankings .tb-btn,#pageRankings .pos-btn{border-radius:8px}
+#pageRankings .pos-btn:not(.active):not(.on){background:transparent;border-color:transparent}
+#pageRankings .pos-btn:hover{border-color:var(--accent)!important}
+#pageRankings .pos-btn.active{background:var(--surface2);border-color:var(--border);color:var(--text)}
+#pageRankings .controls{row-gap:10px}
+#pageRankings #globalPremiumBtn,#pageHome #globalPremiumBtn{box-shadow:none;background:transparent;border-color:transparent}
+#pageRankings #globalSigninBtn,#pageHome #globalSigninBtn{box-shadow:none}
+@media(min-width:601px){
+  #pageRankings .pos-btn{font-size:.77rem;padding:7px 11px;min-height:34px}
+  #pageRankings .controls{padding-block:8px 14px}
+  body.rnk-desk-ctl-closed #pageRankings :is(#statsRow,.view-mode-row,.filter-row-top,#rankTopNInput){display:none!important}
+  body.rnk-desk-ctl-closed #pageRankings .pos-filters>:is(#teamFilterWrap,#ownFilterWrap,#injFilterBtn):not(.on):not(:has(.on)){display:none!important}
+  body.rnk-desk-ctl-closed #pageRankings .pos-filters>span:has(#rankTopNInput){display:none!important}
+  #pageRankings .controls>.search-box{max-width:460px}
+
+}
+@media(max-width:600px){
+ .home-inner{padding:12px 14px 38px}
+ .home-brand{font-size:.9rem}
+ .home-top{gap:4px;padding-bottom:10px}
+ #pageHome #globalSearchBtn,.home-top #globalPremiumBtn{display:none!important}
+ .home-title{margin:20px 0 16px}
+ #pageHome .home-primary button{padding:14px;min-height:100px;border-radius:12px;align-items:flex-start}
+ .home-primary{gap:10px}
+ .home-primary button>span+span{font-size:1.05rem}
+ .home-primary strong{font-size:clamp(1.06rem,5vw,1.3rem)}
+ .home-primary small{font-size:.63rem}
+ #homeKick{gap:8px}
+ #homeKick small{width:100%}
+ .home-match{align-items:flex-start;gap:14px}
+ #whTools{gap:8px;width:100%}
+ #whTools button{flex:1}
+
+body.rnk-desk-ctl-closed #pageRankings #rankTopNLbl{display:none!important}
+#pageHome #globalAuthBar button{font:inherit;font-weight:600;font-size:.78rem;letter-spacing:0}
+#pageHome #globalAuthBar .global-signin-btn{background:var(--accent);color:var(--accent-ink)}
+
+.home-movers summary{display:inline-flex;align-items:center;color:var(--text2);cursor:pointer;font-size:.91rem;font-weight:600;margin:8px 0}
+.home-movers summary::after{content:"  +";padding-left:10px;color:var(--accent)}
+.home-movers[open] summary::after{content:"  −"}
+.home-movers{border-top:1px solid var(--border);padding:10px 0 0}
+#pageHome .home-movers:not(:has(#adpMoversBar:not([style*="display:none"]),#lineMoversBar:not([style*="display:none"]))){display:none}
+#pageHome #homeWeek{font:700 .77rem 'DM Sans',sans-serif;letter-spacing:.08em;color:var(--text2)}
+
+  #pageRankings :is(.controls,.table-wrap,#weekHome){padding-inline:clamp(12px,1.7vw,32px)}
+  body.rnk-desk-ctl-closed #pageRankings .controls .toolbar :is(#btnColumnToggle,#btnMoreMenu){display:none!important}
+  body.rnk-desk-ctl-closed #pageRankings .controls .search-box{flex:1 1 290px;max-width:520px}
+  #pageRankings #rnkMobCtlToggle{min-height:35px}
+}
+
+/* One navigation bar on every screen. */
+body:not(.mff-embed):has(.mff-top){flex-direction:column}
+body:not(.mff-embed) .main-content:has(>.page.active){min-height:0;padding-bottom:env(safe-area-inset-bottom,0px)}
+body .sidebar.mff-top{display:flex;position:relative;inset:auto;flex:0 0 auto;flex-direction:row;z-index:620;gap:6px;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:6px clamp(12px,2.4vw,44px);width:100%;min-width:0;max-width:none;height:auto;min-height:60px;max-height:none;background:var(--surface);border:0;border-bottom:1px solid var(--border);overflow:visible;box-shadow:none}
+body .mff-top .sidebar-logo{display:flex;order:0;width:auto;height:auto;min-width:0;gap:6px;margin:0 26px 0 0;padding:0;opacity:1;flex:none}
+body .mff-top .sidebar-logo:after{content:"MFF";font:750 1.16rem 'DM Sans',sans-serif;letter-spacing:.04em;color:var(--accent)}
+body .mff-top>.nav-btn,body .mff-top #navMoreBtn,body .mff-top #toolLinks .nav-btn{display:flex;position:relative;align-items:center;justify-content:center;gap:8px;flex-direction:row;flex:none;width:auto;height:42px;min-height:42px;min-width:0;margin:0;padding:0 14px;border:0;background:transparent;border-radius:8px;box-shadow:none;opacity:1;order:0;color:var(--text2);text-decoration:none}
+body .mff-top :is(.nav-btn,#navMoreBtn) .nav-label{display:block;max-width:none;white-space:nowrap;margin:0;line-height:1.2;font:650 .92rem 'DM Sans',sans-serif;letter-spacing:0;text-transform:none;color:inherit}
+body .mff-top>.nav-btn svg{display:none}
+body .mff-top :is(.nav-btn,#navMoreBtn):is(:hover,.active,[aria-expanded=true]),body .mff-top .toolbox:has(.active) #navMoreBtn,body .mff-top #toolLinks .nav-btn:is(.active,:hover){color:var(--accent);background:var(--surface2)}
+body .mff-top .nav-btn:before,body .mff-top .nav-btn:after{display:none}
+body .mff-top .nav-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#topAccount{margin-left:auto;order:9}
+#topAccount #globalAuthBar{display:flex;align-items:center;gap:12px}
+body:has(#pageRankings.active) #topAccount #globalSearchBtn{display:none}
+#topAccount #globalPremiumBtn{background:none;border:0;color:var(--accent);box-shadow:none}
+#topAccount #globalSigninBtn{box-shadow:none}
+body .mff-top .toolbox{position:relative;order:0}
+body .mff-top #navMoreBtn svg{display:block;width:15px;height:15px}
+#navMoreBtn[aria-expanded=true] svg{transform:rotate(180deg)}
+#toolLinks:not([hidden]){display:grid;position:absolute;z-index:90;left:0;top:calc(100% + 9px);width:250px;max-height:calc(100dvh - 80px);overflow:auto;overscroll-behavior:contain;gap:2px;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 16px 42px #0006}
+body .mff-top #toolLinks .nav-btn{justify-content:flex-start;gap:12px;color:var(--text);padding:0 14px}
+body .mff-top #toolLinks .nav-btn svg{width:18px;height:18px;color:var(--text2)}
+body .mff-top #toolLinks [data-page=mockdraft],body .mff-top #toolLinks [data-page=games]{border-top:1px solid var(--border);border-radius:0 0 8px 8px;margin-top:5px}
+body #pageRankings .controls,body #pageRankings #weekHome,body #pageRankings .table-wrap,body #pageRankings #statsRow{width:100%;max-width:1660px;margin-inline:auto}
+@media(min-width:960px){
+ #pageHome .home-top{display:none}
+ .home-title{margin-top:16px}
+}
+@media(max-width:959px){
+ #toolLinks:not([hidden]){left:auto;right:0}
+ #topAccount:empty{display:none}
+}
+@media(max-width:600px){
+ body .sidebar.mff-top{justify-content:space-between;gap:0;padding:4px 7px;min-height:52px}
+ body .mff-top .sidebar-logo{display:none}
+ body .mff-top>.nav-btn,body .mff-top #navMoreBtn{padding:0 clamp(6px,2.2vw,12px);gap:4px;height:44px}
+ body .mff-top>:is(.nav-btn,.toolbox) .nav-label,body .mff-top #navMoreBtn .nav-label{font-size:clamp(.79rem,3.65vw,.93rem)}
+ body .mff-top #toolLinks .nav-label{font-size:.93rem}
+ #toolLinks:not([hidden]){max-height:calc(100dvh - 74px);top:calc(100% + 5px);width:min(280px,92vw)}
+ #rnkMoveBar{top:52px}
+ #pageRankings #weekHome{padding-top:12px}
+}
+
+body .sidebar.mff-top {order:-1}
+body .sidebar.mff-top>.nav-btn[data-page],body .sidebar.mff-top>.toolbox{order:1}
+body .sidebar.mff-top #toolLinks .nav-btn{order:0}
+body .sidebar.mff-top>.nav-btn[data-page],body .sidebar.mff-top #navMoreBtn{height:42px;min-height:42px;max-height:42px}
+@media(max-width:600px){
+ body .sidebar.mff-top{padding-top:calc(5px + env(safe-area-inset-top,0px));padding-bottom:5px}
+ body .sidebar.mff-top>.nav-btn[data-page],body .sidebar.mff-top #navMoreBtn{padding-block:0;align-items:center}
+ body.rnk-moving #rnkMoveBar{top:calc(53px + env(safe-area-inset-top,0px))}
+}
+@media(min-width:601px){
+ #pageRankings :is(.controls,.table-wrap,#weekHome){padding-inline:clamp(16px,2.4vw,44px)}
+ #pageRankings #tbody tr[data-idx]:not(.drag-indicator)>td:is(.spread-cell,.teamtotal-cell,.opp-ppg-cell){background-color:transparent!important}
+}
+#homeKick{gap:16px}
+#pageHome .home-match{margin-top:24px;padding:20px 24px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+#homeKick strong{font-size:1.3rem;letter-spacing:-.03em}
+#homeContinue{margin:20px 0}
+@media(max-width:600px){
+ #pageHome .home-match{margin-top:14px;padding:16px}
+ #homeKick{gap:10px}
+}
+
+/* Reuse the Save control for personal sync status, with a stable width. */
+#weekHome #btnSave{min-width:82px;gap:6px;font-size:.82rem;white-space:nowrap}
+#weekHome #btnSave.has-changes{background:var(--accent);color:var(--accent-ink)}
+#weekHome #btnSave.saved{color:var(--green)}
+#weekHome #btnSave.save-error{color:var(--red)}
+#weekHome #btnSave svg{width:16px;height:16px;flex:none}
+#weekHome #btnSave[data-sync]{width:108px;justify-content:center;animation:none;opacity:1;font-weight:600;text-transform:none;letter-spacing:0}
+#weekHome #btnSave[data-sync].has-changes{color:var(--accent);background:var(--surface2);border-color:var(--border)}
+#weekHome #btnSave[data-sync].save-error{color:var(--red);border-color:currentColor}
+@media(max-width:600px){
+  #weekHome .wh-top:has(#btnSave:not([style*="none"])) .wh-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}
+  #weekHome #btnSave{min-height:42px}
+  #weekHome .wh-actions:has(#btnSave:not([style*="none"])) #whSelect:not([hidden]){max-width:none;flex-basis:100%}
+}
+
+/* Keep the grip and drop line inside existing cells. A pseudo-cell on the
+   row itself shifts the whole table when Chrome recalculates its columns. */
+body:not(.rnk-readonly) #pageRankings #tbody .drag-handle{
+  display:flex;align-items:center;justify-content:center;color:var(--text2);
+  min-height:36px;border-radius:7px;opacity:.9;touch-action:none;
+}
+#pageRankings #tbody .drag-handle svg{width:19px;height:19px;flex:none}
+body:not(.rnk-readonly) #pageRankings #tbody .drag-handle:is(:hover,:focus-visible,:active){
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)
+}
+#pageRankings #tbody.is-dragging{cursor:grabbing;overflow-anchor:none}
+#pageRankings #tbody tr.dragging{opacity:.52;background:color-mix(in srgb,var(--accent) 16%,transparent)!important}
+#pageRankings #tbody tr.drag-indicator::before{content:none!important}
+#pageRankings #tbody tr.drag-indicator{--insert-edge:3px}
+#pageRankings #tbody tr.drag-indicator.drag-below{--insert-edge:-3px}
+#pageRankings #tbody tr.drag-indicator>td{
+  box-shadow:inset 0 var(--insert-edge) var(--accent),inset 0 0 0 100px color-mix(in srgb,var(--accent) 9%,transparent)!important;
+}
+.moving-player{
+  position:fixed;top:0;left:0;z-index:10010;pointer-events:none;will-change:transform;
+  display:flex;align-items:center;gap:12px;box-sizing:border-box;max-width:min(302px,calc(100vw - 16px));
+  padding:6px 6px 6px 14px;border-radius:12px;background:var(--surface2);
+  color:var(--text);border:1px solid var(--accent);box-shadow:0 6px 22px #0006;
+  font:650 .9rem/1.2 'DM Sans',sans-serif;white-space:nowrap
+}
+.moving-player strong{overflow:hidden;text-overflow:ellipsis}
+.moving-player span{padding:7px 10px;border-radius:7px;background:var(--accent);color:var(--accent-ink);font-variant-numeric:tabular-nums}
+#pageRankings #tbody .just-dropped .myrank-num{color:var(--accent);font-weight:800}
+@media(max-width:600px){
+  body.rnk-edit #pageRankings #tbody tr[data-idx] td:first-child{flex-basis:32px}
+  body.rnk-edit #pageRankings #tbody tr[data-idx] td:first-child .drag-handle{width:32px;min-height:44px;color:var(--accent)}
+  body.rnk-moving #rnkEditToggle,body:has(#tbody.is-dragging) #rnkEditToggle{display:none!important}
+  body.rnk-moving #rnkMoveBar .mv-txt{line-height:1.25;color:var(--accent)}
+  #rnkMoveBar .mv-txt b{color:var(--text)}
+  #rnkMoveBar .mv-txt small{display:block;font-size:.76rem;color:var(--text2);margin-top:2px}
+  #pageRankings #tbody tr.mv-slot{min-height:42px;border:0!important;margin-bottom:4px}
+  #pageRankings #tbody tr.mv-slot td:first-child{flex:1 1 100%;margin:0!important;padding:0!important}
+  #pageRankings #tbody tr.mv-slot button{
+    display:flex;align-items:center;justify-content:center;gap:12px;min-height:42px;width:100%;
+    color:var(--accent);background:transparent;font:700 .83rem 'DM Sans',sans-serif;
+    border:0;border-radius:8px;cursor:pointer
+  }
+  #pageRankings #tbody tr.mv-slot button::before,#pageRankings #tbody tr.mv-slot button::after{
+    content:"";flex:1;border-top:1px dashed currentColor;opacity:.55
+  }
+  #pageRankings #tbody tr.drag-indicator{box-shadow:inset 0 var(--insert-edge) var(--accent)!important}
+  #pageRankings #tbody tr.drag-indicator>td{box-shadow:none!important}
+}

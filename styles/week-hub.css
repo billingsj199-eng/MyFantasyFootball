@@ -163,8 +163,7 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
   .season-dock:has(#whTools) [data-tool=rankings]{font-size:.84rem}
   #whTools{gap:4px}
   .season-dock #whTools button{padding-inline:7px;font-size:.76rem}
-  .wh-top:has(select:not([hidden])):not(:has(#btnSave:not([style*="none"]))){display:grid;grid-template-columns:minmax(0,1fr) minmax(114px,40%)}
-  #whSelect{width:100%}
+  #whMine{flex:none}
   .wh .wh-cta{font-size:.79rem}
 }
 @media(min-width:1400px) and (max-width:1530px){
@@ -190,7 +189,7 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 .home-title{margin:36px 0 20px}
 .home-title h1{margin:4px 0 0;font:750 clamp(1.7rem,3.2vw,2.6rem)/1.15 'DM Sans',sans-serif;letter-spacing:-.055em;color:var(--text);background:none;-webkit-text-fill-color:currentColor}
 .home-title>div{min-width:0}
-#homeSelect{width:auto;max-width:min(42%,300px);flex:none;color:var(--text)}
+#homeSelect{width:auto;max-width:min(47%,300px);flex:none;color:var(--text);font-family:'DM Sans',sans-serif;letter-spacing:normal}
 #pageHome #homeSelect,#homeSelect option{-webkit-text-fill-color:currentColor}
 #whSummary .wh-cta{white-space:nowrap;flex:none;max-width:none}
 .home-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
@@ -404,6 +403,7 @@ body .mff-top .toolbox:not(:has(.active)) #navMoreBtn:not([aria-expanded=true]):
 @media(max-width:600px){
   body:not(.rnk-mob-ctl-open) #pageRankings #rankTopNLbl{display:none!important}
   #pageRankings .rnk-scoring-row{padding-inline:12px!important}
+  #pageRankings #tbody{padding-inline:0}
   #pageRankings #tbody tr:is([data-idx],[data-devy-idx]){
     margin-block:0;border-radius:0;border-top:0!important
   }

@@ -44,28 +44,32 @@ const saved = page => expect(page.locator('#btnSave')).toHaveText(/Saved/);
 
 test('editable rows stay flush when revealing and inserting a tier', async ({page})=>{
   const insert=page.locator('#tbody [data-add-tier]').first();
-  const [a,b]=await insert.evaluate(el=>{
-    const row=el.closest('tr');
+  await expect(insert).toBeAttached();
+  const [a,b]=await page.evaluate(()=>{
+    const row=document.querySelector('#tbody [data-add-tier]').closest('tr');
     return [row.previousElementSibling,row.nextElementSibling].map(r=>r.getBoundingClientRect().toJSON());
   });
   const second=page.locator('#tbody .add-tier-row + tr[data-idx]').first();
   expect(Math.abs(b.y-a.y-a.height)).toBeLessThanOrEqual(1);
   await page.mouse.move(a.x+20,b.y);
   await expect(insert).toHaveCSS('pointer-events','auto');
-  expect((await second.boundingBox()).y).toBe(b.y);
+  await expect.poll(async()=> (await second.boundingBox())?.y).toBe(b.y);
   const rank=await insert.getAttribute('data-add-tier');
   await insert.click();
   await expect(rows(page).nth(+rank).locator('xpath=preceding-sibling::tr[1]')).toHaveClass(/tier-row/);
-  expect((await rows(page).nth(+rank).boundingBox()).y).toBeGreaterThan(b.y);
+  await expect.poll(async()=> (await rows(page).nth(+rank).boundingBox())?.y).toBeGreaterThan(b.y);
 });
 
 test('drag preview shows the destination without shifting columns and Escape cancels', async ({page})=>{
-  const start = await rows(page).first().locator('.drag-handle').evaluate(el=>el.getBoundingClientRect().toJSON());
+  const grip = rows(page).first().locator('.drag-handle');
   const target = rows(page).nth(2);
-  const before = await target.locator('.myrank-cell').evaluate(el=>el.getBoundingClientRect().toJSON());
-  await page.mouse.move(start.x+6,start.y+8);
+  // Wait for a visible, stable handle after the initial board finishes painting.
+  await grip.hover();
+  // Resolve and measure in one browser task. A late board refresh can detach
+  // a previously resolved locator between finding it and reading its bounds.
+  const before = await page.evaluate(()=>document.querySelectorAll('#tbody tr[data-idx] .myrank-cell')[2].getBoundingClientRect().toJSON());
   await page.mouse.down();
-  await page.mouse.move(start.x+6,before.y+before.height*.8,{steps:5});
+  await page.mouse.move(before.x-8,before.y+before.height*.8,{steps:5});
   await expect(page.locator('.moving-player')).toContainText('#1 → #3');
   await expect(target).toHaveClass(/drag-below/);
   expect((await target.locator('.myrank-cell').boundingBox()).x).toBeCloseTo(before.x);

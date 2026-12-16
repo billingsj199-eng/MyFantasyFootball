@@ -42,6 +42,8 @@ test('roster filter, opponent, ownership and lineup link use the active league',
   await expect(page.locator('#whSummary')).toContainText('1 empty starting spot');
   await expect(page.locator('#whSummary')).toContainText('vs Road team');
   await page.click('#pageHome [data-tool=rankings]');
+  await expect(page.locator('#whSelect')).toBeVisible();
+  expect((await page.locator('#whSelect').boundingBox()).width).toBeGreaterThan(150);
   await page.click('#whScope [data-scope=mine]');
   await expect(page.locator('#tbody tr[data-idx]')).toHaveCount(5);
   await page.click('#whScope [data-scope=fa]');

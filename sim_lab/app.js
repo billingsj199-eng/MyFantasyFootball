@@ -903,7 +903,7 @@
       // 2026-10-01: same for a timeline read off the news feed or a season-ending diagnosis (src news* / dx-*) —
       // the injury layer already zeroes exactly those weeks, a blanket season exclusion would overstate it.
       var injSt = E.injuryState ? E.injuryState() : null;
-      if (p && injSt && injSt.map && injSt.map[p.norm] && /^(news|dx-)/.test(injSt.map[p.norm].src || '')) return;
+      if (p && injSt && injSt.map && injSt.map[p.norm] && /^(news|dx-|timeline)/.test(injSt.map[p.norm].src || '')) return;
       // 2026-12-16 INJ_SET_2026 (researched per-week chances, Jack 'Do all three'): the injury layer prices those weeks (Willis IR with an
       // open window at 45%) - a Sleeper IR / Out tag must not zero him on top (that would apply his chance twice / wipe it).
       if (p && injSt && injSt.map && injSt.map[p.norm] && injSt.map[p.norm].set) return;
@@ -3332,7 +3332,7 @@
   }
   function pwClear() {
     pwState.groups = null; pwState.ctx = null; pwState.last = null; pwState.sets = {}; pwState.swing = null; pwState.started = null;
-    ['pw-q', 'pw-sum', 'pw-root'].forEach(function (n) { if ($(n)) $(n).innerHTML = ''; });
+    ['pw-q', 'pw-sum', 'pw-ceil', 'pw-root'].forEach(function (n) { if ($(n)) $(n).innerHTML = ''; });
     localStorage.removeItem('simlab_pw_groups');
     $('pw-table').innerHTML = '';
     pwNoteGroups();
@@ -3570,6 +3570,17 @@
         var f = Math.max(0.5, 1 + ((p.pos === 'QB' || p.pos === 'RB') ? 0.5 : 0.375) * d / (state.schedule.avgImplied || 22.4) / m);
         for (var s = 0; s < a.length; s++) a[s] *= f;
       });
+      // a QB still on the IR list but set IN (Willis 12-16): the engine keeps pricing him as a part-time backup this week
+      // (3.8). Give him his own next-game level when he starts, at this week's team total.
+      Object.keys(force).forEach(function (nm) {
+        var k = idx.findIndex(function (e) { return ctx.plist[e].name === nm; }), p = k >= 0 && ctx.plist[idx[k]], D = window.SIM_QB_SWITCH && window.SIM_QB_SWITCH.D;
+        if (force[nm] !== 'in' || !p || p.pos !== 'QB' || !(D && D[nm]) || (mask && mask[k])) return;
+        var g1 = state.schedule.byTeam[p.tm] || {}, w2 = ctx.wk + 1; while (w2 < 18 && !g1[w2]) w2++;
+        var pr = E.weeklyProjection(p, w2, E.PRESETS.half, state.schedule); if (!pr || !g1[ctx.wk]) return;
+        var want = E.effMean(pr) * (1 + 0.5 * ((g1[ctx.wk].implied + (qbS[p.tm] || 0)) - g1[w2].implied) / (state.schedule.avgImplied || 22.4)), a = out[idx[k]], m = 0;
+        for (var s = 0; s < a.length; s++) m += a[s] / a.length;
+        if (m > 0.5 && m < 0.6 * want) for (s = 0; s < a.length; s++) a[s] *= want / m;
+      });
     } finally { window.SIM_MKT_CTX = mk0; if (ctx.on) pwApply(); }
     return out;
   }
@@ -3700,6 +3711,7 @@
   async function pwBackground(ctx) {
     var job = ctx.job = (ctx.job || 0) + 1, sets = Object.assign({}, pwState.sets), T0 = ctx.cur.T, S0 = ctx.cur.S, sw = pwState.swing = {};
     var mineG = {}; ctx.teams.forEach(function (t) { if (t.mine) mineG[t.group] = 1; });
+    if (ctx.swKey === JSON.stringify(sets)) { pwState.swing = ctx.swDone; await pwCeil(ctx, job); return; }
     for (var i = 0; i < ctx.q.length; i++) {
       var x = ctx.q[i], one = {};
       for (var d = 0; d < 2; d++) {
@@ -3716,7 +3728,139 @@
       var el = document.querySelector('[data-pwsw="' + i + '"]');
       if (el) { var c = el.cells, L = c.length, df = one.in - one.out; c[L - 3].textContent = one.in.toFixed(2); c[L - 2].textContent = one.out.toFixed(2); c[L - 1].innerHTML = pwSign(df); }
     }
-    if (job === ctx.job) pwRenderQ();
+    if (job === ctx.job) { ctx.swKey = JSON.stringify(sets); ctx.swDone = sw; pwRenderQ(); await pwCeil(ctx, job); }
+  }
+  // THE MOST TEAMS THAT COULD ADVANCE TOGETHER (Jack 12-16: "the maximum teams I can possibly advance ... there's probably not a
+  // chance that I could advance every single team"). Games are simmed separately, so any simmed version of one game can sit next
+  // to any version of another. Start from the best whole weeks, then game by game swap in the version that moves the most of
+  // his teams on, until nothing helps. Every game in it is one that really came up in the sims; the mix is the best case found.
+  async function pwCeil(ctx, job) {
+    if (!ctx.groups) return;
+    var N = ctx.N, K = Math.min(N, 400), S0 = ctx.cur.S, gs = Object.keys(ctx.byG).filter(function (g) { return +g >= 0; }).map(Number), nT = ctx.teams.length;
+    var scope = pwState.scope || '', ckey = scope + '|' + JSON.stringify(pwState.sets); ctx.ceils = ctx.ceils || {};
+    if (ctx.ceils[ckey]) { ctx.ceil = ctx.ceils[ckey]; $('pw-ceilx').innerHTML = pwDreamHtml(ctx); return; }
+    var grp = {}; ctx.teams.forEach(function (t) { if (t.mine && (!scope || t.tournament === scope)) grp[t.group] = 1; });
+    var pods = Object.keys(grp).map(function (g) { var m = ctx.groupsOf[g], t0 = ctx.teams[m[0]]; return { m: m, mine: m.filter(function (q) { return ctx.teams[q].mine; }), k: pwRule(t0.tournament, t0.round, m.length).k }; });
+    var cnt = new Uint16Array(N); pwCount(ctx, cnt);
+    var ord = Array.from(cnt, function (c, s) { return s; }).sort(function (a, b) { return cnt[b] - cnt[a]; });
+    function score(T, d) { // teams through in version d, plus a little credit for near misses so the search can climb
+      var n = 0, z = 0;
+      pods.forEach(function (p) { p.mine.forEach(function (q) {
+        var x = T[q][d], ab = 0, gap = 1e9; for (var j = 0; j < p.m.length; j++) { var y = T[p.m[j]][d]; if (y > x) { ab++; if (y - x < gap) gap = y - x; } }
+        if (ab < p.k) n++; else z += 0.5 * Math.exp(-(gap + 4 * (ab - p.k)) / 15);
+      }); });
+      return { n: n, z: n + z };
+    }
+    var best = null, dead = function () { return job !== ctx.job || pwState.ctx !== ctx; };
+    for (var st = 0; st < 4; st++) {
+      var pick = {}, cur = null; gs.forEach(function (g) { pick[g] = ord[st]; });
+      for (var pass = 0; pass < 5; pass++) {
+        var moved = false;
+        for (var gi = 0; gi < gs.length; gi++) {
+          await pwPause(); if (dead()) return;
+          var g = gs[gi], opt = [pick[g]]; for (var i = 0; opt.length < K && i < K; i++) opt.push((i * 5 + st * 3 + pass) % N);
+          var n = opt.length, c1 = { N: n, start: ctx.start, ix: ctx.ix, sf: ctx.sf, code: ctx.code };
+          var S = S0.map(function (a, e) { var o = new Float32Array(n), w = ctx.pg[e]; if (!a) return o; if (w === g) for (var d = 0; d < n; d++) o[d] = a[opt[d]]; else o.fill(a[w >= 0 ? pick[w] : 0]); return o; });
+          var T = new Array(nT), t1 = performance.now();
+          for (var pi = 0; pi < pods.length; pi++) for (var j = 0; j < pods[pi].m.length; j++) { var q = pods[pi].m[j]; T[q] = pwTot(c1, q, S); if (performance.now() - t1 > 40) { await pwPause(); if (dead()) return; t1 = performance.now(); } }
+          var b = 0, bs = score(T, 0); for (var d = 1; d < n; d++) { var sc = score(T, d); if (sc.z > bs.z + 1e-9) { bs = sc; b = d; } }
+          if (b) { pick[g] = opt[b]; moved = true; }
+          cur = bs;
+          if (!best || bs.n > best.n || (bs.n === best.n && bs.z > best.z)) best = { n: bs.n, z: bs.z, pick: Object.assign({}, pick) };
+        }
+        if (!moved) break;
+      }
+    }
+    // write it up
+    var one = { N: 1, start: ctx.start, ix: ctx.ix, sf: ctx.sf, code: ctx.code }, S1 = S0.map(function (a, e) { var w = ctx.pg[e]; return [a ? a[w >= 0 ? best.pick[w] : 0] : 0]; });
+    var thru = [], by = {}, use = {}, opp = {};
+    pods.forEach(function (p) {
+      var T = {}; p.m.forEach(function (q) { T[q] = pwTot(one, q, S1)[0]; });
+      p.mine.forEach(function (q) {
+        var ab = p.m.filter(function (z) { return T[z] > T[q]; }).length, t = ctx.teams[q], b = by[t.tournament] = by[t.tournament] || { n: 0, w: 0 }; b.n++;
+        if (ab >= p.k) return; b.w++; thru.push(q);
+        var u = new Float64Array(ctx.start[q + 1] - ctx.start[q]); pwTot(one, q, S1, u);
+        for (var i = 0; i < u.length; i++) if (u[i]) use[ctx.ix[ctx.start[q] + i]] = (use[ctx.ix[ctx.start[q] + i]] || 0) + 1;
+      });
+      p.m.forEach(function (q) { if (!ctx.teams[q].mine) for (var k = ctx.start[q]; k < ctx.start[q + 1]; k++) opp[ctx.ix[k]] = (opp[ctx.ix[k]] || 0) + 1; });
+    });
+    function mn(e) { var a = S0[e], z = 0; for (var s = 0; s < a.length; s++) z += a[s]; return z / a.length; }
+    function row(e, c) { return { e: e, c: c, pts: S1[e][0], m: mn(e) }; }
+    var up = Object.keys(use).map(function (e) { return row(+e, use[e]); }).filter(function (x) { return x.pts > x.m + 3; }).sort(function (a, b) { return b.c * (b.pts - b.m) - a.c * (a.pts - a.m); }).slice(0, 10);
+    var dn = Object.keys(opp).filter(function (e) { return S0[e]; }).map(function (e) { return row(+e, opp[e]); }).filter(function (x) { return x.m > 6 && x.pts < x.m - 3; }).sort(function (a, b) { return b.c * (b.m - b.pts) - a.c * (a.m - a.pts); }).slice(0, 10);
+    ctx.ceil = ctx.ceils[ckey] = { n: best.n, by: by, up: up, dn: dn, thru: thru };
+    var el = $('pw-ceilx'); if (el) el.innerHTML = pwDreamHtml(ctx);
+  }
+  // how many of his teams (in the chosen format) go through in each sim; returns how many teams that is
+  function pwCount(ctx, cnt) {
+    var n = 0, scope = pwState.scope || '';
+    Object.keys(ctx.vec).forEach(function (q) { if (scope && ctx.teams[q].tournament !== scope) return; n++; var v = ctx.vec[q]; for (var s = 0; s < ctx.N; s++) cnt[s] += v[s]; });
+    return n;
+  }
+  function pwPlTbl(ctx, ttl, cols, a) {
+    return '<div class="pw-col"><b>' + ttl + '</b><table class="tbl"><thead><tr><th>Player</th>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      a.map(function (x) { var p = ctx.plist[x.e]; return '<tr><td>' + esc(p.name) + ' <span class="dim">' + esc(p.pos + ' ' + (p.tm || '')) + '</span></td>' + x.c.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + (a.length ? '' : '<tr><td class="dim">nobody stands out</td></tr>') + '</tbody></table></div>';
+  }
+  // BEST AND WORST WEEKS (Jack 12-16: "what could potentially happen in one universe"; "what would have to go wrong for me to
+  // not advance a team ... specifically choose BBM"). Every sim is one full week. Split them by how many teams got through and
+  // compare each player's score in the good / bad weeks with his normal.
+  function pwCeilHtml(ctx) {
+    var N = ctx.N, scope = pwState.scope || '', cnt = new Uint16Array(N), tot = pwCount(ctx, cnt), S = ctx.cur.S, mx = 0, mi = 1e9, sBest = 0, f = {};
+    ctx.teams.forEach(function (t) { if (t.mine) f[t.tournament] = (f[t.tournament] || 0) + 1; });
+    for (var s = 0; s < N; s++) { if (cnt[s] > mx) { mx = cnt[s]; sBest = s; } if (cnt[s] < mi) mi = cnt[s]; }
+    function share(fn) { var c = 0; for (var z = 0; z < N; z++) if (fn(cnt[z])) c++; return c / N; }
+    function pct(v) { return v === 0 ? 'under ' + (100 / N).toFixed(2) + '%' : v < 0.01 ? (100 * v).toFixed(2) + '%' : v < 0.1 ? (100 * v).toFixed(1) + '%' : Math.round(100 * v) + '%'; }
+    var h = '<h4 style="margin:16px 0 4px">Best and worst weeks</h4><div style="margin:4px 0"><label>Format <select id="pw-scope"><option value="">All formats (' + Object.keys(f).reduce(function (a, k) { return a + f[k]; }, 0) + ' teams)</option>' +
+      Object.keys(f).sort(function (a, b) { return f[b] - f[a]; }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === scope ? ' selected' : '') + '>' + esc(k) + ' (' + f[k] + ' team' + (f[k] > 1 ? 's' : '') + ')</option>'; }).join('') + '</select></label></div>';
+    var p0 = share(function (c) { return c === 0; }), bars = '', top = Math.min(mx, 16);
+    for (var k = 0; k <= top; k++) { var v = share(function (c) { return k === top && mx > top ? c >= k : c === k; }); bars += '<div style="display:inline-block;width:46px;text-align:center;vertical-align:bottom;font-size:11px">' + (v ? (100 * v).toFixed(v < 0.01 ? 1 : 0) + '%' : '0%') + '<div style="height:' + Math.round(v * 220) + 'px;background:' + (k ? '#3fb950' : '#f85149') + ';margin:2px 6px"></div>' + k + (k === top && mx > top ? '+' : '') + '</div>'; }
+    h += '<div style="font-size:15px;line-height:1.6;text-align:left"><b style="color:#f85149">Chance NONE of your ' + tot + ' advance: ' + pct(p0) + '</b> · Best week in ' + N.toLocaleString() + ' simmed weeks: <b style="color:#3fb950">' + mx + ' of ' + tot + '</b> · Middle week: <b>' + Array.from(cnt).sort(function (a, b) { return a - b; })[N >> 1] + '</b></div><div class="note">How often each number of teams goes through:</div><div style="white-space:nowrap;overflow-x:auto;padding:4px 0">' + bars + '</div>';
+    if (tot < 1) return h;
+    // who each player is on, in this format
+    var my = {}, op = {};
+    ctx.teams.forEach(function (t, q) { if (scope && t.tournament !== scope) return; var o = t.mine ? my : op; for (var z = ctx.start[q]; z < ctx.start[q + 1]; z++) o[ctx.ix[z]] = (o[ctx.ix[z]] || 0) + 1; });
+    var sorted = Array.from(cnt, function (c, z) { return z; }).sort(function (a, b) { return cnt[a] - cnt[b]; }), need = Math.max(40, Math.round(N * 0.02)), n0 = Math.round(p0 * N);
+    var bad = n0 >= 30 ? sorted.slice(0, n0) : sorted.slice(0, need), badMax = cnt[bad[bad.length - 1]], good = sorted.slice(-Math.max(40, Math.round(N * 0.05))), goodMin = cnt[good[0]];
+    function cmp(set) {
+      var out = [];
+      for (var e = 0; e < S.length; e++) {
+        var a = S[e]; if (!a || ctx.pg[e] < 0 || (ctx.lock && ctx.lock.mask[e])) continue;
+        var m = 0, v = 0, b = 0, z; for (z = 0; z < N; z++) m += a[z]; m /= N; if (m < 3) continue;
+        for (z = 0; z < N; z++) v += (a[z] - m) * (a[z] - m); v = Math.sqrt(v / N) || 1;
+        for (z = 0; z < set.length; z++) b += a[set[z]]; b /= set.length;
+        out.push({ e: e, m: m, b: b, d: (b - m) / v, t: (b - m) / v * Math.sqrt(set.length) });
+      }
+      return out;
+    }
+    var B = cmp(bad), Gd = cmp(good), f1 = function (x) { return x.toFixed(1); };
+    function low(L, own) { return L.filter(function (x) { return x.t < -2.5 && (own ? my[x.e] : true); }).sort(function (a, b) { return a.d - b.d; }).slice(0, 8); }
+    function high(L, o) { return L.filter(function (x) { return x.t > 2.5 && o[x.e]; }).sort(function (a, b) { return b.d - a.d; }).slice(0, 8); }
+    function rows(L) { return L.map(function (x) { return { e: x.e, c: [f1(x.m), '<b>' + f1(x.b) + '</b>', (my[x.e] || 0) + ' / ' + (op[x.e] || 0)] }; }); }
+    h += '<h4 style="margin:12px 0 2px;color:#f85149">What has to go wrong</h4><div class="note">' + (n0 >= 30 ? 'From the ' + n0 + ' simmed weeks where none of your ' + tot + ' teams got through.' : 'Zero teams ' + (n0 ? 'came up in only ' + n0 + ' of ' + N.toLocaleString() + ' weeks' : 'never came up') + ', so this uses your worst ' + bad.length + ' weeks (' + mi + (badMax > mi ? ' to ' + badMax : '') + ' through).') + ' The last column is how many of your teams / opponents have him.</div>' +
+      '<div style="display:flex;gap:18px;flex-wrap:wrap">' + pwPlTbl(ctx, 'Your players who let you down', ['Normal', 'In those weeks', 'You / opponents'], rows(low(B, true))) + pwPlTbl(ctx, 'Players who beat you', ['Normal', 'In those weeks', 'You / opponents'], rows(high(B, op))) + '</div>';
+    h += '<h4 style="margin:12px 0 2px;color:#3fb950">What has to go right</h4><div class="note">From your best 5% of simmed weeks (' + goodMin + (mx > goodMin ? ' to ' + mx : '') + ' through).</div><div style="display:flex;gap:18px;flex-wrap:wrap">' +
+      pwPlTbl(ctx, 'Your players who carry you', ['Normal', 'In those weeks', 'You / opponents'], rows(high(Gd, my))) + pwPlTbl(ctx, 'Players who need to stay quiet', ['Normal', 'In those weeks', 'You / opponents'], rows(low(Gd, false))) + '</div>';
+    // the single best simmed week, as it happened
+    var use = {}, by = {}, one = { N: 1, start: ctx.start, ix: ctx.ix, sf: ctx.sf, code: ctx.code }, S1 = S.map(function (a) { return [a ? a[sBest] : 0]; });
+    Object.keys(ctx.vec).forEach(function (q) {
+      var t = ctx.teams[q]; if (scope && t.tournament !== scope) return; var o = by[t.tournament] = by[t.tournament] || { n: 0, w: 0 }; o.n++; if (!ctx.vec[q][sBest]) return; o.w++;
+      var u = new Float64Array(ctx.start[+q + 1] - ctx.start[q]); pwTot(one, +q, S1, u); for (var z = 0; z < u.length; z++) if (u[z]) use[ctx.ix[ctx.start[q] + z]] = (use[ctx.ix[ctx.start[q] + z]] || 0) + 1;
+    });
+    var bw = Object.keys(use).map(function (e) { var a = S[e], m = 0; for (var z = 0; z < N; z++) m += a[z] / N; return { e: +e, m: m, p: a[sBest], u: use[e] }; }).filter(function (x) { return x.p > x.m + 2; }).sort(function (a, b) { return b.u * (b.p - b.m) - a.u * (a.p - a.m); }).slice(0, 8);
+    h += '<h4 style="margin:12px 0 2px">One real simmed week: your best of ' + N.toLocaleString() + ' (' + mx + ' of ' + tot + ' through)</h4><div style="text-align:left">' + Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; }).map(function (t) { return esc(t) + ' <b>' + by[t].w + '/' + by[t].n + '</b>'; }).join(' · ') + '</div><div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:4px">' +
+      pwPlTbl(ctx, 'Who carried that week', ['Normal', 'That week', 'Winning teams using him'], bw.map(function (x) { return { e: x.e, c: [f1(x.m), '<b>' + f1(x.p) + '</b>', x.u] }; })) + '</div>';
+    return h + '<div id="pw-ceilx">' + pwDreamHtml(ctx) + '</div>';
+  }
+  function pwDreamHtml(ctx) {
+    var C = ctx.ceil, n = 0; ctx.teams.forEach(function (t) { if (t.mine && (!pwState.scope || t.tournament === pwState.scope)) n++; });
+    if (!C) return '<div class="note">Searching for the most teams that could ever go through together (about a minute)…</div>';
+    var rw = function (a) { return a.map(function (x) { return { e: x.e, c: [x.m.toFixed(1), '<b>' + x.pts.toFixed(1) + '</b>', x.c] }; }); };
+    return '<h4 style="margin:12px 0 2px">If every game broke your way: at least ' + C.n + ' of ' + n + '</h4><div class="note">Found by mixing the best version of every game, so the true ceiling could be a little higher. Your teams need different players to go off, so they can\'t all get through. Not a forecast: each game came up in the sims, but all of them landing together is nearly impossible.</div>' +
+      '<details><summary style="cursor:pointer">See who goes off and who flops</summary><div style="display:flex;gap:18px;flex-wrap:wrap">' + pwPlTbl(ctx, 'Goes off', ['Normal', 'That week', 'Winning teams using him'], rw(C.up)) + pwPlTbl(ctx, 'Flops', ['Normal', 'That week', 'Opponents with him'], rw(C.dn)) + '</div></details>';
+  }
+  function pwDrawCeil(ctx) {
+    var el = $('pw-ceil'); el.innerHTML = ctx.groups ? pwCeilHtml(ctx) : ''; var sc = $('pw-scope'); if (!sc) return;
+    sc.addEventListener('change', function () { pwState.scope = sc.value; ctx.ceil = null; pwDrawCeil(ctx); pwBackground(ctx); });
   }
   function pwSign(d, dec) { if (d == null) return '…'; return '<b style="color:' + (d > 0.06 ? '#3fb950' : d < -0.06 ? '#f85149' : 'inherit') + '">' + (d > 0 ? '+' : '') + d.toFixed(dec == null ? 2 : dec) + '</b>'; }
   function pwMyTotal(rows, groups) {
@@ -3757,7 +3901,7 @@
     return hi / H.n - (all - hi) / (N - H.n);
   }
   function pwRoot(ctx) {
-    ctx.root = null; ctx.vec = {}; ctx.edge = {};
+    ctx.root = null; ctx.vec = {}; ctx.edge = {}; ctx.anti = {};
     if (!ctx.groups) return;
     var R = {};
     Object.keys(ctx.groupsOf).forEach(function (g) {
@@ -3774,6 +3918,7 @@
         });
         // EDGES (Jack 12-16: "if I have Quentin Johnston and the other 13 don't, him doing good impacts me way more than
         // JSN, who six or seven other teams also have"): my players, how many others in the pod have each, and his lift
+        ctx.anti[r.q] = Object.keys(cnt).filter(function (e) { return !mineE[e] && L[e] < -0.01; }).map(function (e) { return { e: +e, n: cnt[e], l: L[e] }; }).sort(function (a, b) { return a.l - b.l; });
         ctx.edge[r.q] = Object.keys(mineE).map(function (e) { return { e: +e, n: cnt[e] || 0, l: L[e] || 0 }; }).sort(function (a, b) { return b.l - a.l; });
       });
     });
@@ -3781,11 +3926,11 @@
   }
   // page order (Jack 12-16): summary, all teams, who to root for, and the in / out switches at the bottom
   function pwBox(id) {
-    if (!$('pw-css')) { var st = document.createElement('style'); st.id = 'pw-css'; st.textContent = '.pw-col{flex:1 1 440px;min-width:0;overflow-x:auto}.pw-col .tbl td,.pw-col .tbl th{text-align:left;white-space:normal}#pw-table .tbl td:nth-child(-n+3),#pw-table .tbl th:nth-child(-n+3){text-align:left}'; document.head.appendChild(st); }
+    if (!$('pw-css')) { var st = document.createElement('style'); st.id = 'pw-css'; st.textContent = '.pw-col{flex:1 1 440px;min-width:0;overflow-x:auto}.pw-col .tbl td,.pw-col .tbl th{text-align:left;white-space:normal}#pw-table .tbl td:nth-child(-n+3),#pw-table .tbl th:nth-child(-n+3),.pw-teams td,.pw-teams th{text-align:left;white-space:normal}'; document.head.appendChild(st); }
     var t = $('pw-table'), P = t.parentNode, mk = function (n) { var d = $(n); if (!d) { d = document.createElement('div'); d.id = n; d.style.overflowX = 'auto'; } return d; };
     P.insertBefore(mk('pw-sum'), t);
     var root = mk('pw-root'), q = mk('pw-q');
-    P.insertBefore(root, t.nextSibling); P.insertBefore(q, root.nextSibling);
+    var ce = mk('pw-ceil'); P.insertBefore(ce, t.nextSibling); P.insertBefore(root, ce.nextSibling); P.insertBefore(q, root.nextSibling);
     return $(id);
   }
   function pwOpen(q) { // jump to a team in the list and open its pod
@@ -3830,7 +3975,7 @@
     return h + '<div class="note">Click any row to open that pod. "Good game adds" = points of chance to advance when he has a good game instead of a bad one.</div>';
   }
   function pwRenderSum(ctx) {
-    var el = pwBox('pw-sum'); el.innerHTML = pwSumHtml(ctx); $('pw-root').innerHTML = pwRootHtml(ctx);
+    var el = pwBox('pw-sum'); el.innerHTML = pwSumHtml(ctx); $('pw-root').innerHTML = pwRootHtml(ctx); ctx.ceil = null; if (!ctx.teams.some(function (t) { return t.mine && t.tournament === pwState.scope; })) pwState.scope = ''; pwDrawCeil(ctx);
     Array.prototype.forEach.call(el.querySelectorAll('[data-pwgo]'), function (tr) { tr.addEventListener('click', function () { pwOpen(+tr.getAttribute('data-pwgo')); }); });
   }
   function pwRootHtml(ctx) {
@@ -3954,13 +4099,23 @@ if (!el) el = pwBox('pw-q');
             '</td><td>' + (ru.fin ? 'final (win %)' : 'top ' + ru.k + (ru.sure ? '' : ' (assumed)')) + '</td><td>' + pc(ru.k / sz) + '</td><td><b>' + pc(b.adv / b.n) + '</b></td><td>' + f1(b.adv) + '</td><td>' + pc(b.best) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
-    h += '<div class="note">Click a team to see its roster, its pod and who to root for.</div><table class="tbl"><thead><tr><th>#</th><th>Tournament</th><th>Team</th>' + (L.groups ? '<th>Group</th><th>Advance</th>' + (pwState.ctx && pwState.ctx.base ? '<th>Since games began</th>' : '') + (L.rows.some(function (r) { return r.base; }) ? '<th>vs 50% rule</th>' : '') + '<th>Even odds</th><th>vs even</th><th>1st in group</th><th>Avg place</th>' : '') +
-      '<th>Pts so far</th><th>Proj</th><th>P10</th><th>Median</th><th>P90</th></tr></thead><tbody>';
+    // Jack 12-16: "have the percentages show up on all the teams so I can see which teams are really bad versus what teams
+    // are good ... and what players I need to do good or bad in each pod" - all in the list, no click needed
+    var C = pwState.ctx, G = L.groups, hasBase = G && C && C.base, hasDef = G && L.rows.some(function (r) { return r.base; });
+    function who(a) { return (a || []).slice(0, 3).map(function (x) { return esc(C.plist[x.e].name); }).join(', ') || '<span class="dim">—</span>'; }
+    function advCell(r) {
+      var x = r.adv * r.gsize / r.rule.k, col = x >= 1.25 ? '#3fb950' : x <= 0.75 ? '#f85149' : '#d29922', w = x >= 1.25 ? 'GOOD' : x <= 0.75 ? 'BAD' : 'EVEN';
+      return '<td style="white-space:nowrap"><b style="color:' + col + ';font-size:15px">' + pc(r.adv) + '</b>' + (r.rule.sure ? '' : '*') + ' <span style="color:' + col + ';font-size:11px">' + w + '</span></td>';
+    }
+    h += '<h4 style="margin:12px 0 2px">All your teams, best to worst</h4><div class="note">' + (G ? 'Green = better than an even share of its pod, yellow = about even, red = worse. ' : '') + 'Click a team to open its whole pod, its roster and every player to root for and against.</div>' +
+      '<table class="tbl pw-teams"><thead><tr><th>#</th><th>Team</th><th>Tournament</th>' + (G ? '<th>Advance</th>' + (hasBase ? '<th>Since games began</th>' : '') + (hasDef ? '<th>vs 50% rule</th>' : '') + '<th>Even odds</th><th>You need big games from</th><th>You need these to flop</th>' : '') + '<th>Pts so far</th><th>Proj</th></tr></thead><tbody>';
     rows.forEach(function (r, i) {
-      h += '<tr data-pwt="' + r.q + '" style="cursor:pointer' + (r.t.mine && showAll ? ';font-weight:bold' : '') + '"><td>' + (i + 1) + '</td><td>' + esc(r.t.tournament || '') + (r.t.round && r.t.round.number ? ' · Rd ' + r.t.round.number : '') + (r.t.sf ? ' [SF]' : '') +
-        '</td><td title="' + esc(r.t.picks.map(function (p) { return p[1] + ' ' + p[0]; }).join(', ')) + '">' + esc(r.t.label || '') + '</td>' +
-        (L.groups ? '<td>' + (r.t.group + 1) + ' (' + r.gsize + ')</td><td><b>' + pc(r.adv) + '</b>' + (r.rule.sure ? '' : '*') + '</td>' + (pwState.ctx && pwState.ctx.base ? '<td>' + (pwWas(pwState.ctx, r) == null ? '—' : pwSign(100 * (r.adv - pwWas(pwState.ctx, r)), 1)) + '</td>' : '') + (r.base ? '<td>' + (r.adv >= r.base.adv ? '+' : '') + (100 * (r.adv - r.base.adv)).toFixed(1) + '</td>' : '') + '<td>' + pc(r.rule.k / r.gsize) + '</td><td>' + (r.adv * r.gsize / r.rule.k).toFixed(1) + 'x</td><td>' + pc(r.win) + '</td><td>' + f1(r.place) + '</td>' : '') +
-        '<td>' + f1(r.now) + '</td><td><b>' + f1(r.mean) + '</b></td><td>' + f1(r.p10) + '</td><td>' + f1(r.p50) + '</td><td>' + f1(r.p90) + '</td></tr>';
+      var w = hasBase ? pwWas(C, r) : null;
+      h += '<tr data-pwt="' + r.q + '" style="cursor:pointer' + (r.t.mine && showAll ? ';font-weight:bold' : '') + '"><td>' + (i + 1) + '</td><td title="' + esc(r.t.picks.map(function (p) { return p[1] + ' ' + p[0]; }).join(', ')) + '">' + esc(r.t.label || '') + '</td><td>' +
+        esc(r.t.tournament || '') + (r.t.round && r.t.round.number ? ' · Rd ' + r.t.round.number : '') + (r.t.sf ? ' [SF]' : '') + (G ? ' <span class="dim">(' + r.gsize + ' teams)</span>' : '') + '</td>' +
+        (G ? advCell(r) + (hasBase ? '<td>' + (w == null ? '—' : pwSign(100 * (r.adv - w), 1)) + '</td>' : '') + (hasDef ? '<td>' + (r.base ? (r.adv >= r.base.adv ? '+' : '') + (100 * (r.adv - r.base.adv)).toFixed(1) : '—') + '</td>' : '') +
+          '<td>' + pc(r.rule.k / r.gsize) + '</td><td>' + (r.t.mine ? who(C.edge[r.q]) : '') + '</td><td>' + (r.t.mine ? who(C.anti[r.q]) : '') + '</td>' : '') +
+        '<td>' + f1(r.now) + '</td><td><b>' + f1(r.mean) + '</b></td></tr>';
     });
     $('pw-table').innerHTML = h + '</tbody></table>' + (L.groups && L.rows.some(function (r) { return r.rule && !r.rule.sure; }) ? '<div class="note">* no advance rule on file for this format, so top 1 (or top half for survivor formats) is assumed.</div>' : '');
     var openQ = pwState.open;
@@ -7422,7 +7577,7 @@ if (!el) el = pwBox('pw-q');
     if (iA === 0) { var im0 = E.injuryState() && E.injuryState().map ? E.injuryState().map[p.norm] : null; chips.push(im0 && im0.src === 'out-gameday' ? 'OUT (' + (im0.note || 'Sleeper Out on gameday') + ')' : 'OUT'); }
     else if (iA < 1) {
       var im = E.injuryState() && E.injuryState().map ? E.injuryState().map[p.norm] : null;
-      chips.push((im && im.src === 'prac-model' ? 'practice report: ' + (im.note || '') + (im.cond != null && im.cond < 1 ? ' (x' + im.cond.toFixed(2) + ' if he plays)' : '') + ' ×' : im && im.src === 'out-unconfirmed' ? 'OUT flag unconfirmed (Sleeper still projects him' + (im.note ? '; ' + im.note : '') + ') ×' : im && /^q-(dnp|lp|fp)$/.test(im.src || '') ? ('Q + ' + im.src.slice(2).toUpperCase() + (im.play != null ? ' (plays ' + Math.round(100 * im.play) + '%, x' + im.cond.toFixed(2) + ' if he plays)' : '') + ' ×') : im && /doubtful/.test(im.src || '') ? ('DOUBTFUL' + (im.play != null ? ' (plays ' + Math.round(100 * im.play) + '%)' : im.src === 'doubtful-unconfirmed' ? ' unconfirmed' : '') + ' ×') : 'docked ×') + ntF(iA, 2));
+      chips.push((im && im.src === 'timeline' ? (im.note || 'typical timeline') + ' ×' : im && im.src === 'prac-model' ? 'practice report: ' + (im.note || '') + (im.cond != null && im.cond < 1 ? ' (x' + im.cond.toFixed(2) + ' if he plays)' : '') + ' ×' : im && im.src === 'out-unconfirmed' ? 'OUT flag unconfirmed (Sleeper still projects him' + (im.note ? '; ' + im.note : '') + ') ×' : im && /^q-(dnp|lp|fp)$/.test(im.src || '') ? ('Q + ' + im.src.slice(2).toUpperCase() + (im.play != null ? ' (plays ' + Math.round(100 * im.play) + '%, x' + im.cond.toFixed(2) + ' if he plays)' : '') + ' ×') : im && /doubtful/.test(im.src || '') ? ('DOUBTFUL' + (im.play != null ? ' (plays ' + Math.round(100 * im.play) + '%)' : im.src === 'doubtful-unconfirmed' ? ' unconfirmed' : '') + ' ×') : 'docked ×') + ntF(iA, 2));
     }
     else if (iA > 1.02) chips.push('role boost ×' + ntF(iA, 2));
     if (p.qbWindow && p.qbWindow.promo) chips.push('promoted chart QB1: starter from game ' + p.qbWindow.s + ' (relief cameos not used as his level' + (p.promoSlot ? '; Clay backup line replaced by the depth-chart QB1 slot line' : '') + '; SIM_QB_PROMOTE)');   // 2026-11-25

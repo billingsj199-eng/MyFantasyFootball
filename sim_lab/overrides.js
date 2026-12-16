@@ -97,6 +97,11 @@ window.IN_SEASON_OUT_OVERRIDES = {
   'Mo Alie-Cox': [11, 15, '2026-12-16'],   // groin, IR 11-14, first eligible W15; no designation to return (Sleeper IR 12-16) - out W15, soft landing after (med)
   'Davis Allen': [13, 16, '2026-12-16'],   // high-ankle, IR 11-28, 4-6 weeks, earliest return W17 (RotoWire via ESPN, high)
   "D'Andre Swift": { healthy: '2026-12-16', wk: 15 },   // Jack 12-16 'also assume dandre swift is playing': W15 ONLY, lifts the Out-last-week 50% hold (knee, Sleeper Out from W14); W16+ the report decides again
+  'Terrance Ferguson': [15, 18, '2026-12-16'],   // McVay 11-23: will not be activated from IR this season, ankle surgery (Jackson, therams.com)
+  'Malik Davis': [15, 18, '2026-12-16'],   // season-ending hip injury, IR 9-12 (Walker, dallascowboys.com 12-5)
+  'Drew Lock': [15, 18, '2026-12-16'],   // season-ending elbow surgery (Schefter 12-4)
+  'Jake Tonges': [15, 18, '2026-12-16'],   // MCL surgery, done for the season (Inman 9-16)
+  'Tyler Huntley': [15, 18, '2026-12-16'],   // season-ending turf toe (Schefter 11-4)
   'Bucky Irving': [15, 18, '2026-12-16'],   // Jack 12-16: publicly retired - OUT rest of season but KEEP on the board (row stays at 0; TB RBs get the usual redistribution). TB moving on without him (Palmer, B/R 12-15)
 };
 
@@ -104,6 +109,8 @@ window.IN_SEASON_OUT_OVERRIDES = {
 // NOT a freeze (engine.js INJURY SET VALUES): the current week yields to a newer NFL report day / game status; newer news drops the
 // entry; expires '2027-01-05'. seen.15 = report days already known when set. Kill: window.SIM_INJ_SET = false.
 window.INJ_SET_2026 = {
+  'Tyler Shough': { p: { 15: 0, 16: 0.17, 17: 0.28, 18: 0.41 }, date: '2026-12-16', exp: '2027-01-05', src: "AC joint; Moore 12-13: not expected W15 vs TB, no decision on the rest of the season (Terrell, ESPN); Rattler starts" },
+  'Barion Brown': { p: { 15: 0 }, date: '2026-12-16', exp: '2027-01-05', src: 'knee; Moore 12-14: will not play W15 (Jackson, WWL-TV)' },
   'Trevor Lawrence': { p: { 15: 0.4, 16: 0.78, 17: 0.9 }, date: '2026-12-16', exp: '2027-01-05', src: 'concussion after MNF 12-14, in protocol, self-reported symptoms (SI Shipley, ESPN DiRocco 12-15); QBs w/ new concussion played next game 30% 2019-25, 2026 9/13' },
   'Malik Willis': { p: { 15: 0.45, 16: 0.65, 17: 0.75 }, date: '2026-12-16', exp: '2027-01-05', src: "IR, 21-day window opened 12-9, 3 LP, not activated W14; 'reasonably hopeful' (ESPN Louis-Jacques 12-14, Palm Beach Post Schad)" },
   'TreVeyon Henderson': { p: { 15: 0.45, 16: 0.7, 17: 0.8 }, date: '2026-12-16', exp: '2027-01-05', src: 'IR illness, designated to return + practiced Tue 12-15 (patriots.com Lazar; ESPN)' },
@@ -170,3 +177,12 @@ window.PROP_ANCHOR_OVERRIDES = {
 window.SEASON_SCENARIOS = {
   'Josh Jacobs': { note: "Commissioner's Exempt List - no ruling yet", back: 6 },   // 2026-10-09: WITH = plays from week 6
 };
+
+// TYPICAL INJURY TIMELINE (2026-12-16): for players who already missed a game. Off = set false.
+window.SIM_INJ_TIMELINE = true;
+// typical injury timeline, fit on 2019-25 absences (fit_typ.py, injury_return_1216)
+window.INJ_TIMELINE_COEF=[{"b0":-0.33133092751633764,"c":{"k2":-0.067,"k3":0.218,"k4":0.017,"k5":-0.7082,"k6":-0.7988,"pQB":-0.5087,"pRB":-0.0564,"pTE":0.0106,"irlock":-1.8615,"reelig":-0.933,"ire":-1.2246,"r48":0.9737,"lp":0.9022,"fp":0.4761,"np":-0.1041,"gankle":-0.1921,"gankleL":0.1363,"gknee":-0.0779,"gkneeL":-0.0058,"ghamstring":-0.0021,"ghamstringL":0.7993,"gconcussion":0.462,"gconcussionL":-0.5049,"gunlisted":0.3412,"gunlistedL":-0.8027,"gshoulder":0.2568,"gshoulderL":-0.2871,"gcore":0.3226,"gcoreL":-0.1227,"ghand":-0.0787,"ghandL":0.0839,"gfoot":-0.1287,"gfootL":-0.6702,"ggroin":0.4262,"ggroinL":-0.0026,"ghip":0.1492,"ghipL":-0.2423,"gcalf":0.2153,"gcalfL":0.694,"gquad":-0.3607,"gquadL":0.3846,"gback":0.3544,"gbackL":-0.6021,"gneck":-0.2372,"gneckL":-0.4742,"old":-0.2954}},{"b0":0.37435353837098434,"c":{"k2":0.1328,"k3":0.2288,"k4":0.004,"k5":-0.6078,"k6":-0.9548,"pQB":-0.4276,"pRB":0.1889,"pTE":0.2158,"irlock":-0.5361,"reelig":-1.4245,"ire":-1.2906,"r48":0.9376,"lp":0.6613,"fp":0.4288,"np":-0.4032,"gankle":0.0295,"gankleL":0.1975,"gknee":-0.0397,"gkneeL":0.0121,"ghamstring":0.0907,"ghamstringL":1.0224,"gconcussion":0.503,"gconcussionL":-0.7676,"gunlisted":-0.257,"gunlistedL":-0.6551,"gshoulder":0.3058,"gshoulderL":-0.5083,"gcore":0.3953,"gcoreL":-0.3669,"ghand":-0.0368,"ghandL":0.3716,"gfoot":-0.155,"gfootL":-0.6401,"ggroin":0.3533,"ggroinL":-0.1724,"ghip":-0.0174,"ghipL":-0.1107,"gcalf":0.827,"gcalfL":0.4372,"gquad":-0.1586,"gquadL":0.4593,"gback":0.1812,"gbackL":-0.7805,"gneck":-0.3047,"gneckL":-0.952,"old":-0.4917}},{"b0":0.7557668030356403,"c":{"k2":-0.1714,"k3":0.0264,"k4":-0.1039,"k5":-0.5723,"k6":-1.0715,"pQB":-0.421,"pRB":0.3907,"pTE":0.2967,"irlock":-0.3776,"reelig":-0.931,"ire":-1.2202,"r48":0.987,"lp":0.2825,"fp":0.2272,"np":-0.6426,"gankle":0.3468,"gankleL":0.2474,"gknee":0.2793,"gkneeL":-0.2119,"ghamstring":0.2922,"ghamstringL":1.0709,"gconcussion":0.2558,"gconcussionL":-0.689,"gunlisted":-0.6521,"gunlistedL":-0.668,"gshoulder":0.2754,"gshoulderL":-0.6563,"gcore":0.2172,"gcoreL":-0.348,"ghand":0.2142,"ghandL":0.6102,"gfoot":-0.0959,"gfootL":-0.7252,"ggroin":0.1566,"ggroinL":-0.3012,"ghip":-0.007,"ghipL":-0.2067,"gcalf":0.9238,"gcalfL":0.2795,"gquad":0.5541,"gquadL":0.1861,"gback":-0.1398,"gbackL":-0.7653,"gneck":-0.2691,"gneckL":-1.1882,"old":-0.4622}},{"b0":0.8133961653863422,"c":{"k2":-0.0337,"k3":-0.0014,"k4":-0.1112,"k5":-0.4771,"k6":-0.7849,"pQB":-0.4718,"pRB":0.5598,"pTE":0.2554,"irlock":-0.4044,"reelig":-0.5459,"ire":-1.0862,"r48":1.0019,"lp":0.2286,"fp":-0.0949,"np":-0.8086,"gankle":0.4474,"gankleL":0.1525,"gknee":0.1439,"gkneeL":-0.3281,"ghamstring":0.2086,"ghamstringL":1.0086,"gconcussion":0.268,"gconcussionL":-0.6361,"gunlisted":-0.6648,"gunlistedL":-0.5944,"gshoulder":0.1632,"gshoulderL":-0.6419,"gcore":-0.3812,"gcoreL":-0.2217,"ghand":0.5224,"ghandL":0.6154,"gfoot":-0.1853,"gfootL":-0.6205,"ggroin":0.1351,"ggroinL":-0.3715,"ghip":0.225,"ghipL":-0.1464,"gcalf":0.6654,"gcalfL":0.2215,"gquad":0.2714,"gquadL":0.0765,"gback":-0.3088,"gbackL":-0.6517,"gneck":-0.637,"gneckL":-1.0722,"old":-0.4589}}];
+
+// QB +6% WHEN HIS TE IS OUT: OFF (2026-12-16, Jack "anytime the data says to do something, let's do it"). Retest on 184 games 2013-25:
+// squared error +1.3%, better in 4 of 13 seasons; 2013-18 (never used to build it) +6.3%. Back on = delete this line.
+window.SIM_QB_TE_OUT = false;

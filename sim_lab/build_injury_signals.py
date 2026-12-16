@@ -27,6 +27,9 @@ SEQ_PATH = os.path.join(DATA, "practice_seq_2026.json")
 LOG_PATH = os.path.join(DATA, "lines_signal_log.jsonl")
 OUT_PATH = os.path.join(DATA, "sim_injury_signals.js")
 SKILL = ("QB", "RB", "WR", "TE")
+# INJURY FIXES (2026-12-16, injury_return_1216 step 2): plain errors only. Kill: env SIM_INJ_FIX=0 (the engine half: window.SIM_INJ_FIX = false)
+INJ_FIX = os.environ.get("SIM_INJ_FIX", "1") != "0"
+IR_CACHE = os.path.join(DATA, "ir_runs_2026.json")
 TEAMS = "ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LAC LAR LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS".split()
 
 def norm(n):
@@ -93,7 +96,7 @@ RX_IR_BACK = re.compile(r"activat\w+|designat\w+ (?:him |\w+ )?(?:to|for) return
 # to return, practice window opened, activated - ends a season / multi-week read. No return week is invented: the
 # window is dropped and his designation + the availability curve take over. "Eligible to return" is a minimum date,
 # not a comeback, so it is not in here.
-RX_IR_ACTIVE = re.compile(r"designat\w+ (?:him |\w+ )?(?:to|for) return|(?:practice )?window (?:has )?(?:opened|opens|open)\b|opens? (?:\w+['’]s |his |the |a )?(?:\d+-day )?practice window|activat\w+ (?:him |\w+ )?(?:off|from|to the active roster|to the 53)|return\w* to practice", re.I)
+RX_IR_ACTIVE = re.compile(r"designat\w+ (?:him |\w+ )?(?:to|for) return|(?:practice )?window (?:has )?(?:opened|opens|open)\b|opens? (?:\w+['’]s? |his |the |a )?(?:\d+-day )?practice window|activat\w+ (?:him |\w+ )?(?:off|from|to the active roster|to the 53)|return\w* to practice", re.I)
 RX_TIMELINE_N = re.compile(_N + r"[- ]week (?:timeline|absence|recovery|timetable)", re.I)
 RX_RET = re.compile(r"(?:out until|until at least|earliest (?:return )?(?:is |in )?|eligible (?:to return )?(?:in |for )?|expected back (?:in |by |for )?|targeting (?:a )?|return(?:s|ing)? (?:in |by |for )|back (?:in |by |for )|out through)\s*(?:at least )?week\s*(\d{1,2})", re.I)
 RX_OUT = re.compile(r"ruled out|will not play|won'?t play|not playing|inactive (?:for|vs|tonight|sunday|monday|thursday)|ruled inactive|declared (?:out|inactive)|is out (?:for|vs)|out for (?:week \d+|sunday|monday|thursday|saturday|tonight)|will sit|downgraded to out", re.I)
@@ -118,6 +121,7 @@ def _other(text, m):
     pre = text[max(0, m.start() - 60):m.start()]
     return re.search(OTHER, pre, re.I) is not None
 
+RX_RATHER = re.compile(r"(?:rather than|instead of|no need for|won't need|does(?:n't| not) need|without)\s+(?:\w+\s+){0,3}$", re.I)   # "rehabbing rather than having season-ending surgery" (Pierce)
 def parse_item(it):
     """-> {k: season|weeks|ret|irback|out|play|doubt|gtd|w2w, lo, hi, wk} or None. The routine's own structured `avail`
     field wins when present. The fallback reads the HEADLINE only (the take is commentary and usually names other
@@ -130,7 +134,7 @@ def parse_item(it):
     # and single-week phrases also need the someone-else guard, and any clean occurrence counts
     okh = lambda m: m and not _hedged(text, m)
     ok = lambda m: m and not _hedged(text, m) and not _other(text, m)
-    if any(ok(m) for m in RX_SEASON.finditer(text)): return {"k": "season"}
+    if any(ok(m) and not (INJ_FIX and RX_RATHER.search(text[:m.start()])) for m in RX_SEASON.finditer(text)): return {"k": "season"}
     m = RX_RANGE.search(text)
     if okh(m):
         lo, hi = _n(m.group(1)), _n(m.group(2))
@@ -210,12 +214,97 @@ def stale_out(it, wk, played, opps):
         return f"names {m.group(1)}, 2026 wk{wk} opponent is {real}"
     return None
 
+RX_URL_YEAR = re.compile(r"(?:/|-)(20[12]\d)(?:/|-|$)")
+def stale_year(it, d):
+    """the article's own address carries an earlier year"""
+    y = [int(x) for x in RX_URL_YEAR.findall(str(it.get("url") or ""))]
+    return f"article is from {max(y)}" if y and max(y) < d.year else None
+def played_through(it, w0, st, played):
+    """an IR / PUP story about a man who played the very next game is not about this season (McCaffrey 9-17 = 2024, Watson 9-13 = 2025)"""
+    return f"played wk{w0}, the first game he was supposed to miss" if w0 in (played or {}).get(norm(it.get("player")), ()) else None
+
+ZERO_ROWS = {}
+def ghost_weeks():
+    """{norm: [weeks]} 2026 stat rows with zero points that are not games: no snap in a week whose snap counts are in (players the snap
+    file knows), or a week inside his current IR stay (ir_state adds those: Henderson W14)."""
+    if not INJ_FIX: return {}
+    try:
+        raw = open(os.path.join(DATA, "sim_2026.js"), encoding="utf-8").read()
+        d = json.loads(raw[raw.index("{", raw.index("window.SIM_2026")):].rstrip().rstrip(";"))["players"]
+        s = open(os.path.join(REPO, "data", "snap_counts.js"), encoding="utf-8").read()
+        sc = json.JSONDecoder().raw_decode(s[s.index("{"):])[0]
+        sn = {}
+        for nm, v in sc.items():
+            if v.get("2026"): sn.setdefault(norm(nm), {}).update(v["2026"].get("w") or {})
+        cnt = {}
+        for w in sn.values():
+            for k in w: cnt[k] = cnt.get(k, 0) + 1
+        out = {}; ZERO_ROWS.clear(); ZERO_ROWS.update({n: [w for w in (v.get("wks") or []) if not (v.get("wf") or {}).get(str(w))] for n, v in d.items()})
+        for n, v in d.items():
+            if n not in sn: continue
+            g = [w for w in (v.get("wks") or []) if not (v.get("wf") or {}).get(str(w)) and not sn[n].get(str(w)) and cnt.get(str(w), 0) >= 250]
+            if g: out[n] = g
+        return out
+    except Exception as e:
+        print(f"  WARN blank stat rows not checked ({e})"); return {}
+
+def ir_runs(seq, news_items, kicks, cur):
+    """{norm: {d: first day of the current IR / PUP / NFI stay, sv: team games served, open: day the return window opened or ""}} from the
+    repo's history of data/injury_updates.js (Sleeper, ~4 a day), the practice reports (IR players are only listed once the window is
+    open) and 'designated to return' headlines. Incremental cache: data/ir_runs_2026.json."""
+    if not INJ_FIX: return {}
+    try: C = json.load(open(IR_CACHE, encoding="utf-8"))
+    except Exception: C = {"last": "", "run": {}}
+    log = [l.split(" ", 1) for l in _git("log", "--reverse", "--since=2026-08-20", "--format=%H %cI", "--", "data/injury_updates.js").strip().splitlines()]
+    hs = [h for h, _ in log]
+    if C["last"] in hs: log = log[hs.index(C["last"]) + 1:]
+    else: C = {"last": "", "run": {}}
+    for h, t in log:
+        m = re.search(r'"players":\s*(\{.*?\n \})', _git("show", f"{h}:data/injury_updates.js"), re.S)
+        if not m: continue
+        try: P = json.loads(m.group(1))
+        except Exception: continue
+        if len(P) < 30: continue                                   # a broken pull must not end everyone's stay
+        now = {norm(n) for n, v in P.items() if re.search(r"\b(IR|PUP|NFI)\b", str(v))}
+        day = str(et_date(_dt(t))); C["run"] = {n: C["run"].get(n) or day for n in now}; C["last"] = h
+    json.dump(C, open(IR_CACHE, "w", encoding="utf-8"), separators=(",", ":"))
+    tm = {}; op = {}
+    for wk in sorted(seq, key=int):
+        for n, r in seq[wk].items():
+            tm[n] = r.get("tm") or tm.get(n)
+            if n in C["run"]:
+                ds = r.get("days") or {}
+                if not ds or min(ds) <= C["run"][n]: continue      # the report he was on when he went on the list (readings are carried over)
+                for day in sorted(ds):
+                    if ds[day] in ("LP", "FP"): op.setdefault(n, day)
+    for it in news_items:
+        n = norm(it.get("player")); tm[n] = it.get("team") or tm.get(n)
+        if n in C["run"] and str(it.get("date")) >= C["run"][n] and (parse_item(it) or {}).get("k") == "irback": op[n] = min(op.get(n, "9"), str(it["date"])[:10])
+    return C["run"], tm, op
+
+def ir_state(body, seq, items, kicks, cur, now=None, zero=None, ghost=None):
+    r = ir_runs(seq, items, kicks, cur)
+    if not r: return {}
+    run, tm, op = r; today = et_date(now or datetime.datetime.now(datetime.timezone.utc)); out = {}
+    for n, d in run.items():
+        b = body.get(n) or {}
+        if b.get("s") not in ("IR", "PUP", "NFI"): continue
+        t = TEAM_ALIAS.get(b.get("tm"), b.get("tm")); gs = team_games(kicks, t)
+        sv = sum(1 for w, gd in gs if w < cur and str(gd) >= d)
+        for w, gd in gs:
+            if w < cur and str(gd) > d and w in (zero or {}).get(n, ()) and ghost is not None and w not in ghost.get(n, ()): ghost.setdefault(n, []).append(w)
+        o = op.get(n, "")
+        if o and (today - datetime.date.fromisoformat(o)).days > 21: o = ""      # the 21 days ran out
+        out[n] = {"d": d, "sv": sv, "open": o}
+    return out
+
 def played_weeks():
     """{norm: set(weeks with a 2026 game row)} from data/sim_2026.js"""
     try:
         raw = open(os.path.join(DATA, "sim_2026.js"), encoding="utf-8").read()
         d = json.loads(raw[raw.index("{", raw.index("window.SIM_2026")):].rstrip().rstrip(";"))["players"]
-        return {n: set(v.get("wks") or []) for n, v in d.items()}
+        gh = ghost_weeks()
+        return {n: set(v.get("wks") or []) - set(gh.get(n, ())) for n, v in d.items()}
     except Exception:
         return {}
 
@@ -251,6 +340,9 @@ def news_state(items, kicks, cur, played=None, opps=None):
             if k in ("out", "play", "doubt", "gtd"):
                 s.setdefault("expert", {})[str(wk_named or w0)] = dict(meta, k=k); continue
             if s.get("win") and not s["win"].get("x"): continue
+        if INJ_FIX and k in ("season", "weeks", "ret"):
+            why = stale_year(it, d) or (played_through(it, w0, st, played) if st.get("unit") == "g" or RX_IR.search(meta["hl"]) or "PUP" in meta["hl"] else None)
+            if why: STALE_SKIPS.append(f"{it.get('player')} [{d}] {why}: {meta['hl']}"); continue
         if k == "season":
             s["win"] = dict(meta, k="season", **{"from": w0, "to": 18})
         elif k in ("weeks", "ret"):
@@ -265,6 +357,10 @@ def news_state(items, kicks, cur, played=None, opps=None):
                 else:
                     wlo = _next_game(games, d + datetime.timedelta(days=7 * lo - 3))[0] or 19
                     whi = _next_game(games, d + datetime.timedelta(days=7 * hi - 3))[0] or 19
+                # an IR placement costs four GAMES, whatever the headline says in weeks (Gainwell: placed 12-02, earliest return W17)
+                if INJ_FIX and RX_IR.search(str(it.get("headline") or "")) and not RX_IR_BACK.search(str(it.get("headline") or "")):
+                    fut = [w for w, _ in games if w >= w0]; wmin = fut[4] if len(fut) > 4 else 19
+                    if wmin > wlo: wlo = wmin; whi = max(whi, wlo)
                 to = wlo - 1
                 # soft landing between the reported minimum and maximum: 50% at the first week he could be back,
                 # 90% by the reported maximum, then back (the daily designation takes over long before that)
@@ -353,7 +449,8 @@ def seq_str(days):
 DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 def report_days(kick_iso):
     gd = et_date(_dt(kick_iso))
-    offs = (3, 2, 1) if gd.weekday() in (2, 3, 4, 5) else (4, 3, 2)
+    # a Saturday game's reports are Tue / Wed / Thu (kickoff -4/-3/-2; FootballDB 2023-25), not -3/-2/-1
+    offs = (3, 2, 1) if gd.weekday() in ((2, 3, 4) if INJ_FIX else (2, 3, 4, 5)) else (4, 3, 2)
     return [gd - datetime.timedelta(days=o) for o in offs]
 def report_seq(days, kick_iso, reached, wk_days=None):
     if not kick_iso or not days: return "", ""
@@ -506,8 +603,15 @@ def build(allp=None, now=None):
         wk_days = {d for r in W.values() for d in (r.get("days") or {})}; reached = max(wk_days, default="")
         prac[wk] = {}
         for n, r in W.items():
-            rd, rdn = report_seq(r.get("days") or {}, (kicks.get(str(wk)) or {}).get(r.get("tm") or ""), reached, wk_days)
-            prac[wk][n] = {"inj": r.get("inj", ""), "g": grp(r.get("inj")), "gs": r.get("gs", ""), "seq": seq_str(r.get("days") or {}), "rd": rd, "rdn": rdn}
+            # a day with no report archived for HIS TEAM is a gap, not a full practice (Vidal W14 read FP-DNP-DNP)
+            td = {d for x in W.values() if x.get("tm") == r.get("tm") for d in (x.get("days") or {})} if INJ_FIX else wk_days
+            rd, rdn = report_seq(r.get("days") or {}, (kicks.get(str(wk)) or {}).get(r.get("tm") or ""), reached, td)
+            # early-week reports come without the injury text: use Sleeper's body part for the current week
+            ij = r.get("inj", "") or ((body.get(n) or {}).get("b", "") if INJ_FIX and int(wk) == cur else "")
+            # no injury named anywhere and no game status: it may be a rest day, so the report is not read until the reason is listed
+            # (Tuesday 12-15: Smith-Njigba and Charbonnet DNP, text blank, healthy on Sleeper)
+            if INJ_FIX and int(wk) == cur and not ij and not r.get("gs"): rd = rdn = ""
+            prac[wk][n] = {"inj": ij, "g": grp(ij), "gs": r.get("gs", ""), "seq": seq_str(r.get("days") or {}), "rd": rd, "rdn": rdn}
     # 2026-12-16 PLAYER HISTORY (P-20261216-5, Jack "mike evans does this every week then plays"): for this week's listed players,
     # every earlier 2026 week whose first report day was DNP / LP -> [rd, gs, played that week, missed his previous team game].
     # The engine prices those weeks with the same model at this week's stage and nudges him toward how often he really played.
@@ -526,7 +630,7 @@ def build(allp=None, now=None):
     except Exception as e:
         print(f"  WARN player history skipped ({e})")
     # --- news ---
-    news = {}
+    news = {}; items = []
     try:
         items = json.load(open(os.path.join(REPO, "data", "camp_news_2026.json"), encoding="utf-8")).get("items", [])
         news = news_state(items, kicks, cur, played_weeks(), load_opponents())
@@ -537,12 +641,15 @@ def build(allp=None, now=None):
     cpre = {}
     try: cpre = chart_pre(body, news, kicks, played_weeks())
     except Exception as e: print(f"  WARN pre-injury chart spots skipped ({e})")
+    irst = {}; ghost = ghost_weeks()
+    try: irst = ir_state(body, seq, items, kicks, cur, now, ZERO_ROWS, ghost)
+    except Exception as e: print(f"  WARN IR stays skipped ({e})")
     # --- lines log ---
     nlog = 0
     try: nlog = log_lines(cur, seq, body, load_props(), kicks, now)
     except Exception as e: print(f"  WARN lines log skipped ({e})")
     payload = {"updated": (now or datetime.datetime.now(datetime.timezone.utc)).strftime("%Y-%m-%dT%H:%MZ"), "week": cur,
-               "body": {n: {"b": v["b"], "n": v["n"], "g": v["g"]} for n, v in body.items()}, "prac": prac, "news": news, "chartPre": cpre, "prevTm": prev_teams()}
+               "body": {n: {"b": v["b"], "n": v["n"], "g": v["g"]} for n, v in body.items()}, "prac": prac, "news": news, "chartPre": cpre, "prevTm": prev_teams(), "ghost": ghost, "ir": irst}
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         f.write("// AUTO-GENERATED by build_injury_signals.py - Sleeper diagnosis, practice sequence archive, news availability\n")
         f.write("window.SIM_INJ_SIGNALS = "); json.dump(payload, f, separators=(",", ":"), ensure_ascii=False); f.write(";\n")

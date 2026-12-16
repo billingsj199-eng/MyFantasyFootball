@@ -2835,6 +2835,9 @@
         (gi < q.qbWindow.s || gi > q.qbWindow.e)) return true;
     var m = _inj && _inj.map[q.norm];
     if (m && w >= m.from && w <= m.to && m.mult <= 0.5) return true;
+    // INJURY FIXES (2026-12-16): a later week an IR stay or a set value puts at exactly 0% is an absence too (Gainwell W16). Any chance above 0 reads
+    // as before - the scaled teammate boosts and the 50% lines were tested and failed (injury_lift_1216). Kill: window.SIM_INJ_FIX = false.
+    if (m && (m.src === 'ir' || m.src === 'inj-set') && w >= _inj.week && injPlay(q, w) === 0 && !(typeof window !== 'undefined' && window.SIM_INJ_FIX === false)) return true;
     if (_playedTeamWeeks()[q.tm + '|' + w]) {
       var row = (jsData().players || {})[q.norm];
       if (!row || !row.wks || row.wks.indexOf(w) < 0) return true;
@@ -3318,11 +3321,21 @@
     var ov = wnd.IN_SEASON_OUT_OVERRIDES || {};
     var map = _inj.map;
     var bangedOn = wnd.SIM_BANGED !== false;
+    // INJURY FIXES (2026-12-16, injury_return_1216 step 2): plain errors only, no new numbers. Kill: window.SIM_INJ_FIX = false.
+    // (a) a stat row with zero points and no snap is not a game played (Henderson W14); (b) an IR player is zeroed only for the rest
+    // of his 4-game minimum, then the existing availability curve speaks - from this week when the 21-day window is open, from next
+    // week when it is not (P-20261216-4 zero kept); (c) a fresh Doubtful / Out report or a DNP on this week's report beats an old return date.
+    var injFix = wnd.SIM_INJ_FIX !== false;
+    var gamesOf = function (p) {
+      var r = jsData().players ? jsData().players[p.norm] : null, wk = r && r.wks ? r.wks : [];
+      var gh = injFix && SIG && SIG.ghost ? SIG.ghost[p.norm] : null;
+      return gh ? wk.filter(function (x) { return gh.indexOf(x) < 0; }) : wk;
+    };
     var SIG = injSig(), newsOn = wnd.SIM_NEWS_WINDOWS !== false && SIG && SIG.news;
     var newsPlayOf = function (p) { var n = newsOn ? SIG.news[p.norm] : null; return !!(n && n.flag && n.flag.k === 'play'); };
     // team games missed in a row before the current week (a bye is not a game), for a player with 2+ games this season (v2.36)
     var missStreak = function (p) {
-      var rec = jsData().players ? jsData().players[p.norm] : null, wks = rec && rec.wks ? rec.wks : [];
+      var wks = gamesOf(p);
       var gw = (players.schedule && players.schedule.gameWeeks && players.schedule.gameWeeks[p.tm]) || [], k = 0;
       if (wks.filter(function (w0) { return w0 < currentWeek; }).length < 2) return 0;
       for (var gi = gw.length - 1; gi >= 0; gi--) {
@@ -3397,7 +3410,7 @@
       var tInj = t.split('|')[0] || '', tSt = t.split('|')[1] || '';
       var reserve = /^(ir|pup|nfi|na|sus|dnr|cov)$/.test(tInj) || (tSt !== '' && tSt !== 'active');
       var outish = reserve || /^(out|doubtful)$/.test(tInj) || gs === 'out' || gs === 'doubtful';
-      var rec0 = jsData().players ? jsData().players[p.norm] : null, wks0 = rec0 && rec0.wks ? rec0.wks : [];
+      var wks0 = gamesOf(p);
       if (nws && nws.win) {
         var w = nws.win, practicing = practiced === 'LP' || practiced === 'FP';
         var playedSince = wks0.some(function (x) { return x >= w.from; });
@@ -3420,6 +3433,8 @@
       // eligible" read inverted. In that phase: practicing (LP / FP) or a 'firm' entry -> the designation decides (Questionable
       // docks still apply); the NFL report's game status Out -> this week is zeroed and the landing starts after it.
       var oLand = o && o.length >= 2 && o[3] !== 'firm' && (typeof o[3] === 'number' ? o[3] : o[1] + 3) >= currentWeek;
+      // an EXPIRED window's soft landing does not outrank the IR list while his return window is still closed (Pierce [3, 11, .., 15])
+      if (oLand && o[1] < currentWeek && injFix && SIG && SIG.ir && SIG.ir[p.norm] && !SIG.ir[p.norm].open && /^(ir|pup|nfi)$/i.test(String(p.injFlag || '').split('|')[0])) oLand = false;
       if (o && o.length >= 2 && !newsNewer && (o[1] >= currentWeek || oLand)) {
         var practicing0 = practiced === 'LP' || practiced === 'FP';
         var firm = o[3] === 'firm' || practicing0;
@@ -3437,7 +3452,9 @@
           map[p.norm] = { from: nwin.from, to: nwin.to, mult: 0, src: nwin.k === 'season' ? 'news-season' : 'news', curve: ncv, note: nwin.date + ' ' + nwin.hl };
           return;
         }
-        if (ncv[currentWeek] != null && outish) {
+        // (c) this week's own report (Doubtful / Out from the team, or Sleeper Doubtful with no practice) is newer than the return date
+        var fresher = injFix && !reserve && (gs === 'out' || gs === 'doubtful' || (practiced === 'DNP' && /^(out|doubtful)$/.test(tInj)));
+        if (ncv[currentWeek] != null && outish && !fresher) {
           // past the reported minimum but not activated yet: the soft landing prices this week
           // 2026-12-16 IR-ZERO (P-20261216-4, Jack "Yes, do all three"): a player still on a reserve list (IR / PUP / NFI) whose
           // return window has NOT opened - no LP / FP on any practice report since the window began (IR players only appear on
@@ -3533,6 +3550,14 @@
         }
       }
       if (t && t !== '|') {
+        var irs = injFix && SIG && SIG.ir && /^(ir|pup|nfi)$/.test(tInj) ? SIG.ir[p.norm] : null;
+        if (irs) {
+          var irGw = ((players.schedule && players.schedule.gameWeeks && players.schedule.gameWeeks[p.tm]) || []).filter(function (w0) { return w0 >= currentWeek; });
+          var irLeft = Math.max(0, 4 - irs.sv), irLast = irLeft > 0 ? (irGw[irLeft - 1] || WEEKS) : currentWeek;
+          map[p.norm] = { from: currentWeek, to: irLast, mult: 0, src: 'ir', irOpen: !!(irs.open && !irLeft),
+            note: irLeft > 0 ? 'IR since ' + irs.d + ', ' + irs.sv + ' of 4 games served' : irs.open ? 'IR, 21-day window open since ' + irs.open : 'IR since ' + irs.d + ', minimum served, window not opened' };
+          return;
+        }
         if (/\bir\b|injured reserve|\bpup\b|\bnfi\b|non football/.test(t)) { map[p.norm] = { from: currentWeek, to: Math.min(WEEKS, currentWeek + 3), mult: 0, src: 'ir' }; return; }
         if (/\bsus\b|suspend/.test(t)) { map[p.norm] = { from: currentWeek, to: currentWeek, mult: 0, src: 'sus' }; return; }
         if (/^na\b|\bna\|/.test(t)) {
@@ -3567,8 +3592,7 @@
             var KO = wnd.SIM_KICKOFFS_2026, kIso = KO && KO[currentWeek] ? (KO[currentWeek][normTeam(p.tm)] || KO[currentWeek][p.tm]) : null;
             var nowMs = +wnd.SIM_NOW_MS || Date.now(), hrs = kIso ? (Date.parse(kIso) - nowMs) / 3600000 : null;
             if (hrs != null && hrs < 36) { map[p.norm] = { from: currentWeek, to: currentWeek, mult: 0, src: 'out-gameday', note: 'Sleeper Out ' + Math.max(0, Math.round(hrs)) + ' h before kickoff (inactive list)' }; return; }
-            var rec0 = jsData().players ? jsData().players[p.norm] : null;
-            var playedPrev = !!(rec0 && rec0.wks && rec0.wks.indexOf(currentWeek - 1) >= 0);   // bye / no record = missed, as measured
+            var playedPrev = gamesOf(p).indexOf(currentWeek - 1) >= 0;   // bye / no record = missed, as measured
             map[p.norm] = { from: currentWeek, to: currentWeek, mult: playedPrev ? 0.2 : 0.5, src: 'out-unconfirmed', note: playedPrev ? 'new injury (played last game)' : 'Out lingering (missed last game)' }; return;
           }
           map[p.norm] = { from: currentWeek, to: currentWeek, mult: 0.75, src: 'out-unconfirmed' }; return;
@@ -3579,7 +3603,7 @@
           // through to the questionable classes; otherwise the old x0.5 'doubtful-unconfirmed'.
           var swk3 = wnd.SIM_SLEEPER_WEEKLY || null, sw3ok = swk3 && swk3.p && (+swk3.week === +currentWeek), sw3 = sw3ok ? swk3.p[p.norm] : null;
           if (gs === 'out') { map[p.norm] = { from: currentWeek, to: currentWeek, mult: 0, src: 'nfl-out' }; return; }
-          if (gs === 'doubtful' || (sw3ok && (sw3 == null || sw3 <= 0))) { putDock(p, 'D', 'doubtful', 0.5); return; }
+          if (gs === 'doubtful' || (sw3ok && (sw3 == null || sw3 <= 0)) || (injFix && practiced === 'DNP')) { putDock(p, 'D', 'doubtful', 0.5); return; }
           if (gs !== 'questionable') { map[p.norm] = { from: currentWeek, to: currentWeek, mult: 0.5, src: 'doubtful-unconfirmed' }; return; }
         }
       }
@@ -3676,7 +3700,7 @@
         // Out / IR / exempt designations, a news "ruled out", and a corroborated Doubtful (plays 1%: he is one missed game in)
         var nearZero = m && (m.mult === 0 || (m.play != null && m.play <= 0.05));
         if (!m || !nearZero || ['out', 'nfl-out', 'ir', 'na', 'news-out', 'doubtful', 'nfl-doubtful'].indexOf(m.src) < 0) return;
-        var rec = jsData().players ? jsData().players[p.norm] : null, wks = rec && rec.wks ? rec.wks : [];
+        var wks = gamesOf(p);
         var gw = gwOf(p.tm), k = 0, seenPlay = false, first = null, lastPlayed = null;
         for (var gi = gw.length - 1; gi >= 0; gi--) {   // games missed in a row before the current week (a bye is not a game)
           var w0 = gw[gi]; if (w0 >= currentWeek) continue;
@@ -3684,7 +3708,7 @@
           k++; first = w0;
         }
         if (!seenPlay && k > 0) k = Math.min(k, 3);   // never played this season: a camp injury, not an in-season streak
-        for (var w1 = m.from; w1 <= m.to; w1++) if (gw.indexOf(w1) >= 0) { k++; if (first == null) first = w1; }   // his designation's own zeroed games
+        for (var w1 = m.from; !m.irOpen && w1 <= m.to; w1++) if (gw.indexOf(w1) >= 0) { k++; if (first == null) first = w1; }   // his designation's own zeroed games
         // the injury group the curve was fit on: what the report said the week he first sat (or the report before
         // it); on a reserve list without ever being listed = 'unlisted'; never played this season = no shift
         var g = '';
@@ -3694,11 +3718,12 @@
           g = r1 ? (r1.g || bg) : ((m.src === 'ir' || m.src === 'na') ? 'unlisted' : bg);
         }
         var surv = 1, curve = {}, ahead = 0;
-        for (var w2 = m.to + 1; w2 <= WEEKS && ahead < AVAIL_H; w2++) {
+        for (var w2 = m.irOpen ? m.from : m.to + 1; w2 <= WEEKS && ahead < AVAIL_H; w2++) {
           if (gw.indexOf(w2) < 0) continue;
           surv *= contOf(k + ahead, p.pos, g); ahead++;
           curve[w2] = +(1 - surv).toFixed(3);
         }
+        if (m.irOpen && curve[m.from] != null) { m.mult = m.play = curve[m.from]; m.cond = 1; delete curve[m.from]; }   // window open: he can play this week
         if (ahead) { m.curve = curve; m.missed = k; m.g = g || m.g || ''; }
       });
     }
@@ -3710,6 +3735,73 @@
     //   - a news item dated after `date` (window or ruled out) drops the whole entry; scenario forces and an expired entry are skipped.
     // Later weeks in `p` replace what the rules above would give; weeks after the last listed one keep max(last set, rules).
     // Kill: window.SIM_INJ_SET = false.
+    // TYPICAL INJURY TIMELINE (2026-12-16, injury_return_1216 step 3; OFF unless window.SIM_INJ_TIMELINE === true). For a player who has
+    // missed 1+ games: P(plays) for each of the next games from four small logistic fits on 2019-25 absences (games missed, position,
+    // injury, IR minimum / eligible / window open, last practice, age 30+): coefficients at the end of overrides.js. Order: Jack's calls + set values > insider / official news
+    // (season-ending, reported return dates, coach says he plays, IR minimum, official Out / Doubtful) > this week's practice model > this.
+    var TLC = wnd.SIM_INJ_TIMELINE === true && SIG ? (wnd.INJ_TIMELINE_COEF || null) : null;
+    if (TLC) {
+      var tlP = function (j, f) { var c = TLC[j - 1], z = c.b0; Object.keys(f).forEach(function (n) { if (f[n]) z += f[n] * (c.c[n] || 0); }); return _sgm(z); };
+      // the books post a passing line for ONE quarterback per team: while it is the other man's, this one gets 0 this week (no two starters)
+      var qbLine = {}, wpr = wnd.BETTING_2026 && wnd.BETTING_2026.weeklyProps && wnd.BETTING_2026.weeklyProps[String(currentWeek)];
+      if (wpr) list.forEach(function (p) { var L = p.pos === 'QB' ? wpr[p.name] : null; if (L && Object.keys(L).some(function (b) { return L[b] && L[b].py > 0; })) qbLine[normTeam(p.tm)] = qbLine[normTeam(p.tm)] ? 'both' : p.norm; });
+      Object.keys(qbLine).forEach(function (t0) { if (qbLine[t0] === 'both') delete qbLine[t0]; });
+      list.forEach(function (p) {
+        if (p.isDST || (force && force[p.name]) || !/^(QB|RB|WR|TE)$/.test(p.pos)) return;
+        var m = map[p.norm], msrc = m ? m.src : '';
+        var tlO = ov[p.name]; if (tlO === null || tlO === 0 || (tlO && tlO.length === undefined && tlO.healthy && (tlO.wk == null || +tlO.wk === currentWeek))) return;   // Jack: he is playing
+        if (/^(override|news-season|dx-season|sus|na|scenario)/.test(msrc)) return;
+        if (newsPlayOf(p)) return;                               // a reporter / coach says he plays this week: that stands
+        if (wnd.SIM_INJ_TL_NEWS !== true && /^news/.test(msrc) && m.mult === 0 && m.to >= currentWeek && m.curve) return;   // a reported return date still ahead stands; a missed one does not
+        var t = String(p.injFlag || '').toLowerCase(), tInj = t.split('|')[0], isIr = /^(ir|pup|nfi)$/.test(tInj);
+        if (/^(sus|dnr|cov|na)$/.test(tInj)) return;
+        var lineOut = false, wks = gamesOf(p), gw = (sched && sched.gameWeeks && sched.gameWeeks[p.tm]) || [], k = 0, first = null, seen = false;
+        for (var gi = gw.length - 1; gi >= 0; gi--) { if (gw[gi] >= currentWeek) continue; if (wks.indexOf(gw[gi]) >= 0) { seen = true; break; } k++; first = gw[gi]; }
+        if (!seen || k < 1) return;                              // never played this season, or did not miss his last game
+        var pw = function (w) { return SIG && SIG.prac && SIG.prac[w] ? SIG.prac[w][p.norm] : null; };
+        var cur = pw(currentWeek), last = pw(gw.filter(function (w) { return w < currentWeek; }).slice(-1)[0]), pr = prMap[p.norm] || null;
+        var hurtRep = function (x) { return !!x && !!(x.inj || x.gs || /DNP|LP/.test(String(x.seq || x.rd || ''))); };
+        if (!m && !tInj && !hurtRep(cur) && !hurtRep(last) && !(pr && pr.pr && pr.pr !== 'FP')) return;   // nothing says he is hurt (benched, healthy scratch, full practice with no listing)
+        if (p.pos === 'QB' && !/^(prac-model|q-)/.test(msrc) && qbLine[normTeam(p.tm)] && qbLine[normTeam(p.tm)] !== p.norm) lineOut = true;
+        var fr = pw(first), g = (fr && fr.g) || (SIG && SIG.body && SIG.body[p.norm] ? SIG.body[p.norm].g : '') || 'unlisted';
+        var gs = String((cur && cur.gs) || (pr && pr.gs) || '').toLowerCase();
+        var lastOf = function (r) { var x = r ? String(r.rd || r.seq || '').split('-') : []; return x[x.length - 1] || ''; };
+        var curP = lastOf(cur), pracL = curP || lastOf(last);
+        var irs = isIr && SIG && SIG.ir ? SIG.ir[p.norm] : null, sv = irs ? irs.sv : (isIr ? k : 0), open = !!(irs && irs.open) || (isIr && /LP|FP/.test(curP)), lock = isIr && !open ? Math.max(0, 4 - sv) : 0;
+        var ahead = gw.filter(function (w) { return w >= currentWeek; }), playsNow = ahead[0] === currentWeek;
+        var sureOut = playsNow && !isIr && (gs === 'out' || /^(nfl-out|news-out|out-gameday)$/.test(msrc) || ((msrc === 'doubtful' || msrc === 'nfl-doubtful') && gs === 'doubtful'));
+        var k1 = k + (sureOut ? 1 : 0), off = sureOut ? 1 : 0;
+        var kb = k1 < 4 ? k1 : k1 <= 5 ? 4 : k1 <= 8 ? 5 : 6, f = {};
+        if (kb > 1) f['k' + kb] = 1;
+        if (p.pos !== 'WR') f['p' + p.pos] = 1;
+        if (lock > 0) { f.irlock = 1; f.reelig = lock; } else if (isIr && !open) f.ire = 1;
+        if (open) f.r48 = 1;
+        if (!isIr) { if (pracL === 'LP') f.lp = 1; else if (pracL === 'FP') f.fp = 1; else if (!pracL) f.np = 1; }
+        f['g' + g + (k1 > 2 ? 'L' : '')] = 1;
+        if (p.age != null && p.age >= 30) f.old = 1;
+        var KO = wnd.SIM_KICKOFFS_2026, kIso = KO && KO[currentWeek] ? (KO[currentWeek][normTeam(p.tm)] || KO[currentWeek][p.tm]) : null;
+        var hrs = kIso ? (Date.parse(kIso) - (+wnd.SIM_NOW_MS || Date.now())) / 3600000 : null;
+        var p4 = null, surv = 1, curve = {}, now = null;
+        ahead.slice(off).forEach(function (w, i) {
+          var v;
+          if (i < 4) { v = tlP(i + 1, f); p4 = v; } else { surv *= 0.8; v = 1 - (1 - p4) * surv; }
+          if (i < lock) v = 0;
+          if (m && /^news/.test(msrc) && m.mult === 0 && w >= m.from && w <= m.to) v = 0;   // inside a reported absence
+          if (w === currentWeek) now = v; else curve[w] = +v.toFixed(3);
+        });
+        if (playsNow) {
+          if (sureOut) now = m ? m.mult : 0;
+          else if (lineOut) now = 0;
+          else if (msrc === 'prac-model' || /^q-/.test(msrc) || msrc === 'doubtful' || msrc === 'nfl-doubtful') now = m.mult;                                // this week's own report speaks
+          else if (isIr && !open && (hrs == null || hrs < 96)) now = 0;                                    // IR and no practice by Wednesday: 0 (P-20261216-4)
+        }
+        if (wnd.SIM_INJ_TL_MONO === true) { var run = sureOut ? 0 : (now || 0); ahead.forEach(function (w) { if (w === currentWeek || curve[w] == null) return; run = curve[w] = Math.max(run, curve[w]); }); }   // tested variant: never falls week to week
+        var note = 'typical timeline: missed ' + k1 + (lock ? ', IR minimum ' + lock + ' more' : isIr ? (open ? ', IR window open' : ', IR window closed') : '') + ', ' + g;
+        var keepCond = sureOut || msrc === 'prac-model' || /^q-/.test(msrc) || msrc === 'doubtful' || msrc === 'nfl-doubtful';
+        map[p.norm] = { from: currentWeek, to: currentWeek, mult: now == null ? 0 : +(+now).toFixed(3), play: keepCond && m && m.play != null ? m.play : (now == null ? 0 : +(+now).toFixed(3)), cond: keepCond && m && m.cond != null ? m.cond : 1,
+          src: keepCond && m ? m.src : 'timeline', g: g, missed: k1, curve: curve, note: (m && m.note ? m.note + '; ' : '') + note };
+      });
+    }
     var SET = wnd.SIM_INJ_SET !== false ? (wnd.INJ_SET_2026 || null) : null;
     // the NFL week a date falls in (Wed..Tue), from the kickoff file: the first week whose last kickoff is on/after that date
     var wkOfDate = function (ds) { var K = wnd.SIM_KICKOFFS_2026 || {}, best = null; Object.keys(K).map(Number).sort(function (a, b) { return a - b; }).some(function (w) { var last = 0; Object.keys(K[w] || {}).forEach(function (t) { last = Math.max(last, Date.parse(K[w][t]) || 0); }); if (last && new Date(last).toISOString().slice(0, 10) >= ds) { best = w; return true; } return false; }); return best == null ? currentWeek : best; };

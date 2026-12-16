@@ -96,7 +96,7 @@
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-ros1" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-hub1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -108,6 +108,7 @@
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-16-ros1">
+<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-hub1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -917,6 +918,7 @@ PREMIUM ACTIVE
 
 <!-- HOME PAGE -->
 <!-- RANKINGS PAGE (existing content) -->
+<aside class="wh wh-rail" id="whRail" aria-label="League shortcuts"></aside>
 <div class="page active" id="pageRankings">
 <!-- IN-SEASON STRIP — current week + kickoff countdown + WEEKLY jump.
      Rendered by _seasonStrip() in app.js from a hardcoded 2026 week calendar
@@ -951,7 +953,26 @@ body.mff-embed .season-strip{display:none!important}
 <button type="button" data-tool="myteams"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-4 4-4h6q4 0 4 4v2M17 4a4 4 0 0 1 0 7M19 15q3 1 3 4v2"/></svg>My Teams</button>
 <button type="button" data-tool="startsit">Start / Sit</button>
 <button type="button" data-tool="trade">Trade Calc</button>
+<button type="button" class="draft-link" data-goto="mockdraft">Mock Draft</button>
+<button type="button" class="draft-link" data-goto="draftstrategy">Draft Strategy</button>
 </nav>
+<section id="weekHome" class="wh" aria-label="Fantasy home">
+  <div class="wh-top">
+    <div><div class="wh-kicker" id="whWeek">My Fantasy Football</div><h1 id="whHeading">Rankings</h1></div>
+    <div class="wh-actions">
+      <select id="whSelect" aria-label="Active league" hidden></select>
+      <button type="button" id="whScores" data-hub="scores" aria-expanded="false" aria-controls="whPanel">Game day</button>
+      <button type="button" id="whRecent" data-hub="recent" aria-expanded="false" aria-controls="whPanel">Recent</button>
+    </div>
+  </div>
+  <div id="whSummary"></div>
+  <section id="whPanel" hidden></section>
+  <div id="whScope" role="group" aria-label="League player filter" hidden>
+    <button type="button" data-scope="all">All players</button>
+    <button type="button" data-scope="mine">My roster</button>
+    <button type="button" data-scope="fa">Available</button>
+  </div>
+</section>
 <div class="ticker-row" id="tickerRow">
 <div class="live-ticker" id="adpMoversBar" style="display:none">
 <div class="amb-fixed">
@@ -2205,6 +2226,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 </div>
 <div class="lg-pos-btns" id="lgPosFilter"></div>
 </div>
+<div id="cmpContinue" class="wh"></div>
 <div class="lg-chips" id="lgChips"></div>
 <div id="compareSummary"></div>
 <div class="compare-grid" id="compareGrid"></div>
@@ -2223,13 +2245,14 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div id="sstLockHint" role="note" style="display:none;margin:0 0 .6rem;padding:.5rem .7rem;background:var(--surface2);border-left:3px solid var(--accent);border-radius:4px;font-size:.78rem;line-height:1.4;color:var(--text)"></div>
 <div class="lg-controls" style="margin-bottom:.6rem">
 <div class="lg-search-wrap">
-<input type="text" class="lg-search" id="sstSearch" placeholder="Add a player..." autocomplete="off">
+<input type="text" class="lg-search" id="sstSearch" aria-label="Add a player for Start/Sit" placeholder="Find a player or team" autocomplete="off">
 <svg class="lg-search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35"/></svg>
 <div class="lg-dropdown" id="sstDropdown" style="display:none"></div>
 </div>
 <div class="lg-pos-btns" id="sstPosFilter"></div>
 <button class="lg-pos-btn" id="sstClear" title="Remove every player" style="margin-left:auto">Clear</button>
 </div>
+<div id="sstSuggestions" class="wh" aria-label="Quick comparisons"></div>
 <div class="lg-chips" id="sstChips"></div>
 <div class="compare-grid" id="sstGrid"></div>
 <div class="sst-edges" id="sstEdges"></div>
@@ -5296,7 +5319,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <script src="data/weather_2026.js?v=2026-12-16-11" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
 <script src="data/player_roles_2026.js?v=2026-12-16-0743" defer></script>
-<script src="data/sim_proj_2026.js?v=2026-12-16-1031" defer></script>
+<script src="data/sim_proj_2026.js?v=2026-12-16-1106" defer></script>
 <!-- matchup_edges_2026 / site_projections / ownership_2026 load AFTER first paint via
      window._loadLateData() (2026-10-13 mobile perf) — card / Start/Sit only, all typeof-guarded. -->
 <script src="data/bye_weeks.js?v=2026-07-22" defer></script>
@@ -5362,7 +5385,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      a TEAM TOTAL rankings column that is hidden by default + currently stubbed. Every
      reader is window-guarded, so it degrades to '—' until parsed. No PROJ PPG dependency. -->
 <script src="data/betting_lines_2026.js?v=2026-12-16i:" defer></script>
-<script src="data/future_totals_2026.js?v=2026-12-16-0936" defer></script>
+<script src="data/future_totals_2026.js?v=2026-12-16-1106" defer></script>
 <script src="data/fpa_prior_2025.js?v=2026-10-05" defer></script>
 <script src="data/headshot_espn_ids.js?v=2026-11-29-1633" defer></script>
 <script src="data/headshot_framing.js?v=2026-09-03" defer></script>
@@ -6164,7 +6187,7 @@ window._loadUnderdogIds = function() {
 // (app.js repaints a K/DST board, Start/Sit or an open player card that rendered without them).
 // The ?v= strings stay in this file so the scheduled jobs' `name.js?v=` bumps still apply.
 window._LATE_DATA_FILES = [
-  'data/matchup_edges_2026.js?v=2026-12-16-0936',
+  'data/matchup_edges_2026.js?v=2026-12-16-1106',
   'data/site_projections.js?v=2026-12-16',
   'data/ownership_2026.js?v=2026-12-16',
   'data/kicker_history.js?v=2026-12-15',
@@ -6216,7 +6239,8 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
-<script defer src="app.js?v=2026-12-16-ros1"></script>
+<script defer src="app.js?v=2026-12-16-hub1"></script>
+<script defer src="week-hub.js?v=2026-12-16-hub1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

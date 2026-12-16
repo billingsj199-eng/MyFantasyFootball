@@ -14,10 +14,13 @@ test('Scoring aligns with the board and consecutive player rows are flush', asyn
   await expect(scoring).toBeVisible();
   await expect(page.locator('#rankTopNLbl')).toBeHidden();
   const rows = page.locator('#tbody tr[data-idx]');
-  const left = (await scoring.boundingBox()).x;
-  for (const el of [page.locator('#whHeading'),rows.first()]) {
-    expect(Math.abs((await el.boundingBox()).x-left)).toBeLessThan(1);
-  }
+  // Read all three edges in the same frame. Loading the weekly settings
+  // replaces the rows, invalidating bounds read from an earlier render.
+  await expect.poll(()=>page.evaluate(()=>{
+    const edges=['.rnk-scoring-row>div','#whHeading','#tbody tr[data-idx]']
+      .map(selector=>document.querySelector(selector)?.getBoundingClientRect().left);
+    return Math.max(...edges)-Math.min(...edges);
+  })).toBeLessThan(1);
   for (const width of [1891,375,320]) {
     await page.setViewportSize({width,height:900});
     await expect.poll(()=>rows.evaluateAll(list=>{

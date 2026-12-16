@@ -27413,12 +27413,201 @@ window.MffArcade = (() => {
     return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
   }
   const titles=['Rookie','Starter','Playmaker','All-Pro','MVP','Hall of Fame'];
-  function profile() {
-    let p;
-    try { p=JSON.parse(read('mff_arc_profile')); } catch(_) {}
-    return p && p.best && Number.isSafeInteger(p.xp) ? p : {xp:0,best:{},wins:0,perfect:0,dates:0};
+  // Private account progress. Keep a separate pending entry per finish so a
+  // second tab or an offline round can't overwrite a previous unsent award.
+  const guestKey='mff_arc_profile';
+  const prefix=uid=>'mff_arc_user:'+encodeURIComponent(uid)+':';
+  const nonce=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
+  const parse=s=>{try{return JSON.parse(s);}catch(_){return null;}};
+  const count=n=>Number.isSafeInteger(n)&&n>=0?n:0;
+  const date=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)?d:'';
+  let account=null, guest=null;
+  function clean(data={}) {
+    const v=data||{};
+    const p={xp:count(v.xp),wins:count(v.wins),perfect:count(v.perfect),dates:count(v.dates),
+      last:date(v.last),days:[],daily:{},best:{},rev:count(v.rev),receipts:[]};
+    if(Array.isArray(v.receipts)) p.receipts=v.receipts.filter(x=>typeof x==='string').slice(-256);
+    p.days=[...new Set([...(Array.isArray(v.days)?v.days:[]),p.last].filter(date))].sort().slice(-3);
+    for(const id of Object.keys(names)) {
+      const n=v.best?.[id];
+      if(Number.isFinite(n)&&n>=0) p.best[id]=n;
+      if(date(v.daily?.[id])) p.daily[id]=v.daily[id];
+    }
+    return p;
   }
+  function localGuest() {
+    const p=guest||clean(parse(read(guestKey)));
+    for(const k of dailyGames) {
+      const d=date(read(keyFor(k)));
+      if(d && !p.daily[k]) p.daily[k]=d;
+    }
+    return p;
+  }
+  // Pure merge used for optimistic rendering and for each Firestore retry.
+  // Only the first three distinct dates are needed to unlock Regular.
+  function merged(base,changes) {
+    const p=clean(base);
+    for(const change of changes) {
+      if(p.receipts.includes(change.token)) continue;
+      p.receipts.push(change.token);
+      const part=clean(change.data);
+      if(change.challenge && p.daily[change.challenge]===part.last) continue;
+      p.xp+=part.xp;
+      p.wins+=part.wins;
+      p.perfect+=part.perfect;
+      p.days=[...new Set([...p.days,...part.days])].sort().slice(-3);
+      // Older profiles kept only a count and the latest day. Preserve that head start.
+      if(p.last && part.last>p.last) p.dates++;
+      p.dates=Math.max(p.dates,part.dates,p.days.length);
+      p.last=p.days.at(-1)||'';
+      for(const [k,n] of Object.entries(part.best)) p.best[k]=Math.max(p.best[k]||0,n);
+      for(const [k,d] of Object.entries(part.daily)) if(!p.daily[k]||d>p.daily[k]) p.daily[k]=d;
+    }
+    p.receipts=p.receipts.slice(-256);
+    return p;
+  }
+  function profile() {
+    return account ? merged(account.base,[...account.pending.values()]) : localGuest();
+  }
+  function store(key,value) {
+    try { localStorage.setItem(key,JSON.stringify(value));return true; } catch(_) {return false;}
+  }
+  function remove(key) {try{localStorage.removeItem(key);}catch(_){}}
+  function stage(a,change) {
+    a.pending.set(change.token,change);
+    return store(a.prefix+'pending:'+change.token,change);
+  }
+  function refresh(a) {
+    if(a!==account) return;
+    paint();
+    const id=document.querySelector('.games-tab.active')?.dataset.gamesTab;
+    if(daily(id)) paintMode(id);
+  }
+  function accept(a,base) {
+    if(account!==a || count(base?.rev)<a.base.rev) return;
+    a.base=clean(base);
+    store(a.prefix+'cache',a.base);
+    for(const token of a.base.receipts) {
+      a.pending.delete(token);
+      remove(a.prefix+'pending:'+token);
+    }
+    refresh(a);
+  }
+  function retry(a) {
+    if(a!==account||a.timer) return;
+    a.timer=setTimeout(()=>{
+      a.timer=null;
+      if(!a.off) subscribe(a);
+      flush(a);
+    },a.delay);
+    a.delay=Math.min(60000,a.delay*2);
+  }
+  async function flush(a) {
+    if(!a||a!==account||a.busy||!a.pending.size||!navigator.onLine) return;
+    a.busy=true;
+    const batch=[...a.pending.values()].slice(0,50);
+    try {
+      const saved=await a.db.runTransaction(async tx=>{
+        const snap=await tx.get(a.ref);
+        if(account!==a) throw new Error('Account changed');
+        const base=clean(snap.data());
+        if(batch.every(item=>base.receipts.includes(item.token))) return base;
+        const next=merged(base,batch);
+        next.rev++;
+        tx.set(a.ref,next);
+        return next;
+      });
+      accept(a,saved);
+      a.delay=1500;
+    } catch(_) {
+      if(account===a) retry(a);
+    } finally {
+      a.busy=false;
+      if(account===a){
+        refresh(a);
+        if(!a.timer && a.pending.size) flush(a);
+      }
+    }
+  }
+  function subscribe(a) {
+    a.off=a.ref.onSnapshot({includeMetadataChanges:true},snap=>{
+      if(a!==account || snap.metadata.hasPendingWrites) return;
+      a.ready=!snap.metadata.fromCache;
+      if(snap.exists) accept(a,snap.data());
+      else if(a.ready){a.base=clean();remove(a.prefix+'cache');}
+      refresh(a);
+    },()=>{a.ready=false;a.off=null;retry(a);refresh(a);});
+  }
+  function connect(user) {
+    const uid=user?.uid;
+    if(account?.uid===uid) return;
+    if(account){account.off?.();clearTimeout(account.timer);}
+    account=null;
+    if(!uid){refresh(null);return;}
+    const db=firebase.firestore(), key=prefix(uid);
+    const a=account={uid,db,prefix:key,ref:db.collection('users').doc(uid).collection('data').doc('arcade'),
+      base:clean(parse(read(key+'cache'))),pending:new Map(),ready:false,delay:1500};
+    try {
+      for(const k of Object.keys(localStorage)) if(k.startsWith(key+'pending:')) {
+        const item=parse(read(k));
+        if(item?.token && k===key+'pending:'+item.token) a.pending.set(item.token,item);
+      }
+    } catch(_) {}
+    // Claim a guest profile once. The same transfer token survives a reload
+    // between staging and clearing the guest copy.
+    const existing=localGuest();
+    if(existing.xp || Object.keys(existing.daily).length) {
+      const token=parse(read(guestKey))?.transfer||nonce();
+      store(guestKey,{...existing,transfer:token});
+      if(stage(a,{token,data:existing})) {
+        remove(guestKey);
+        for(const id of dailyGames) remove(keyFor(id));
+        guest=null;
+      }
+    }
+    refresh(a);
+    subscribe(a);
+    flush(a);
+  }
+  function award(id,score,xp,win,perfect) {
+    const change={token:nonce(),challenge:daily(id)?id:'',
+      data:{xp,wins:+win,perfect:+perfect,best:{[id]:score},last:day,daily:daily(id)?{[id]:day}:{}}};
+    if(account) {
+      stage(account,change);
+      flush(account);
+    } else {
+      const next=merged(localGuest(),[change]);
+      next.receipts=[];
+      guest=store(guestKey,next)?null:next;
+    }
+  }
+  function forget(uid) {
+    if(account?.uid===uid) connect(null);
+    try {for(const k of Object.keys(localStorage)) if(k.startsWith(prefix(uid))) remove(k);} catch(_) {}
+  }
+  function resume() {
+    if(!account) return;
+    clearTimeout(account.timer);account.timer=null;
+    if(!account.off) subscribe(account);
+    flush(account);
+    refresh(account);
+  }
+  window.addEventListener('online',resume);
+  window.addEventListener('offline',()=>refresh(account));
+  window.addEventListener('pageshow',resume);
+  window.addEventListener('storage',e=>{if(!account && e.key===guestKey) paint();});
+  function paintStatus() {
+    const pending=account?.pending.size;
+    $('arcSync').textContent=!account
+      ? 'Guest · Sign in to sync XP and badges'
+      : !navigator.onLine?'Offline · Sync resumes when connected'
+      : account.timer?'Sync paused · Retrying'
+      : pending?'Saving progress…':account.ready?'Synced to account':'Connecting to account…';
+  }
+
+
   function paint() {
+    paintStatus();
     const p=profile(), level=1+Math.floor(p.xp/100);
     const earned=[
       ['Kickoff',p.xp>0,'Finish a game'],['Versatile',Object.keys(p.best).length>=5,'Try five games'],
@@ -27433,10 +27622,10 @@ window.MffArcade = (() => {
     const existing={blindrank:'mff_blind_best',higherlower:'hl_best_streak',elitepull:'epu_best_streak',fantasygame:'fg_highscore',careerpath:'mff_path_best'};
     entries.forEach(b=>{
       const k=b.dataset.gamesTab;
-      const high=Math.max(Number(p.best[k])||0,Number(read(existing[k]))||0);
+      const high=Math.max(Number(p.best[k])||0,account?0:Number(read(existing[k]))||0);
       b.querySelector('em').textContent=k==='leaderboard'?'View ranks':k==='daily'?'Play today':high?'Best '+high:'Play';
     });
-    $('arcDailyList').innerHTML=dailyGames.map(k=>`<a href="?gday=${k}#games-${k}">${names[k]} <b>${read(keyFor(k))===day?'✓':'→'}</b></a>`).join('');
+    $('arcDailyList').innerHTML=dailyGames.map(k=>`<a href="?gday=${k}#games-${k}">${names[k]} <b>${p.daily[k]===day?'✓':'→'}</b></a>`).join('');
   }
   let sound=read('mff_arc_sound')==='1', audio;
   function syncSound() {
@@ -27503,18 +27692,14 @@ window.MffArcade = (() => {
   // Scope results to this round so replaying or repainting can't double-award.
   function finish(root,id,score,detail,win=false,perfect=false,field='') {
     if(!root || root.querySelector('.arc-result')) return;
-    const replay=daily(id) && read(keyFor(id))===day;
+    const replay=daily(id) && profile().daily[id]===day;
     const xp=replay?0:perfect?40:win?20:5;
-    const p=profile();
     if(!replay) {
-      p.xp+=xp;p.wins+=+win;p.perfect+=+perfect;
-      if(p.last!==day){p.dates++;p.last=day;}
-      p.best[id]=Math.max(Number(p.best[id])||0,score);
-      save('mff_arc_profile',JSON.stringify(p));
-      if(daily(id)) save(keyFor(id),day);
+      award(id,score,xp,win,perfect);
       if(field && score>0) window._mffArcSave?.(field,score);
     }
     paint();
+    if(daily(id)) paintMode(id);
     const result=document.createElement('div');result.className='arc-result';
     const line=document.createElement('span');line.textContent=(replay?'Practice':('+'+xp+' XP'))+' · '+detail;
     const download=document.createElement('button');download.type='button';download.textContent='Save scorecard';
@@ -27529,21 +27714,31 @@ window.MffArcade = (() => {
     pg.classList.toggle('arc-playing',!!id);
     $('arcBack').hidden=!id;
     $('arcBoard').hidden=id==='leaderboard';
+    paintMode(id);
+    pg.scrollTop=0;
+    paint();
+  }
+  function paintMode(id) {
     const banner=$('arcMode');
     banner.hidden=!dailyGames.includes(id);
     if(!banner.hidden) {
       banner.innerHTML=daily(id)?
-        `<span>Daily · ${day} · ${read(keyFor(id))===day?'Practice':'First finish counts'}</span><a href="?#games-${id}">Free play</a>`:
+        `<span>Daily · ${day} · ${profile().daily[id]===day?'Practice':'First finish counts'}</span><a href="?#games-${id}">Free play</a>`:
         `<a href="?gday=${id}#games-${id}">Play today’s challenge →</a>`;
     }
-    pg.scrollTop=0;
-    paint();
   }
+  $('arcSync').onclick=()=>{
+    if(account) resume();
+    else $('globalSigninBtn')?.click();
+  };
+  window._whenFirebaseReady(()=>{
+    if(window.firebase?.auth && firebase.firestore) firebase.auth().onAuthStateChanged(connect);
+  });
   $('arcBack').onclick=()=>window._gamesShowTab('hub');
   $('arcBoard').onclick=()=>window._gamesShowTab('leaderboard');
   $('arcLevel').onclick=()=>{window._gamesShowTab('hub');$('arcProfile').open=true;};
   route(document.querySelector('.games-tab.active')?.dataset.gamesTab);
-  return {finish,route,daily,randomFor,tone,celebrate};
+  return {finish,route,daily,randomFor,tone,celebrate,forget};
 })();
 
 // === GUESS WHO — Daily Player Guessing Game (picture + type name) ===
@@ -45251,7 +45446,15 @@ window.fmtHeight = fmtHeight;
           // Delete user-scoped docs we know about. Failures are non-fatal — Firebase
           // auth deletion still succeeds even if some Firestore writes are blocked
           // by rules, and account auth records are what really matters for privacy.
+          window.MffArcade?.forget(uid);
+          if (!window.MffArcade) {
+            try {
+              const prefix='mff_arc_user:'+encodeURIComponent(uid)+':';
+              for(const k of Object.keys(localStorage)) if(k.startsWith(prefix)) localStorage.removeItem(k);
+            } catch(_) {}
+          }
           const uidKeyedRefs = [
+            fdb.collection('users').doc(uid).collection('data').doc('arcade'),
             fdb.collection('users').doc(uid),
             fdb.collection('rankings').doc(uid),
             fdb.collection('creator_attributions').doc(uid),

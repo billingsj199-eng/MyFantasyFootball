@@ -70380,7 +70380,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (!_mtEspnLeagues) return;
     const saved = window._mtSavedLeagues;
     const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
-    if (!saved || !saved.length || !user) return; // re-triggered when saves load
+    if (!saved || !saved.length || !user || window._mtSavedOwner!==user.uid) return; // re-triggered when saves load
     if (typeof D === 'undefined' || !D.length) {  // player data not booted yet —
       if (_mtAutoCommitTries++ < 10) setTimeout(_mtAutoCommitEspnLeagues, 3000);
       return;                                     // names would save unresolved
@@ -70390,30 +70390,20 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         if (!lg || !lg.leagueId || !Array.isArray(lg.teams)) return;
         const key = 'espn_' + lg.leagueId;
         const sv = saved.find(l => l && String(l.leagueId) === key);
-        if (!sv) return;                                            // never saved — IMPORT decides
-        if (_mtAutoCommittedAt[key] === (lg.syncedAt || 'once')) return;
-        if (lg.syncedAt && sv.savedAt && lg.syncedAt <= Date.parse(sv.savedAt)) return; // save is newer
+        // Only refresh an existing, current-season import. A delayed bridge
+        // event must not restore a deleted team or replace a newer snapshot.
+        if (!sv || !lg.teams.length || !Number.isFinite(lg.syncedAt) ||
+            (lg.season && sv.season && String(lg.season)!==String(sv.season)) ||
+            lg.syncedAt<=Date.parse(sv.savedAt) || _mtAutoCommittedAt[key]===lg.syncedAt) return;
         const savedMine = (sv.teams || []).find(t => t && t.isMyTeam);
-        // The league on screen (usually the one the page auto-opened from its
-        // OLD snapshot): re-import it so the page AND the save both take the
-        // fresh sync. It used to be skipped here, which meant the league you
-        // land on never auto-updated (Jack 2026-11-04 had to click IMPORT).
-        if (_mtActiveSource === 'espn' && String(_mtActiveEspnId) === String(lg.leagueId)) {
-          _mtAutoCommittedAt[key] = lg.syncedAt || 'once';
-          if (savedMine && !lg.teams.some(t => t && t.isMine)) {
-            lg.teams.forEach(t => { if (t) t.isMine = String(t.teamId) === String(savedMine.id); });
-          }
-          window._mtImportEspn(lg.leagueId);
-          console.log('[MyTeams] Re-imported open league from fresh extension sync:', lg.name || key);
-          return;
-        }
-        const fmt = _mtNormalizedFormat(lg);
         const teams = _mtNormalizedSaveTeams(lg, savedMine);
-        _mtAutoCommittedAt[key] = lg.syncedAt || 'once';
-        _mtSaveLeagueToCloud(key, _mtNormalizedLeagueMeta(lg), teams, fmt);
-        console.log('[MyTeams] Auto-saved fresh extension sync:', lg.name || key);
-        const hint = document.getElementById('mtEspnHint');
-        if (hint) hint.textContent = 'Fresh sync auto-saved — click IMPORT to load a league.';
+        const meta = _mtNormalizedLeagueMeta(lg);
+        meta.syncedAt = lg.syncedAt;
+        _mtAutoCommittedAt[key] = lg.syncedAt;
+        // The account listener updates an open league too, without a second import.
+        _mtSaveLeagueToCloud(key, meta, teams, _mtNormalizedFormat(lg), sv).then(ok=>{
+          if (!ok && _mtAutoCommittedAt[key]===lg.syncedAt) delete _mtAutoCommittedAt[key];
+        });
       } catch (e) { console.warn('[MyTeams] auto-commit error:', e); }
     });
   }
@@ -73798,7 +73788,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           fptsAgainst: t.fptsAgainst || 0,
           streak: t.streak || ''
         })),
-        savedAt: new Date().toISOString(),
+        savedAt: new Date(league.syncedAt || Date.now()).toISOString(),
         // Pick-window version: v2 = spent-draft picks excluded (2026-08-11).
         // Auto-refresh forces one full re-import on older snapshots.
         pickV: 2,
@@ -73822,6 +73812,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     _mtRosterOff=null;
     _mtRosterVersion=null;
     _mtChecks.clear();
+    for (const key in _mtAutoCommittedAt) delete _mtAutoCommittedAt[key];
   }
   function _mtLoadSavedLeagues() {
     const db = (typeof firebase !== 'undefined' && firebase.firestore) ? firebase.firestore() : null;
@@ -74432,10 +74423,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const saved = new Date(lg.savedAt || 0).getTime() || 0;
     const checked = item?.checked || 0;
     const last = Math.max(saved,checked);
-    const issue = item?.error && item.at>=saved ? item.error : '';
+    const espnId = item?.error==='private' && /^espn_(\d+)$/.exec(_mtCheckKey(lg))?.[1];
+    const espnUrl = espnId ? 'https://fantasy.espn.com/football/league?leagueId='+espnId : '';
+    const issue = espnUrl ? 'Private ESPN league' : item?.error && item.at>=saved ? 'Refresh failed' : '';
     const stale = !last || Date.now()-last>6*3600000;
     const age = last ? (checked>=saved?'Checked ':'Saved ')+_mtAgeLabel(last) : 'No sync time';
-    return {busy:!!item?.busy, stale, issue, age, enabled:!!_mtCanCheck(lg),
+    return {busy:!!item?.busy, stale, issue, espnUrl, age, enabled:!!_mtCanCheck(lg),
       stamp:last ? new Date(last).toLocaleString() : ''};
   };
   function _mtPaintCheck() {
@@ -74445,7 +74438,16 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const state = window._mtRosterStatus(lg);
       el.textContent = (state.busy?'Checking… · ':state.issue?state.issue+' · ':'')+state.age;
       el.title = state.stamp;
-      if (state.enabled) {
+      if (state.enabled && state.espnUrl) {
+        const link=document.createElement('a');
+        link.className='mt-check-now';
+        link.href=state.espnUrl;
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        link.textContent='Open ESPN ↗';
+        link.title='Use the MFF ESPN Helper extension in desktop Chrome to sync this league.';
+        el.appendChild(link);
+      } else if (state.enabled) {
         const b = document.createElement('button');
         b.type='button';
         b.className='mt-check-now';
@@ -74509,7 +74511,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   window._mtCheckRoster = async function(lg,force=false) {
     if (!_mtCanCheck(lg) || document.hidden || typeof D==='undefined' || !D.length) return;
     const key=_mtCheckKey(lg), item=_mtChecks.get(key)||{}, now=Date.now();
-    const interval=_mtRefreshInterval(lg);
+    // A private league needs a new extension export. Recheck public access
+    // infrequently in case its visibility changes, even on game day.
+    const interval=item.error==='private' ? 1800000 : _mtRefreshInterval(lg);
     const year=new Date();
     if (lg.season && +lg.season!==year.getFullYear()-(year.getMonth()===0?1:0)) return;
     if (item.busy || !force && (now-item.at<interval ||
@@ -74523,7 +74527,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       item.checked=Date.now();
       item.error='';
     } catch(e) {
-      item.error=e.message==='private' ? 'Sync via extension' : 'Refresh failed';
+      item.error=e.message==='private' && key.startsWith('espn_') ? 'private' : 'unavailable';
     } finally {
       item.busy=false;
       if (_mtChecks.get(key)===item) _mtPaintCheck();

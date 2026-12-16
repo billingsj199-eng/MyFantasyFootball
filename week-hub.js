@@ -488,9 +488,14 @@
     const updated = saved && !isNaN(saved) ? 'Synced '+saved.toLocaleDateString([],{month:'short',day:'numeric'}) : '';
     const sync = lg && window._mtRosterStatus?.(lg);
     const labelTime=sync?.busy?'Checking…':sync?.age || updated;
-    show('homeTeamDate',sync?.enabled ? '<button class="home-sync" type="button" data-hub="syncTeam" title="'+esc('Refresh roster · '+sync.stamp)+'" aria-label="'+esc('Refresh roster · '+labelTime)+'" '+(sync.busy?'disabled':'')+'>'+esc(labelTime)+' ↻</button>' : esc(labelTime));
-    const note = sync?.issue || (sync?.stale && !draft() ? 'Saved roster may be out of date' : '');
-    show('homeSyncNotice',note && !sync.busy ? esc(note+(sync.issue?' · Showing saved roster':'')):'');
+    if (sync?.espnUrl && sync.enabled) {
+      show('homeTeamDate',esc(labelTime)+' <a class="home-sync" target="_blank" rel="noopener noreferrer" href="'+esc(sync.espnUrl)+'" title="Sync with the MFF ESPN Helper in desktop Chrome">Open ESPN ↗</a>');
+      show('homeSyncNotice',sync.stale ? 'Private league · Open your league with the MFF ESPN Helper extension in desktop Chrome to sync.' : '');
+    } else {
+      show('homeTeamDate',sync?.enabled ? '<button class="home-sync" type="button" data-hub="syncTeam" title="'+esc('Refresh roster · '+sync.stamp)+'" aria-label="'+esc('Refresh roster · '+labelTime)+'" '+(sync.busy?'disabled':'')+'>'+esc(labelTime)+' ↻</button>' : esc(labelTime));
+      const note = sync?.issue || (sync?.stale && !draft() ? 'Saved roster may be out of date' : '');
+      show('homeSyncNotice',note && !sync.busy ? esc(note+(sync.issue?' · Showing saved roster':'')):'');
+    }
     const league = t?.owner || lg?.name || 'Starting lineup';
     const scoring = lg?.format?.ppr;
     const label = scoring===0 ? 'Standard' : scoring===1 ? 'PPR' : 'Half PPR';
@@ -605,7 +610,7 @@
     if (draft()) {
       advice = poster('mockdraft','blue','Draft room',['Mock','draft'],'Practice your picks',wr[1]);
     } else if (sync?.stale && sync.enabled) {
-      advice=poster(sync.issue==='Sync via extension'?'myteams':'syncTeam','blue','My Teams',['Check','roster'],sync.busy?'Checking…':sync.issue || 'Refresh your lineup',leader);
+      advice=poster(sync.espnUrl?'syncHelp':'syncTeam','blue','My Teams',['Check','roster'],sync.busy?'Checking…':sync.espnUrl?'How to sync ESPN':sync.issue || 'Refresh your lineup',leader);
     } else if (move && (l.empty || l.flagged.length || l.delta>=0.5)) {
       const n = move.start.name, first = n.split(' ')[0], rest = n.slice(first.length).trim();
       const title = rest ? ['Start '+first, rest] : ['Start',first];
@@ -724,6 +729,7 @@
     const [action,...rest] = b.dataset.hub.split(':'), param = rest.join(':');
     const lg = picked();
     switch(action) {
+      case 'syncHelp': setView('team',true); return;
       case 'syncTeam': if(lg) window._mtCheckRoster?.(lg,true); break;
       case 'view': setView(param); return;
       case 'poster':

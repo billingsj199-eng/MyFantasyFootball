@@ -446,6 +446,8 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 .home-total{text-align:right;flex:none}
 #pageHome .home-sync,.mt-check-now{font:600 12px 'DM Sans',sans-serif;min-height:36px;color:var(--accent);padding:0 2px;background:none;border:0;cursor:pointer}
 .mt-check-now{margin-left:8px}
+#pageHome a.home-sync,a.mt-check-now{display:inline-flex;align-items:center;white-space:nowrap;text-underline-offset:3px}
+#homeTeamDate{text-align:right}
 #homeSyncNotice:not(:empty){padding:6px var(--in) 10px;color:var(--accent);font-size:12px}
 #pageHome .home-sync:disabled,.mt-check-now:disabled{color:var(--text2);cursor:wait}
 #homeTeamLabel strong{display:block;font-size:clamp(15px,4.2cqw,19px);font-weight:750;letter-spacing:-.02em}

@@ -306,7 +306,8 @@ test('selected rosters recheck without redundant writes, follow account updates 
   await expect(page.locator('#whSummary')).toContainText('Corum');
   failure=403;
   await page.click('#homeTeamDate button');
-  await expect(page.locator('#homeSyncNotice')).toContainText('extension');
+  await expect(page.locator('#homeTeamDate a')).toHaveAttribute('href','https://fantasy.espn.com/football/league?leagueId=7123456');
+  await expect(page.locator('#homeSyncNotice')).toBeEmpty();
   await expect(roster).toContainText('Samaje Perine');
   expect(await page.evaluate(()=>window.rosterWrites)).toBe(1);
   await page.evaluate(()=>{
@@ -316,6 +317,27 @@ test('selected rosters recheck without redundant writes, follow account updates 
   });
   await expect(page.locator('#whSummary')).not.toContainText('Corum');
   await expect(roster).toContainText('Samaje Perine');
+  await page.setViewportSize({width:320,height:720});
+  await page.click('#whSummary button');
+  await expect(page.locator('#homeSyncNotice')).toContainText('extension');
+  await expect(page.locator('#homeTeamDate a')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  // The extension sends its last export on load and a new one when ESPN syncs.
+  // The old export and the duplicate event must not overwrite the current roster.
+  await page.evaluate(()=>{
+    const send=syncedAt=>document.dispatchEvent(new CustomEvent('mff-espn-league-from-extension',{detail:{leagues:{
+      '7123456':{leagueId:'7123456',syncedAt,name:'First',pprValue:1,rosterPositions:['RB','BN'],
+        teams:[{teamId:1,name:'One',roster:[{name:'Blake Corum',slot:'RB'},{name:'Samaje Perine',slot:'BN'}]}]}
+    }}}));
+    send(Date.now()-86400000);
+    send(Date.now()-125000);
+    send(Date.now()-125000);
+  });
+  await expect(roster).toContainText('Blake Corum');
+  await expect(page.locator('#homeTeamDate')).toContainText('Saved 2m ago');
+  await expect(page.locator('#homeSyncNotice')).toBeEmpty();
+  await expect(page.locator('#whSummary')).toContainText('looks good');
+  expect(await page.evaluate(()=>window.rosterWrites)).toBe(2);
   await page.evaluate(()=>window.logoutFixture());
   await expect(roster).toContainText('Connect a league');
   await expect(page.locator('#whSummary')).not.toContainText('Corum');

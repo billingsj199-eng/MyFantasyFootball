@@ -134,6 +134,9 @@ def espn_current():
     return season, stype, week
 
 
+FORCE_INDOOR = ('SoFi Stadium',)   # fixed-roof venues ESPN tags as outdoor (PR-3, 2026-12-16)
+
+
 def parse_games(j):
     games = {}
     for ev in j.get('events') or []:
@@ -157,7 +160,9 @@ def parse_games(j):
                 'kick': ev.get('date'),
                 'venue': venue.get('fullName'),
                 'city': addr.get('city'),
-                'indoor': bool(venue.get('indoor')),
+                # PR-3 (Jack 'Ship both' 2026-12-16): SoFi Stadium (LAR / LAC) has a fixed roof - ESPN reports indoor=false, nflverse
+                # lists 104 of 105 SoFi games since 2021 as dome. Forced indoor so no pull can set it back to outdoor.
+                'indoor': bool(venue.get('indoor')) or any(v in (venue.get('fullName') or '') for v in FORCE_INDOOR),
                 'cond': w.get('displayValue'),
                 'temp': w.get('temperature'),
                 'wind': None, 'gust': None, 'pop': None,
@@ -223,6 +228,8 @@ def enrich(games):
         if m.get('cond'):
             g['cond'] = m['cond']
         g['src'] = 'meteo'
+        # PR-2 (2026-12-16): when this forecast was pulled - the sims trust a wind forecast by its lead time (pull -> kickoff)
+        g['fc'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
 
 
 def load_existing():

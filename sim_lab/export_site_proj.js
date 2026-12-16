@@ -715,7 +715,7 @@ function kickoffMs(kicks, wk, tm) {
       if (nx != null) { const rr = E.returnDock(p, nx, schedule); if (rr !== 1) o.rr = rr; }
       if (sig.seq) o.sq = sig.seq;
       if (sig.gs) o.gs = sig.gs;
-      if (z.note && /^news/.test(z.src)) o.nt = String(z.note).slice(0, 160);
+      if (z.note && /^(news|prac-model|ir-closed)/.test(z.src)) o.nt = String(z.note).slice(0, 160);   // 2026-12-16: + the practice-model / IR-zero why line
       if (gw.indexOf(currentWeek) >= 0 && now >= kickoffMs(kicks, currentWeek, p.tm)) o.kd = 1;
       if (wks.indexOf(currentWeek) >= 0) o.pd = 1;
       inj[p.name] = o;

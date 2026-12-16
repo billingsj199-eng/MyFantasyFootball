@@ -345,6 +345,28 @@ def practice_seq():
 def seq_str(days):
     return "-".join(days[d] for d in sorted(days))
 
+# 2026-12-16 PLAY PROBABILITY (P-20261216-3, Jack "Put it live"): the archive keys a status to every day a pull ran, so the
+# engine needs the REPORT days only - Wed/Thu/Fri for a Sunday game (kickoff -4/-3/-2 days; Monday game Thu/Fri/Sat),
+# kickoff -3/-2/-1 for a Wed/Thu/Fri/Sat game - the way build_practice_trajectory.py reads FootballDB. Only days already
+# reached (the week's latest archived day); a report day before his first listing = FP (not on the report = practicing),
+# a gap after a listing repeats the previous day. -> prac[wk][n].rd = "DNP-LP", .rdn = "Wed,Thu".
+DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+def report_days(kick_iso):
+    gd = et_date(_dt(kick_iso))
+    offs = (3, 2, 1) if gd.weekday() in (2, 3, 4, 5) else (4, 3, 2)
+    return [gd - datetime.timedelta(days=o) for o in offs]
+def report_seq(days, kick_iso, reached, wk_days=None):
+    if not kick_iso or not days: return "", ""
+    out, names, seen, last = [], [], False, "FP"
+    for d in report_days(kick_iso):
+        ds = str(d)
+        if ds > reached: break
+        if wk_days is not None and ds not in wk_days: continue   # no report that day for anyone (archive gap / no practice)
+        v = days.get(ds)
+        if v in ("DNP", "LP", "FP"): seen, last = True, v
+        out.append(last if seen else "FP"); names.append(DOW[d.weekday()])
+    return "-".join(out), ",".join(names)
+
 # ================= lines-up log =================
 def books_up(props_wk):
     """{norm: [books with a yardage / reception line]}"""
@@ -481,7 +503,11 @@ def build(allp=None, now=None):
     prac = {}
     for wk, W in seq.items():
         if int(wk) > cur: continue
-        prac[wk] = {n: {"inj": r.get("inj", ""), "g": grp(r.get("inj")), "gs": r.get("gs", ""), "seq": seq_str(r.get("days") or {})} for n, r in W.items()}
+        wk_days = {d for r in W.values() for d in (r.get("days") or {})}; reached = max(wk_days, default="")
+        prac[wk] = {}
+        for n, r in W.items():
+            rd, rdn = report_seq(r.get("days") or {}, (kicks.get(str(wk)) or {}).get(r.get("tm") or ""), reached, wk_days)
+            prac[wk][n] = {"inj": r.get("inj", ""), "g": grp(r.get("inj")), "gs": r.get("gs", ""), "seq": seq_str(r.get("days") or {}), "rd": rd, "rdn": rdn}
     # --- news ---
     news = {}
     try:

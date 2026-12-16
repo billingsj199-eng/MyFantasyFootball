@@ -2998,6 +2998,30 @@
                    'Q-LP': { calf: 0.38, quad: 0.27, back: 0.26, groin: 0.23, hip: 0.21, hamstring: -0.22, shoulder: -0.26, concussion: -0.30 },
                    'Q-DNP': { illness: 0.32, ankle: -0.25 } };
   var NEWS_PLAY = 0.90;
+  // ---------- PLAY PROBABILITY FROM THE PRACTICE REPORT (P-20261216-3, Jack 2026-12-16 "Put it live") ----------
+  // Jack: "make the assumption if playing or out based on reports online and practice reports". Once this week's report has
+  // started, a listed player's P(plays) = the calibrated practice-TRAJECTORY model (build_practice_trajectory.py, FootballDB
+  // every-day reports 2019-25, the table the site's injury board shows): the Wed/Thu/Fri sequence so far ('pre', e.g. DNP-DNP
+  // 24%, DNP-LP 84%) or, with the final designation, 'fin' (seq|Questionable / none); + position shift on the latest status,
+  // + rest / veteran (30+) / concussion shifts, + 'missed his last game' (logit -1.24 / -1.20 / -1.05 by day, -.77 final).
+  // Replaces the flat out-unconfirmed .50 / .20 hold, q-dnp .75 and the Friday Q-FP/LP/DNP class rates for listed players.
+  // Precedence: Jack's overrides > news (ruled out = 0, 'expected to play' >= .95) > reserve lists / IR-zero / final Out /
+  // Doubtful / gameday inactives / Sleeper pulled his projection > this model. Before the first report day the old rules stand.
+  // Backtest backtest_play_prob.py + backtest_play_prob_2026.py: Thursday Brier .162 -> .096 (7/7 seasons), 2026 .205 -> .132;
+  // Friday .063 -> .056 (7/7), 2026 flat .064 -> .063, points MAE better every fold. Report days: build_injury_signals.py
+  // prac[wk][n].rd / .rdn. Elite (last season top-12/24) shift omitted (no prior-season rank in the engine). Kill: SIM_PLAY_PROB = false.
+  var PRAC_TRAJ = {"day":{"1:FP":0.91,"1:LP":0.832,"1:DNP":0.483,"2:FP":0.946,"2:LP":0.816,"2:DNP":0.343,"3:FP":0.965,"3:LP":0.75,"3:DNP":0.233},"pre":{"DNP":0.481,"FP":0.912,"LP":0.833,"DNP-DNP":0.236,"DNP-FP":0.984,"DNP-LP":0.837,"FP-DNP":0.767,"FP-FP":0.928,"FP-LP":0.832,"LP-DNP":0.478,"LP-FP":0.965,"LP-LP":0.806,"DNP-DNP-DNP":0.112,"DNP-DNP-FP":0.935,"DNP-DNP-LP":0.689,"DNP-FP-DNP":0.275,"DNP-FP-FP":0.992,"DNP-FP-LP":0.781,"DNP-LP-DNP":0.249,"DNP-LP-FP":0.971,"DNP-LP-LP":0.785,"FP-DNP-DNP":0.422,"FP-DNP-FP":0.979,"FP-DNP-LP":0.802,"FP-FP-DNP":0.67,"FP-FP-FP":0.951,"FP-FP-LP":0.758,"FP-LP-DNP":0.321,"FP-LP-FP":0.974,"FP-LP-LP":0.825,"LP-DNP-DNP":0.176,"LP-DNP-FP":0.973,"LP-DNP-LP":0.758,"LP-FP-DNP":0.323,"LP-FP-FP":0.98,"LP-FP-LP":0.769,"LP-LP-DNP":0.298,"LP-LP-FP":0.965,"LP-LP-LP":0.73},"fin":{"DNP-DNP-DNP|Doubtful":0.048,"DNP-DNP-DNP|Out":0.002,"DNP-DNP-DNP|Questionable":0.377,"DNP-DNP-DNP|none":0.674,"DNP-DNP-FP|Doubtful":0.91,"DNP-DNP-FP|Questionable":0.892,"DNP-DNP-FP|none":0.965,"DNP-DNP-LP|Doubtful":0.433,"DNP-DNP-LP|Out":0.267,"DNP-DNP-LP|Questionable":0.739,"DNP-DNP-LP|none":0.948,"DNP-FP-DNP|Out":0.016,"DNP-FP-DNP|Questionable":0.475,"DNP-FP-DNP|none":0.705,"DNP-FP-FP|Questionable":0.895,"DNP-FP-FP|none":0.994,"DNP-FP-LP|Questionable":0.74,"DNP-FP-LP|none":0.937,"DNP-LP-DNP|Doubtful":0.092,"DNP-LP-DNP|Out":0.014,"DNP-LP-DNP|Questionable":0.492,"DNP-LP-DNP|none":0.709,"DNP-LP-FP|Out":0.869,"DNP-LP-FP|Questionable":0.893,"DNP-LP-FP|none":0.994,"DNP-LP-LP|Doubtful":0.486,"DNP-LP-LP|Out":0.276,"DNP-LP-LP|Questionable":0.771,"DNP-LP-LP|none":0.96,"FP-DNP-DNP|Doubtful":0.093,"FP-DNP-DNP|Out":0.014,"FP-DNP-DNP|Questionable":0.515,"FP-DNP-DNP|none":0.778,"FP-DNP-FP|Questionable":0.904,"FP-DNP-FP|none":0.983,"FP-DNP-LP|Questionable":0.765,"FP-DNP-LP|none":0.945,"FP-FP-DNP|Doubtful":0.094,"FP-FP-DNP|Out":0.015,"FP-FP-DNP|Questionable":0.571,"FP-FP-DNP|none":0.867,"FP-FP-FP|Out":0.817,"FP-FP-FP|Questionable":0.833,"FP-FP-FP|none":0.965,"FP-FP-LP|Doubtful":0.507,"FP-FP-LP|Questionable":0.699,"FP-FP-LP|none":0.932,"FP-LP-DNP|Doubtful":0.094,"FP-LP-DNP|Out":0.014,"FP-LP-DNP|Questionable":0.517,"FP-LP-DNP|none":0.708,"FP-LP-FP|Questionable":0.879,"FP-LP-FP|none":0.989,"FP-LP-LP|Doubtful":0.509,"FP-LP-LP|Out":0.308,"FP-LP-LP|Questionable":0.79,"FP-LP-LP|none":0.951,"LP-DNP-DNP|Doubtful":0.088,"LP-DNP-DNP|Out":0.012,"LP-DNP-DNP|Questionable":0.434,"LP-DNP-DNP|none":0.695,"LP-DNP-FP|Questionable":0.902,"LP-DNP-FP|none":0.98,"LP-DNP-LP|Doubtful":0.512,"LP-DNP-LP|Questionable":0.735,"LP-DNP-LP|none":0.929,"LP-FP-DNP|Out":0.016,"LP-FP-DNP|Questionable":0.486,"LP-FP-DNP|none":0.726,"LP-FP-FP|Out":0.884,"LP-FP-FP|Questionable":0.889,"LP-FP-FP|none":0.985,"LP-FP-LP|Questionable":0.704,"LP-FP-LP|none":0.95,"LP-LP-DNP|Doubtful":0.094,"LP-LP-DNP|Out":0.012,"LP-LP-DNP|Questionable":0.514,"LP-LP-DNP|none":0.709,"LP-LP-FP|Doubtful":0.924,"LP-LP-FP|Out":0.869,"LP-LP-FP|Questionable":0.905,"LP-LP-FP|none":0.978,"LP-LP-LP|Doubtful":0.455,"LP-LP-LP|Out":0.169,"LP-LP-LP|Questionable":0.69,"LP-LP-LP|none":0.958},"lastdes":{"DNP|Doubtful":0.096,"DNP|Out":0.017,"DNP|Questionable":0.462,"DNP|none":0.702,"FP|Doubtful":0.933,"FP|Out":0.88,"FP|Questionable":0.893,"FP|none":0.978,"LP|Doubtful":0.517,"LP|Out":0.322,"LP|Questionable":0.728,"LP|none":0.938},"pos":{"QB":{"FP":-0.669,"LP":-0.985,"DNP":-0.705},"RB":{"FP":0.755,"LP":0.074,"DNP":-0.213},"WR":{"FP":0.415,"LP":0.312,"DNP":0.161},"TE":{"FP":-0.09,"LP":0.121,"DNP":0.055}},"adj":{"rest":{"1":{"FP":0.262,"LP":1.081,"DNP":2.069},"2":{"FP":0.411,"LP":0.871,"DNP":1.571},"3":{"FP":0.075,"LP":0.942,"DNP":1.812},"3f":{"FP":-0.13,"LP":0.376,"DNP":0.91}},"vet":{"1":{"FP":0.075,"LP":0.148,"DNP":0.068},"2":{"FP":0.158,"LP":0.117,"DNP":0.146},"3":{"FP":-0.116,"LP":0.284,"DNP":0.189},"3f":{"FP":-0.241,"LP":0.163,"DNP":0.048}},"conc":{"1":{"FP":-0.407,"LP":-0.749,"DNP":-1.132},"2":{"FP":-0.223,"LP":-1.003,"DNP":-0.978},"3":{"FP":-0.661,"LP":-1.025,"DNP":-1.014},"3f":{"FP":-0.473,"LP":-0.418,"DNP":-0.298}}},"miss":{"1":-1.24,"2":-1.2,"3":-1.05,"3f":-0.77}};
+  var PLAY_NEWS = 0.95;
+  function pracPlay(pos, seq, des, missed, flags) {
+    var T = PRAC_TRAJ, k = seq.length, last = seq[k - 1], key = seq.join('-'), fin = !!des, st = fin ? '3f' : String(k), p;
+    if (fin) p = T.fin[key + '|' + des] != null ? T.fin[key + '|' + des] : (T.lastdes[last + '|' + des] != null ? T.lastdes[last + '|' + des] : T.day['3:' + last]);
+    else p = T.pre[key] != null ? T.pre[key] : T.day[k + ':' + last];
+    var z = _lgt(p) + ((T.pos[pos] && T.pos[pos][last]) || 0);
+    ['rest', 'vet', 'conc'].forEach(function (f) { if (flags[f]) { var a = T.adj[f] && T.adj[f][st]; if (a && a[last]) z += a[last]; } });
+    if (missed) z += T.miss[st] || 0;
+    return _sgm(z);
+  }
+
   var AVAIL_POS = { QB: [0.691, 0.741, 0.793, 0.836, 0.786, 0.889, 0.911, 0.870], RB: [0.677, 0.694, 0.719, 0.722, 0.765, 0.863, 0.821, 0.909],
                     WR: [0.609, 0.712, 0.764, 0.746, 0.727, 0.868, 0.874, 0.926], TE: [0.634, 0.772, 0.799, 0.805, 0.720, 0.857, 0.843, 0.867] };
   var AVAIL_GRP = { ankle: [0, 0.22, -0.52], concussion: [-0.59, 0, -0.24], foot: [0.15, 0, 0.62], hamstring: [0.23, -0.20, -0.71], hand: [0, 0, -0.13],
@@ -3434,6 +3458,40 @@
         return;
       }
       if (nws && nws.out && (tInj !== '' || pr)) { map[p.norm] = { from: currentWeek, to: currentWeek, mult: 0, src: 'news-out', note: nws.out.date + ' ' + nws.out.hl }; return; }
+      // PLAY PROBABILITY (P-20261216-3, see PRAC_TRAJ): this week's report has started and nothing above decided him.
+      if (wnd.SIM_PLAY_PROB !== false && SIG && SIG.prac) {
+        var ppR = SIG.prac[currentWeek] && SIG.prac[currentWeek][p.norm], ppSeq = ppR && ppR.rd ? String(ppR.rd).split('-') : [];
+        var ppGs = String((ppR && ppR.gs) || gs || '').toLowerCase();
+        var ppSk = false;
+        if (/\bout\b|doubtful/.test(t) || /\bir\b|injured reserve|\bpup\b|\bnfi\b|non football|\bsus\b|suspend|^na\b|\bna\|/.test(t)) {
+          // Sleeper Out / Doubtful: the model speaks only while Sleeper still projects him and his kickoff is 36 h+ away (the
+          // gameday-inactive and 'Sleeper pulled him' zeros stand); reserve lists never (IR rules above / below)
+          var ppSw = wnd.SIM_SLEEPER_WEEKLY || null, ppOk = ppSw && ppSw.p && (+ppSw.week === +currentWeek), ppProj = ppOk ? ppSw.p[p.norm] : null;
+          var ppKO = wnd.SIM_KICKOFFS_2026, ppK = ppKO && ppKO[currentWeek] ? (ppKO[currentWeek][normTeam(p.tm)] || ppKO[currentWeek][p.tm]) : null;
+          var ppH = ppK ? (Date.parse(ppK) - (+wnd.SIM_NOW_MS || Date.now())) / 3600000 : null;
+          ppSk = reserve || !ppOk || ppProj == null || ppProj <= 0 || (ppH != null && ppH < 36);
+        }
+        if (!ppSk && ppSeq.length && ppGs !== 'out' && ppGs !== 'doubtful') {
+          var ppLast = ppSeq[ppSeq.length - 1], ppDes = ppGs === 'questionable' ? 'Questionable' : (ppSeq.length >= 3 || ppGs ? 'none' : '');
+          var ppInj = String((ppR && ppR.inj) || (pr && pr.inj) || '').toLowerCase();
+          var ppMiss = missStreak(p) >= 1;
+          var ppP = pracPlay(p.pos, ppSeq.slice(-3), ppDes, ppMiss, { rest: /rest|not injury/.test(ppInj), vet: p.age != null && p.age >= 30, conc: /concussion/.test(ppInj) });
+          var ppNews = newsPlayOf(p);
+          if (ppNews) ppP = Math.max(ppP, PLAY_NEWS);
+          var ppCls = (ppDes === 'Questionable' || ppLast !== 'FP') ? 'Q-' + ppLast : null;
+          var ppCond = ppCls && BANGED[ppCls] ? (BANGED[ppCls][p.pos] || BANGED[ppCls].WR).cond : 1;
+          if (ppP * ppCond < 0.995) {
+            var ppDays = String((ppR && ppR.rdn) || '').split(','), ppTxt = ppSeq.slice(-3).map(function (x, i) { return x + (ppDays[ppDays.length - Math.min(3, ppSeq.length) + i] ? ' ' + ppDays[ppDays.length - Math.min(3, ppSeq.length) + i] : ''); }).join(', ');
+            map[p.norm] = { from: currentWeek, to: currentWeek, mult: +(ppP * ppCond).toFixed(3), play: +ppP.toFixed(3), cond: ppCond, src: 'prac-model', g: injGroup(p, currentWeek),
+              note: ppTxt + (ppDes === 'Questionable' ? ', Questionable' : ppDes === 'none' ? ', no designation' : '') + (ppMiss ? ', missed last game' : '') + (ppNews ? ', news: expected to play' : '') + ' -> ' + Math.round(100 * ppP) + '% to play' };
+            if (ppDes === 'Questionable' && ppCls && Q_NEXT[ppCls] && Q_NEXT[ppCls][p.pos] && wnd.SIM_Q_NEXT !== false) {
+              var ppGw = (players.schedule && players.schedule.gameWeeks && players.schedule.gameWeeks[p.tm]) || [], ppNx = ppGw.filter(function (w0) { return w0 > currentWeek; })[0];
+              if (ppNx) { map[p.norm].curve = {}; map[p.norm].curve[ppNx] = Q_NEXT[ppCls][p.pos]; }
+            }
+          }
+          return;
+        }
+      }
       if (t && t !== '|') {
         if (/\bir\b|injured reserve|\bpup\b|\bnfi\b|non football/.test(t)) { map[p.norm] = { from: currentWeek, to: Math.min(WEEKS, currentWeek + 3), mult: 0, src: 'ir' }; return; }
         if (/\bsus\b|suspend/.test(t)) { map[p.norm] = { from: currentWeek, to: currentWeek, mult: 0, src: 'sus' }; return; }

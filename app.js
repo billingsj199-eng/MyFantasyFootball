@@ -6365,9 +6365,6 @@ function _viewOptsApply(open) {
   const btn = document.getElementById('viewOptsToggle');
   if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   _updateViewOptsSummary();
-  // The wrap hides the sticky .rnk-scoring-row via parent display — the
-  // sticky-offset ResizeObserver can't see that, so resync explicitly.
-  if (window._stickyFilterSync) window._stickyFilterSync();
 }
 window._toggleViewOpts = function () {
   const wrap = document.getElementById('viewOptsWrap');
@@ -6571,7 +6568,6 @@ window._mtQuickImport = async function (force) {
 function _rnkMobCtlApply(open) {
   document.body.classList.toggle('rnk-mob-ctl-open', open);
   _syncRnkFilterButton();
-  if (window._stickyFilterSync) window._stickyFilterSync();
 }
 // Keep the phone and desktop preferences separate when rotating or resizing.
 // The first query mirrors the two phone @media blocks in index.html.
@@ -6590,7 +6586,6 @@ function _syncRnkFilterButton() {
 function _rnkDeskCtlApply(closed) {
   document.body.classList.toggle('rnk-desk-ctl-closed', closed);
   _syncRnkFilterButton();
-  if (window._stickyFilterSync) window._stickyFilterSync();
 }
 window._toggleRnkMobCtl = function () {
   if (!_rnkPhoneLayout.matches) {
@@ -12458,6 +12453,9 @@ function render() {
     });
     return h;
   };
+  // Saved tier ranks identify the first member, including in filtered views.
+  const _tierButton = rank => tierMap[rank] ? '' :
+    `<button type="button" class="add-tier-btn" data-add-tier="${rank}" title="Start a tier above #${rank}" aria-label="Start a tier above rank ${rank}">+ Tier ↑</button>`;
   const _tierRowsHtml = (prevDisplayRank, displayRank) => {
     let html = '';
     // Only the tier this player belongs to — under a narrowing filter the rank gap to
@@ -12514,8 +12512,8 @@ function render() {
         ${_devyStatCellsHtml(d)}
       </tr>`;
       // "Add tier" mini-button between rows (shows on hover via CSS)
-      if (editable && showTiers && !_dBlur && !tierMap[_dRank + 1]) {
-        html += `<tr class="add-tier-row" data-after-rank="${_dRank}"><td colspan="17"><button class="add-tier-btn" data-add-tier="${_dRank}" aria-label="Add tier after rank ${_dRank}">+ Tier</button></td></tr>`;
+      if (editable && showTiers && !_dBlur && !tierMap[_dRank]) {
+        html += `<tr class="add-tier-row" data-after-rank="${_dRank}"><td colspan="17">${_tierButton(_dRank)}</td></tr>`;
       }
       if (i >= 119 && (i - 119) % 100 === 0) { _marks.push(html.length); if (!_chunkLen) _chunkLen = html.length; }
       return;
@@ -12963,11 +12961,11 @@ function render() {
 
     // "Add tier" + "cut line" mini-buttons between rows (show on hover via CSS)
     // (not in the PROJ-ordered below-cut tail — rank/row slots don't line up there)
-    if (editable && showTiers && !tierMap[displayRank + 1] && !(window._rankBelowCut && window._rankBelowCut.has(d.n))) {
+    if (editable && showTiers && !(window._rankBelowCut && window._rankBelowCut.has(d.n))) {
       // WEEKLY QB/K/DST views place that group's own position-rank cut line
       // (i+1 = position rank there); everywhere else it's the overall cut.
       const _addCutPos = (typeof window._posCutGroupsFor === 'function' && window._posCutGroupsFor(currentMode).includes(filter)) ? filter : null;
-      html += `<tr class="add-tier-row" data-after-rank="${displayRank}"><td colspan="17"><button class="add-tier-btn" data-add-tier="${displayRank}" aria-label="Add tier after rank ${displayRank}">+ Tier</button><button class="add-tier-btn" data-add-cut="${_addCutPos ? (i + 1) : d.myRank}"${_addCutPos ? ` data-cut-pos="${_addCutPos}"` : ''} style="color:var(--red);border-color:var(--red)" title="Place the cut line here — players below are hidden from viewers">Cut</button></td></tr>`;
+      html += `<tr class="add-tier-row" data-after-rank="${displayRank}"><td colspan="17">${_tierButton(displayRank)}<button class="add-tier-btn" data-add-cut="${_addCutPos ? (i + 1) : d.myRank}"${_addCutPos ? ` data-cut-pos="${_addCutPos}"` : ''} style="color:var(--red);border-color:var(--red)" title="Place the cut line here — players below are hidden from viewers">Cut</button></td></tr>`;
     }
     // Progressive-render chunk boundary: snapshot at end of an iteration so
     // the split always lands between complete <tr>s (tier/cut rows included).
@@ -13306,9 +13304,14 @@ function attachTierListeners() {
       e.stopPropagation();
       return;
     }
-    // The handle sits below a player. The saved tier starts at the next rank.
     const addBtn = e.target.closest('[data-add-tier]');
-    if (addBtn) { addTier(+addBtn.dataset.addTier + 1); if (window._posSyncEnabled) _syncPairedMode(); saveLocal(); render(); toast('Tier added'); return; }
+    if (addBtn) {
+      const rank = Number(addBtn.dataset.addTier);
+      if (tiers.some(t => t.afterRank === rank) || addTier(rank) == null) return;
+      if (window._posSyncEnabled) _syncPairedMode();
+      saveLocal(); render(); toast('Tier added above #' + rank);
+      return;
+    }
     // Delete tier
     const delBtn = e.target.closest('[data-tier-del]');
     if (delBtn) { removeTier(+delBtn.dataset.tierDel); if (window._posSyncEnabled) _syncPairedMode(); saveLocal(); render(); toast('Tier removed'); return; }
@@ -17113,68 +17116,15 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
   });
 })();
 
-// The rankings filter rows are position:sticky at the top of the page scroller
-// (main.css): the .controls bar, the SCORING / STATS / ADP row, then the
-// .stats-bar counts.
-// Each has to pin at the cumulative height of the rows above it, and the sticky
-// thead has to dock under the whole stack instead of at 0 — otherwise the rows
-// pile up on each other and the column headers hide behind them.
-// None of those heights are constants: they wrap at narrow widths, grow a
-// week-selector row in WEEKLY, and carry extra buttons for admins. So measure
-// the stack and publish the offsets instead of hardcoding them.
-//   --rnk-sticky-N   -> where row N pins (cumulative height of the rows above)
-//   --rnk-sticky-top -> where thead pins (height of the whole stack)
-// A row that isn't sticky contributes 0 (<=600px keeps them static), so the CSS
-// falls back to top:0 without a second breakpoint to keep in sync.
-(function _stickyFilterBar() {
+// Only column headings stick. Filters scroll vertically with the rest of the page.
+(function _rankingsHorizontalScroll() {
   const page = document.getElementById('pageRankings');
   if (!page) return;
-  // DOM order, top-down — the running total is what makes each row stack.
-  const rows = ['.controls', '.rnk-scoring-row', '.stats-row']
-    .map(sel => page.querySelector(sel))
-    .filter(Boolean);
-  if (!rows.length) return;
-  // Writes only on change — the scroll re-check below calls this every frame.
-  const _set = (k, v) => { if (page.style.getPropertyValue(k) !== v) page.style.setProperty(k, v); };
-  const sync = () => {
-    let offset = 0;
-    rows.forEach((el, i) => {
-      _set('--rnk-sticky-' + (i + 1), offset + 'px');
-      if (getComputedStyle(el).position !== 'sticky') return;
-      offset += Math.round(el.getBoundingClientRect().height);
-    });
-    _set('--rnk-sticky-top', offset + 'px');
-  };
-  sync();
-  // The view-options collapse (2026-08-27) hides .rnk-scoring-row by toggling
-  // display on its PARENT (#viewOptsWrap) — ResizeObserver does not fire for
-  // ancestor-display changes, so the offsets went stale in both directions
-  // (gap over the stats bar after collapsing, overlap when expanding).
-  // _viewOptsApply calls this exported sync explicitly on every toggle.
-  window._stickyFilterSync = sync;
-  // border-box explicitly: `top` is measured against each row's outer edge, and
-  // the default content-box would miss a padding/border change.
-  if (window.ResizeObserver) {
-    const ro = new ResizeObserver(sync);
-    rows.forEach(el => {
-      try { ro.observe(el, { box: 'border-box' }); } catch (_e) { ro.observe(el); }
-    });
-  }
-  window.addEventListener('resize', sync);
   // Sideways scroll (2026-10-20, Jack): #pageRankings is the X scroller too, so on a
   // laptop a wide board dragged the viewport-wide ticker / controls / stats rows left
   // with the table and the rows showed through the gap on the right. Counter-shift
   // everything above the table by scrollLeft. Cleared at 0 so the transform never
   // re-parents fixed popovers (TEAMS sheet on phones) in the normal case.
-  // Scroll re-check (2026-10-20, Jack): the observer still missed some reflows on a
-  // laptop (stats line wrapping / un-wrapping, board switches) and thead docked ~12px
-  // below the stack with rows showing through the gap. Re-measure once per frame
-  // while scrolling — the only time a stale offset is visible.
-  let _syncRaf = 0;
-  page.addEventListener('scroll', () => {
-    if (_syncRaf) return;
-    _syncRaf = requestAnimationFrame(() => { _syncRaf = 0; sync(); });
-  }, { passive: true });
   let _xLast = 0;
   page.addEventListener('scroll', () => {
     const x = page.scrollLeft;
@@ -17185,21 +17135,6 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       el.style.transform = x ? 'translateX(' + x + 'px)' : '';
     }
   }, { passive: true });
-  // Breakpoint crossings flip the bar between sticky and static WITHOUT changing
-  // its height, so neither the observer nor (in some embedded/emulated viewports)
-  // a resize event necessarily lands. matchMedia fires on the flip itself.
-  try {
-    const _mq = window.matchMedia('(max-width:600px)');
-    if (_mq.addEventListener) _mq.addEventListener('change', sync);
-    else if (_mq.addListener) _mq.addListener(sync);
-  } catch (_e) {}
-  // The observer alone measured 8px short in practice: the rows grow when the
-  // Bebas/DM Sans webfonts swap in, and that settles after the first callback.
-  // Re-measure once layout and fonts are actually final.
-  requestAnimationFrame(sync);
-  window.addEventListener('load', sync);
-  try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(sync); } catch (_e) {}
-  window._syncRnkStickyTop = sync;
 })();
 
 // Mode tabs: switch between redraft and dynasty

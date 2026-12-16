@@ -149,50 +149,41 @@ test.describe('rankings page', () => {
     await expect(page.locator('#viewOptsSummary')).toHaveText('');
   });
 
-  test('sticky header stack stays flush through the view-options toggle', async ({ page }) => {
+  test('filters scroll away before the first player and only column labels stay pinned', async ({page}) => {
     await bootRankings(page);
-    // The sticky row is .stats-row since the 2026-10-08 row collapse: .stats-bar
-    // (the counts) is now a static child inside it, inset by the row's padding,
-    // so measuring the bar reads that padding as a gap. Guard the premise so a
-    // future restructure fails here instead of as a mystery offset.
-    expect(await page.evaluate(() =>
-      getComputedStyle(document.querySelector('#pageRankings .stats-row')).position)).toBe('sticky');
-    const gapAfter = async () => page.evaluate(() => new Promise(r => {
-      const pg = document.getElementById('pageRankings');
-      pg.scrollTop = 600;
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const c = pg.querySelector('.controls').getBoundingClientRect();
-        const s = pg.querySelector('.stats-row').getBoundingClientRect();
-        r(Math.round(s.top - c.bottom) || 0); // || 0 normalizes -0 (Object.is)
-      }));
-    }));
-    // Collapsed (default): stats row flush under the controls block.
-    expect(await gapAfter()).toBe(0);
-    // Expand: the sticky scoring row joins the stack — offset must grow with it
-    // (the 2026-08-28 regression: the wrap hides it via PARENT display, which
-    // ResizeObserver can't see; _viewOptsApply now resyncs explicitly).
-    await page.evaluate(() => { document.getElementById('pageRankings').scrollTop = 0; window._toggleViewOpts(); });
-    const expandedGap = await gapAfter();
-    // The gap must not just EQUAL the scoring row's height — the row has to be
-    // physically pinned inside it. The 2026-08-28 follow-up bug: a block
-    // #viewOptsWrap was the row's sticky containing block, so the offsets were
-    // right but the row scrolled away with the wrap and table rows bled
-    // through. The wrap now opens as display:contents.
-    const scoring = await page.evaluate(() => new Promise(r => {
-      const pg = document.getElementById('pageRankings');
-      pg.scrollTop = 600;
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const c = pg.querySelector('.controls').getBoundingClientRect();
-        const s = pg.querySelector('.rnk-scoring-row').getBoundingClientRect();
-        r({ h: Math.round(s.height), pinGap: Math.round(s.top - c.bottom) || 0 });
-      }));
-    }));
-    expect(scoring.h).toBeGreaterThan(0);
-    expect(expandedGap).toBe(scoring.h); // stats row sits exactly below the scoring row
-    expect(scoring.pinGap).toBe(0);      // ...and the scoring row is actually docked in that slot
-    // Collapse again: back to flush (this was the user-visible gap bug).
-    await page.evaluate(() => { document.getElementById('pageRankings').scrollTop = 0; window._toggleViewOpts(); });
-    expect(await gapAfter()).toBe(0);
+    for (const width of [1837,1024,390]) {
+      await page.setViewportSize({width,height:840});
+      for (const expanded of [true,false]) {
+        const pageState = await page.evaluate(async expanded => {
+          const pane = document.querySelector('#pageRankings');
+          pane.scrollTop = 0;
+          const step = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const scoring = pane.querySelector('.rnk-scoring-row');
+          if (!!scoring.offsetHeight !== expanded) window._toggleViewOpts();
+          await step();
+          const top = pane.getBoundingClientRect().top;
+          const table = pane.querySelector('.table-wrap');
+          const player = pane.querySelector('#tbody tr[data-idx]');
+          const col = [...pane.querySelectorAll('thead th')].find(th=>th.offsetHeight);
+          const box = el => el.getBoundingClientRect();
+          pane.scrollTop = Math.floor(box(player).top - top - (col?.offsetHeight || 0));
+          await step();
+          const filtersEnd = Math.max(...['.controls','.stats-row','.rnk-scoring-row']
+            .map(s=>box(pane.querySelector(s)).bottom - top));
+          const first = box(player).top - (col ? box(col).bottom : top);
+          pane.scrollTop += 450;
+          await step();
+          return {filtersEnd, first, inner:table.scrollTop, pinned:col ? box(col).top - top : null};
+        }, expanded);
+        expect(pageState.filtersEnd).toBeLessThanOrEqual(2);
+        expect(Math.abs(pageState.first)).toBeLessThanOrEqual(2);
+        expect(pageState.inner).toBe(0);
+        if (width > 600) {
+          expect(pageState.pinned).not.toBeNull();
+          expect(Math.abs(pageState.pinned)).toBeLessThanOrEqual(1);
+        }
+      }
+    }
   });
 
   test('season strip states via the time-machine hook', async ({ page }) => {

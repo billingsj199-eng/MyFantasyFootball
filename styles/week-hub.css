@@ -633,13 +633,15 @@ body .mff-top .toolbox:not(:has(.active)) #navMoreBtn:not([aria-expanded=true]):
   #pageRankings #tbody .add-tier-row{content-visibility:visible;contain-intrinsic-size:0}
   #pageRankings #tbody .add-tier-row>td{position:relative;overflow:visible}
   #pageRankings #tbody:not(.is-dragging) .add-tier-row>td::before{
-    content:"";position:absolute;top:-4px;left:0;width:90px;height:8px;z-index:2
+    content:"";position:absolute;top:-7px;left:0;width:104px;height:8px;z-index:2
   }
   #pageRankings #tbody .add-tier-row .add-tier-btn{
     display:inline-flex;align-items:center;justify-content:center;position:absolute;top:50%;left:2px;transform:translateY(-50%);
     z-index:3;margin:0;padding:2px;width:44px;min-height:24px;line-height:1;background:var(--surface2);pointer-events:none
   }
-  #pageRankings #tbody .add-tier-row [data-add-cut]{left:48px;width:38px}
+  #pageRankings #tbody .add-tier-row [data-add-tier]{width:58px}
+  #pageRankings #tbody .add-tier-row [data-add-cut]{left:62px;width:38px}
+  #pageRankings #tbody tr:has(+ .add-tier-row [data-add-tier]:is(:hover,:focus-visible))>td{box-shadow:inset 0 2px var(--accent)}
   #pageRankings #tbody .add-tier-row:is(:hover,:focus-within) .add-tier-btn{pointer-events:auto;opacity:1}
   #pageRankings #tbody.is-dragging .add-tier-row .add-tier-btn{pointer-events:none}
 }

@@ -43,21 +43,24 @@ const writes = page => page.evaluate(()=>window.boardWrites);
 const saved = page => expect(page.locator('#btnSave')).toHaveText(/Saved/);
 
 test('editable rows stay flush when revealing and inserting a tier', async ({page})=>{
-  const insert=page.locator('#tbody [data-add-tier]').first();
+  const insert=page.locator('#tbody [data-add-tier="2"]');
   await expect(insert).toBeAttached();
   const [a,b]=await page.evaluate(()=>{
-    const row=document.querySelector('#tbody [data-add-tier]').closest('tr');
+    const row=document.querySelector('#tbody [data-add-tier="2"]').closest('tr');
     return [row.previousElementSibling,row.nextElementSibling].map(r=>r.getBoundingClientRect().toJSON());
   });
-  const second=page.locator('#tbody .add-tier-row + tr[data-idx]').first();
+  const target=rows(page).nth(1);
+  const player=await target.getAttribute('data-idx');
   expect(Math.abs(b.y-a.y-a.height)).toBeLessThanOrEqual(1);
-  await page.mouse.move(a.x+20,b.y);
+  await page.mouse.move(a.x+20,b.y-2);
   await expect(insert).toHaveCSS('pointer-events','auto');
-  await expect.poll(async()=> (await second.boundingBox())?.y).toBe(b.y);
-  const rank=await insert.getAttribute('data-add-tier');
+  await expect.poll(async()=> (await target.boundingBox())?.y).toBe(a.y);
+  await expect(insert).toHaveAccessibleName('Start a tier above rank 2');
   await insert.click();
-  await expect(rows(page).nth(+rank).locator('xpath=preceding-sibling::tr[1]')).toHaveClass(/tier-row/);
-  await expect.poll(async()=> (await rows(page).nth(+rank).boundingBox())?.y).toBeGreaterThan(b.y);
+  await expect(target).toHaveAttribute('data-idx',player);
+  await expect(target.locator('xpath=preceding-sibling::tr[1]')).toHaveAttribute('data-tier-id',/\d+/);
+  await expect(insert).toHaveCount(0);
+  await expect.poll(async()=> (await target.boundingBox())?.y).toBeGreaterThan(a.y);
 });
 
 test('drag preview shows the destination without shifting columns and Escape cancels', async ({page})=>{

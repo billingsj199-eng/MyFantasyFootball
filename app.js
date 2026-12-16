@@ -505,7 +505,25 @@ window._thumbHeadshotUrl = function(url) {
     if (!Array.isArray(m)) return new Set();
     return (_missSet = new Set(m));
   };
-  const rescued = n => { const r = window.RESCUED_NFL_HEADSHOTS; return (r && n && r[n]) || ''; };
+  // Full legal name on the site vs the name ESPN/nflverse files him under (Jack 12-16).
+  // The kit can't match these by name, so they live here (a kit rerun can't drop them).
+  // espn = verified ESPN NFL headshot id.
+  const NAME_ALIASES = {
+    'Christopher Herndon': { alias: 'Chris Herndon', espn: '3123050' },
+    'Olabisi Johnson':     { alias: 'Bisi Johnson',  espn: '3917067' },
+    'Nyheim Miller-Hines': { alias: 'Nyheim Hines',  espn: '3916430' },
+    'Chigoziem Okonkwo':   { alias: 'Chig Okonkwo',  espn: '4360635' }
+  };
+  window.HEADSHOT_NAME_ALIASES = NAME_ALIASES;
+  const rescued = n => {
+    const r = window.RESCUED_NFL_HEADSHOTS;
+    if (r && n && r[n]) return r[n];
+    const a = n && NAME_ALIASES[n];
+    if (!a) return '';
+    if (r && r[a.alias]) return r[a.alias];
+    return 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/' + a.espn + '.png&w=350';
+  };
+  window._mffRescuedUrl = rescued;
 
   window._mffSlug = slugA;
 
@@ -33181,7 +33199,7 @@ window.MffArcade = (() => {
     // Unified resolver (2026-12-16): rescued ESPN/GSIS url, then the StatMuse portrait,
     // ahead of the era cutouts below.
     if (!(lh && lh.preferCommons)) {
-      const resc = window.RESCUED_NFL_HEADSHOTS && window.RESCUED_NFL_HEADSHOTS[r.name];
+      const resc = window._mffRescuedUrl ? window._mffRescuedUrl(r.name) : '';
       if (resc) return { url: fixUrl(resc) };
     }
     const smChain = window._mffHeadshotChain ? window._mffHeadshotChain(r.name, { team: r.tm, size: 'lg' }) : [];
@@ -62356,7 +62374,7 @@ window.fmtHeight = fmtHeight;
     // 2a. Unified resolver (2026-12-16): rescued ESPN/GSIS url, then the StatMuse
     // portrait — exact name only (no suffix variants), so a son never gets his father's.
     if (window._mffHeadshotChain && !(window._mffIsCollegeOnly && window._mffIsCollegeOnly(name))) {
-      const _resc = window.RESCUED_NFL_HEADSHOTS && window.RESCUED_NFL_HEADSHOTS[name];
+      const _resc = window._mffRescuedUrl ? window._mffRescuedUrl(name) : '';
       if (_resc) return { url: _fix(_resc), credit: '', page: '' };
       const _sm = window._mffHeadshotChain(name, { team: _tUp, size: 'lg' }).find(u => u.indexOf('headshots/') === 0);
       if (_sm) return { url: _sm, credit: '', page: '' };

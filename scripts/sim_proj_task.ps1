@@ -107,16 +107,50 @@ function Get-SnapSig {
     return (($files | Get-FileHash -Algorithm MD5 | ForEach-Object { $_.Hash }) -join ',')
 }
 $snapBefore = Get-SnapSig
+# Error check (2026-12-16, Jack "Start both"): keep the live files + lock snapshots aside so a bad export can be undone.
+$Guard = Join-Path $SimLab 'export_guard\check_export.py'
+$GuardDir = Join-Path $env:TEMP 'mff_sim_guard'
+$guardReady = $false
+try {
+    if (Test-Path $GuardDir) { Remove-Item $GuardDir -Recurse -Force -ErrorAction Stop }
+    New-Item -ItemType Directory -Force -Path (Join-Path $GuardDir 'snapshots') -ErrorAction Stop | Out-Null
+    Copy-Item (Join-Path $Repo 'data\sim_proj_2026.js'), (Join-Path $Repo 'data\sim_proj_2026.json') $GuardDir -ErrorAction Stop
+    Copy-Item (Join-Path $SnapDir '*.json') (Join-Path $GuardDir 'snapshots') -ErrorAction Stop
+    $guardReady = $true
+} catch { Write-Log ('error check: could not set the live copy aside (' + $_.Exception.Message + ') - this run publishes unchecked') }
 $out = & $Node (Join-Path $SimLab 'export_site_proj.js') --repo $Repo 2>&1 | Out-String
 Write-Log $out
 if ($LASTEXITCODE -ne 0) { Write-Log "EXPORT FAILED (exit $LASTEXITCODE) - nothing committed"; exit 1 }
+
+# 2-check. Compare the new export with the live one. Exit 20 = near-certain error: put the live files back, publish
+#     only the other inputs. Anything else (0 clean, 10 warnings, 30 crashed) publishes. The script sends the alert.
+#     Publish anyway: sim_lab\export_guard\publish_anyway.cmd
+$held = $false
+if ($guardReady -and (Test-Path $Guard)) {
+    $out = & $Python -I $Guard --new (Join-Path $Repo 'data\sim_proj_2026.json') --live (Join-Path $GuardDir 'sim_proj_2026.json') --send 2>&1 | Out-String
+    $guardExit = $LASTEXITCODE
+    Write-Log ("error check (exit $guardExit): " + $out.Trim())
+    if ($guardExit -eq 20) {
+        $held = $true
+        Copy-Item (Join-Path $Repo 'data\sim_proj_2026.json') (Join-Path $SimLab 'data\held_sim_proj.json') -Force
+        Copy-Item (Join-Path $GuardDir 'sim_proj_2026.js'), (Join-Path $GuardDir 'sim_proj_2026.json') (Join-Path $Repo 'data') -Force
+        Get-ChildItem $SnapDir -Filter '*.json' | Where-Object { -not (Test-Path (Join-Path $GuardDir ('snapshots\' + $_.Name))) } | Remove-Item -Force   # locks this export created
+        Copy-Item (Join-Path $GuardDir 'snapshots\*.json') $SnapDir -Force
+        Write-Log 'HELD: sim projections not published, live version kept'
+    } elseif ($guardExit -ne 0 -and $guardExit -ne 10) {
+        Send-MffAlert -Key 'sim-check-crashed' -Message 'The sim error check did not run; the update was published unchecked.' -CooldownMin 1440
+        try { & $Python -I $Guard --crashed --send 2>&1 | Out-Null } catch {}
+    }
+}
 
 # 2a. Start/Sit MATCHUP EDGES + player-card WHY (2026-09-16): headless Sim Lab NOTES -> data/matchup_edges_2026.js
 #     and data/proj_why_2026.json.
 #     Needs the sim_lab page (scheme / zones / defense availability), so it runs through export_notes.js
 #     (Playwright); non-fatal - a failure just leaves the previous board up.
+if (-not $held) {
 $out = & $Node (Join-Path $SimLab 'export_notes.js') --scoring half --repo $Repo 2>&1 | Out-String
 Write-Log ("matchup edges: " + (($out -split "`n" | Where-Object { $_ -match 'matchup|failed' } | Select-Object -First 2) -join ' | '))
+}
 
 # 2b. Sim Lab deploy when a per-game lock landed (hosting only — no data
 #     refresh; refresh_data.py already ran in step 1 for this same export).

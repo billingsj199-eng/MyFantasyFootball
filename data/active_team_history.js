@@ -485,7 +485,7 @@ const ACTIVE_TEAM_HISTORY = {
     'Tetairoa McMillan': [{t:'Carolina Panthers',y1:2025,y2:2099}],
     'Tez Johnson': [{t:'Tampa Bay Buccaneers',y1:2025,y2:2099}],
     'Theo Johnson': [{t:'New York Giants',y1:2024,y2:2099}],
-    'Theo Wease': [{t:'Miami Dolphins',y1:2025,y2:2025}],
+    'Theo Wease': [{t:'Miami Dolphins',y1:2025,y2:2025},{t:'Los Angeles Chargers',y1:2026,y2:2099}],
     'Tom Kennedy': [{t:'Detroit Lions',y1:2026,y2:2099}],
     'Tommy DeVito': [{t:'New England Patriots',y1:2026,y2:2099}],
     'Tommy Tremble': [{t:'Carolina Panthers',y1:2021,y2:2099}],

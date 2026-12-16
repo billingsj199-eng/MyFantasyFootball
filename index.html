@@ -91,12 +91,12 @@
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-05-luck4" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-16-rank1" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-14-udpods" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-rank1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -107,7 +107,7 @@
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-16" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-16" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-05-luck4">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-16-rank1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -2234,14 +2234,15 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- GAMES PAGE (Fantasy Game + Elite Pull + Guess Who) -->
 <div class="page page-games" id="pageGames">
 <div class="auth-anchor" id="authAnchorGames"></div>
-<div class="games-tabs x-scroll-fade">
+<div class="games-tabs" aria-label="Games" role="group">
 <!-- Tab data-attribute "guesswho" targets #gamesGuesswho (Elite Pull clue game); "elitepull" targets #gamesElitepull (Guess Who picture game). Names are swapped from the data attributes because of a pre-swap legacy in the IDs. -->
-<button class="games-tab active" data-games-tab="daily">DAILY</button>
-<button class="games-tab" data-games-tab="guesswho">ELITE PULL</button>
-<button class="games-tab" data-games-tab="elitepull">GUESS WHO</button>
-<button class="games-tab" data-games-tab="higherlower">HIGHER / LOWER</button>
-<button class="games-tab" data-games-tab="fantasygame">Fantasy Game</button>
-<button class="games-tab" data-games-tab="leaderboard">LEADERBOARD</button>
+<button class="games-tab active" data-games-tab="daily"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4"/></svg>DAILY</button>
+<button class="games-tab" data-games-tab="blindrank"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 20V10h6v10M9 20V4h6v16M15 20v-7h6v7M2 20h20"/></svg>BLIND RANK</button>
+<button class="games-tab" data-games-tab="guesswho"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM15 17l2 2 5-6"/></svg>ELITE PULL</button>
+<button class="games-tab" data-games-tab="elitepull"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M5 21a7 6 0 0 1 14 0M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9"/></svg>GUESS WHO</button>
+<button class="games-tab" data-games-tab="higherlower"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg>HIGHER / LOWER</button>
+<button class="games-tab" data-games-tab="fantasygame"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 20Q0 1 20 4Q23 23 4 20ZM8 16l8-8m-6 1 5 5m-7-3 5 5"/></svg>Fantasy Game</button>
+<button class="games-tab" data-games-tab="leaderboard"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 7 5 7m9-7h4q0 7-5 7m-4 2v6m-4 1h8"/></svg>LEADERBOARD</button>
 </div>
 
 <!-- Fantasy Game Sub-page -->
@@ -2425,6 +2426,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- HIGHER / LOWER (2026-10-29, trivia-site survey G6): two same-season, same-position
      players; tap the higher PPR total. One miss ends the run; best streak posts to
      leaderboard/{uid}.higherLower. Logic: app.js games chunk (_mffHigherLower). -->
+<div class="games-subpage" id="gamesBlindrank" aria-label="Blind Rank"></div>
 <div class="games-subpage" id="gamesHigherlower">
 <div class="elite-pull-section hl-section" style="margin:0 auto;max-width:560px">
 <div class="elite-pull-card">
@@ -5253,11 +5255,11 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
 <script src="data/_bundle_lookups.js?v=2026-12-16" defer></script>
 <script src="data/d.js?v=2026-12-16" defer></script>
-<script src="data/injury_updates.js?v=2026-12-16b" defer></script>
+<script src="data/injury_updates.js?v=2026-12-16-08" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
-<script src="data/practice_days_2026.js?v=2026-12-16-0807" defer></script>
+<script src="data/practice_days_2026.js?v=2026-12-16-0827" defer></script>
 <script src="data/weekly_projections.js?v=2026-12-16" defer></script>
-<script src="data/weather_2026.js?v=2026-12-16b" defer></script>
+<script src="data/weather_2026.js?v=2026-12-16-08" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
 <script src="data/player_roles_2026.js?v=2026-12-16-0743" defer></script>
 <script src="data/sim_proj_2026.js?v=2026-12-16-0803" defer></script>
@@ -5325,7 +5327,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <!-- defer: window.BETTING_2026 feeds the on-demand player-card LINES tab (post-DCL) and
      a TEAM TOTAL rankings column that is hidden by default + currently stubbed. Every
      reader is window-guarded, so it degrades to '—' until parsed. No PROJ PPG dependency. -->
-<script src="data/betting_lines_2026.js?v=2026-12-16c:" defer></script>
+<script src="data/betting_lines_2026.js?v=2026-12-16d:" defer></script>
 <script src="data/future_totals_2026.js?v=2026-12-16-0803" defer></script>
 <script src="data/fpa_prior_2025.js?v=2026-10-05" defer></script>
 <script src="data/headshot_espn_ids.js?v=2026-11-29-1633" defer></script>
@@ -6923,7 +6925,7 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
-<script defer src="app.js?v=2026-12-14-udpods"></script>
+<script defer src="app.js?v=2026-12-16-rank1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

@@ -42,6 +42,8 @@ test('roster filter, opponent, ownership and lineup link use the active league',
   await page.evaluate(()=>openPlayerCard(D.find(d=>d.n==='Jahmyr Gibbs')));
   await expect(page.locator('#cardLeagues summary')).toContainText('1 of 2');
   await page.click('#cardLeagues summary');
+  await page.evaluate(()=>openPlayerCard(window._cardOpenD));
+  await expect(page.locator('#cardLeagues details')).toHaveAttribute('open','');
   await expect(page.locator('#cardLeagues')).toContainText('Other owner');
   await page.click('#cardLeagues [data-hub="league:1"]');
   await expect(page.locator('#whSelect')).toHaveValue('1');
@@ -87,7 +89,7 @@ test('game day pairs teams once, preserves zero points and handles a stale week'
   await page.evaluate(()=>{
     window._seasonStripNow=Date.UTC(2026,11,20,19);
     const s=window._liveWeekState;
-    s.sbWeek=15; s.at=Date.now(); s.nextAt=s.at+60000;
+    s.sbWeek=15; s.at=Date.now(); s.attemptAt=s.at; s.nextAt=s.at+60000;
     s.actWeek=15; s.actAt=s.at; s.actNextAt=s.at+60000;
     s.act={[_campNewsNorm('Jahmyr Gibbs')]:{ppr:0,half:0,std:0}};
     const g={st:'in',f:0.5,tag:'Q3 14:50',pts:14,oppPts:7,home:true,opp:'CHI'};
@@ -116,4 +118,33 @@ test('draft phase keeps all five phone tabs usable and other tools within More',
   await page.click('#navMoreBtn');
   await page.click('.sidebar [data-page=startsit]');
   await expect(page.locator('#sstSearch')).toBeVisible();
+});
+
+test('Game day refreshes scores and points automatically on the same page', async ({page})=>{
+  let calls=0;
+  await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
+  await page.route('**/liveNfl',async route=>{
+    const at=await page.evaluate(()=>Date.now());
+    const score=++calls===1?7:14;
+    const competitors=[
+      {homeAway:'home',team:{abbreviation:'DET'},score},
+      {homeAway:'away',team:{abbreviation:'CHI'},score:3}
+    ];
+    const status={type:{state:'in'},period:2,displayClock:'8:31'};
+    await route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{
+      at,year:2026,week:{number:15},pointsAt:at,
+      points:[{name:'Jahmyr Gibbs',ppr:score,half:score,std:score}],
+      events:[{date:'2026-12-20T18:00:00Z',competitions:[{competitors,status}]}]
+    }});
+  });
+  await home(page);
+  await page.evaluate(()=>{window._weeklyActiveWeek=15;});
+  await page.click('#whScores');
+  await expect(page.locator('#whPanel')).toContainText('CHI 3 @ DET 7');
+  await page.click('#whPanel [data-hub="game:DET"]');
+  await expect(page.locator('#whPanel [data-hub="player:Jahmyr Gibbs"]')).toContainText('7.0 pts');
+  await page.clock.fastForward(32000);
+  await expect(page.locator('#whPanel')).toContainText('CHI 3 @ DET 14');
+  await expect(page.locator('#whPanel [data-hub="player:Jahmyr Gibbs"]')).toContainText('14.0 pts');
+  expect(calls).toBe(2);
 });

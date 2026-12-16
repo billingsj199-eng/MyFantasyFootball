@@ -21190,16 +21190,11 @@ window._seasonStripRefresh = _seasonStrip;
 // Flock's weekly board carries a "Played" column; ours had no in-week
 // awareness at all — a player whose game kicked off Wednesday looked exactly
 // like a Sunday-afternoon player on the WEEKLY board and in Start/Sit.
-// Two public feeds, both CORS-open, polled ONLY while a weekly surface is
-// showing (WEEKLY rankings board or the Start/Sit page) and only inside the
-// current fantasy week's window (kickoff table above):
-//   · ESPN scoreboard (same feed the helper extensions read) — every
-//     current-week game's state (pre / in / post), quarter + clock, kickoff
-//     time, score. Idle cadence 10 min; 60 s while anything is live or a
-//     kickoff is within 20 min.
-//   · Sleeper weekly stats (api.sleeper.com, name-keyed rows) — each player's
-//     actual fantasy points once his game is under way. Fetched only after the
-//     first kickoff; 2 min while games are live, 15 min otherwise.
+// A shared Firebase endpoint returns the ESPN scoreboard and, after kickoff,
+// weekly Sleeper points. Poll only while an eligible page is visible. Check
+// every five minutes before games, then every 30 seconds near kickoff and in
+// play. The server caches active fantasy totals for about a minute. Direct
+// feeds remain fallbacks if the endpoint is unavailable.
 // Exposed for the board, Start/Sit and anything else that wants them:
 //   window._liveGameFor(d)        -> {st:'pre'|'in'|'post', tag, f, kick, kickLbl, pts, oppPts, opp, home} | null
 //   window._liveActualFor(d, fmt) -> actual points this week in 'ppr'|'half'|'std' | null
@@ -21288,29 +21283,63 @@ window._seasonStripRefresh = _seasonStrip;
   }
   // Snapshot data is only for display. Never use an old clock to lock lineups.
   window._liveScoreSnapshot = parseScoreboard;
+
+  // Shared national feed runs independently of the static Pages deployment.
+  // One request supplies scores and (once games start) the fantasy totals.
+  const LIVE_URL = 'https://us-central1-jackb933-website.cloudfunctions.net/liveNfl';
+  async function readFeed(url) {
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),14000);
+    try {
+      const res=await fetch(url,{cache:'no-store',signal:controller.signal});
+      if (!res.ok) throw new Error('Scoreboard unavailable');
+      return await res.json();
+    } finally { clearTimeout(timeout); }
+  }
   async function refreshScoreboard(force) {
     const now = Date.now();
-    if (!force && now < S.nextAt) return;
-    S.nextAt = now + 60 * 1000;
+    if (!force && now+1000 < S.nextAt) return;
+    S.nextAt = now + 30000;
+    S.attemptAt = now;
     try {
-      const r = await fetch(SB_URL + '?t=' + now);
-      if (!r || !r.ok) return;
-      const sb = await r.json();
-      S.games = parseScoreboard(sb);
-      S.sbWeek = (sb && sb.week && +sb.week.number) || null;
-      S.at = now;
-      const vals = Object.values(S.games);
-      const anyIn = vals.some(g => g.st === 'in');
-      const soon = vals.some(g => g.st === 'pre' && g.kick && (Date.parse(g.kick) - now) < 20 * 60 * 1000);
-      if (!anyIn && !soon) S.nextAt = now + 10 * 60 * 1000;
-    } catch (e) { /* keep the last parse */ }
+      let sb;
+      try { sb = await readFeed(LIVE_URL); }
+      catch (_) { sb = await readFeed(SB_URL); }
+      const year=Number(sb?.year || sb?.season?.year);
+      const wk=Number(sb?.week?.number);
+      const games=parseScoreboard(sb);
+      if (year!==2026 || (sb.season && +sb.season.type!==2) ||
+          !Number.isInteger(wk) || wk<1 || wk>18 || !Object.keys(games).length) return;
+      if (S.sbWeek===wk && sb.at && sb.at<S.at) return;
+      S.games=games;
+      S.sbWeek=wk;
+      S.at=Number(sb.at) || now;
+      const vals=Object.values(games);
+      const active=vals.some(g=>g.st==='in');
+      const soon=vals.some(g=>g.st==='pre' && g.kick && Date.parse(g.kick)-now < 1200000);
+      if(!active && !soon) S.nextAt=now+300000;
+      if (Array.isArray(sb.points) && sb.points.length && (S.actWeek!==wk || sb.pointsAt>=S.actAt)) {
+        const map=Object.create(null);
+        for (const p of sb.points) {
+          if (typeof p?.name!=='string') continue;
+          const key=p.name.startsWith('DEF:') ? p.name : norm(p.name);
+          map[key]={ppr:+p.ppr || 0,half:+p.half || 0,std:+p.std || 0,team:p.team};
+        }
+        S.act=map;
+        S.actWeek=wk;
+        S.actAt=sb.pointsAt;
+        S.actAttemptWeek=wk;
+        S.actNextAt=now+(active?90000:900000);
+      }
+    } catch (_) { /* Keep last good data and its original timestamp. */ }
   }
   async function refreshActuals(force) {
     const now = Date.now();
     const vals = Object.values(S.games);
     if (!vals.some(g => g.st !== 'pre')) return; // nothing has kicked off
     const wk = activeWeek();
-    if (!force && now < S.actNextAt && S.actWeek === wk) return;
+    if (S.sbWeek!==wk || (now < S.actNextAt && S.actAttemptWeek === wk)) return;
+    S.actAttemptWeek=wk;
     const anyIn = vals.some(g => g.st === 'in');
     S.actNextAt = now + (anyIn ? 2 : 15) * 60 * 1000;
     try {
@@ -21372,7 +21401,7 @@ window._seasonStripRefresh = _seasonStrip;
   }
   async function tick(force) {
     if (S.busy) return;
-    if (!surfaceOpen() || !curWindow()) return;
+    if (document.hidden || !surfaceOpen() || !curWindow()) return;
     S.busy = true;
     try {
       await refreshScoreboard(force);
@@ -21395,14 +21424,14 @@ window._seasonStripRefresh = _seasonStrip;
       if (typeof window._mtLiveRefresh === 'function') window._mtLiveRefresh();
     } catch (e) {}
   }
-  // A weekly surface just painted: fetch if we have nothing fresh (30 s guard
-  // so the repaint tick() triggers can't chase their own tail).
-  window._liveWeekPoke = function() {
-    const now = Date.now();
-    if (S.at && now - S.at > 30 * 1000) S.nextAt = 0;
-    tick(false);
+  // Renders can be frequent. Only a deliberate refresh/reconnect should bypass
+  // the normal cadence, with a short guard against repeated taps.
+  window._liveWeekPoke = function(manual) {
+    tick(manual===true && Date.now()-(S.attemptAt || 0)>10000);
   };
-  setInterval(() => tick(false), 60 * 1000);
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden) tick(false); });
+  window.addEventListener('online',()=>window._liveWeekPoke(true));
+  setInterval(() => tick(false), 30000);
 })();
 
 // === Data-freshness line (rankings page, under the stats bar) ===
@@ -24462,7 +24491,7 @@ function openPlayerCard(d, ctxMode) {
   // Compare-strip cycling (← →) needs to know which player is on screen
   window._cardOpenName = d && d.n ? d.n : null;
   window._cardOpenCtx = ctxMode;
-  window.MffHome?.player(d);
+  window.MffHome?.player(d, modal.classList.contains('open') && window._cardOpenD?.n===d?.n);
   window._cardOpenD = d;   // season-scenario switch re-opens this card in place
   // Cards that open on the DYNASTY tab (devy / 2026 rookies) fill its value block after render.
   setTimeout(() => { const pv = document.getElementById('cardProspectView'); if (pv && pv.classList.contains('active') && window._cardDynFill) window._cardDynFill(); }, 0);
@@ -45578,6 +45607,7 @@ window.fmtHeight = fmtHeight;
           // auth deletion still succeeds even if some Firestore writes are blocked
           // by rules, and account auth records are what really matters for privacy.
           window.MffArcade?.forget(uid);
+          window.MffHome?.forgetActivity(uid);
           if (!window.MffArcade) {
             try {
               const prefix='mff_arc_user:'+encodeURIComponent(uid)+':';
@@ -45586,6 +45616,7 @@ window.fmtHeight = fmtHeight;
           }
           const uidKeyedRefs = [
             fdb.collection('users').doc(uid).collection('data').doc('arcade'),
+            fdb.collection('users').doc(uid).collection('data').doc('recent'),
             fdb.collection('users').doc(uid),
             fdb.collection('rankings').doc(uid),
             fdb.collection('creator_attributions').doc(uid),

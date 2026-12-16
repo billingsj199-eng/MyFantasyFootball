@@ -1,5 +1,5 @@
 // Shared home views. Player records stay in the board, league records in My Teams.
-// This module only persists small, browser-local lists of recently used names.
+// Recent activity uses a private per-user document. Guests stay browser-local.
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -32,21 +32,217 @@
   let uid = '', panel = '', frame = 0, scoreTab = 'games', expanded = '';
   let sstNames = [], cmpNames = [], recent = [];
   const opponents = new Map();
-  const key = () => 'mff_recent_v1:' + (uid || 'guest');
-  const validNames = arr => Array.isArray(arr) && arr.length && arr.every(n => typeof n === 'string' && n.length < 120);
-  function restore() {
-    const saved = read(key(), []);
-    recent = Array.isArray(saved) ? saved.filter(r => r && ['player','compare','startsit'].includes(r.type) && validNames(r.names)).slice(0,10) : [];
+
+  // A private ten-entry feed per signed-in user. Guests never leave this browser.
+  // Every clear changes the generation, so older offline edits cannot undo it.
+  const activityKey = id => 'mff_recent_v1:' + (id || 'guest');
+  const queueKey = id => 'mff_recent_pending:' + id + ':';
+  const token = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+  let activity = null;
+  function cleanItem(r) {
+    if (!r || !['player','compare','startsit'].includes(r.type) || !Array.isArray(r.names) ||
+        !r.names.length || r.names.length > 8 || !r.names.every(n=>typeof n==='string' && n.trim() && n.length<120) ||
+        (r.type==='compare' && r.names.length<2)) return null;
+    const scoring = r.type==='startsit' && ['half','std','ppr'].includes(r.scoring) ? r.scoring : '';
+    return {type:r.type,names:r.names.slice(),scoring,at:Number.isSafeInteger(r.at) && r.at>0 ? r.at : 0};
   }
-  function remember(type, names, scoring) {
-    if (!validNames(names) || (type === 'compare' && names.length < 2)) return;
-    const item = {type, names:names.slice(0,8), scoring};
-    const same = r => r.type === type && r.names.join('|') === item.names.join('|') && r.scoring === scoring;
-    if (recent.length && same(recent[0])) return;
-    recent = [item,...recent.filter(r => !same(r))].slice(0,10);
-    write(key(),recent);
+  const identity = r => JSON.stringify([r.type,r.names,r.scoring]);
+  function newest(rows) {
+    const seen = new Set();
+    return rows.map(cleanItem).filter(Boolean).sort((a,b)=>b.at-a.at).filter(r=>{
+      const k=identity(r);
+      if(seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }).slice(0,10);
+  }
+  function cleanFeed(data) {
+    return {generation:typeof data?.generation==='string'?data.generation:'initial',
+      items:newest(Array.isArray(data?.items)?data.items:[])};
+  }
+  function fold(feed, edits) {
+    let {generation,items}=feed;
+    for(const edit of edits) {
+      if (edit.clear) {
+        // Replaying an acknowledged clear from another tab must not remove
+        // newer work added after that clear.
+        if (generation===edit.id) continue;
+        generation=edit.id;
+        items=[];
+      } else if (edit.generation===generation || edit.generation===null) {
+        items=newest([...edit.items,...items]);
+      }
+    }
+    return {generation,items};
+  }
+  function publish(a) {
+    if (a!==activity) return;
+    recent=fold(a.base,a.pending).items;
     refresh();
   }
+  function activityStatus() {
+    if(!activity) return 'Saved on this browser';
+    if(!navigator.onLine || activity.error) return 'Saved here · Waiting to sync';
+    return activity.ready && !activity.pending.length ? 'Synced to account' : 'Syncing to account…';
+  }
+  function forgetLocal(k) {
+    try { localStorage.removeItem(k); } catch (_) {}
+  }
+  function addEdit(a, edit) {
+    const op = {...edit,id:token(),time:Date.now()};
+    // One key per edit keeps a second tab from overwriting an unsent update.
+    write(queueKey(a.uid)+op.id,op);
+    a.pending.push(op);
+    if (!op.clear && a.pending.length>11) {
+      // Bound the offline log to the same ten distinct questions as the UI.
+      const seen=new Set();
+      a.pending=a.pending.slice().reverse().filter(event=>{
+        if(event.clear) return true;
+        const keep=event.items.some(item=>{
+          const k=identity(item);
+          if(seen.size>=10 || seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+        if(!keep) forgetLocal(queueKey(a.uid)+event.id);
+        return keep;
+      }).reverse();
+    }
+    if (op.clear) {
+      for(const old of a.pending.slice(0,-1)) forgetLocal(queueKey(a.uid)+old.id);
+      a.pending=[op];
+      write(activityKey(a.uid),{generation:op.id,items:[]});
+    }
+    publish(a);
+    scheduleSync(a,200);
+  }
+  function scheduleSync(a, delay) {
+    if(activity!==a) return;
+    clearTimeout(a.timer);
+    a.timer=setTimeout(()=>flush(a),delay);
+  }
+  function retry(a) {
+    if(a!==activity) return;
+    a.error=true;
+    publish(a);
+    scheduleSync(a,a.delay);
+    a.delay=Math.min(a.delay*2,60000);
+  }
+  function listen(a) {
+    if(a.off || a!==activity) return;
+    a.off=a.ref.onSnapshot({includeMetadataChanges:true}, snap=>{
+      if(activity!==a || snap.metadata.hasPendingWrites) return;
+      if(snap.metadata.fromCache && (!snap.exists || a.ready)) return;
+      a.base=cleanFeed(snap.data());
+      a.ready=!snap.metadata.fromCache;
+      if(a.ready) {
+        a.error=false;
+        if(!a.pending.some(op=>op.clear)) write(activityKey(a.uid),a.base);
+        if(a.pending.length) scheduleSync(a,0);
+      }
+      publish(a);
+    },()=>{
+      a.off=null;
+      retry(a);
+    });
+  }
+  async function flush(a) {
+    if(a!==activity || a.busy || !navigator.onLine || firebase.auth().currentUser?.uid!==a.uid) return;
+    listen(a);
+    if(!a.ready || !a.pending.length) return;
+    a.busy=true;
+    const edits=a.pending.slice();
+    try {
+      const updated=await a.db.runTransaction(async tx=>{
+        const snap=await tx.get(a.ref);
+        if(activity!==a || firebase.auth().currentUser?.uid!==a.uid) throw new Error('Account changed');
+        const base=cleanFeed(snap.data());
+        const next=fold(base,edits);
+        if(JSON.stringify(base)!==JSON.stringify(next)) tx.set(a.ref,next);
+        return next;
+      });
+      if(activity!==a) return;
+      for(const edit of edits) forgetLocal(queueKey(a.uid)+edit.id);
+      a.pending=a.pending.filter(op=>!edits.includes(op));
+      a.base=updated;
+      if(!a.pending.some(op=>op.clear)) write(activityKey(a.uid),updated);
+      a.delay=1500;
+      a.error=false;
+      publish(a);
+      if(a.pending.length) scheduleSync(a,0);
+    } catch (_) { retry(a); }
+    finally { a.busy=false; }
+  }
+  function stopActivity() {
+    if(activity) {
+      activity.off?.();
+      clearTimeout(activity.timer);
+      activity=null;
+    }
+  }
+  function restore() {
+    stopActivity();
+    const saved=read(activityKey(uid),null);
+    if(!uid) {
+      recent=newest(Array.isArray(saved)?saved:[]);
+      return;
+    }
+    const db=firebase.firestore();
+    const a=activity={uid,db,ref:db.collection('users').doc(uid).collection('data').doc('recent'),
+      pending:[],base:cleanFeed(saved),delay:1500,ready:false,known:!!saved};
+    const prefix=queueKey(uid);
+    try {
+      for(const k of Object.keys(localStorage)) {
+        if(!k.startsWith(prefix)) continue;
+        const edit=read(k,null);
+        if(!edit || k!==prefix+edit.id || !Number.isSafeInteger(edit.time)) continue;
+        if(edit.clear) a.pending.push(edit);
+        else if(Array.isArray(edit.items)) a.pending.push({...edit,items:newest(edit.items)});
+      }
+    } catch (_) {}
+    a.pending.sort((x,y)=>x.time-y.time);
+    // Only migrate the previous signed-in list. Legacy items sort behind new
+    // ones and never enter an account that has already cleared its history.
+    if(Array.isArray(saved) && saved.length && !a.pending.length) {
+      addEdit(a,{generation:'initial',items:newest(saved)});
+    }
+    publish(a);
+    listen(a);
+  }
+  function remember(type,names,scoring) {
+    const item=cleanItem({type,names:names.slice(0,8),scoring,at:Date.now()});
+    if(!item || (recent[0] && identity(recent[0])===identity(item))) return;
+    const a=activity;
+    if(a) {
+      const generation=a.ready || a.known || a.pending.some(op=>op.clear) ? fold(a.base,a.pending).generation : null;
+      addEdit(a,{generation,items:[item]});
+    } else {
+      recent=newest([item,...recent]);
+      write(activityKey(uid),recent);
+      refresh();
+    }
+  }
+  function clearRecent() {
+    if(activity) addEdit(activity,{clear:true});
+    else {
+      recent=[];
+      write(activityKey(uid),recent);
+      refresh();
+    }
+  }
+  function forgetActivity(id) {
+    if(id===activity?.uid) { stopActivity(); recent=[]; refresh(); }
+    forgetLocal(activityKey(id));
+    forgetLocal('mff_home_league:'+id);
+    try {
+      for(const k of Object.keys(localStorage)) if(k.startsWith(queueKey(id))) forgetLocal(k);
+    } catch (_) {}
+  }
+  window.addEventListener('offline',refresh);
+  window.addEventListener('online',()=>{
+    if(activity) scheduleSync(activity,0);
+    refresh();
+  });
   function history(limit) {
     const rows = recent.slice(0,limit).map((r,i) => {
       const title = r.type === 'player' ? 'Player card' : r.type === 'compare' ? 'Compare' : 'Start / Sit';
@@ -54,7 +250,7 @@
       return `<button type="button" class="wh-item" data-hub="resume:${i}"><small>${title}</small><strong>${esc(text)}</strong></button>`;
     });
     return `<div class="wh-block"><div class="wh-line"><h3>Pick up where you left off</h3>${rows.length ? btn('clear','Clear','wh-link') : ''}</div>
-      ${rows.length ? '<div class="wh-recent">'+rows.join('')+'</div>' : '<p>Open a player card or compare players to find them here on this browser.</p>'}</div>`;
+      ${rows.length ? '<div class="wh-recent">'+rows.join('')+'</div>' : '<p>Open a player card or compare players to find them here.</p>'}<small class="wh-sync" role="status">${activityStatus()}</small></div>`;
   }
   function resume(r) {
     if (!r) return;
@@ -69,8 +265,11 @@
       window._cmpResume(r.names);
     }
   }
+  let reopenOwnership=false;
   function card(d) {
     if (!$('cardLeagues') || !d?.n) return;
+    const expandedBefore = $('cardLeagues').querySelector('details')?.open || reopenOwnership;
+    reopenOwnership=false;
     const n = _rnkLgNorm(d.n);
     const rows = [];
     let count = 0;
@@ -82,6 +281,7 @@
       rows.push(`<button type="button" data-hub="league:${indexOf(lg)}"><span>${esc(lg.name || 'League')}</span><strong class="${holder?.isMyTeam?'wh-owned':holder?'':'wh-free'}">${esc(status)}</strong></button>`);
     }
     show('cardLeagues', rows.length ? `<details><summary>On my roster in ${count} of ${rows.length} leagues</summary>${rows.join('')}<small>Based on your last league sync</small></details>` : '');
+    if (expandedBefore) $('cardLeagues').querySelector('details')?.setAttribute('open','');
   }
   function selectLeague(lg, scope='all') {
     _rnkLgShow = scope;
@@ -200,7 +400,7 @@
   function gameDay(lg) {
     let state = window._liveWeekState;
     const direct = state?.sbWeek === week() && Object.keys(state.games).length;
-    if (!direct || Date.now()-state.at > 180000) {
+    if (!direct || Date.now()-state.at > 900000 || (Object.values(state.games).some(g=>g.st==='in') && Date.now()-state.at>120000)) {
       loadBackup();
       if (backup?.sbWeek === week() && (!direct || backup.at > state.at)) state = backup;
     }
@@ -210,9 +410,10 @@
     const updated = state?.at && Object.keys(games).length ? new Date(state.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}) : '';
     const note = !updated ? 'Schedule only · Scores unavailable'
       : state===backup ? 'Saved ' + new Date(state.at).toLocaleDateString([], {month:'short',day:'numeric'}) + ', ' + updated + ' · Kickoffs ET'
-      : (Date.now()-state.at > (live?180000:900000) ? 'Last known scores · ' : 'Updated ') + updated + ' · Kickoffs ET';
+      : (Date.now()-state.at > (live?120000:900000) ? 'Last known scores · ' : live ? 'Live · ' : 'Updated ') + updated + ' · Kickoffs ET';
+    const refreshNote = state!==backup && updated && live ? '<small class="wh-sync">Checking scores every 30 seconds</small>' : '';
     let html = `<div class="wh-block"><div class="wh-line"><h3>Game day · Week ${week()} · ${fmt()}</h3>${btn('check','Refresh','wh-link')}</div>
-      <div class="wh-line"><small>${esc(note)}</small>${starters.length ? btn('tab',scoreTab==='games'?'My starters':'All games') : ''}</div>`;
+      <div class="wh-line"><div><small>${esc(note)}</small>${refreshNote}</div>${starters.length ? btn('tab',scoreTab==='games'?'My starters':'All games') : ''}</div>`;
     if (starters.length && scoreTab==='starters') {
       const roster = starters.map(n=>find(n) || D.find(p=>_rnkLgNorm(p.n)===_rnkLgNorm(n))).filter(Boolean);
       return html + playerLines(roster,roster.length,games) + (starters.length!==roster.filter(playable).length?'<p>Some starters have no match on this board.</p>':'') + '</div>';
@@ -313,12 +514,12 @@
     switch(action) {
       case 'scores': case 'recent':
         panel = panel===action?'':action;
-        if (panel==='scores') window._liveWeekPoke?.();
+        if (panel==='scores') window._liveWeekPoke?.(true);
         break;
       case 'tab': scoreTab = scoreTab==='games'?'starters':'games'; break;
       case 'game': expanded = expanded===param?'':param; break;
-      case 'check': backupAt=0; window._liveWeekPoke?.(); toast('Checking the latest available scores'); break;
-      case 'clear': recent=[]; write(key(),recent); $('whRecent').focus({preventScroll:true}); break;
+      case 'check': backupAt=0; window._liveWeekPoke?.(true); toast('Checking the latest available scores'); break;
+      case 'clear': clearRecent(); $('whRecent').focus({preventScroll:true}); break;
       case 'resume': resume(recent[+param]); break;
       case 'pair': if(suggestions[+param]) window._sstChoose(suggestions[+param]); break;
       case 'player': { const d=find(param); if(d) openPlayerCard(d); break; }
@@ -334,8 +535,13 @@
     refresh();
   });
   window.MffHome = {
-    refresh, leagues, selectLeague,
-    player(d) { if(d?.n) remember('player',[d.n]); refresh(); },
+    refresh, leagues, selectLeague, forgetActivity,
+    player(d, repaint) {
+      // Late stats can rebuild the entire card while a person reads ownership.
+      reopenOwnership = repaint && ($('cardLeagues')?.querySelector('details')?.open ?? reopenOwnership);
+      if(d?.n && !repaint) remember('player',[d.n]);
+      refresh();
+    },
     compare(players) {
       const names = players.filter(Boolean).map(d=>d.n);
       if (names.join('|')!==cmpNames.join('|')) remember('compare',names);

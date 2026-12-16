@@ -187,3 +187,4 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
   #pageRankings .table-wrap table :is(th,td){padding-inline:4px}
   #pageRankings .controls,#rnkFilterRows{row-gap:6px}
 }
+.wh .wh-sync{display:block;margin:7px 0 0;font-size:.73rem;font-weight:500;line-height:1.35;color:var(--text2)}

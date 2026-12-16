@@ -56,7 +56,8 @@ test.describe('rankings page', () => {
     await bootRankings(page);
     const star = page.locator('#tbody .watch-star').first();
     const name = await star.getAttribute('data-watch');
-    await star.click({ force: true }); // hover-reveal chip — force past opacity
+    await star.hover(); // Wait for the row to settle and reveal the control.
+    await star.click();
     await expect(page.locator('#watchFilterCount')).toHaveText('1');
     await page.click('#watchFilterBtn');
     await page.waitForFunction(() =>

@@ -241,18 +241,10 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
  #whTools{gap:8px;width:100%}
  #whTools button{flex:1}
 
-tbody tr.drag-indicator::before{pointer-events:none;z-index:10}
-tbody tr.dragging{opacity:.45}
-@media(min-width:601px){#tbody .drag-handle{min-height:34px;opacity:.72}#tbody .drag-handle:hover{color:var(--accent);opacity:1}}
-
 body.rnk-desk-ctl-closed #pageRankings #rankTopNLbl{display:none!important}
 #pageHome #globalAuthBar button{font:inherit;font-weight:600;font-size:.78rem;letter-spacing:0}
 #pageHome #globalAuthBar .global-signin-btn{background:var(--accent);color:var(--accent-ink)}
 
-/* A pseudo-cell before the first column makes Chrome realign the whole table mid-drag. */
-#pageRankings #tbody tr.drag-indicator::before{content:none!important}
-#pageRankings #tbody tr.drag-indicator>td{box-shadow:inset 0 3px var(--accent)!important}
-#pageRankings #tbody tr.drag-indicator.drag-below>td{box-shadow:inset 0 -3px var(--accent)!important}
 .home-movers summary{display:inline-flex;align-items:center;color:var(--text2);cursor:pointer;font-size:.91rem;font-weight:600;margin:8px 0}
 .home-movers summary::after{content:"  +";padding-left:10px;color:var(--accent)}
 .home-movers[open] summary::after{content:"  −"}
@@ -332,14 +324,66 @@ body .sidebar.mff-top>.nav-btn[data-page],body .sidebar.mff-top #navMoreBtn{heig
  #homeKick{gap:10px}
 }
 
-/* Keep the existing Save button reachable even with Filters folded. */
+/* Reuse the Save control for personal sync status, with a stable width. */
 #weekHome #btnSave{min-width:82px;gap:6px;font-size:.82rem;white-space:nowrap}
 #weekHome #btnSave.has-changes{background:var(--accent);color:var(--accent-ink)}
 #weekHome #btnSave.saved{color:var(--green)}
 #weekHome #btnSave.save-error{color:var(--red)}
 #weekHome #btnSave svg{width:16px;height:16px;flex:none}
+#weekHome #btnSave[data-sync]{width:108px;justify-content:center;animation:none;opacity:1;font-weight:600;text-transform:none;letter-spacing:0}
+#weekHome #btnSave[data-sync].has-changes{color:var(--accent);background:var(--surface2);border-color:var(--border)}
+#weekHome #btnSave[data-sync].save-error{color:var(--red);border-color:currentColor}
 @media(max-width:600px){
   #weekHome .wh-top:has(#btnSave:not([style*="none"])) .wh-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}
   #weekHome #btnSave{min-height:42px}
   #weekHome .wh-actions:has(#btnSave:not([style*="none"])) #whSelect:not([hidden]){max-width:none;flex-basis:100%}
+}
+
+/* Keep the grip and drop line inside existing cells. A pseudo-cell on the
+   row itself shifts the whole table when Chrome recalculates its columns. */
+body:not(.rnk-readonly) #pageRankings #tbody .drag-handle{
+  display:flex;align-items:center;justify-content:center;color:var(--text2);
+  min-height:36px;border-radius:7px;opacity:.9;touch-action:none;
+}
+#pageRankings #tbody .drag-handle svg{width:19px;height:19px;flex:none}
+body:not(.rnk-readonly) #pageRankings #tbody .drag-handle:is(:hover,:focus-visible,:active){
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)
+}
+#pageRankings #tbody.is-dragging{cursor:grabbing;overflow-anchor:none}
+#pageRankings #tbody tr.dragging{opacity:.52;background:color-mix(in srgb,var(--accent) 16%,transparent)!important}
+#pageRankings #tbody tr.drag-indicator::before{content:none!important}
+#pageRankings #tbody tr.drag-indicator{--insert-edge:3px}
+#pageRankings #tbody tr.drag-indicator.drag-below{--insert-edge:-3px}
+#pageRankings #tbody tr.drag-indicator>td{
+  box-shadow:inset 0 var(--insert-edge) var(--accent),inset 0 0 0 100px color-mix(in srgb,var(--accent) 9%,transparent)!important;
+}
+.moving-player{
+  position:fixed;top:0;left:0;z-index:10010;pointer-events:none;will-change:transform;
+  display:flex;align-items:center;gap:12px;box-sizing:border-box;max-width:min(302px,calc(100vw - 16px));
+  padding:6px 6px 6px 14px;border-radius:12px;background:var(--surface2);
+  color:var(--text);border:1px solid var(--accent);box-shadow:0 6px 22px #0006;
+  font:650 .9rem/1.2 'DM Sans',sans-serif;white-space:nowrap
+}
+.moving-player strong{overflow:hidden;text-overflow:ellipsis}
+.moving-player span{padding:7px 10px;border-radius:7px;background:var(--accent);color:var(--accent-ink);font-variant-numeric:tabular-nums}
+#pageRankings #tbody .just-dropped .myrank-num{color:var(--accent);font-weight:800}
+@media(max-width:600px){
+  body.rnk-edit #pageRankings #tbody tr[data-idx] td:first-child{flex-basis:32px}
+  body.rnk-edit #pageRankings #tbody tr[data-idx] td:first-child .drag-handle{width:32px;min-height:44px;color:var(--accent)}
+  body.rnk-moving #rnkEditToggle,body:has(#tbody.is-dragging) #rnkEditToggle{display:none!important}
+  body.rnk-moving #rnkMoveBar .mv-txt{line-height:1.25;color:var(--accent)}
+  #rnkMoveBar .mv-txt b{color:var(--text)}
+  #rnkMoveBar .mv-txt small{display:block;font-size:.76rem;color:var(--text2);margin-top:2px}
+  #pageRankings #tbody tr.mv-slot{min-height:42px;border:0!important;margin-bottom:4px}
+  #pageRankings #tbody tr.mv-slot td:first-child{flex:1 1 100%;margin:0!important;padding:0!important}
+  #pageRankings #tbody tr.mv-slot button{
+    display:flex;align-items:center;justify-content:center;gap:12px;min-height:42px;width:100%;
+    color:var(--accent);background:transparent;font:700 .83rem 'DM Sans',sans-serif;
+    border:0;border-radius:8px;cursor:pointer
+  }
+  #pageRankings #tbody tr.mv-slot button::before,#pageRankings #tbody tr.mv-slot button::after{
+    content:"";flex:1;border-top:1px dashed currentColor;opacity:.55
+  }
+  #pageRankings #tbody tr.drag-indicator{box-shadow:inset 0 var(--insert-edge) var(--accent)!important}
+  #pageRankings #tbody tr.drag-indicator>td{box-shadow:none!important}
 }

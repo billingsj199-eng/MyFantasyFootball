@@ -1685,6 +1685,9 @@ function moveTier(id, delta) {
 
 function saveLocal() {
   window._wkPosRankCache = null; // board edited — weekly +/- maps must rebuild
+  // The weekly edit wrapper has already captured changed position groups.
+  // Personal boards only need serialization when the batch goes to Firestore.
+  if (currentVersion === 'mine') return;
   userData = {};
   function _serPT(obj) { const o={}; POS_TIER_KEYS.forEach(pk => { if(obj[pk]&&obj[pk].length) o[pk]=obj[pk].map(t=>({label:t.label,name:t.name,afterRank:t.afterRank})); }); return o; }
   const _cutOf = (ver, mode) => (typeof window._boardCutoffFor === 'function') ? window._boardCutoffFor(ver, mode) : null;
@@ -7511,7 +7514,7 @@ function _syncDevyClassBtns() {
     jb.id = 'devyJmOrderBtn';
     jb.className = 'pos-btn';
     jb.textContent = 'JM ORDER';
-    jb.title = 'Re-sort the whole devy board by JM score (highest first) — a starting point to rank from. Replaces the current order; hit SAVE to keep it.';
+    jb.title = 'Re-sort the whole devy board by JM score (highest first) — a starting point to rank from. This replaces the current order.';
     jb.style.marginLeft = '6px';
     jb.onclick = () => window._devyResetToJm();
     wrap.appendChild(jb);
@@ -9595,7 +9598,7 @@ function _tcvAddTierAt(card) {
   const id = addTier(r);
   if (id == null) return;
   const t = tiers.find(x => x.id === id);
-  _tcvTierAfterChange('Tier ' + (t ? t.label : '') + ' added at #' + r + ' — hit SAVE when done');
+  _tcvTierAfterChange('Tier ' + (t ? t.label : '') + ' added at #' + r + '');
 }
 function _tcvRemoveTier(id) {
   const t = tiers.find(x => x.id === id);
@@ -9641,7 +9644,7 @@ function _tcvRenameTierInline(row) {
     if (commit && v && v !== t.name && renameTier(id, v)) {
       saveLocal();
       render();
-      if (typeof toast === 'function') toast('Tier ' + t.label + ' renamed to ' + t.name + ' — hit SAVE when done');
+      if (typeof toast === 'function') toast('Tier ' + t.label + ' renamed to ' + t.name + '');
       return;
     }
     inp.remove();
@@ -9682,7 +9685,7 @@ function _tcvCutBelow(card) {
   if (!isFinite(r) || r < 1) return;
   if (_tcvCurrentCut() === r) { if (typeof toast === 'function') toast('The cut line is already here'); return; }
   const cp = _tcvCutPosView();
-  _tcvApplyCut(r, 'Cut line placed below ' + (cp ? cp + r : '#' + r) + ' — players below are hidden from viewers. Hit SAVE.');
+  _tcvApplyCut(r, 'Cut line placed below ' + (cp ? cp + r : '#' + r) + ' — players below are hidden from viewers.');
 }
 // ✂ letter dropped on a card: the line moves ABOVE that card (he's cut).
 function _tcvCutAbove(card) {
@@ -9691,7 +9694,7 @@ function _tcvCutAbove(card) {
   if (r <= 1) { if (typeof toast === 'function') toast('The cut line can\'t go above #1'); return; }
   if (_tcvCurrentCut() === r - 1) { if (typeof toast === 'function') toast('The cut line is already there'); return; }
   const cp = _tcvCutPosView();
-  _tcvApplyCut(r - 1, 'Cut line moved below ' + (cp ? cp + (r - 1) : '#' + (r - 1)) + ' — hit SAVE when done');
+  _tcvApplyCut(r - 1, 'Cut line moved below ' + (cp ? cp + (r - 1) : '#' + (r - 1)) + '');
 }
 function _tcvClearCut() {
   if (_tcvCurrentCut() == null) return;
@@ -11266,8 +11269,8 @@ function _renderTierCardView(data, container) {
     (_tcvIsAdminViewer() ? '<button class="tcv-reveal-btn" data-tcvaction="dlVideo" title="Admin: one .zip for the rankings video — the tier board as 1080×1150 transparent PNGs, one per reveal step in the ⇅ order (tiers not reached yet collapse to a strip, max 6 cards a row, surname + PROJ only), plus a big 560×760 reveal card per player to drop on screen when you say the name. README inside has the Premiere recipe. File: ' + _tcvFilePrefix + '_video_board.zip">🎞 VIDEO BOARD</button>' +
       '<button class="tcv-reveal-btn" data-tcvaction="dlCards" title="Admin: the cards you flash over game footage — a 1080×260 wide lower-third AND a 560×760 portrait card per player (no board states). SELECT mode on with ticked cards = just those players. File: ' + _tcvFilePrefix + '_flash_cards.zip">🃏 FLASH CARDS</button>' +
       '<button class="tcv-reveal-btn' + (_tcvVideoPref() ? ' tcv-primary' : '') + '" data-tcvaction="toggleVideo" title="Admin: RECORD MODE for screen-recording the rankings — the card rows are replaced by the video-board drawing (6 a row, surname + PROJ, opponent chip, tiers not reached yet as strips) and it redraws on every REVEAL NEXT / spacebar / HIDE ALL / REVEAL ALL. Tier-letter clicks are off while it is on.">🎥 ' + (_tcvVideoPref() ? 'RECORDING VIEW' : 'RECORD MODE') + '</button>' : '') +
-    (_tcvCanEditRanks() ? '<button class="tcv-reveal-btn tcv-edit-btn' + (window._tcvEdit.on ? ' tcv-primary' : '') + '" data-tcvaction="toggleEdit" title="Edit ' + (currentVersion === 'mine' ? 'your' : 'Jack\'s') + ' ranks right here: drag a card to a new spot (drop on a tier letter = top of that tier, in a tier\'s empty space = bottom of it), or click a rank number and type a rank. Tier breaks too: hover a card for + TIER, drag a tier letter onto a card to move its break, ✎ on the letter renames it, ✕ removes it. Cut line too: ✂ CUT on a card hides everyone below him, drag the ✂ letter to move the line, ✕ on ✂ clears it. Tiers shift exactly as they do in the table. Hit SAVE when you\'re done.">' + (window._tcvEdit.on ? '✎ EDITING… (drag cards)' : '✎ EDIT RANKS') + '</button>' : '') +
-    (_tcvCanEditRanks() ? (() => { const sb = document.getElementById('btnSave'); const dirty = !!(sb && sb.classList.contains('has-changes')); const saved = !!(sb && sb.classList.contains('saved')); return '<button class="tcv-reveal-btn tcv-save-btn' + (dirty ? ' tcv-primary' : '') + '" data-tcvaction="saveRanks" title="Save ' + (currentVersion === 'mine' ? 'your' : 'Jack\'s') + ' rankings and tiers to the cloud without leaving this view (same as the SAVE button above the table)">' + (dirty ? '💾 SAVE CHANGES' : saved ? '✓ SAVED' : '💾 SAVE') + '</button>'; })() : '') +
+    (_tcvCanEditRanks() ? '<button class="tcv-reveal-btn tcv-edit-btn' + (window._tcvEdit.on ? ' tcv-primary' : '') + '" data-tcvaction="toggleEdit" title="Edit ' + (currentVersion === 'mine' ? 'your' : 'Jack\'s') + ' ranks right here: drag a card to a new spot (drop on a tier letter = top of that tier, in a tier\'s empty space = bottom of it), or click a rank number and type a rank. Tier breaks too: hover a card for + TIER, drag a tier letter onto a card to move its break, ✎ on the letter renames it, ✕ removes it. Cut line too: ✂ CUT on a card hides everyone below him, drag the ✂ letter to move the line, ✕ on ✂ clears it. Tiers shift exactly as they do in the table.">' + (window._tcvEdit.on ? '✎ EDITING… (drag cards)' : '✎ EDIT RANKS') + '</button>' : '') +
+    (_tcvCanEditRanks() ? (() => { const sb = document.getElementById('btnSave'); if (currentVersion === 'mine') return '<button class="tcv-reveal-btn tcv-save-btn" data-tcvaction="saveRanks" title="Personal rankings sync automatically">' + (sb?.dataset.sync || 'Autosave') + '</button>'; const dirty = !!(sb && sb.classList.contains('has-changes')); const saved = !!(sb && sb.classList.contains('saved')); return '<button class="tcv-reveal-btn tcv-save-btn' + (dirty ? ' tcv-primary' : '') + '" data-tcvaction="saveRanks" title="Save ' + (currentVersion === 'mine' ? 'your' : 'Jack\'s') + ' rankings and tiers to the cloud without leaving this view (same as the SAVE button above the table)">' + (dirty ? '💾 SAVE CHANGES' : saved ? '✓ SAVED' : '💾 SAVE') + '</button>'; })() : '') +
     '<button class="tcv-reveal-btn" data-tcvaction="hideUi" title="Hide this toolbar, the header line and the KEY strip — a clean board for recording. Press H, or click the faint ☰ tab top-right, to bring them back.">👁 HIDE CONTROLS</button>' +
     '<span class="tcv-zoom-ctl" title="Card size — shrink or grow everything to fit your screen">' +
       '<span class="tcv-zoom-lbl">SIZE</span>' +
@@ -11547,6 +11550,7 @@ function _renderTierCardView(data, container) {
         const sb = document.getElementById('btnSave');
         if (!sb) return;
         sb.click();
+        if (currentVersion === 'mine') return;
         const mine = btn;
         mine.textContent = '… SAVING';
         let tries = 0;
@@ -13020,7 +13024,7 @@ function attachTierListeners() {
     const cutAdd = e.target.closest('[data-add-cut]');
     if (cutAdd) {
       _applyCut(cutAdd, parseInt(cutAdd.dataset.addCut, 10));
-      toast('Cut line placed — players below are hidden from viewers. Hit SAVE.');
+      toast('Cut line placed — players below are hidden from viewers.');
       e.stopPropagation();
       return;
     }
@@ -13095,6 +13099,7 @@ function attachTierListeners() {
   // The marker and the drop share a single hit test.
   let dragRow = null, dragIdx = null, clone = null, lastIndicatorRow = null, _devyDragName = null;
   let pointerY = 0, cloneX = 0, dragPointer = null, dragPaneY = 0, dragWrapY = 0, dragPane;
+  let dragShift = 0, dragHeader = null, dragOrigin = 0;
   let rafId = null, isDragging = false;
   // Scroller to auto-scroll during drag. Resolved per-drag in the pointerdown
   // handler below, because which element owns the vertical scroll depends on
@@ -13115,34 +13120,60 @@ function attachTierListeners() {
     badge.className='moving-player';
     badge.setAttribute('aria-hidden','true');
     const player=dragIdx!=null ? D[dragIdx] : null;
-    badge.textContent=player?.n || _devyDragName || row.querySelector('.player-name')?.textContent || 'Player';
+    const name=document.createElement('strong'), rank=document.createElement('span');
+    name.textContent=player?.n || _devyDragName || row.querySelector('.player-name')?.textContent || 'Player';
+    rank.textContent=dragOrigin ? '#' + dragOrigin : 'Moving';
+    badge.append(name,rank);
     document.body.appendChild(badge);
     return badge;
   }
-  function moveBadge() {
-    // Keep the insertion point and adjacent rows in view.
-    const y=Math.max(4,Math.min(innerHeight-46,pointerY-51));
+  function rankNumber(row) {
+    return Number(row.querySelector('.myrank-num')?.textContent.trim()) || 0;
+  }
+  // Translate the insertion edge into the new displayed rank, after removing
+  // the picked player. The board can contain hidden or unranked players.
+  function landingRank(origin, target, below) {
+    if (!target || !origin) return 0;
+    return target + Number(below) - Number(origin < target);
+  }
+  function moveBadge(dest) {
+    const next=dest && landingRank(dragOrigin,dest.rank,dest.below);
+    const rank=next && next!==dragOrigin ? '#' + dragOrigin + ' → #' + next :
+      dragOrigin ? '#' + dragOrigin : 'Moving';
+    if (clone.lastChild.textContent!==rank) clone.lastChild.textContent=rank;
+    const y=Math.max(6,Math.min(innerHeight-52,pointerY-76));
     clone.style.transform='translate3d('+cloneX+'px,'+y+'px,0)';
   }
   function dropSite(y) {
-    const row=getRowAtY(y);
-    if(!row || row.classList.contains('premium-blur') || (row.dataset.devyIdx!==undefined) !== !!_devyDragName)return null;
-    const box=row.getBoundingClientRect();
-    return {row,below:y>=box.top+box.height/2};
+    if (y<0 || y>innerHeight) return null;
+    const box=getRowAtY(y+dragShift);
+    if(!box || box.row===dragRow || box.row.classList.contains('premium-blur') ||
+        (box.row.dataset.devyIdx!==undefined) !== !!_devyDragName)return null;
+    // Aim at the centre of a player to take their spot. The outer edges
+    // still allow precise insertion before or after that player.
+    const down = box.top > dragStartTop;
+    const below = y+dragShift >= box.top+(box.bottom-box.top)*(down ? .3 : .7);
+    return {row:box.row,rank:box.rank,below};
   }
   function updateDragCache() {
-    if(dragPaneY!==dragPane.scrollTop || dragWrapY!==scrollContainer.scrollTop)cacheRowRects();
+    // Scrolling translates every row equally. Avoid measuring the entire
+    // board on every frame of a long drag.
+    dragShift=dragPane.scrollTop-dragPaneY+scrollContainer.scrollTop-dragWrapY;
   }
   function abortDrag() {onPointerUp({type:'pointercancel',pointerId:dragPointer})}
   function cancelKey(e){if(e.key==='Escape'){e.preventDefault();abortDrag()}}
+  let dragStartTop = 0;
   function cacheRowRects() {
+    dragShift=0;
     dragPaneY=dragPane.scrollTop;
     dragWrapY=scrollContainer.scrollTop;
     _rowRects = [];
     const rows = tbody.querySelectorAll('tr[data-idx], tr[data-devy-idx]');
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i].getBoundingClientRect();
-      _rowRects.push({ row: rows[i], top: r.top, bottom: r.bottom });
+      if (!r.height) continue;
+      if (rows[i]===dragRow) dragStartTop=r.top;
+      _rowRects.push({ row: rows[i], top: r.top, bottom: r.bottom, rank:rankNumber(rows[i]) });
     }
   }
 
@@ -13153,25 +13184,29 @@ function attachTierListeners() {
       const r = _rowRects[mid];
       if (y < r.top) hi = mid - 1;
       else if (y > r.bottom) lo = mid + 1;
-      else return r.row !== dragRow ? r.row : null;
+      else return r;
     }
+    // Snap across small gaps and tier dividers instead of losing the marker.
+    const prev=_rowRects[hi],next=_rowRects[lo];
+    const before=prev ? y-prev.bottom : Infinity, after=next ? next.top-y : Infinity;
+    if (Math.min(before,after)<=24) return before<=after ? prev : next;
     return null;
   }
 
   function tick() {
     if (!isDragging) return;
     if (!dragRow.isConnected || !canEdit()) { abortDrag(); return; }
-    if (clone) moveBadge();
     const rect=_dragScroller.getBoundingClientRect();
-    const top=Math.max(0,rect.top), bottom=Math.min(innerHeight,rect.bottom);
-    const zone=Math.min(72,(bottom-top)*0.18);
+    const top=Math.max(0,rect.top,dragHeader?.getBoundingClientRect().bottom||0), bottom=Math.min(innerHeight,rect.bottom);
+    const zone=Math.min(44,(bottom-top)*0.12);
     if(zone>0) {
-      const speed=dist=>Math.round(1+Math.min(1,1-dist/zone)**2*13);
+      const speed=dist=>Math.round(Math.min(1,1-dist/zone)**2*12);
       if(pointerY<top+zone)_dragScroller.scrollTop-=speed(pointerY-top);
       else if(pointerY>bottom-zone)_dragScroller.scrollTop+=speed(bottom-pointerY);
     }
     updateDragCache();
     const dest=dropSite(pointerY);
+    if (clone) moveBadge(dest);
     if(lastIndicatorRow!==dest?.row)clearIndicators();
     if (dest) {
       dest.row.classList.add('drag-indicator');
@@ -13186,9 +13221,10 @@ function attachTierListeners() {
     // on auto-scroll, so the boundary stays honest mid-scroll.
     if (_grpAbove.size || _grpBelow.size) {
       for (const rr of _rowRects) {
-        const mid = (rr.top + rr.bottom) / 2;
-        if (_grpBelow.has(rr.row)) rr.row.classList.toggle('group-drag-mate', mid < pointerY);
-        else if (_grpAbove.has(rr.row)) rr.row.classList.toggle('group-drag-mate', mid > pointerY);
+        const line=dest?.row;
+        const mid = (rr.top + rr.bottom) / 2 - dragShift;
+        if (_grpBelow.has(rr.row)) rr.row.classList.toggle('group-drag-mate', line===rr.row ? dest.below : mid < pointerY);
+        else if (_grpAbove.has(rr.row)) rr.row.classList.toggle('group-drag-mate', line===rr.row ? !dest.below : mid > pointerY);
       }
     }
 
@@ -13201,8 +13237,8 @@ function attachTierListeners() {
     if (!handle) return;
     const row = handle.closest('tr[data-idx]') || handle.closest('tr[data-devy-idx]');
     if (!row) return;
-    // Phones reorder by tap-to-move (click handler below), not drag.
-    if (_mvPhone() && row.dataset.idx != null) return;
+    if (_mvPhone() && row.dataset.idx != null &&
+        (!document.body.classList.contains('rnk-edit') || _mvIdx!=null)) return;
     // Block drag on blurred rows (non-premium users past the top cutoff)
     if (row.classList.contains('premium-blur')) {
       if (currentVersion === 'mine' && window._authCurrentUser) {
@@ -13213,7 +13249,29 @@ function attachTierListeners() {
       }
       return;
     }
-    e.preventDefault();
+    // A tap on the grip still opens tap-to-move. Start a touch drag only
+    // after a deliberate vertical movement, leaving the rest of the card scrollable.
+    if (e.pointerType==='touch' && row.dataset.idx!=null) {
+      const end = ev => {
+        if (ev.pointerId!==e.pointerId) return;
+        document.removeEventListener('pointermove',start);
+        document.removeEventListener('pointerup',end);
+        document.removeEventListener('pointercancel',end);
+      };
+      const start = ev => {
+        if (ev.pointerId!==e.pointerId || Math.abs(ev.clientY-e.clientY)<7) return;
+        end(ev);
+        if (row.isConnected && canEdit() && !isDragging) startDrag(ev,row);
+      };
+      document.addEventListener('pointermove',start,{passive:false});
+      document.addEventListener('pointerup',end);
+      document.addEventListener('pointercancel',end);
+      return;
+    }
+    startDrag(e,row);
+  }
+  function startDrag(e,row) {
+    if (e.cancelable) e.preventDefault();
 
     dragPointer=e.pointerId;
     dragRow = row;
@@ -13222,13 +13280,15 @@ function attachTierListeners() {
     pointerY = e.clientY;
 
     const rowRect = row.getBoundingClientRect();
-    cloneX = Math.max(8,Math.min(innerWidth-246,rowRect.left+Math.max(265,rowRect.width*0.32)));
+    dragOrigin=rankNumber(row);
+    cloneX = Math.max(8,Math.min(innerWidth-310,rowRect.left+Math.max(240,rowRect.width*.32)));
     // Ask the DOM which element actually scrolls rather than guessing from a
     // breakpoint: since 2026-08-18 #pageRankings owns the vertical scroll at
     // every width, and this probe keeps working if .table-wrap ever gets it
     // back (it still does at some widths / in other layouts).
     const _pg = document.getElementById('pageRankings');
     dragPane = _pg;
+    dragHeader = scrollContainer.querySelector('thead th:not(:first-child)');
     _dragScroller = (scrollContainer.scrollHeight > scrollContainer.clientHeight + 1)
       ? scrollContainer
       : (_pg || scrollContainer);
@@ -13333,6 +13393,7 @@ function attachTierListeners() {
       const droppedRow = tbody.querySelector(`tr[data-idx="${movedIdx}"]`);
       if (droppedRow) {
         droppedRow.classList.add('just-dropped');
+        _kbSay(D[movedIdx].n+' moved to rank '+rankNumber(droppedRow)+'.');
         droppedRow.addEventListener('animationend', () => droppedRow.classList.remove('just-dropped'), {once:true});
       }
     }
@@ -13360,12 +13421,18 @@ function attachTierListeners() {
     tbody.querySelectorAll('tr.mv-picked').forEach(r => r.classList.remove('mv-picked'));
   }
   function _mvExit() { _mvIdx = null; _mvClear(); document.body.classList.remove('rnk-moving'); window._finishWeekEdit?.(); if(resumeBoardPaint)queueMicrotask(()=>{ if(resumeBoardPaint)render(); }); }
-  function _mvSlot(targetIdx, side) {
+  function _mvSlot(row, side, origin) {
     const tr = document.createElement('tr');
     tr.className = 'mv-slot';
-    tr.dataset.target = targetIdx;
+    tr.dataset.target = row.dataset.idx;
     tr.dataset.side = side;
-    tr.innerHTML = '<td colspan="17"><span>▸ MOVE HERE</span></td>';
+    const rank = landingRank(origin, rankNumber(row), side==='below');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = rank ? 'Move to #' + rank : 'Move here';
+    const cell = tr.insertCell();
+    cell.colSpan = 17;
+    cell.appendChild(button);
     return tr;
   }
   function _mvPaint() {
@@ -13374,21 +13441,28 @@ function attachTierListeners() {
     const pick = tbody.querySelector('tr[data-idx="' + _mvIdx + '"]');
     if (!pick) { _mvExit(); return; }   // a re-render took the player out of view (search / filter)
     pick.classList.add('mv-picked');
+    const origin = rankNumber(pick);
     const rows = Array.from(tbody.querySelectorAll('tr[data-idx]'));
     rows.forEach((r, i) => {
       // No slot that would leave the player where they are, or above a locked row.
       if (r === pick || rows[i - 1] === pick || r.classList.contains('premium-blur')) return;
-      r.before(_mvSlot(r.dataset.idx, 'above'));
+      r.before(_mvSlot(r, 'above', origin));
     });
-    const last = rows[rows.length - 1];
-    if (last && last !== pick && !last.classList.contains('premium-blur')) last.after(_mvSlot(last.dataset.idx, 'below'));
+    const last = rows.filter(r=>!r.classList.contains('premium-blur')).pop();
+    if (last && last !== pick) last.after(_mvSlot(last, 'below', origin));
     const nm = pick.querySelector('.player-name');
     const txt = _mvBar.querySelector('.mv-txt'), b = document.createElement('b');
-    b.textContent = nm ? nm.firstChild.textContent : '';
-    txt.replaceChildren('Moving ', b, ' — tap where to place');
+    b.textContent = D[_mvIdx]?.n || nm?.firstChild?.textContent || 'Player';
+    txt.replaceChildren(origin ? '#' + origin + '  ' : '', b);
+    const hint = document.createElement('small');
+    hint.textContent = 'Tap a destination below';
+    txt.appendChild(hint);
   }
   function _mvPlace(targetIdx, below) {
     const from = _mvIdx;
+    const pane = document.getElementById('pageRankings');
+    const slot = tbody.querySelector('tr.mv-slot[data-target="'+targetIdx+'"][data-side="'+(below?'below':'above')+'"]');
+    const landingY = slot?.getBoundingClientRect().top;
     _mvExit();
     const cur = board.indexOf(from);
     let pos = board.indexOf(targetIdx);
@@ -13401,11 +13475,12 @@ function attachTierListeners() {
     render();
     const r = tbody.querySelector('tr[data-idx="' + from + '"]');
     if (r) {
+      if (landingY!=null) pane.scrollTop += r.getBoundingClientRect().top-landingY;
       r.scrollIntoView({block:'nearest',inline:'nearest'});
       r.classList.add('just-dropped');
       r.addEventListener('animationend', () => r.classList.remove('just-dropped'), {once:true});
       const rk = r.querySelector('.myrank-num');
-      if (rk) toast('Moved to #' + rk.textContent.trim());
+      if (rk) _kbSay(D[from].n+' moved to rank '+rk.textContent.trim()+'.');
     }
   }
   // Edit mode (phones): boards open for browsing — no grips, tier controls or
@@ -13422,6 +13497,8 @@ function attachTierListeners() {
     if (!on) _mvExit();
   }
   _edSet(false);
+  window.matchMedia('(max-width:600px)').addEventListener('change', () => _edSet(false));
+  window.addEventListener('hashchange', () => { if (_mvIdx!=null) _mvExit(); });
   window._mvAfterRender = () => {
     const can = canEdit();
     document.body.classList.toggle('rnk-can-edit', can);
@@ -16155,7 +16232,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
         if (isNaN(gn) || gn < 0) { toast('Enter a rank number (0 removes the line)'); return; }
         window._weeklySetPosCutoff(currentVersion, grp, gn >= 1 ? Math.min(gn, gTotal) : null);
         saveLocal(); render();
-        toast(gn >= 1 ? (glbl + ' cut line at ' + grp + Math.min(gn, gTotal) + ' — below is hidden when published. Hit SAVE.') : (glbl + ' cut line removed'));
+        toast(gn >= 1 ? (glbl + ' cut line at ' + grp + Math.min(gn, gTotal) + ' — below is hidden when published.') : (glbl + ' cut line removed'));
         return;
       }
       const cur = window._weeklyCutoffFor(currentVersion);
@@ -16169,7 +16246,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       if (isNaN(n) || n < 0) { toast('Enter a rank number (0 removes the line)'); return; }
       window._weeklySetCutoff(currentVersion, n >= 1 ? Math.min(n, b.length) : null);
       saveLocal(); render();
-      toast(n >= 1 ? ('Cut line at #' + Math.min(n, b.length) + ' — below is hidden when published. Hit SAVE.') : 'Cut line removed');
+      toast(n >= 1 ? ('Cut line at #' + Math.min(n, b.length) + ' — below is hidden when published.') : 'Cut line removed');
     });
   }
 
@@ -17506,7 +17583,7 @@ document.getElementById('btnClear').addEventListener('click', () => {
   if (currentVersion === 'mine' && typeof window._mineMarkTouched === 'function') window._mineMarkTouched(currentMode);
   syncMode();
   renumber();
-  userData = {};
+  saveLocal();
   render();
   toast(`${verLabel} ${label} reset to ADP order`);
 });
@@ -43524,7 +43601,7 @@ window.fmtHeight = fmtHeight;
     if (currentUser) {
       // Already signed in — offer sign out
       if (_mffConfirm('Sign out of ' + (currentUser.email || 'your account') + '?')) {
-        auth.signOut();
+        signOutAfterSync();
       }
     } else {
       openAuth();
@@ -43549,7 +43626,7 @@ window.fmtHeight = fmtHeight;
     if (typeof toast === 'function') toast('Settings saved');
   });
   acctSignoutBtn.addEventListener('click', () => {
-    if (_mffConfirm('Sign out?')) { auth.signOut(); acctOverlay.style.display = 'none'; }
+    if (_mffConfirm('Sign out?')) { signOutAfterSync(); acctOverlay.style.display = 'none'; }
   });
 
   // Home page sign in buttons (skip if home page was removed)
@@ -43648,25 +43725,41 @@ window.fmtHeight = fmtHeight;
 
   // Sign out
   acctLogout.addEventListener('click', () => {
-    if (_mffConfirm('Sign out?')) auth.signOut();
+    if (_mffConfirm('Sign out?')) signOutAfterSync();
   });
+
+  async function signOutAfterSync() {
+    const generation = mineGeneration;
+    if (mineDirty) await flushMine();
+    if (generation !== mineGeneration) return;
+    if (mineDirty) {
+      const discard = await window.mffConfirm('Your latest ranking edits have not synced. Sign out and discard them?');
+      if (!discard || generation !== mineGeneration) return;
+    }
+    await auth.signOut();
+  }
 
   // === FIRESTORE SAVE / LOAD ===
   function showSaving() { savingIndicator.classList.add('show'); }
   function hideSaving() { savingIndicator.classList.remove('show'); }
 
-  // Save user's personal "mine" rankings to their own document
-  // The existing explicit Save action publishes a personal board. Keep another
-  // open device in sync without ever replacing a local edit or a drag in progress.
+  // Personal edits have a separate queue. They must never publish an admin
+  // board, clear its unsaved flag, or trigger a write of unrelated game data.
   let stopMine = null, mineGeneration = 0, mineLoaded = false;
-  let mineWrite = false, minePending = null, mineTimer = null, editNumber = 0;
+  let mineWrite = null, minePending = null, mineTimer = null, editNumber = 0;
+  let mineDirty = false, mineEdit = 0, mineSaveTimer = null, mineBurstAt = 0;
+  let mineError = '', mineRetries = 0;
   function stopPersonalSync() {
     mineGeneration++;
     if (stopMine) stopMine();
     stopMine = null;
     clearTimeout(mineTimer);
+    clearTimeout(mineSaveTimer);
     minePending = null;
-    mineWrite = mineLoaded = false;
+    mineWrite = null;
+    mineDirty = mineLoaded = false;
+    mineEdit = mineRetries = mineBurstAt = 0;
+    mineError = '';
     window._mineUpdatedAt = null;
     _hasUnsavedChanges = false;
     editNumber = 0;
@@ -43682,8 +43775,8 @@ window.fmtHeight = fmtHeight;
     const doc = minePending;
     if (!doc || doc.id !== currentUser?.uid || mineWrite) return;
     if (doc.data().updatedAt === window._mineUpdatedAt) { minePending=null; return; }
-    if (_hasUnsavedChanges) {
-      toast('My ranks changed on another device. Your unsaved changes are still here.');
+    if (mineDirty) {
+      if (mineError !== 'conflict') flagMineConflict();
       return;
     }
     if (document.querySelector('#tbody.is-dragging,#tbody .kb-grabbed,body.rnk-moving,.tcv-dragging')) {
@@ -43696,7 +43789,7 @@ window.fmtHeight = fmtHeight;
       applyPersonalBoard(doc);
       if (currentVersion === 'mine') {
         syncMode(); renumber(); render();
-        if (document.querySelector('#pageRankings.active')) toast('My ranks updated from another device');
+        paintMineStatus();
       }
     } catch (err) {
       console.warn('[Rankings] Could not apply saved board',err.code || err.message);
@@ -43715,80 +43808,145 @@ window.fmtHeight = fmtHeight;
     }, err=>console.warn('[Rankings] Device sync unavailable',err.code));
   }
 
-  async function saveUserRankings() {
-    if (!currentUser || !db) { console.warn('[Save] No user or db'); return; }
-    showSaving();
-    try {
-      function _serPT(obj) { const o={}; POS_TIER_KEYS.forEach(pk => { if(obj[pk]&&obj[pk].length) o[pk]=obj[pk].map(t=>({label:t.label,name:t.name,afterRank:t.afterRank})); }); return o; }
-      const _cutOf = (m) => (typeof window._boardCutoffFor === 'function') ? window._boardCutoffFor('mine', m) : null;
-      const _cutPosOf = (m) => (typeof window._posCutsOf === 'function') ? window._posCutsOf('mine', m) : {};
-      if ((!versionBoards.mine.weekly || !versionBoards.mine.weekly.length) && versionBoards.mine.redraft.length
-          && typeof window._weeklyReconcileBoard === 'function') {
-        console.warn('[Save] mine weekly board was empty — rebuilding from redraft before save');
-        window._weeklyReconcileBoard('mine');
+  function personalPayload() {
+    function _serPT(obj) { const o={}; POS_TIER_KEYS.forEach(pk => { if(obj[pk]&&obj[pk].length) o[pk]=obj[pk].map(t=>({label:t.label,name:t.name,afterRank:t.afterRank})); }); return o; }
+    const _cutOf = (m) => (typeof window._boardCutoffFor === 'function') ? window._boardCutoffFor('mine', m) : null;
+    const _cutPosOf = (m) => (typeof window._posCutsOf === 'function') ? window._posCutsOf('mine', m) : {};
+    if ((!versionBoards.mine.weekly || !versionBoards.mine.weekly.length) && versionBoards.mine.redraft.length
+        && typeof window._weeklyReconcileBoard === 'function') {
+      console.warn('[Save] mine weekly board was empty — rebuilding from redraft before save');
+      window._weeklyReconcileBoard('mine');
+    }
+    const data = {
+      mine: {
+        redraft: { _order: boardToNames(versionBoards.mine.redraft), _posTiers: _serPT(versionTiers.mine.redraft), _cut: _cutOf('redraft'), _cutPos: _cutPosOf('redraft') },
+        bestball: { _order: boardToNames(versionBoards.mine.bestball), _posTiers: _serPT(versionTiers.mine.bestball), _cut: _cutOf('bestball') },
+        superflex: { _order: boardToNames(versionBoards.mine.superflex), _posTiers: _serPT(versionTiers.mine.superflex), _cut: _cutOf('superflex') },
+        dynasty: { _order: boardToNames(versionBoards.mine.dynasty), _posTiers: _serPT(versionTiers.mine.dynasty), _cut: _cutOf('dynasty') },
+        dynastysf: { _order: boardToNames(versionBoards.mine.dynastysf), _posTiers: _serPT(versionTiers.mine.dynastysf), _cut: _cutOf('dynastysf') },
+        weekly: { _order: boardToNames(versionBoards.mine.weekly), _posTiers: _serPT(versionTiers.mine.weekly), _week: (window._weeklyActiveWeek || 1),
+          _ownedPos: Object.keys((window._weeklyOwnedPos && window._weeklyOwnedPos.mine && window._weeklyOwnedPos.mine[window._weeklyActiveWeek || 1]) || {}),
+          _cut: _cutOf('weekly'), _cutPos: _cutPosOf('weekly') }
       }
-      const data = {
-        mine: {
-          redraft: { _order: boardToNames(versionBoards.mine.redraft), _posTiers: _serPT(versionTiers.mine.redraft), _cut: _cutOf('redraft'), _cutPos: _cutPosOf('redraft') },
-          bestball: { _order: boardToNames(versionBoards.mine.bestball), _posTiers: _serPT(versionTiers.mine.bestball), _cut: _cutOf('bestball') },
-          superflex: { _order: boardToNames(versionBoards.mine.superflex), _posTiers: _serPT(versionTiers.mine.superflex), _cut: _cutOf('superflex') },
-          dynasty: { _order: boardToNames(versionBoards.mine.dynasty), _posTiers: _serPT(versionTiers.mine.dynasty), _cut: _cutOf('dynasty') },
-          dynastysf: { _order: boardToNames(versionBoards.mine.dynastysf), _posTiers: _serPT(versionTiers.mine.dynastysf), _cut: _cutOf('dynastysf') },
-          weekly: { _order: boardToNames(versionBoards.mine.weekly), _posTiers: _serPT(versionTiers.mine.weekly), _week: (window._weeklyActiveWeek || 1),
-            _ownedPos: Object.keys((window._weeklyOwnedPos && window._weeklyOwnedPos.mine && window._weeklyOwnedPos.mine[window._weeklyActiveWeek || 1]) || {}),
-            _cut: _cutOf('weekly'), _cutPos: _cutPosOf('weekly') }
-        }
-      };
-      // Devy board (order + tiers) — only once the user has ranked it themselves
-      const _mineDevy = window._devySerialize('mine');
-      if (_mineDevy) data.mine.devy = _mineDevy;
-      // Per-format custom flags: virgin formats keep mirroring Jack's latest on
-      // future loads even though their (mirrored) order is serialized above.
-      // Only written when the doc read succeeded — after a failed load, writing
-      // all-virgin flags would orphan the user's real saved boards. Omitting the
-      // field degrades to the legacy all-custom read path, which is safe.
-      if (window._mineMetaState === 'ready' && typeof window._mineMetaForSave === 'function') {
-        data.mineMeta = window._mineMetaForSave();
-      }
-      console.log('[Save] Writing user doc (' + JSON.stringify(data).length + ' bytes)...');
-      const user=currentUser, generation=mineGeneration;
-      if (!mineLoaded) throw new Error('Please wait for your personal rankings to load.');
-      const ref=db.collection('rankings').doc(user.uid);
-      const expected=window._mineUpdatedAt, savedAt=new Date().toISOString();
-      const payload=JSON.stringify(data);
-      // A board includes several formats. A stale device must not silently
-      // replace an entire newer board, even when both saves race.
-      mineWrite=true;
-      try {
-        await db.runTransaction(async tx=>{
-          const old=await tx.get(ref);
-          if (generation!==mineGeneration) throw new Error('Account changed');
-          if ((old.data()?.updatedAt || null)!==expected) {
-            throw new Error('Another device saved first. Reload to see that order before making your move again.');
-          }
-          tx.set(ref,{data:payload,email:user.email||'',updatedAt:savedAt},{merge:true});
-        });
-        if (generation!==mineGeneration) throw new Error('Account changed');
-        // A normal get() can reuse the still-open listener's previous snapshot.
-        // Read through a separate transaction before telling the user it saved.
-        const verified=await db.runTransaction(tx=>tx.get(ref));
-        if (generation!==mineGeneration || verified.data()?.updatedAt!==savedAt || verified.data()?.data!==payload) {
-          throw new Error('Could not confirm this ranking order on the server. Reload to check.');
-        }
-        window._mineUpdatedAt=savedAt;
-      } finally {
-        if (generation===mineGeneration) {
-          mineWrite=false;
-          applyPendingMine();
-        }
-      }
-    } catch(e) {
-      console.error('[Save] User save error:',e.code,e.message);
-      throw e;
-    } finally {
-      hideSaving();
+    };
+    // Devy board (order + tiers) — only once the user has ranked it themselves
+    const _mineDevy = window._devySerialize('mine');
+    if (_mineDevy) data.mine.devy = _mineDevy;
+    // Per-format custom flags: virgin formats keep mirroring Jack's latest on
+    // future loads even though their (mirrored) order is serialized above.
+    // Only written when the doc read succeeded — after a failed load, writing
+    // all-virgin flags would orphan the user's real saved boards. Omitting the
+    // field degrades to the legacy all-custom read path, which is safe.
+    if (window._mineMetaState === 'ready' && typeof window._mineMetaForSave === 'function') {
+      data.mineMeta = window._mineMetaForSave();
+    }
+    return JSON.stringify(data);
+  }
+
+  function paintMineStatus() {
+    if (currentVersion !== 'mine' || !currentUser) return;
+    const btn = document.getElementById('btnSave');
+    const offline = mineDirty && !navigator.onLine;
+    const failed = !!mineError || offline;
+    const status = mineError === 'conflict' ? 'Review' : offline ? 'Offline' :
+      mineError ? 'Retry' : mineDirty ? 'Saving…' : window._mineUpdatedAt ? 'Saved' : 'Autosave';
+    const title = mineError === 'conflict' ? 'Another device saved first. Review before replacing your edits.' :
+      offline ? 'Keep this tab open. Your edits will sync when you reconnect.' :
+      mineError ? 'These changes have not synced. Tap to try again.' :
+      mineDirty ? 'Saving your rankings automatically. Tap to sync now.' : 'Your personal rankings save automatically.';
+    btn.classList.toggle('saving', !!mineWrite && !failed);
+    if (btn.dataset.sync === status && btn.title === title) return;
+    btn.dataset.sync = status;
+    btn.title = title;
+    btn.classList.toggle('has-changes', mineDirty);
+    btn.classList.toggle('saved', status === 'Saved');
+    btn.classList.toggle('save-error', failed);
+    btn.innerHTML = (failed ? _warnIcon : mineDirty ? _saveIcon : _checkIcon) + ' ' + status;
+    const cardBtn = document.querySelector('[data-tcvaction="saveRanks"]');
+    if (cardBtn) {
+      cardBtn.textContent = status;
+      cardBtn.title = title;
+      cardBtn.classList.toggle('tcv-primary', failed);
     }
   }
+  function flagMineConflict() {
+    clearTimeout(mineSaveTimer);
+    mineError = 'conflict';
+    paintMineStatus();
+    toast('Another device saved first. Your edits are still here. Tap Review in My ranks.');
+  }
+  function queueMineSave() {
+    if (!mineLoaded || !currentUser) return;
+    mineDirty = true;
+    mineEdit++;
+    if (mineError === 'conflict') return;
+    mineError = '';
+    mineRetries = 0;
+    // Only finished edits reach this point. Batch a burst of moves, but
+    // keep syncing during a longer editing session.
+    const now = Date.now();
+    if (!mineBurstAt) mineBurstAt = now;
+    clearTimeout(mineSaveTimer);
+    mineSaveTimer = setTimeout(flushMine, Math.min(900, Math.max(0, 4000 - (now - mineBurstAt))));
+    paintMineStatus();
+  }
+  async function flushMine() {
+    if (!mineDirty || !mineLoaded || !currentUser || !db || mineError === 'conflict') return;
+    if (mineWrite) return mineWrite;
+    clearTimeout(mineSaveTimer);
+    mineBurstAt = 0;
+    if (!navigator.onLine) { paintMineStatus(); return; }
+    const generation = mineGeneration, revision = mineEdit, user = currentUser;
+    const expected = window._mineUpdatedAt;
+    mineError = '';
+    mineWrite = (async () => {
+      const payload = personalPayload();
+      const ref = db.collection('rankings').doc(user.uid);
+      const savedAt = new Date().toISOString();
+      // The transaction only resolves after commit. The existing live
+      // listener supplies subsequent changes without a second full read.
+      await db.runTransaction(async tx => {
+        const old = await tx.get(ref);
+        if (generation !== mineGeneration) throw new Error('Account changed');
+        if ((old.data()?.updatedAt || null) !== expected) {
+          throw Object.assign(new Error('Newer rankings on another device'), {code:'rank-conflict'});
+        }
+        tx.set(ref, {data:payload, email:user.email || '', updatedAt:savedAt}, {merge:true});
+      });
+      if (generation !== mineGeneration) return;
+      window._mineUpdatedAt = savedAt;
+      mineRetries = 0;
+      mineDirty = revision !== mineEdit;
+      if (!mineDirty) recordRankingSave();
+    })().catch(err => {
+      if (generation !== mineGeneration) return;
+      if (err.code === 'rank-conflict') { flagMineConflict(); return; }
+      mineError = 'retry';
+      const transient = ['unavailable','deadline-exceeded','aborted','internal','unknown','resource-exhausted'].includes(err.code);
+      if (transient && mineRetries < 4) {
+        mineSaveTimer = setTimeout(flushMine, 2000 * 2 ** mineRetries++);
+      } else if (navigator.onLine) {
+        toast('Rankings not saved. Keep this page open and tap Retry.');
+      }
+    }).finally(() => {
+      if (generation !== mineGeneration) return;
+      mineWrite = null;
+      applyPendingMine();
+      paintMineStatus();
+      // A second move may have arrived while the first save was in flight.
+      if (mineDirty && !mineError) {
+        clearTimeout(mineSaveTimer);
+        mineSaveTimer = setTimeout(flushMine, document.hidden ? 0 : 350);
+      }
+    });
+    paintMineStatus();
+    return mineWrite;
+  }
+  window.addEventListener('online', flushMine);
+  window.addEventListener('offline', paintMineStatus);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || mineError === 'retry') flushMine();
+  });
 
   // ── PUBLIC SLICE (board-gating Phase A, 2026-08-11) ───────────────────
   // rankings/jacks-public mirrors jacks-official's schema but carries only
@@ -44272,9 +44430,7 @@ window.fmtHeight = fmtHeight;
       if (ok27 === false) return 'j27';
       if (_is27() && !_hasUnsavedChanges) return;
     }
-    // Always save user's personal rankings
-    await saveUserRankings();
-    // If admin, also save Jack's rankings to the shared document
+    // Publishing shared rankings is always an explicit admin action.
     if (isAdmin()) {
       const _ok = await saveJacksRankings();
       if (_ok === false) return false;
@@ -44727,11 +44883,12 @@ window.fmtHeight = fmtHeight;
     loadJacksFromCloud();
   };
 
-  // Track unsaved changes instead of auto-saving
+  // Track manual edits to the official rankings separately.
   let _hasUnsavedChanges = false;
   
   function markUnsaved() {
     if (!currentUser) return;
+    if (currentVersion === 'mine') { queueMineSave(); return; }
     _hasUnsavedChanges = true;
     editNumber++;
     const btn = document.getElementById('btnSave');
@@ -44740,11 +44897,14 @@ window.fmtHeight = fmtHeight;
   
   function markSaved() {
     _hasUnsavedChanges = false;
+    recordRankingSave();
+    if (currentVersion === 'mine') return;
     const btn = document.getElementById('btnSave');
     if (btn) btn.classList.remove('has-changes');
+  }
+  function recordRankingSave() {
     try { localStorage.setItem('lastSavedAt', Date.now()); } catch(_e) {}
     _renderLastSaved();
-    if (typeof window._saveGameDataToCloud === 'function') window._saveGameDataToCloud();
   }
 
   function _formatRelative(ts) {
@@ -44798,7 +44958,9 @@ window.fmtHeight = fmtHeight;
 
   function resetSaveBtn() {
     const btn = document.getElementById('btnSave');
-    btn.classList.remove('saving', 'saved', 'save-error');
+    delete btn.dataset.sync;
+    btn.title = 'Save rankings and tiers';
+    btn.classList.remove('saving', 'saved', 'save-error', 'has-changes');
     if (_hasUnsavedChanges || _j27.dirty) btn.classList.add('has-changes');
     btn.innerHTML = _saveIcon + ' SAVE';
   }
@@ -44808,6 +44970,30 @@ window.fmtHeight = fmtHeight;
     const btn = document.getElementById('btnSave');
     if (btn.classList.contains('saving')) return;
     if (!mineLoaded) { toast('Wait for your rankings to load before saving.'); return; }
+    if (currentVersion === 'mine') {
+      if (mineError === 'conflict') {
+        const account = mineGeneration, revision = mineEdit;
+        const discard = await window.mffConfirm('Another device saved a newer order. Load it and discard your unsynced moves on this device? Cancel to keep viewing your edits.');
+        if (!discard || account !== mineGeneration || revision !== mineEdit) return;
+        if (!minePending) {
+          toast('Waiting for the latest order. Try Review again once connected.');
+          return;
+        }
+        mineDirty = false;
+        mineError = '';
+        mineBurstAt = 0;
+        applyPendingMine();
+        paintMineStatus();
+      } else if (!mineDirty) {
+        toast('Your rankings save automatically when you move players.');
+      } else if (!navigator.onLine) {
+        toast('Offline. Keep this tab open to save when you reconnect.');
+      } else {
+        mineRetries = 0;
+        await flushMine();
+      }
+      return;
+    }
     const generation=mineGeneration, atEdit=editNumber;
     btn.classList.add('saving');
     btn.classList.remove('has-changes', 'saved', 'save-error');
@@ -44821,33 +45007,36 @@ window.fmtHeight = fmtHeight;
       if (generation!==mineGeneration) return;
       const refused27=result==='j27', refused=result===false || refused27;
       if (editNumber!==atEdit) {
-        resetSaveBtn();
+        if (currentVersion!=='mine') resetSaveBtn();
         toast('Earlier changes saved. Save again to include your latest edit.');
         return;
       }
       if (refused) {
         if (!refused27) _hasUnsavedChanges = true;   // a refused 2027 save leaves the regular boards' flag alone
-        resetSaveBtn();
+        if (currentVersion!=='mine') resetSaveBtn();
         return;
       }
       markSaved();
+      if (currentVersion === 'mine') return;
       btn.classList.remove('saving');
       btn.classList.add('saved');
       btn.innerHTML = _checkIcon + ' SAVED';
       applyPendingMine();
-      setTimeout(() => { if (generation===mineGeneration && !_hasUnsavedChanges && !_j27.dirty) { btn.classList.remove('saved'); btn.innerHTML = _saveIcon + ' SAVE'; } }, 3000);
+      setTimeout(() => { if (generation===mineGeneration && currentVersion!=='mine' && !_hasUnsavedChanges && !_j27.dirty) resetSaveBtn(); }, 3000);
     } catch(e) {
       if (generation!==mineGeneration) return;
       console.error('[Save] Error:', e);
-      btn.classList.remove('saving');
-      btn.classList.add('save-error');
-      btn.innerHTML = _warnIcon + ' RETRY';
+      if (currentVersion!=='mine') {
+        btn.classList.remove('saving');
+        btn.classList.add('save-error');
+        btn.innerHTML = _warnIcon + ' RETRY';
+      }
       toast('Save failed — ' + (e.code || e.message || 'tap Retry'));
       _hasUnsavedChanges = true;
     }
   });
 
-  // Monkey-patch saveLocal to track unsaved changes (no auto cloud save)
+  // All player moves, tier edits and imports share this completion path.
   const _origSaveLocal = saveLocal;
   saveLocal = function() {
     // Jack's 2027 board has its own private doc and its own unsaved flag (_j27.dirty): an edit
@@ -45156,7 +45345,7 @@ window.fmtHeight = fmtHeight;
         homeAuthCard.querySelector('.home-auth-title').textContent = 'CONNECTED';
         homeAuthCard.querySelector('.home-auth-desc').textContent = isAdmin()
           ? 'Admin account — you can edit all rankings.'
-          : 'Your rankings sync to the cloud when you hit Save.';
+          : 'Your personal rankings save and sync automatically.';
       }
     } else {
       // Sidebar
@@ -45194,6 +45383,8 @@ window.fmtHeight = fmtHeight;
     });
     const saveBtn = document.getElementById('btnSave');
     if (saveBtn) saveBtn.style.display = (currentUser && allowed) ? '' : 'none';
+    if (currentUser && currentVersion === 'mine') paintMineStatus();
+    else if (saveBtn?.dataset.sync) resetSaveBtn();
     const shareBtn = document.getElementById('btnShareRanks');
     if (shareBtn) shareBtn.style.display = (currentUser && allowed) ? '' : 'none';
     // MORE now also holds Export / Draft Helper / theme (2026-10-13), so it is
@@ -45204,7 +45395,8 @@ window.fmtHeight = fmtHeight;
   window.updateToolbarVisibility = updateToolbarVisibility;
 
   window.addEventListener('beforeunload', e => {
-    if ((_hasUnsavedChanges || _j27.dirty) && currentUser) { e.preventDefault(); e.returnValue = ''; }
+    if (mineDirty) flushMine();
+    if ((mineDirty || _hasUnsavedChanges || _j27.dirty) && currentUser) { e.preventDefault(); e.returnValue = ''; }
   });
 
   // user_index/{uid} = {email}: admin-only lookup for the gift panel's
@@ -45833,7 +46025,7 @@ window.fmtHeight = fmtHeight;
   // Sign out from account page
   acctPageSignoutBtn.addEventListener('click', () => {
     if (_mffConfirm('Sign out?')) {
-      auth.signOut();
+      signOutAfterSync();
       switchPage('rankings');
     }
   });

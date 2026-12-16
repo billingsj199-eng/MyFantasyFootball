@@ -96,7 +96,7 @@
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-board2" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-autosync1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -108,7 +108,7 @@
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-16-ros1">
-<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-board1">
+<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-autosync1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -5084,7 +5084,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <div class="help-section">
 <div class="help-section-icon">📋</div>
 <div class="help-section-title">MY RANKINGS</div>
-<div class="help-section-desc">Your personal custom rankings. <b style="color:var(--accent)">Click a name</b> for the full player card. <b style="color:var(--accent)">Drag rows</b> to reorder. <b style="color:var(--accent)">Hover between rows</b> to add a tier break. <b style="color:var(--accent)">Hit Save</b> to sync to the cloud. Drag and drop players to reorder them, add and remove tiers to organize by position group, export your rankings to a spreadsheet, use the trade calculator powered by your custom values, and mock draft using your personal board.<br><br><b style="color:var(--accent)">Position Sync:</b> Toggle the SYNC switch next to the mode tabs to keep your positional rankings (RB1, RB2, WR1, etc.) and position-specific tiers identical between paired formats — Redraft ↔ Superflex and Dynasty 1QB ↔ Dynasty SF (the two pairs never mix; redraft and dynasty are different timelines). Only the overall interleaving changes (QBs rank higher in SF). Move a player or add a tier in either mode and its pair updates automatically; the 1QB board is the source of truth when you switch formats.</div>
+<div class="help-section-desc">Sign in and choose <b>My ranks</b>. Drag a player by the dotted grip to see the new rank, then release to move them. On phones, tap <b>Edit</b> first. You can also tap a rank and choose a numbered destination. Your changes save automatically. Click a name to open the player card or hover between rows to add a tier break.<br><br><b style="color:var(--accent)">Position Sync:</b> Toggle the SYNC switch next to the mode tabs to keep your positional rankings (RB1, RB2, WR1, etc.) and position-specific tiers identical between paired formats — Redraft ↔ Superflex and Dynasty 1QB ↔ Dynasty SF (the two pairs never mix; redraft and dynasty are different timelines). Only the overall interleaving changes (QBs rank higher in SF). Move a player or add a tier in either mode and its pair updates automatically; the 1QB board is the source of truth when you switch formats.</div>
 </div>
 
 <div class="help-section">
@@ -5120,7 +5120,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <div class="help-section">
 <div class="help-section-icon">💾</div>
 <div class="help-section-title">SAVING</div>
-<div class="help-section-desc">Sign in to save your rankings to the cloud. After making changes, hit the Save button in the toolbar. Your rankings sync across devices and persist between sessions.</div>
+<div class="help-section-desc">When you are signed in, My ranks saves your changes automatically and syncs them across devices. Wait for Saved before closing the page. If you go offline, keep the page open until you reconnect.</div>
 </div>
 
 <div class="help-section">
@@ -6249,7 +6249,7 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
-<script defer src="app.js?v=2026-12-16-board2"></script>
+<script defer src="app.js?v=2026-12-16-autosync1"></script>
 <script defer src="week-hub.js?v=2026-12-16-board1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->

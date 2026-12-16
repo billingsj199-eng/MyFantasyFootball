@@ -97,6 +97,9 @@ jobs:
           echo "data/*.js: $(du -sk data | cut -f1) KB -> $(du -sk data.min | cut -f1) KB"
           cp data.min/*.js data/
           rm -rf data.min
+      # Optional timestamped backup for direct scoreboard requests.
+      - name: Save current NFL scores in the Pages artifact
+        run: node scripts/snapshot_scores.cjs
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

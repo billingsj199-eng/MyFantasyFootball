@@ -6348,6 +6348,7 @@ window._toggleRnkMobCtl = function () {
   _rnkMobCtlApply(open);
 };
 function _updateRnkMobCtlSummary() {
+  window.MffHome?.refresh();
   const el = document.getElementById('rnkMobCtlSummary');
   if (!el) return;
   const txt = sel => { const b = document.querySelector(sel); return b ? b.textContent.trim() : ''; };
@@ -15984,6 +15985,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       if (sel) sel.value = String(wk);
     }
     window._weeklyPublishedWeek = pw;
+    window.MffHome?.refresh();
     // Activated-off-IR tags follow the (possibly rolled) active week
     if (typeof window._weeklyActivatedSync === 'function') window._weeklyActivatedSync();
     // Active week is now known — re-derive untouched weekly boards (PPR
@@ -19331,6 +19333,7 @@ function _rnkLgSet(id, quiet) {
   if (!quiet) render();
 }
 function _rnkLgBarRender() {
+  window.MffHome?.refresh();
   const bar = document.getElementById('rnkLgBar');
   if (!bar) return;
   const lgs = window._mtSavedLeagues || [];
@@ -21091,6 +21094,14 @@ const _SEASON_KICKS_2026 = [
   { wk: 17, kick: Date.UTC(2027, 0, 1, 1, 15),    label: 'Thu Dec 31 · 8:15pm ET' },
   { wk: 18, kick: Date.UTC(2027, 0, 10, 18, 0),   label: 'Sun Jan 10 · 1:00pm ET' }
 ];
+// A cold start without a Firestore response still has the same weekly clock
+// as the countdown. An explicit selection or published week takes precedence.
+if (window._WEEKLY_AUTO_ROLL && !window._weeklyPublishedWeek && !document.documentElement.classList.contains('nav-draft-phase')) {
+  const scheduled = window._weeklyScheduleWeek();
+  let stored = false;
+  try { stored = !!localStorage.getItem('mff_active_week'); } catch (_) {}
+  if (scheduled && !stored) window._weeklyActiveWeek = scheduled;
+}
 
 // EARLY-LOCK HINT (site audit 11-23 #6, Jack 11-24). Weeks with more than one
 // kickoff before Sunday: every game before Sunday, in order (UTC ms + ET label),
@@ -21225,7 +21236,7 @@ window._seasonStripRefresh = _seasonStrip;
   }
   function surfaceOpen() {
     const rk = document.getElementById('pageRankings');
-    if (rk && rk.classList.contains('active') && typeof currentMode !== 'undefined' && currentMode === 'weekly') return true;
+    if (rk && rk.classList.contains('active') && (window.MffHome?.scoresOpen() || (typeof currentMode !== 'undefined' && currentMode === 'weekly'))) return true;
     if (vorOpen()) return true;
     const ss = document.getElementById('pageStartSit');
     if (ss && ss.classList.contains('active')) return true;
@@ -21275,6 +21286,8 @@ window._seasonStripRefresh = _seasonStrip;
     }
     return out;
   }
+  // Snapshot data is only for display. Never use an old clock to lock lineups.
+  window._liveScoreSnapshot = parseScoreboard;
   async function refreshScoreboard(force) {
     const now = Date.now();
     if (!force && now < S.nextAt) return;
@@ -21366,6 +21379,7 @@ window._seasonStripRefresh = _seasonStrip;
       await refreshActuals(force);
     } finally { S.busy = false; }
     const sig = signature();
+    window.MffHome?.refresh();
     if (sig === S.sig) return;
     S.sig = sig;
     // Something changed — repaint whichever weekly surface is showing.
@@ -21385,7 +21399,7 @@ window._seasonStripRefresh = _seasonStrip;
   // so the repaint tick() triggers can't chase their own tail).
   window._liveWeekPoke = function() {
     const now = Date.now();
-    if (now - S.at > 30 * 1000) S.nextAt = 0;
+    if (S.at && now - S.at > 30 * 1000) S.nextAt = 0;
     tick(false);
   };
   setInterval(() => tick(false), 60 * 1000);
@@ -24448,6 +24462,7 @@ function openPlayerCard(d, ctxMode) {
   // Compare-strip cycling (← →) needs to know which player is on screen
   window._cardOpenName = d && d.n ? d.n : null;
   window._cardOpenCtx = ctxMode;
+  window.MffHome?.player(d);
   window._cardOpenD = d;   // season-scenario switch re-opens this card in place
   // Cards that open on the DYNASTY tab (devy / 2026 rookies) fill its value block after render.
   setTimeout(() => { const pv = document.getElementById('cardProspectView'); if (pv && pv.classList.contains('active') && window._cardDynFill) window._cardDynFill(); }, 0);
@@ -24651,6 +24666,7 @@ function openPlayerCard(d, ctxMode) {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
       </button>
       <button class="card-close" id="cardClose" aria-label="Close player card">&times;</button>
+      <div id="cardLeagues" class="wh"></div>
       <div class="card-hero">
         ${d._slImg ? `<img src="${window._fixHeadshotUrl(d._slImg)}" alt="${d.n}" loading="lazy" onerror="this.style.display='none'">` : ''}
         <div>
@@ -26161,6 +26177,7 @@ function _cmpWireSplits(root) {
 function renderCompareGrid() {
   const checkPlayers = [...compareSet].map(idx => D[idx]);
   const allPlayers = [...checkPlayers, ...searchAdded.map(p => p._src)];
+  window.MffHome?.compare(allPlayers);
 
   if (allPlayers.length === 0) {
     // Suggest a handful of high-value head-to-heads pulled from the live ranking
@@ -26203,12 +26220,12 @@ function renderCompareGrid() {
     const _cmpSummaryElEmpty = document.getElementById('compareSummary');
     if (_cmpSummaryElEmpty) _cmpSummaryElEmpty.innerHTML = '';
     compareGrid.innerHTML = '<div class="cmp-empty">'
-      + '<p>Search for current or retired players, or choose a matchup below.</p>'
+      + '<p>Search current and retired players or try a matchup.</p>'
       // Audit 2026-11-23 #8: in season most Compare visits are a tap-and-leave from the
       // MORE sheet; the weekly lineup call has its own tool, so point there.
       + (document.documentElement.classList.contains('nav-draft-phase') ? '' :
           '<div class="cmp-sst-jump" style="margin:16px auto 0;max-width:420px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);display:flex;align-items:center;gap:10px;justify-content:space-between;text-align:left">'
-          + '<span style="font-size:.82rem;color:var(--text);line-height:1.4">Setting your lineup? Check this week’s projections and matchups.</span>'
+          + '<span style="font-size:.82rem;color:var(--text);line-height:1.4">Need a lineup decision?</span>'
           + '<button type="button" class="cmp-sst-btn" onclick="switchPage(\'startsit\')" style="flex:none;padding:7px 12px;border-radius:6px;border:1px solid var(--accent);background:none;color:var(--accent);font-family:\'Bebas Neue\',sans-serif;font-size:.95rem;letter-spacing:1px;cursor:pointer">START / SIT &rarr;</button>'
           + '</div>')
       + _suggestHtml
@@ -26824,6 +26841,7 @@ function switchPage(page) {
     }
   } catch(_) {}
   _pageEnterHooks(page);
+  window.MffHome?.navigate(page);
   // Lazy chunk(s) for this page not loaded yet: the page shell is already showing;
   // load them, then re-run the (guarded, repeat-safe) enter hooks if still here.
   const _needChunks = (PAGE_CHUNKS[page] || []).filter(n => !window._chunkLoaded(n));
@@ -37411,6 +37429,23 @@ function allSearchable(){
   return[...legends,...current,...hpPlayers,...avgs];
 }
 
+// Resolve names through Compare's own search pool, including retired players.
+window._cmpResume = function(names) {
+  const pool = allSearchable();
+  const match = names.map(n => pool.find(p => p.n === n));
+  if (match.some(p => !p)) return toast('One of these players is unavailable on this board.');
+  compareSet.clear();
+  searchAdded = match;
+  document.querySelectorAll('#tbody tr.cmp-selected').forEach(row => {
+    row.classList.remove('cmp-selected');
+    const cb = row.querySelector('input[type=checkbox]');
+    if (cb) cb.checked = false;
+  });
+  renderSearchChips();
+  updateCompareBtn();
+  switchPage('compare');
+};
+
 ["ALL","QB","RB","WR","TE","K","DST"].forEach(pos=>{
   const b=document.createElement('button');b.className='lg-pos-btn'+(pos===sPos?' active':'');b.textContent=pos;
   if(pos==="ALL"&&pos===sPos)b.style.cssText='border-color:var(--accent);background:var(--accent);color:var(--accent-ink)';
@@ -37488,7 +37523,10 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
   const fmtSpread = s => s == null ? '—' : s > 0 ? ('+' + s) : (s === 0 ? 'PK' : String(s));
   const oddsProb = o => o < 0 ? (-o) / ((-o) + 100) : 100 / (o + 100);
   const week = () => window._weeklyActiveWeek || window._weeklyPublishedWeek || 1;
-  const save = () => { try { localStorage.setItem('mff_startsit', JSON.stringify(names)); localStorage.setItem('mff_startsit_fmt', fmt); } catch (_) {} };
+  const save = () => {
+    window.MffHome?.startSit(names, fmt, true);
+    try { localStorage.setItem('mff_startsit', JSON.stringify(names)); localStorage.setItem('mff_startsit_fmt', fmt); } catch (_) {}
+  };
   const lookup = n => D.find(d => d.n === n && d.s && d.t) || avgLookup(n);
 
   // Positional-average baselines ("Average WR2"): a reference card whose
@@ -37577,6 +37615,15 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
   }
   function remove(n) { names = names.filter(x => x !== n); save(); render(); }
   window._sstAdd = add;
+  window._sstChoose = (selected, scoring) => {
+    if (['half','ppr','std'].includes(scoring)) {
+      fmt = scoring;
+      fmtE?.querySelectorAll('button[data-fmt]').forEach(x => x.classList.toggle('active', x.dataset.fmt === fmt));
+    }
+    names = [...new Set(selected)].filter(n => lookup(n)).slice(0, 8);
+    save();
+    render();
+  };
 
   sE.addEventListener('input', () => { dropOpen = true; renderDrop(); });
   sE.addEventListener('focus', () => { dropOpen = true; renderDrop(); });
@@ -37720,14 +37767,10 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     if (typeof window._liveWeekPoke === 'function') window._liveWeekPoke();
     avgCache = {}; // baseline projections follow the current week/format/injury state
     const cards = names.map(lookup).filter(Boolean).map(build);
+    window.MffHome?.startSit(names, fmt);
     if (!cards.length) {
       renderSummary([]);
-      gridEl.innerHTML = '<div class="sst-empty">'
-        + '<div style="font-size:2rem;margin-bottom:8px;opacity:.25">&#9878;</div>'
-        // The intro (.sst-sub above the search box) already says what a card shows —
-        // the empty state only says what to do (2026-10-14: the same sentence ran twice).
-        + '<p>Search above to add the Week ' + wk + ' players you\'re deciding between.</p>'
-        + '</div>';
+      gridEl.innerHTML = '';
       return;
     }
     // Verdicts: rank by projection WITHIN a lineup-slot family (QB / K / DST
@@ -38055,22 +38098,22 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
       const good = r.pct > 0;
       const why = (r.items || []).slice(0, 3).map(it => '<span class="sst-edge-item">' + esc(it.lab) + ' <b>' + sgn(it.pct) + '</b>'
         + '<span class="sst-edge-tag ' + (it.priced ? 'in' : 'read') + '">' + (it.priced ? 'IN PROJ' : 'READ') + '</span></span>').join('');
-      return '<div class="sst-edge-row" data-n="' + esc(r.n) + '" title="Add ' + esc(r.n) + ' to Start/Sit">'
+      return '<button type="button" class="sst-edge-row" data-n="' + esc(r.n) + '" title="Add ' + esc(r.n) + ' to Start/Sit">'
         + '<span class="lg-badge" style="background:' + (PB[r.pos] || '') + ';color:' + (PC[r.pos] || '') + '">' + r.pos + '</span>'
         + '<div class="sst-edge-main"><div class="sst-edge-name">' + esc(r.n) + '<span class="sst-dim">' + esc(r.tm) + (r.home ? ' vs ' : ' @ ') + esc(r.opp) + '</span></div>'
         + '<div class="sst-edge-why">' + why + '</div></div>'
         + '<div><div class="sst-edge-pct ' + (good ? 'good' : 'bad') + '">' + sgn(r.pct) + '</div>'
-        + '<div class="sst-edge-split">proj ' + sgn(r.priced) + ' · read ' + sgn(r.intel) + '</div></div></div>';
+        + '<div class="sst-edge-split">proj ' + sgn(r.priced) + ' · read ' + sgn(r.intel) + '</div></div></button>';
     };
     const upd = Wk.generated ? new Date(Wk.generated) : null;
     let html = '<div class="sst-edges-head"><span class="sst-edges-title">MATCHUP EDGES · WEEK ' + wk + '</span>'
       + '<div class="lg-pos-btns" id="sstEdgePos">' + ['ALL', 'QB', 'RB', 'WR', 'TE'].map(p => '<button class="lg-pos-btn' + (p === ePos ? ' active' : '') + '" data-p="' + p + '"'
         + (p === ePos ? ' style="' + (p === 'ALL' ? 'border-color:var(--accent);background:var(--accent);color:var(--accent-ink)' : 'border-color:' + PC[p] + ';background:' + PC[p] + ';color:#fff') + '"' : '') + '>' + p + '</button>').join('') + '</div></div>';
-    html += '<div class="sst-sub" style="margin-bottom:.2rem">How much this week\'s matchup moves each player, as a % of his projection. '
+    html += '<details class="sst-guide"><summary>How to read matchup edges</summary><div class="sst-sub">The percentage shows how the matchup affects a player’s projection. '
       + '<span class="sst-edge-tag in">IN PROJ</span> is already baked into the projection (opponent points allowed, pass rush, cornerback matchup, O-line injuries, wind). '
       + '<span class="sst-edge-tag read">READ</span> is advanced matchup context that does not change the number: man/zone coverage fit, pressure and blitz vs the QB, run defense, target zones and defensive injuries. '
       + 'Early-season defense rates are blended with last season. Tap a player to add him to Start/Sit.'
-      + (upd && !isNaN(upd) ? ' <span class="sst-dim">Updated ' + upd.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.</span>' : '') + '</div>';
+      + (upd && !isNaN(upd) ? ' <span class="sst-dim">Updated ' + upd.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.</span>' : '') + '</div></details>';
     html += '<div class="sst-edges-cols">'
       + '<div><div class="sst-edge-col-title" style="color:var(--green)">BEST MATCHUPS</div>' + (best.length ? best.map(rowHtml).join('') : '<div class="sst-edges-empty">No positive edges' + (ePos === 'ALL' ? '' : ' at ' + ePos) + ' this week.</div>') + '</div>'
       + '<div><div class="sst-edge-col-title" style="color:var(--red)">TOUGHEST MATCHUPS</div>' + (worst.length ? worst.map(rowHtml).join('') : '<div class="sst-edges-empty">No negative edges' + (ePos === 'ALL' ? '' : ' at ' + ePos) + ' this week.</div>') + '</div>'
@@ -70326,13 +70369,15 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   let _mtMatchupsOpen = false;
   const _mtMatchupCache = {};
 
-  async function _mtFetchMatchupPairs(wkNum) {
-    const src = _mtActiveSource;
-    const teams = window._mtTeams || [];
+  // A saved-league lookup must not disturb the open My Teams page.
+  async function _mtFetchMatchupPairs(wkNum, snapshot) {
+    const id = String(snapshot?.leagueId || '');
+    const src = snapshot ? (id.startsWith('espn_') ? 'espn' : id.startsWith('yahoo_') ? 'yahoo' : 'sleeper') : _mtActiveSource;
+    const teams = (snapshot ? snapshot.teams : window._mtTeams) || [];
     const byId = {};
     teams.forEach(t => { byId[String(t.id)] = t; });
     if (src === 'sleeper') {
-      const leagueId = _mtActiveSleeperId;
+      const leagueId = snapshot ? id : _mtActiveSleeperId;
       if (!leagueId) throw new Error('no Sleeper league ID loaded');
       const resp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${wkNum}`);
       if (!resp.ok) throw new Error('Sleeper returned ' + resp.status);
@@ -70347,7 +70392,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       return pairs;
     }
     if (src === 'espn') {
-      const leagueId = _mtActiveEspnId;
+      const leagueId = snapshot ? id.slice(5) : _mtActiveEspnId;
       if (!leagueId) throw new Error('no ESPN league loaded');
       const extLg = _mtEspnLeagues && _mtEspnLeagues[String(leagueId)];
       let sched = (extLg && extLg.schedule) || _mtSavedSchedule(leagueId);
@@ -70370,6 +70415,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     }
     throw new Error('matchups aren\'t available for Yahoo leagues yet');
   }
+
+  window._mtHomeOpponent = async (league, week) => {
+    if (!league || !week || !/^(espn_)?[0-9]+$/.test(String(league.leagueId))) return null;
+    const pairs = await _mtFetchMatchupPairs(week, league);
+    return pairs.find(pair => pair.some(t => t.isMyTeam))?.find(t => !t.isMyTeam) || null;
+  };
 
   window._mtToggleMatchups = async function () {
     const box = document.getElementById('mtMatchups');
@@ -73002,7 +73053,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (!db || !user) return;
 
     db.collection('user_game_data').doc(user.uid).get().then(doc => {
-      if (!doc.exists || !doc.data().savedLeagues) { _mtRenderSavedTeams([]); return; }
+      if (firebase.auth().currentUser?.uid !== user.uid) return;
+      window._mtSavedOwner = user.uid;
+      if (!doc.exists || !doc.data().savedLeagues) {
+        window._mtSavedLeagues = [];
+        _mtRenderSavedTeams([]);
+        window.MffHome?.leagues();
+        return;
+      }
       const saved = doc.data().savedLeagues;
       let leagues = Object.values(saved);
       leagues.sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
@@ -73015,6 +73073,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         window._mtLeagueSeenAt = Object.assign({}, window._mtLeagueSeenAt || {}, doc.data().leagueSeenAt);
       }
       _mtRenderSavedTeams(leagues);
+      window.MffHome?.leagues();
       // Notify Trade Calc pickers so they re-populate with the fresh league list
       if (typeof window._calcRefreshLeagues === 'function') window._calcRefreshLeagues();
       if (typeof window._finderPopulateLeagueDropdown === 'function') window._finderPopulateLeagueDropdown();
@@ -73185,6 +73244,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   window._mtPickLeague = function (idx) {
     window._mtCloseLeagueMenu();
     if (idx !== _mtActiveSavedIdx() && window._mtSavedLeagues && window._mtSavedLeagues[idx]) window._mtLoadSavedLeague(idx);
+    if (window._mtSavedLeagues?.[idx]) window.MffHome?.selectLeague(window._mtSavedLeagues[idx]);
   };
   window._mtOpenAddLeague = function () {
     _mtSetupUserToggled = true;
@@ -73421,6 +73481,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // LINEUP CHECK summary for a saved league (optimal / points on the bench /
   // empty slots / bye-out starters) off _mtSavedLeagueInfo's memo. null when
   // my team isn't marked or the platform sent no lineup.
+  window._mtHomeLineup = lg => _mtLineupState(lg);
   function _mtLineupState(lg) {
     const info = _mtSavedLeagueInfo(lg);
     const l = info && info.lineup;
@@ -75438,6 +75499,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     try {
       if (Array.isArray(window._mtSavedLeagues)) {
         window._mtSavedLeagues = window._mtSavedLeagues.filter(l => String(l && l.leagueId) !== String(leagueId));
+        window.MffHome?.leagues();
         if (typeof _mtPopulateLeagueSwitch === 'function') _mtPopulateLeagueSwitch();
         if (typeof _mtRenderLeagueMenu === 'function') _mtRenderLeagueMenu();
       }
@@ -75464,6 +75526,17 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (typeof firebase !== 'undefined' && firebase.auth) {
       try {
         firebase.auth().onAuthStateChanged(function(user) {
+          if (window._mtSavedOwner && window._mtSavedOwner !== user?.uid) {
+            window._mtSavedLeagues = [];
+            window._mtSavedOwner = null;
+            window._mtTeams = [];
+            _mtSavedTierCache.clear();
+            _mtAutoOpenedOnce = false;
+            const view = document.getElementById('mtLeagueView');
+            if (view) view.style.display = 'none';
+            _mtRenderSavedTeams([]);
+            window.MffHome?.leagues();
+          }
           if (user) { setTimeout(_mtLoadSavedLeagues, 300); }
         });
       } catch(e) {}

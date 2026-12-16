@@ -1,0 +1,189 @@
+/* The weekly home shares the rankings scroller and the site's colour themes. */
+.wh{--wh-gold:color-mix(in srgb,var(--accent) 38%,var(--border));--wh-tint:color-mix(in srgb,var(--accent) 8%,var(--surface));min-width:0;color:var(--text);font-size:.875rem;line-height:1.4}
+.wh [hidden],.wh-rail,.season-dock .draft-link,html.nav-draft-phase .season-dock :is([data-tool=trade],[data-tool=startsit]){display:none}
+body:has(#weekHome) #rnkLgBar{display:none!important}
+.wh :is(button,select){display:inline-flex;align-items:center;justify-content:center;min-width:0;max-width:100%;min-height:38px;padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);font:inherit;font-size:.83rem;font-weight:650;color:var(--text);line-height:1.3;cursor:pointer;overflow-wrap:anywhere}
+.wh button:hover,.wh select:hover,.wh :is(.wh-active,button[aria-expanded=true]){border-color:var(--wh-gold);background:var(--wh-tint);color:var(--accent)}
+.wh :is(button,summary,select):focus-visible,.sst-edge-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.wh :is(h1,h2,h3,p){margin:0;line-height:1.23}
+.wh h1{font-size:clamp(1.4rem,2.2vw,1.9rem);letter-spacing:-.04em}
+.wh h2{font-size:1.02rem}
+.wh h3{font-size:.94rem}
+.wh :is(p,small){color:var(--text2);font-size:.8rem;line-height:1.4}
+.wh p{margin-top:3px}
+.wh small,.wh-kicker{font-size:.72rem;font-weight:600}
+.wh-kicker{display:flex;align-items:center;gap:7px;letter-spacing:.08em;color:var(--text2);font-weight:700;text-transform:uppercase}
+.wh-kicker:before{content:"";display:block;width:7px;height:7px;background:#38dbc2;border-radius:50%}
+#weekHome{flex:none;padding:15px var(--board-inset,clamp(14px,2vw,32px)) 10px}
+.wh-top,.wh-actions,.wh-line,.wh-alert,#whScope{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.wh-actions{gap:6px;min-width:0}
+.wh select{display:block;max-width:clamp(120px,22vw,300px);text-overflow:ellipsis}
+.wh-alert{margin-top:12px;padding:11px 16px;background:linear-gradient(115deg,var(--wh-tint),var(--surface));border:1px solid var(--wh-gold);border-radius:12px;overflow-wrap:anywhere}
+.wh-alert.attention{border-left:4px solid var(--accent)}
+.wh-alert small{display:block;margin-bottom:2px}
+.wh .wh-cta,.wh .wh-cta:hover{flex:none;color:var(--accent-ink);font-weight:750;background:var(--accent);border-color:transparent;min-height:42px}
+.wh .wh-cta:hover{filter:brightness(1.09)}
+#whScope{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px;gap:3px;margin-top:10px;width:fit-content}
+#whScope button{flex:1 0 auto;border:0;background:none;color:var(--text2)}
+#whScope button:is(:hover,[aria-pressed=true]){background:var(--surface2);color:var(--text)}
+#whScope[hidden],.wh [hidden]{display:none}
+.wh-block{padding:12px 14px;border:1px solid var(--border);background:var(--surface);border-radius:12px;min-width:0;margin-top:10px}
+.wh .wh-link{background:none;border:none;color:var(--accent);min-height:34px;padding:6px}
+.wh .wh-list,.wh-games,.wh-pairs,.wh-recent{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:7px;margin-top:8px;align-items:start}
+.wh .wh-list{grid-template-columns:1fr}
+.wh-list button{justify-content:flex-start;text-align:left}
+.wh :is(.wh-item,.wh-game>button:first-child,.wh-pairs button){flex-direction:column;align-items:stretch;text-align:left;gap:2px;width:100%;min-height:56px}
+.wh-game,.wh-pairs button,.wh strong{min-width:0;overflow-wrap:anywhere}
+.wh-game:has([aria-expanded=true]){grid-column:span 2}
+.wh .wh-player,#cardLeagues button{display:flex;width:100%;justify-content:space-between;gap:8px;border:0;border-bottom:1px solid var(--border);background:transparent;border-radius:0;text-align:left}
+.wh .wh-player strong{flex-shrink:0;font-variant-numeric:tabular-nums}
+.wh-player small{display:block}
+.wh-free{color:var(--green)!important}
+.wh-owned{color:var(--accent)}
+#cardLeagues details{margin:0 0 10px;width:min(520px,calc(100% - 86px));padding:0 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;max-height:30vh;overflow:auto}
+#cardLeagues summary,.sst-guide summary{padding:10px 0;color:var(--accent);cursor:pointer;font-size:.81rem;font-weight:650}
+#cardLeagues button strong{text-align:right}
+#cardLeagues small{display:block;margin:6px 0}
+@media(min-width:601px){
+  .nav-draft-phase .season-dock .draft-link{display:inline-flex;align-items:center}
+}
+@media(min-width:1400px){
+  body:not(.mff-embed) .main-content:has(>#pageRankings.active){position:relative;padding-right:clamp(270px,17vw,320px)}
+  body:not(.mff-embed) #whRail:has(+#pageRankings.active){display:block;position:absolute;top:0;bottom:0;right:0;width:clamp(270px,17vw,320px);padding:4px 12px 24px;overflow:auto;border-left:1px solid var(--border)}
+  #whRail .wh-block{padding:11px}
+  #whRail .wh-recent{grid-template-columns:1fr}
+}
+@media(max-width:900px){
+  .wh-top{flex-wrap:wrap}
+  .wh-top:has(select:not([hidden])) .wh-actions{width:100%}
+  .wh select{flex:1;max-width:none}
+}
+@media(max-width:600px){
+  #weekHome{padding:10px 10px 5px}
+  .wh-top,.wh-alert{gap:7px}
+  .wh-kicker{font-size:.64rem}
+  .wh h1{font-size:clamp(1.06rem,5.3vw,1.35rem)}
+  .wh h2{font-size:.92rem}
+  .wh p{font-size:.77rem}
+  .wh .wh-cta{max-width:104px;min-height:46px}
+  .wh :is(button,select){font-size:.79rem;min-height:40px;padding:6px 9px}
+  .wh-alert,.wh-block{margin-top:8px;padding:10px}
+  #whScope{width:100%;margin-top:8px}
+  #whScope button{min-height:35px;flex:1 1 0;padding:4px}
+  .wh-recent,.wh-games,.wh-pairs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wh .wh-player{padding-inline:4px}
+  .wh-game>button:first-child{font-size:.74rem}
+  .nav-draft-phase .sidebar:not(.more-open) .nav-btn:is([data-page=trade],[data-page=startsit]){display:none}
+  .nav-draft-phase .sidebar .nav-btn:is([data-page=mockdraft],[data-page=draftstrategy]){display:flex;order:1}
+  .nav-draft-phase .sidebar:not(.more-open) .nav-more{order:2}
+  .nav-draft-phase .sidebar.more-open .nav-btn:is([data-page=trade],[data-page=startsit]){order:0}
+  .nav-draft-phase .sidebar:not(.more-open):has(.active:is([data-page=mockdraft],[data-page=draftstrategy])) .nav-more{color:var(--text2);background:none}
+}
+@media(max-width:360px){
+  .wh :is(button,select){padding-inline:6px;font-size:.74rem}
+  .wh .wh-cta{max-width:86px}
+  .wh-actions{gap:4px}
+  .wh h1{font-size:1rem}
+}
+@media print{
+  #weekHome,#whRail,.wh{display:none!important}
+  .main-content{padding-right:0!important}
+}
+
+/* Keep the next action easy to find in the individual tools. */
+#pageStartSit .lg-controls,#pageCompare .lg-controls{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;gap:8px;align-items:center}
+#pageStartSit .sst-edge-row{width:100%;color:var(--text);font:inherit;text-align:left;line-height:1.35}
+#pageStartSit .sst-edge-row:hover{background:var(--surface2)}
+.sst-guide{margin-bottom:8px}
+#sstSuggestions:not(:empty){margin:16px 0}
+#cmpContinue:not(:empty){margin:10px 0}
+#sstSuggestions small{color:var(--accent)}
+#pageStartSit #sstFmt button,#pageStartSit .lg-pos-btn,#pageCompare .lg-pos-btn{min-height:36px}
+#pageStartSit #sstSearch,#pageCompare #lgSearch{min-height:42px}
+#pageStartSit .compare-header,#pageCompare .compare-header{align-items:center}
+#pageStartSit .sst-edges{border-top:1px solid var(--border);padding-top:16px;margin-top:16px}
+@media(max-width:600px){
+  #pageStartSit .lg-controls,#pageCompare .lg-controls{padding:8px;gap:6px}
+  #pageStartSit .sst-edge-row{gap:6px}
+  #pageStartSit .sst-edge-row>div{min-width:0}
+  .sst-guide summary{min-height:42px}
+  #pageStartSit #sstSearch,#pageCompare #lgSearch{font-size:16px}
+  #pageStartSit .lg-pos-btn,#pageCompare .lg-pos-btn{padding-inline:6px}
+  #pageStartSit .sst-sum-row{min-height:50px}
+}
+
+/* Use the body typeface for working screens so labels survive font loading. */
+#whHeading,.wh h2,.wh h3{font-family:'DM Sans',system-ui,sans-serif;color:var(--text);background:none;-webkit-text-fill-color:currentColor;font-weight:750;letter-spacing:-.025em;text-transform:none}
+#whHeading{letter-spacing:-.04em}
+#whScope button[hidden]{display:none}
+#cardLeagues button span{flex:1;min-width:0}
+#cardLeagues button strong{max-width:48%}
+#cardLeagues details[open]{width:100%}
+#cardLeagues details[open] summary{padding-right:72px}
+#cardLeagues details[open] button{font-size:.8rem}
+#sstChips:empty,#sstGrid:empty,#pageCompare #lgChips:empty{display:none}
+#pageStartSit .sst-card .sst-x{position:absolute;top:9px;right:9px;z-index:1}
+#pageStartSit .sst-card .card-hero{padding-right:22px}
+#pageStartSit .sst-edges-title,#pageStartSit .sst-week{letter-spacing:.04em}
+#pageStartSit .sst-edge-name{display:flex;flex-wrap:wrap;gap:2px 6px}
+#pageStartSit .sst-edge-name .sst-dim{margin:0;white-space:nowrap}
+#pageStartSit .sst-edge-row .sst-edge-why{font-size:.75rem}
+#pageStartSit .sst-edge-row .sst-edge-item{display:block;margin-top:3px}
+#pageStartSit .sst-edge-split{white-space:normal}
+#pageStartSit .sst-edge-main{flex:1;min-width:0}
+#pageStartSit .sst-edge-row>div:last-child{flex:0 0 94px;text-align:right}
+#pageStartSit .sst-edges-cols{align-items:start}
+#pageCompare .cmp-empty{padding-top:8px}
+#pageCompare .cmp-suggest-btn{min-height:46px}
+:is(#pageCompare,#pageStartSit) .compare-title,#pageMyTeams .mt-page-title,#pageTrade .trade-title{
+  font:750 clamp(1.25rem,2.2vw,1.75rem)/1.25 'DM Sans',system-ui,sans-serif;letter-spacing:-.03em;color:var(--text);background:none;-webkit-text-fill-color:currentColor
+}
+#pageTrade .trade-empty{padding:12px 0;font-style:normal}
+#pageTrade .trade-players:has(.trade-empty){min-height:38px}
+#pageMyTeams :is(#mtQuickInput,.mt-src-btn,#mtSetupToggle),#pageTrade .trade-search{min-height:40px}
+@media(max-width:600px){
+  #pageStartSit .sst-edge-row{display:grid;grid-template-columns:auto minmax(0,1fr) 58px;gap:7px;padding:10px 8px}
+  #pageStartSit .sst-edge-row .sst-edge-split{line-height:1.4}
+  #pageStartSit .sst-edge-row .sst-edge-why{grid-column:1/-1}
+  #pageStartSit .sst-edge-main{display:contents}
+  #pageStartSit .sst-edge-row>div:last-child{grid-area:1/3/2/4}
+  #pageStartSit .sst-edge-row .sst-edge-name{flex-direction:column;font-size:.9rem}
+  #pageStartSit #sstEdges .lg-pos-btns{gap:4px}
+  #pageStartSit .sst-card .card-name{font-size:1.22rem}
+  #pageCompare>div:nth-child(2){padding-inline:12px!important}
+  #pageTrade .trade-title{text-align:left}
+  #pageTrade .trade-players:has(.trade-empty){min-height:28px}
+  #pageTrade .trade-empty{padding:5px 0}
+  #pageTrade .trade-total-val{font-size:1.25rem}
+  #pageTrade input[type=text],#mtQuickInput{font-size:16px}
+}
+@media(min-width:1161px) and (max-width:1350px){
+  #pageRankings .table-wrap table td.ppsos-cell{padding-inline:2px}
+}
+
+
+#whTools{display:flex;align-items:center;gap:6px}
+@media(max-width:600px){
+  .season-dock:has(#whTools){justify-content:space-between;gap:3px}
+  .season-dock:has(#whTools) strong,.season-dock:has(#whTools) svg{display:none}
+  .season-dock:has(#whTools) [data-tool=myteams]{margin:0;padding-inline:7px}
+  .season-dock:has(#whTools) [data-tool=rankings]{font-size:.84rem}
+  #whTools{gap:4px}
+  .season-dock #whTools button{padding-inline:7px;font-size:.76rem}
+  .wh-top:has(select:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(114px,40%)}
+  #whSelect{width:100%}
+  .wh .wh-cta{font-size:.79rem}
+}
+@media(min-width:1400px) and (max-width:1530px){
+  #pageRankings .table-wrap table :is(th#ppsosHeader,td.ppsos-cell,th#l4ppgHeaderTh,td.l4ppg-cell){display:none}
+  #pageRankings :is(.controls,.stats-row,.table-wrap,.season-dock),#weekHome{padding-inline:16px}
+}
+
+
+@media(min-width:1400px) and (max-width:1650px){
+  #pageRankings :is(.mode-tab,.version-tab){padding-inline:7px;font-size:.71rem}
+  #pageRankings .pos-btn{padding-inline:8px;letter-spacing:0}
+  #pageRankings .filter-row-top .version-tabs{margin-right:4px}
+  #pageRankings .table-wrap table :is(th,td){padding-inline:4px}
+  #pageRankings .controls,#rnkFilterRows{row-gap:6px}
+}

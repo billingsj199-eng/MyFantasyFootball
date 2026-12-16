@@ -5088,3 +5088,7 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   #mdSetup .md-lineup-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   #mdSetup .md-lineup-slot{flex-direction:column;padding:6px 2px}
 }
+/* ROS PTS cell (app.js _rosPtsCellHtml, 2026-12-16): per game + each remaining week under the rest-of-season total */
+.ros-sub { font-size: .6875rem; line-height: 1.2; font-weight: 600; color: var(--text2); white-space: nowrap; }
+.ros-sub .ros-wks span + span::before { content: "\00b7 "; }
+@media (max-width: 640px) { .ros-sub .ros-wks { display: none; } }

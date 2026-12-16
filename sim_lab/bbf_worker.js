@@ -54,7 +54,7 @@ self.onmessage = function (ev) {
     self.postMessage({
       type: 'done', sims: S, A: r.all, totals: totals, ranks: ranks, squads: squads, banked: banked, curRank: curRank,
       cuts: r.cuts.map(function (c) { return { rank: c.rank, cur: c.cur, raw: c.raw }; }),
-      playoff: r.playoff, fromWeek: r.fromWeek, regTo: r.regTo, weeksSimmed: r.weeksSimmed,
+      playoff: r.playoff, playoffsOnly: r.playoffsOnly, fromWeek: r.fromWeek, regTo: r.regTo, weeksSimmed: r.weeksSimmed,
       nSquads: r.nSquads, fieldWeight: r.fieldWeight, nPlayers: r.nPlayers
     }, xfer);
   } catch (e) {

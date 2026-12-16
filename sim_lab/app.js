@@ -195,6 +195,13 @@
     $('bb-user').addEventListener('change', onBBUserChange);
     $('bb-show').addEventListener('change', renderBBTable);
     $('bb-tourney').addEventListener('change', renderBBTable);
+    if ($('pw-run')) { // THIS WEEK, every format (Jack 12-15)
+      $('pw-run').addEventListener('click', runPlayoffWeek);
+      $('pw-file').addEventListener('change', pwImportFile);
+      $('pw-clear').addEventListener('click', pwClear);
+      $('pw-all').addEventListener('change', renderPlayoffWeek);
+      pwLoadSaved();
+    }
     if ($('bbf-file')) { // a cached older index.html has no OVERALL STANDINGS block
       $('bbf-file').addEventListener('change', importBBFieldFile);
       $('bbf-run').addEventListener('click', runBBFieldSim);
@@ -1493,9 +1500,68 @@
         rosterId: t.id != null ? t.id : i + 1,
         name: t.owner || ('Team ' + (i + 1)),
         playerIds: ids,
-        record: { w: t.wins || 0, l: t.losses || 0, pf: Math.round((t.fpts || 0) * 100) / 100 }
+        record: { w: t.wins || 0, l: t.losses || 0, t: t.ties || 0, pf: Math.round((t.fpts || 0) * 100) / 100 }
       };
     });
+
+    // 2026-12-08 (Jack: "league sims not taking into account what has already happened"): the snapshot's
+    // records are as-of the last site sync, but the sim used to start at Sleeper's current week. A snapshot
+    // synced before a week went final (Robbinsville: synced Mon of wk 13, records through wk 12, Sleeper on
+    // wk 14) silently DROPPED that week — neither in the records nor simmed. Start the sim right after the
+    // last game the records hold instead; a week the snapshot missed is simmed, never skipped or double-counted.
+    // 2026-12-08 (Jack: "it should have the real results"): when the snapshot's records lag the NFL week, pull the
+    // REAL records live where the platform allows it without Jack's cookies — Sleeper (public API) and public ESPN
+    // leagues. Private ESPN / Yahoo can't be read from here: those still need a re-sync on My Teams.
+    var recSrc = 'site snapshot';
+    var gpSnap = Math.max.apply(null, teams.map(function (t) { return t.record.w + t.record.l + t.record.t; }).concat([0]));
+    if (inSeason && gpSnap + 1 < curWeek) {
+      var live = null;
+      try {
+        if (slLeague) {
+          var rosters = await sleeper('/league/' + slId + '/rosters');
+          live = {};
+          (rosters || []).forEach(function (r) {
+            var s = r.settings || {};
+            live[r.roster_id] = { w: s.wins || 0, l: s.losses || 0, t: s.ties || 0,
+              pf: Math.round(((s.fpts || 0) + (s.fpts_decimal || 0) / 100) * 100) / 100 };
+          });
+          recSrc = 'Sleeper (live)';
+        } else if (/^\d+$/.test(String(lg.leagueId || ''))) {
+          var er = await fetch('https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/' + espnSeason() +
+            '/segments/0/leagues/' + lg.leagueId + '?view=mTeam');
+          if (er.ok) {
+            var ej = await er.json(); if (Array.isArray(ej)) ej = ej[0];
+            live = {};
+            (ej.teams || []).forEach(function (t) {
+              var o = (t.record && t.record.overall) || {};
+              live[t.id] = { w: o.wins || 0, l: o.losses || 0, t: o.ties || 0, pf: Math.round((o.pointsFor || 0) * 100) / 100 };
+            });
+            recSrc = 'ESPN (live)';
+          }
+        }
+      } catch (e) { live = null; }
+      var hit = live ? teams.filter(function (t) { return live[t.rosterId]; }).length : 0;
+      if (hit === teams.length) {
+        teams.forEach(function (t) { t.record = live[t.rosterId]; });
+      } else { recSrc = 'site snapshot'; }
+    }
+    var gpBy = teams.map(function (t) { return t.record.w + t.record.l + t.record.t; });
+    var gpMax = Math.max.apply(null, gpBy.concat([0])), gpMin = Math.min.apply(null, gpBy.concat([gpMax]));
+    var simFrom = curWeek;
+    if (inSeason && gpMax > 0) simFrom = Math.min(playoffStart, gpMax + 1);
+    var recNote = '';
+    if (inSeason && gpMax > 0) {
+      if (simFrom < curWeek) {
+        recNote = 'records in the site snapshot stop at week ' + gpMax + ' (synced ' + ((lg.savedAt || '?').slice(0, 10)) +
+          ') and the league can\'t be read live from here (private) — week' + (curWeek - simFrom > 1 ? 's ' + simFrom + '–' + (curWeek - 1) : ' ' + simFrom) +
+          ' already played but SIMMED, not real. Re-sync the league on My Teams for the real results.';
+      } else if (simFrom > curWeek) {
+        recNote = 'records already include week ' + gpMax + ' — simming from week ' + simFrom + '.';
+      }
+      if (gpMin !== gpMax) recNote += (recNote ? ' ' : '') + 'Teams show different games played (' + gpMin + '–' + gpMax +
+        ') — ties or a partial sync; re-sync on My Teams.';
+    }
+    simWeeks = regWeeks.filter(function (w2) { return w2 >= simFrom; });
 
     // Real head-to-head schedule when the snapshot carries one — the site
     // persists the slim {week, home, away} teamId pairs on ESPN leagues
@@ -1578,7 +1644,7 @@
       regWeeks: simWeeks, playoffStart: playoffStart, playoffTeams: playoffTeams, playoffReseed: playoffReseed,
       lineupSlots: slots, scoring: scoring,
       synthSchedule: !realPairs, demo: false, platform: 'mff',
-      unavailable: unavailable, currentWeek: curWeek
+      unavailable: unavailable, currentWeek: curWeek, simFrom: simFrom, recNote: recNote
       // no pickInventory — trade analyzer falls back to own picks
     };
     var nOut = 0, nIR = 0;
@@ -1597,7 +1663,9 @@
       (state.league.synthSchedule
         ? ' · SYNTHESIZED round-robin schedule — ' + (slId ? 'Sleeper has not posted matchups yet' : 're-sync the league on My Teams (ESPN helper v0.20.19+) to sync the real one')
         : ' · REAL schedule from ' + schedSrc) +
-      ' · rosters as-of the last site sync — re-sync there for fresh ones';
+      ' · rosters as-of the last site sync — re-sync there for fresh ones' +
+      (recSrc !== 'site snapshot' ? ' · records REAL from ' + recSrc + ' (snapshot was behind)' : '') +
+      (recNote ? ' · ⚠ ' + recNote : '');
     renderLeagueTeams();
   }
 
@@ -1878,7 +1946,7 @@
     if (start !== L.playoffStart) {
       var all = []; for (var w = 1; w < start; w++) all.push(w);
       if (L.synthSchedule) L.pairsByWeek = roundRobin(L.teams.map(function (t) { return t.rosterId; }), all);
-      L.regWeeks = all.filter(function (w2) { return w2 >= (L.currentWeek || 1); });
+      L.regWeeks = all.filter(function (w2) { return w2 >= (L.simFrom || L.currentWeek || 1); });
     }
     L.playoffTeams = nTeams; L.playoffStart = start;
   }
@@ -1981,7 +2049,9 @@
         ' Playoffs: ' + L.playoffTeams + ' teams from wk ' + L.playoffStart + (poByes ? ', top ' + (poByes > 1 ? poByes + ' seeds get' : 'seed gets') + ' a bye' : ', no byes') + '.' + (lockedTeams ? ' Wk ' + LK.week + ' played games banked (' + Object.keys(LK.teams).join('/') + (L.lockedReal ? ', real lineups' + (L.lockedRealAt ? ' from the site sync' : '') + (staleReal ? ' — ' + staleReal + ' players synced BEFORE kickoff use sim lineups, re-sync the league' : '') : ', sim lineups') + ').' : '') +
         (L.synthSchedule ? (L.platform === 'yahoo' || L.platform === 'mff'
           ? ' Schedule is synthesized round-robin (no matchup feed on this import path).'
-          : ' Schedule is synthesized round-robin until the platform publishes real matchups.') : '');
+          : ' Schedule is synthesized round-robin until the platform publishes real matchups.') : '') +
+        (!L.demo && L.regWeeks.length ? ' Simmed week' + (L.regWeeks.length > 1 ? 's ' + L.regWeeks[0] + '–' + L.regWeeks[L.regWeeks.length - 1] : ' ' + L.regWeeks[0]) + ' on top of the real records.' : '') +
+        (L.recNote ? ' ⚠ ' + L.recNote : '');
       $('lg-detail').innerHTML = '';
       renderLeagueTable();
       populateLeagueWeeks();
@@ -2553,7 +2623,9 @@
       d.picks.sort(function (a, b) { return a.pick - b.pick; });
       // Draft Size column missing on some exports — infer from an 18-round board
       if (!d.size) d.size = (d.picks.length > 30 && d.picks.length % 18 === 0) ? d.picks.length / 18 : 12;
-      d.full = d.picks.length > d.size * 1.5; // more rows than one roster = full board
+      // more rows than one roster = full board (an 18-man roster in a 6-team
+      // pod — Badge Bros — must not count as a board: 18 > 6 x 1.5)
+      d.full = d.picks.length > Math.max(d.size * 1.5, 27);
       if (d.full) {
         d.picks.forEach(function (p) { p.slot = snakeSlot(p.pick, d.size); });
         d.userSlot = null; // resolved later by username or exposure merge
@@ -2833,34 +2905,91 @@
   //    week, 3-person final) — the advance/finals model doesn't apply; no
   //    preset, EV column will mislead there.
   var BBM_RE = /best ball mania|\bbbm\b/i;
+  // EVERY 2026 FORMAT (Jack 12-15: "each format how many pods and money per
+  // round/placement"), from Underdog's own rules pages
+  // (help.underdogsports.com, read 2026-12-15; each table summed against its
+  // stated pool to catch the pages' typos). Fields:
+  //   adv1 = advance per draft pod (podSize from the draft itself)
+  //   adv15N/adv15K = week-15 group size / how many advance
+  //   adv16N/adv16K = week-16 group size / how many advance
+  //   r2Lose = $ for going out in week 15; r3Place = $ for each NON-advancing
+  //   place in the week-16 group, best first (last value repeats)
+  //   finalsSize + ftiers (top N -> $) + minCash (everyone else in the final)
+  // Prizes are TOTALS, not add-ons (Underdog pays them in parts as you go).
+  // v: PRESET_V — a saved model from an older preset version is dropped.
+  var PRESET_V = 2;
+  function tiers(list) { // [[lastPlace, $], ...] -> ftiers (minus the last range, which is minCash)
+    return list.slice(0, -1).map(function (x) { return { top: x[0], prize: x[1] }; });
+  }
+  function preset(o, fin) {
+    return Object.assign({ advCash: 0, v: PRESET_V, ftiers: tiers(fin), minCash: fin[fin.length - 1][1], finalsSize: fin[fin.length - 1][0] }, o);
+  }
   var PRIZE_PRESETS = [
-    // BBM VII (Underdog rules page): top 2 of 12 advance ($25 floor for every
-    // advancer), W15 1-of-14, W16 1-of-12, 667-team final paid by placement
-    { re: BBM_RE, model: {
-      adv15N: 14, adv16N: 12, finalsSize: 667, advCash: 25,
-      ftiers: [{ top: 1, prize: 2000000 }, { top: 2, prize: 1000000 }, { top: 3, prize: 500000 }, { top: 4, prize: 400000 },
-               { top: 5, prize: 300000 }, { top: 6, prize: 250000 }, { top: 7, prize: 200000 }, { top: 8, prize: 150000 },
-               { top: 9, prize: 125000 }, { top: 10, prize: 100240 }, { top: 15, prize: 90000 }, { top: 20, prize: 70000 },
-               { top: 30, prize: 50000 }, { top: 40, prize: 25000 }, { top: 50, prize: 15150 }, { top: 100, prize: 7500 },
-               { top: 200, prize: 5500 }, { top: 300, prize: 4500 }],
-      minCash: 3750
-    } },
-    { re: /puppy/i, model: {
-      adv15N: 10, adv16N: 10, finalsSize: 333, advCash: 0,
-      ftiers: [{ top: 1, prize: 50000 }, { top: 10, prize: 2500 }, { top: 50, prize: 400 }],
-      minCash: 100, perAdvEV: 25, pFinGivenAdv: 0.01
-    } }
+    { re: BBM_RE, src: 'BBM VII: $25, 672,336 entries, $15M ($1.5M reg season)', model: preset({
+      adv1: 2, adv15N: 14, adv15K: 1, adv16N: 12, adv16K: 1, r2Lose: 25, r3Place: [1000, 500, 70] },
+      [[1, 2000000], [2, 1000000], [3, 500000], [4, 400000], [5, 300000], [6, 250000], [7, 200000], [8, 150000], [9, 125000], [10, 100240],
+       [15, 90000], [20, 70000], [30, 50000], [40, 25000], [50, 15150], [100, 7500], [200, 5500], [300, 4500], [667, 3750]]) },
+    // places 76-100 are missing on Underdog's page — set to the 101-200 amount
+    { re: /\bpuppy\b/i, src: 'The Puppy: $5, 225,000 entries (places 76-100 not on the rules page)', model: preset({
+      adv1: 2, adv15N: 10, adv15K: 1, adv16N: 6, adv16K: 1, r2Lose: 5, r3Place: [30] },
+      [[1, 100000], [2, 50000], [3, 25000], [4, 20000], [5, 17000], [6, 15000], [7, 14000], [8, 13000], [9, 12250], [10, 10000],
+       [15, 7500], [20, 5000], [25, 3000], [30, 2000], [50, 1500], [75, 1000], [200, 750], [625, 500]]) },
+    { re: /bigger board/i, src: 'The Bigger Board: $100, 2,208 entries, $200K', model: preset({
+      adv1: 4, adv15N: 8, adv15K: 2, adv16N: 8, adv16K: 1, r2Lose: 100, r3Place: [300, 200] },
+      [[1, 30000], [2, 20000], [3, 15000], [4, 10000], [5, 7800], [6, 5000], [7, 4000], [8, 3000], [9, 2500], [10, 2000], [15, 1000], [23, 750]]) },
+    { re: /little board/i, src: 'The Little Board: $3, 189,000 entries, $500K', model: preset({
+      adv1: 2, adv15N: 10, adv15K: 1, adv16N: 10, adv16K: 1, r2Lose: 3, r3Place: [10] },
+      [[1, 100000], [2, 50000], [3, 25000], [4, 15350], [5, 10000], [6, 9000], [7, 8000], [8, 7000], [9, 6000], [10, 5000],
+       [15, 3000], [20, 2000], [50, 1000], [75, 750], [100, 500], [175, 400], [315, 250]]) },
+    { re: /big board/i, src: 'The Big Board: $10, 223,200 entries, $2M', model: preset({
+      adv1: 3, adv15N: 10, adv15K: 1, adv16N: 10, adv16K: 1, r2Lose: 10, r3Place: [200, 20] },
+      [[1, 250000], [2, 100000], [3, 75000], [4, 50000], [5, 25000], [6, 13000], [7, 10500], [8, 9420], [9, 8500], [10, 7000],
+       [20, 5500], [50, 2500], [100, 2000], [200, 1750], [300, 1250], [400, 1000], [558, 750]]) },
+    { re: /war room/i, src: 'The War Room: $25, 4,500 entries, $100K', model: preset({
+      adv1: 2, adv15N: 10, adv15K: 2, adv16N: 10, adv16K: 2, r2Lose: 25, r3Place: [75, 50] },
+      [[1, 20000], [2, 10000], [3, 9000], [4, 8000], [5, 7125], [6, 5000], [7, 4000], [8, 3000], [9, 2000], [10, 1250],
+       [15, 1000], [20, 500], [25, 250], [30, 100]]) },
+    { re: /mastiff/i, src: 'The Mastiff: $1,000, 540 entries, $500K', model: preset({
+      adv1: 4, adv15N: 5, adv15K: 1, adv16N: 4, adv16K: 1, r2Lose: 1000, r3Place: [1500] },
+      [[1, 100000], [2, 50000], [3, 40000], [4, 30000], [5, 25000], [6, 23500], [7, 20000], [8, 15000], [9, 12000]]) },
+    { re: /badge bros/i, src: 'Badge Bros Brawl: $10, 56,250 entries in pods of 6, $500K', model: preset({
+      adv1: 1, adv15N: 5, adv15K: 1, adv16N: 5, adv16K: 1, r2Lose: 10, r3Place: [35, 20] },
+      [[1, 100000], [2, 50000], [3, 25000], [4, 15000], [5, 10000], [6, 9000], [7, 8000], [8, 7500], [9, 6000], [10, 5125],
+       [15, 2400], [20, 1000], [30, 900], [50, 700], [100, 500], [200, 400], [300, 300], [375, 250]]) },
+    { re: /big dog/i, src: 'The Big Dog: $500, 2,160 entries, $1M (rules page still says 2025)', model: preset({
+      adv1: 2, adv15N: 6, adv15K: 1, adv16N: 6, adv16K: 1, r2Lose: 1000, r3Place: [2000, 1500] },
+      [[1, 200000], [2, 100000], [3, 80000], [4, 70000], [5, 50000], [6, 45000], [7, 30000], [8, 20000], [9, 15000], [10, 10000]]) },
+    { re: /corgi/i, src: 'The Corgi: $5, 22,500 entries, $100K — only the final pays', model: preset({
+      adv1: 2, adv15N: 10, adv15K: 1, adv16N: 5, adv16K: 1, r2Lose: 0, r3Place: [0] },
+      [[1, 25000], [2, 15000], [3, 10000], [4, 7500], [5, 5500], [6, 2500], [7, 2000], [8, 1500], [9, 1250], [10, 1000],
+       [20, 750], [50, 500], [75, 250]]) },
+    // survivor formats: the week-by-week knockout prizes before the final
+    // aren't modelled — EV = final only (1st, and 2nd/3rd averaged)
+    { re: /big eliminator/i, src: 'The Big Eliminator: $100, 2,760 entries — final 2 teams (1st $50K, 2nd $20K)', model: {
+      v: PRESET_V, mode: 'eliminator', adv1: 10, elimWin: 50000, elimFinal: 20000 } },
+    { re: /eliminator/i, src: 'The Eliminator: $10, 196,608 entries, $1.75M — final 3 (1st $200K, 2nd $100K, 3rd $76K)', model: {
+      v: PRESET_V, mode: 'eliminator', adv1: 6, elimWin: 200000, elimFinal: 88000 } }
   ];
+  function presetFor(title) {
+    for (var pi = 0; pi < PRIZE_PRESETS.length; pi++) if (PRIZE_PRESETS[pi].re.test(title || '')) return PRIZE_PRESETS[pi];
+    return null;
+  }
+  // teams advancing per draft pod: the format's own rule, else 2 of 10+ / 1
+  function bbAdv1(t, m) {
+    m = m || prizeFor(t.title);
+    return Math.max(1, Math.min((t.size || 12) - 1, +m.adv1 || ((t.size || 12) >= 10 ? 2 : 1)));
+  }
   function prizeFor(title) {
     var all = loadLS('simlab_bb_prize', {});
     var saved = all[title] || {};
     // a BBM model saved in the old re-draft mode carries a structure that
     // never existed — drop it and fall back to the BBM preset
     if (BBM_RE.test(title || '') && (saved.mode === 'redraft' || saved.redraft === true)) saved = {};
-    var base = Object.assign({}, DEF_PRIZE);
-    for (var pi = 0; pi < PRIZE_PRESETS.length; pi++) {
-      if (PRIZE_PRESETS[pi].re.test(title || '')) { Object.assign(base, PRIZE_PRESETS[pi].model); break; }
-    }
+    var base = Object.assign({}, DEF_PRIZE), pre = presetFor(title);
+    if (pre) Object.assign(base, pre.model);
+    // a model saved against an older preset (placeholder prizes) gives way to
+    // the real 2026 structure
+    if (pre && (saved.v || 0) < PRESET_V) saved = {};
     var m = Object.assign(base, saved);
     // placement tiers; legacy score-cut tiers / finalsEV models are ignored
     // (they stored absolute scores, superseded by the structural model)
@@ -2895,7 +3024,7 @@
     // structural "even odds" baseline: what a hypothetically average team in
     // this contest's format advances/reaches finals at (eliminators excluded
     // — different format entirely)
-    var baseAdv = (((t.size || 12) >= 10 ? 2 : 1)) / (t.size || 12);
+    var baseAdv = bbAdv1(t, m) / (t.size || 12);
     if (m.mode === 'redraft') {
       // playoff rounds are fresh drafts -> flat equity per advance
       var pfa = m.pFinGivenAdv != null ? m.pFinGivenAdv : 0.0048;
@@ -2940,14 +3069,61 @@
     var m15 = Math.max(1, (m.adv15N || 10) - 1), m16 = Math.max(1, (m.adv16N || 10) - 1);
     var fs2 = Math.max(2, m.finalsSize || 500), mF = fs2 - 1;
     var ft = m.ftiers, minCash = m.minCash || 0;
-    var nFin = 0, prizeSum = 0;
+    var nFin = 0, prizeSum = 0, nR3 = 0, nWin = 0;
+    // EVERY FORMAT (Jack 12-15): top-k of a group can advance (War Room /
+    // Bigger Board take 2), and group places that don't advance can pay
+    // (BBM wk16: 2nd $1,000 / 3rd $500 / rest $70). Others beating me in a
+    // group of N ~ Binomial(N-1, 1-F(score)) — for k = 1 this is the old
+    // F^(N-1). Prizes are TOTALS (Underdog: paid in parts as you advance),
+    // so a team pays exactly one of: Rd-2 exit $, Rd-3 place $, finals $.
+    var k15 = Math.max(1, m.adv15K || 1), k16 = Math.max(1, m.adv16K || 1);
+    var r2Lose = m.r2Lose != null ? +m.r2Lose : null; // null = legacy advCash model
+    var r3Place = Array.isArray(m.r3Place) ? m.r3Place : [];
+    function binPmf(n, p) { // P(X = j), X ~ Bin(n, p), j = 0..n
+      var out = new Array(n + 1), q = 1 - p;
+      if (p <= 0) { out.fill(0); out[0] = 1; return out; }
+      if (p >= 1) { out.fill(0); out[n] = 1; return out; }
+      var c = 1;
+      for (var j = 0; j <= n; j++) { out[j] = c * Math.pow(p, j) * Math.pow(q, n - j); c = c * (n - j) / (j + 1); }
+      return out;
+    }
+    function advOdds(mm, k, F) { // P(at most k-1 of mm others beat me)
+      if (k === 1) return Math.pow(F, mm);
+      var pm = binPmf(mm, 1 - F), a = 0;
+      for (var j = 0; j < k && j <= mm; j++) a += pm[j];
+      return a;
+    }
+    var r3Pay = 0, r2Pay = 0;
     var tierN = ft.map(function () { return 0; });
+    // BEST FINISH (Jack 12-15): play each sim's playoffs out once with real
+    // draws (same seed per team, so it doesn't jump between renders) and keep
+    // the furthest round / best finals place any sim reached.
+    var brng = E.makeRng(bbSeed(t.id + '|best')), bestRound = 0, bestPlace = 1e9;
+    function gauss() { var u = Math.max(1e-12, brng.rand()), v = brng.rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
     for (var s = 0; s < r.sims; s++) {
       if (!r.advFlags[s]) continue;
-      var reach = Math.pow(Fcdf(0, r.poRaw[0][s]), m15) * Math.pow(Fcdf(1, r.poRaw[1][s]), m16);
+      if (bestRound < 2) bestRound = 2;
+      var F16 = Fcdf(1, r.poRaw[1][s]);
+      var p15 = advOdds(m15, k15, Fcdf(0, r.poRaw[0][s])), p16 = advOdds(m16, k16, F16);
+      nR3 += p15;
+      if (r2Lose) r2Pay += (1 - p15) * r2Lose;
+      if (r3Place.length && p15 > 1e-12) { // non-advancing places in the Round-3 group
+        var pm3 = binPmf(m16, 1 - F16), e3 = 0;
+        for (var j3 = k16; j3 <= m16; j3++) e3 += pm3[j3] * (+r3Place[Math.min(j3 - k16, r3Place.length - 1)] || 0);
+        r3Pay += p15 * e3;
+      }
+      var reach = p15 * p16;
+      var made3 = brng.rand() < p15, madeF = made3 && brng.rand() < p16;
+      if (made3 && bestRound < 3) bestRound = 3;
       if (reach < 1e-12) continue;
       var q = 1 - Fcdf(2, r.poRaw[2][s]); // fraction of finalists beating me
       var mu = mF * q, sd = Math.sqrt(Math.max(1e-9, mF * q * (1 - q)));
+      nWin += reach * (q <= 0 ? 1 : (q >= 1 ? 0 : phi((0.5 - mu) / sd)));
+      if (madeF) {
+        bestRound = 4;
+        var pl = Math.max(1, Math.min(fs2, Math.round(mu + sd * gauss()) + 1));
+        if (pl < bestPlace) bestPlace = pl;
+      }
       var prev = 0, pay = 0;
       for (var i = 0; i < ft.length; i++) {
         var Pt = q <= 0 ? 1 : (q >= 1 ? 0 : phi((ft[i].top - 0.5 - mu) / sd)); // P(rank <= top_i)
@@ -2962,8 +3138,10 @@
     }
     function s50(i, mm) { return fq(i, Math.pow(0.5, 1 / mm)); } // score at 50% advance odds
     return {
-      ev: m.advCash * r.adv + prizeSum / r.sims, pFinals: nFin / r.sims, mode: 'ladder',
-      baseAdv: baseAdv, baseFin: baseAdv / ((m.adv15N || 10) * (m.adv16N || 10)),
+      ev: (r2Lose != null ? (r2Pay + r3Pay) / r.sims : m.advCash * r.adv) + prizeSum / r.sims, pFinals: nFin / r.sims, mode: 'ladder',
+      pR3: nR3 / r.sims, pWin: nWin / r.sims, finalsSize: fs2,
+      best: { round: bestRound, place: bestRound === 4 ? bestPlace : null },
+      baseAdv: baseAdv, baseFin: baseAdv * (k15 / (m.adv15N || 10)) * (k16 / (m.adv16N || 10)),
       c15: s50(0, m15), c16: s50(1, m16), minCash: minCash,
       curve: {
         w15: [25, 50, 90].map(function (p) { return { p: p, s: fq(0, Math.pow(p / 100, 1 / m15)) }; }),
@@ -3038,7 +3216,7 @@
           field = draftFieldSquads(t).map(function (sq) { squads.push(sq); sqSf.push(sf); return squads.length - 1; });
         }
         engTeams.push({
-          key: i, squad: sqIdx[t.id], field: field, advN: (t.size || 12) >= 10 ? 2 : 1,
+          key: i, squad: sqIdx[t.id], field: field, advN: bbAdv1(t),
           elim: isElim, collectFieldPo: tMode === 'ladder' && !!(field && field.length)
         });
       });
@@ -3048,7 +3226,7 @@
         squads: squads, sqSf: sqSf, teams: engTeams,
         fromWeek: ctx.fromWeek, actualsBySid: ctx.actualsBySid, unavailable: ctx.unavailable
       });
-      state.bb.meta = { sims: sims, pod: usePod, fromWeek: ctx.fromWeek, ms: performance.now() - t0 };
+      state.bb.meta = { sims: sims, pod: usePod, fromWeek: ctx.fromWeek, ms: performance.now() - t0, unavailable: ctx.unavailable || {} };
       var nMine = teams.filter(function (t) { return t.isMine; }).length;
       var nFull = teams.filter(function (t) { return t.full; }).length;
       $('bb-note').textContent = teams.length + ' teams (' + nMine + ' yours) simmed ' + sims + 'x in ' +
@@ -3061,6 +3239,248 @@
       $('bb-detail').innerHTML = '';
       renderBBTable();
     });
+  }
+
+  // ---------------- BEST BALL: THIS WEEK, EVERY FORMAT (Jack 12-15) ----------------
+  // One NFL week, every one of your teams in every tournament.
+  //  * No groups file: your portfolio teams (LOAD FROM MFF / CSV) ranked by
+  //    how they score in this week's sims. No made-up opponents.
+  //  * Groups file (mff_ud_groups_*.json, Draft Helper -> "Pull my playoff
+  //    groups" once Underdog posts them): the REAL groups with every
+  //    opponent's roster, so each team gets its odds of winning its group.
+  // Same engine as the overall standings (bbFieldRun, run for just this
+  // week): shared game environments, so a player on five rosters scores the
+  // same on all five; games already final count at their real points;
+  // Out/IR from Sleeper sit. Superflex contests get the extra QB slot.
+  var pwState = { groups: null };
+  function pwLoadSaved() {
+    var g = loadLS('simlab_pw_groups', null);
+    if (g && g.kind === 'mff_ud_groups') { pwState.groups = g; pwNoteGroups(); }
+  }
+  function pwNoteGroups() {
+    var g = pwState.groups;
+    if (!$('pw-note')) return;
+    pwRenderFormats();
+    if (g && !g.groups.length) { $('pw-note').textContent = 'Structure file loaded (no playoff groups posted yet) — RUN THIS WEEK ranks your portfolio teams; formats below.'; return; }
+    if (!g) { $('pw-note').textContent = 'No groups file — RUN THIS WEEK ranks your portfolio teams (LOAD FROM MFF above) on this week\'s sims.'; return; }
+    var mine = 0, tour = {};
+    g.groups.forEach(function (x) { tour[x.tournament] = 1; x.entries.forEach(function (e) { if (e[0] === x.myEntryId) mine++; }); });
+    $('pw-note').textContent = 'Groups file pulled ' + String(g.pulledAt || '').slice(0, 16).replace('T', ' ') + ' UTC: ' + g.groups.length + ' groups, ' +
+      mine + ' of your teams, ' + Object.keys(tour).length + ' tournament' + (Object.keys(tour).length === 1 ? '' : 's') + ' (' + Object.keys(tour).join(', ') + '). Press RUN THIS WEEK.';
+  }
+  // EACH FORMAT'S STRUCTURE straight from Underdog (the groups file's
+  // `structure`): every tournament round with the fields that describe it —
+  // group size, advancers, week, payouts. Shown raw-but-readable, so the
+  // real numbers are visible before any of it feeds a prize model.
+  var PW_KEY_RE = /size|entr|advanc|payout|prize|fee|week|number|title|count|max|slots|pool|winner/i;
+  function pwFlat(obj, pre, out, depth) {
+    Object.keys(obj || {}).forEach(function (k) {
+      var v = obj[k], key = pre ? pre + '.' + k : k;
+      if (v == null || /(^|\.)(id|.*_id|image.*|.*url.*|color.*|.*_at)$/i.test(key)) return;
+      if (typeof v === 'object' && !Array.isArray(v) && depth < 2) { pwFlat(v, key, out, depth + 1); return; }
+      if (Array.isArray(v)) { if (v.length && PW_KEY_RE.test(k)) out.push([key, JSON.stringify(v).slice(0, 300)]); return; }
+      if (PW_KEY_RE.test(k)) out.push([key, String(v)]);
+    });
+    return out;
+  }
+  function pwRenderFormats() {
+    var el = $('pw-formats');
+    if (!el) return;
+    var s = pwState.groups && pwState.groups.structure;
+    if (!s || !s.rounds || !s.rounds.length) { el.innerHTML = ''; return; }
+    var byT = {};
+    s.rounds.forEach(function (r) {
+      var t = (r.tournament && r.tournament.title) || r.title || '?';
+      (byT[t] = byT[t] || []).push(r);
+    });
+    var h = '<details style="margin:6px 0"><summary style="cursor:pointer"><b>Each format\'s structure from Underdog</b> (' + Object.keys(byT).length +
+      ' tournaments, ' + s.rounds.length + ' rounds' + (Object.keys(s.payouts || {}).length ? ', ' + Object.keys(s.payouts).length + ' payout tables' : ', no payout tables — open a tournament\'s Payouts screen on Underdog, then pull again') + ')</summary>';
+    Object.keys(byT).sort().forEach(function (t) {
+      var rs = byT[t].slice().sort(function (a, b) { return (a.number || 0) - (b.number || 0); });
+      h += '<div style="margin:8px 0"><b>' + esc(t) + '</b><table class="tbl" style="font-size:12px"><tbody>';
+      rs.forEach(function (r) {
+        h += '<tr><td style="vertical-align:top;white-space:nowrap">Round ' + esc(r.number || '?') + '</td><td>' +
+          pwFlat(r, '', [], 0).map(function (kv) { return '<span style="white-space:nowrap;margin-right:12px"><span class="dim">' + esc(kv[0]) + '</span> ' + esc(kv[1]) + '</span>'; }).join(' ') + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+    });
+    Object.keys(s.payouts || {}).forEach(function (k) {
+      h += '<div style="margin:8px 0"><b>Payout table</b> <span class="dim">' + esc(k) + '</span><pre style="white-space:pre-wrap;font-size:11px;max-height:260px;overflow:auto">' +
+        esc(JSON.stringify(s.payouts[k], null, 1).slice(0, 20000)) + '</pre></div>';
+    });
+    el.innerHTML = h + '</details>';
+  }
+  function pwImportFile(ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var g = JSON.parse(String(rd.result));
+        if (!g || g.kind !== 'mff_ud_groups' || !Array.isArray(g.groups) || !Array.isArray(g.apps)) throw new Error('not a playoff-groups file (mff_ud_groups_*.json)');
+        if (!g.groups.length && !(g.structure && g.structure.rounds && g.structure.rounds.length)) throw new Error('the file has no groups — Underdog may not have posted them yet');
+        pwState.groups = g;
+        try { saveLS('simlab_pw_groups', g); } catch (e1) {}
+        pwNoteGroups();
+      } catch (e) { $('pw-note').textContent = 'Could not read that file: ' + e.message; }
+      ev.target.value = '';
+    };
+    rd.readAsText(file);
+  }
+  function pwClear() {
+    pwState.groups = null;
+    localStorage.removeItem('simlab_pw_groups');
+    $('pw-table').innerHTML = '';
+    pwNoteGroups();
+  }
+  // teams: [{ label, tournament, group (key or null), mine, sf, picks: [[name, pos]] }]
+  function pwTeamsFromGroups(g) {
+    var out = [];
+    g.groups.forEach(function (x, gi) {
+      var sf = /superflex/i.test(x.tournament || '');
+      x.entries.forEach(function (e) {
+        out.push({ tournament: x.tournament, round: x.round, group: gi, mine: e[0] === x.myEntryId, sf: sf,
+                   label: e[2] || ('team ' + String(e[0]).slice(0, 6)),
+                   picks: (e[1] || []).map(function (a) { var ap = g.apps[a] || ['?', '']; return [ap[0], ap[1]]; }) });
+      });
+    });
+    return out;
+  }
+  function pwTeamsFromPortfolio() {
+    var ts = (state.bb && state.bb.teams) || [];
+    return ts.filter(function (t) { return t.isMine; }).map(function (t) {
+      return { tournament: t.title, round: null, group: null, mine: true, sf: isSfTeam(t),
+               label: (t.teamName && t.teamName !== t.title ? t.teamName + ' · ' : '') + (t.date ? 'drafted ' + t.date : 'draft ' + String(t.draftId).slice(0, 8)) +
+                 (t.slot ? ' · pick ' + t.slot : ''),
+               picks: t.picks.map(function (p) { return [p.name, p.pos || '']; }) };
+    });
+  }
+  async function runPlayoffWeek() {
+    var groups = pwState.groups && pwState.groups.groups.length ? pwState.groups : null;
+    var teams = groups ? pwTeamsFromGroups(groups) : pwTeamsFromPortfolio();
+    if (!teams.length) { $('pw-note').textContent = 'No teams — LOAD FROM MFF (or import your CSV) in the portfolio box above, or load a playoff-groups file.'; return; }
+    var btn = $('pw-run'); if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      $('pw-note').textContent = 'Checking the NFL week…';
+      var st = await (await fetch(API + '/state/nfl')).json();
+      var wk = Math.max(1, Math.min(18, (st && st.week) || 1)), season = st && st.season;
+      var sims = Math.max(200, Math.min(20000, +$('pw-sims').value || 2000));
+      // one player list for every roster; unmatched picks ride along as stubs (0 pts)
+      var POS = { QB: 1, RB: 1, WR: 1, TE: 1, FB: 1 }, plist = [], pIx = new Map(), ix = [], start = [0], sf = new Uint8Array(teams.length);
+      var nUnm = 0;
+      teams.forEach(function (t, q) {
+        t.picks.forEach(function (pk) {
+          var pos = pk[1] === 'FB' ? 'RB' : pk[1];
+          var p = bbMatchPlayer(pk[0], POS[pos] ? pos : null), key = p ? p : ('s:' + pk[0] + '|' + pos);
+          if (!pIx.has(key)) { pIx.set(key, plist.length); plist.push(p || { name: pk[0], pos: pos, stub: true }); }
+          if (!p) nUnm++;
+          ix.push(pIx.get(key));
+        });
+        start.push(ix.length);
+        sf[q] = t.sf ? 1 : 0;
+      });
+      // games already final this week: those players score their real points
+      $('pw-note').textContent = 'Reading week ' + wk + ' games…';
+      var lock = null, nFinal = 0, nGames = 0;
+      try {
+        var sb = await (await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=' + wk + '&dates=' + season)).json();
+        var fin = {};
+        (sb.events || []).forEach(function (ev) {
+          var comp = ev.competitions && ev.competitions[0]; if (!comp) return;
+          nGames++;
+          var stt = comp.status || ev.status || {};
+          if (!(stt.type && stt.type.completed)) return;
+          nFinal++;
+          (comp.competitors || []).forEach(function (c) { var ab = E.normTeam(String((c.team && c.team.abbreviation) || '').toUpperCase()); if (ab) fin[ab] = 1; });
+        });
+        if (nFinal) {
+          var stats = await (await fetch(API + '/stats/nfl/regular/' + season + '/' + wk)).json();
+          var mask = new Uint8Array(plist.length), vals = new Float64Array(plist.length);
+          plist.forEach(function (p, i) {
+            if (p.stub) return;
+            var tm = E.normTeam(p.tmNow || p.tm || '');
+            if (!tm || !fin[tm]) return;
+            var s = p.sid != null ? stats[p.sid] : null;
+            mask[i] = 1; vals[i] = s ? +(((s.pts_std || 0) + 0.5 * (s.rec || 0)).toFixed(2)) : 0;
+          });
+          lock = { mask: mask, vals: vals };
+        }
+      } catch (eL) { console.warn('[this week] game status', eL); }
+      var unavailable = {};
+      try { unavailable = effectiveUnavailable(await getInjuryMap(), true); } catch (eI) {}
+      var nQ = teams.length, mine = [];
+      for (var q = 0; q < nQ; q++) mine.push(q);
+      var run = E.bbFieldRun({
+        sims: sims, seed: (Date.now() & 0x7fffffff), scoring: E.PRESETS.half, schedule: state.schedule, players: state.players,
+        roster: { players: plist, start: Int32Array.from(start), ix: Int32Array.from(ix) },
+        banked: new Float64Array(nQ), weight: new Float64Array(nQ).fill(1), mine: mine, sf: sf,
+        regTo: wk, fromWeek: wk, unavailable: unavailable, cutRanks: [],
+        lockMask: lock ? lock.mask : null, lockVals: lock ? lock.vals : null
+      });
+      var t0 = performance.now();
+      await new Promise(function (resolve, reject) {
+        (function tick() {
+          try {
+            var t = performance.now(), n = 0;
+            do { n = run.step(50); } while (!run.done() && performance.now() - t < 300);
+            $('pw-note').textContent = 'Simulating week ' + wk + ' for ' + nQ + ' teams — ' + n + ' of ' + sims + ' sims…';
+            if (run.done()) resolve(); else setTimeout(tick, 0);
+          } catch (e) { reject(e); }
+        })();
+      });
+      var res = run.result();
+      var rows = res.teams.map(function (r, q) {
+        var d = r.total;
+        return { t: teams[q], now: r.banked, mean: d.mean, p10: d.p10, p50: d.p50, p90: d.p90, tot: r.totals, win: null, place: null, gsize: null };
+      });
+      if (groups) { // each group: who has the top score, sim by sim
+        var byG = {};
+        rows.forEach(function (row, q) { (byG[row.t.group] = byG[row.t.group] || []).push(q); });
+        Object.keys(byG).forEach(function (g) {
+          var m = byG[g], wins = new Float64Array(m.length), placeSum = new Float64Array(m.length);
+          for (var s = 0; s < sims; s++) {
+            var best = -1, bi = 0;
+            for (var i = 0; i < m.length; i++) {
+              var v = rows[m[i]].tot[s], above = 0;
+              if (v > best) { best = v; bi = i; }
+              for (var j = 0; j < m.length; j++) if (rows[m[j]].tot[s] > v) above++;
+              placeSum[i] += above + 1;
+            }
+            wins[bi]++;
+          }
+          m.forEach(function (q, i) { rows[q].win = wins[i] / sims; rows[q].place = placeSum[i] / sims; rows[q].gsize = m.length; });
+        });
+      }
+      pwState.last = { rows: rows, wk: wk, sims: sims, groups: !!groups, nFinal: nFinal, nGames: nGames, nUnm: nUnm, ms: performance.now() - t0 };
+      renderPlayoffWeek();
+    } catch (e) {
+      $('pw-note').textContent = 'This-week sim failed: ' + ((e && e.message) || e);
+    } finally { btn.disabled = false; }
+  }
+  function renderPlayoffWeek() {
+    var L = pwState.last;
+    if (!L) return;
+    var showAll = $('pw-all') && $('pw-all').checked && L.groups;
+    var rows = L.rows.filter(function (r) { return showAll || r.t.mine; });
+    rows.sort(L.groups ? function (a, b) { return (b.win - a.win) || (b.mean - a.mean); } : function (a, b) { return b.mean - a.mean; });
+    function f1(v) { return v == null ? '—' : v.toFixed(1); }
+    function pc(v) { return v == null ? '—' : (v >= 0.995 ? '99+' : (v * 100).toFixed(v < 0.1 ? 1 : 0)) + '%'; }
+    var nMine = L.rows.filter(function (r) { return r.t.mine; }).length;
+    var exp = 0; L.rows.forEach(function (r) { if (r.t.mine && r.win != null) exp += r.win; });
+    $('pw-note').textContent = 'Week ' + L.wk + ': ' + L.rows.length + ' teams' + (L.groups ? ' in real groups' : '') + ', ' + L.sims + ' sims in ' + (L.ms / 1000).toFixed(1) + 's. ' +
+      (L.nFinal ? L.nFinal + ' of ' + L.nGames + ' games final — those players count at their real points. ' : 'No games final yet this week. ') +
+      (L.groups ? 'Your ' + nMine + ' teams are expected to win ' + exp.toFixed(1) + ' groups. ' : 'No groups loaded, so these are your teams ranked by projected score this week — no made-up opponents. ') +
+      (L.nUnm ? L.nUnm + ' roster spots with no projection score 0 in simmed games. ' : '') + 'Half PPR, best-ball lineups' + (L.rows.some(function (r) { return r.t.sf; }) ? ' (superflex contests get the extra QB slot)' : '') + '.';
+    var h = '<table class="tbl"><thead><tr><th>#</th><th>Tournament</th><th>Team</th>' + (L.groups ? '<th>Group</th><th>Win group</th><th>Avg place</th>' : '') +
+      '<th>Pts so far</th><th>Proj</th><th>P10</th><th>Median</th><th>P90</th></tr></thead><tbody>';
+    rows.forEach(function (r, i) {
+      h += '<tr' + (r.t.mine && showAll ? ' style="font-weight:bold"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(r.t.tournament || '') + (r.t.round && r.t.round.number ? ' · Rd ' + r.t.round.number : '') + (r.t.sf ? ' [SF]' : '') +
+        '</td><td>' + esc(r.t.label || '') + '</td>' +
+        (L.groups ? '<td>' + (r.t.group + 1) + ' (' + r.gsize + ')</td><td><b>' + pc(r.win) + '</b></td><td>' + f1(r.place) + '</td>' : '') +
+        '<td>' + f1(r.now) + '</td><td><b>' + f1(r.mean) + '</b></td><td>' + f1(r.p10) + '</td><td>' + f1(r.p50) + '</td><td>' + f1(r.p90) + '</td></tr>';
+    });
+    $('pw-table').innerHTML = h + '</tbody></table>';
   }
 
   // ---------------- BEST BALL: OVERALL STANDINGS ----------------
@@ -3643,7 +4063,7 @@
       po = { nPods: p0.playoff.nPods, advancers: 0, round3: 0, finalists: 0 };
       parts.forEach(function (p) { ['advancers', 'round3', 'finalists'].forEach(function (k) { po[k] += p.playoff[k] * p.sims / sims; }); });
     }
-    return { sims: sims, fromWeek: p0.fromWeek, regTo: p0.regTo, weeksSimmed: p0.weeksSimmed, nSquads: p0.nSquads,
+    return { sims: sims, fromWeek: p0.fromWeek, regTo: p0.regTo, weeksSimmed: p0.weeksSimmed, playoffsOnly: !!p0.playoffsOnly, nSquads: p0.nSquads,
              fieldWeight: p0.fieldWeight, nPlayers: p0.nPlayers, teams: teams, cuts: cuts, all: A, simsDone: sims, playoff: po };
   }
 
@@ -3674,11 +4094,15 @@
       for (pi = 0; pi < plNow.length; pi++) plNow[pi] += wv[pi];
       added.push(wk);
     }
-    // the week in progress: finished games count for real
-    var lock = (inSeason && cur >= pullWeek && cur <= BB_REG_TO) ? await bbfLockWeek(f, st.season, cur) : null;
-    if (lock && lock.nFinal) for (pi = 0; pi < plNow.length; pi++) if (lock.mask[pi]) plNow[pi] += lock.vals[pi];
+    // the week in progress: finished games count for real. In the first
+    // playoff week (Jack 12-15) they are read too, but only for the playoff
+    // sim: they never join the regular-season standings or points.
+    var poWeek = cur === BB_REG_TO + 1;
+    var lock = (inSeason && cur >= pullWeek && (cur <= BB_REG_TO || poWeek)) ? await bbfLockWeek(f, st.season, cur) : null;
+    if (lock) lock.playoffWeek = poWeek;
+    if (lock && lock.nFinal && !poWeek) for (pi = 0; pi < plNow.length; pi++) if (lock.mask[pi]) plNow[pi] += lock.vals[pi];
     f.banked = banked; // swapped in whole, so a failed refresh never leaves half-added weeks
-    f.plNow = plNow; f.nowWeek = cur; f.lockMask = (lock && lock.nFinal) ? lock.mask : null;
+    f.plNow = plNow; f.nowWeek = cur; f.lockMask = (lock && lock.nFinal && !poWeek) ? lock.mask : null;
     return { st: st, cur: cur, added: added, lock: lock, pre: pre, pullWeek: pullWeek };
   }
   // Points + overall rank + place in the draft group for every team, from
@@ -3688,7 +4112,7 @@
   function bbfSetStandings(f, B, pts) {
     if (!pts) {
       pts = Float64Array.from(f.banked);
-      if (B.lock && B.lock.nFinal) {
+      if (B.lock && B.lock.nFinal && !B.lock.playoffWeek) {
         var vals = new Float64Array(B.lock.vals.length);
         for (var i = 0; i < vals.length; i++) if (B.lock.mask[i]) vals[i] = B.lock.vals[i];
         E.bbFieldAddWeek(f.roster, vals, pts);
@@ -3707,7 +4131,8 @@
   function bbfNowLine(f, B) {
     var a = B.added, lk = B.lock, parts = ['Underdog\'s points at the pull (' + String(f.meta.pulledAt || '').slice(0, 10) + ')'];
     if (a.length) parts.push('week' + (a.length > 1 ? 's ' + a[0] + '–' + a[a.length - 1] : ' ' + a[0]) + ' from game stats');
-    if (lk && lk.nGames) parts.push('week ' + B.cur + ': ' + (lk.nFinal || 0) + ' of ' + lk.nGames + ' games final');
+    if (lk && lk.nGames && !lk.playoffWeek) parts.push('week ' + B.cur + ': ' + (lk.nFinal || 0) + ' of ' + lk.nGames + ' games final');
+    if (lk && lk.nGames && lk.playoffWeek) parts.push('regular season final (week ' + BB_REG_TO + ')');
     return 'Standings as of ' + new Date(f.nowAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' = ' + parts.join(' + ') +
       (lk && lk.err ? ' (could not read this week\'s game status: ' + lk.err + ')' : '') +
       (B.pre && B.pre.live ? ' — ⚠ games were live around the pull, some points may be off' : '') +
@@ -3756,7 +4181,10 @@
         fromWeek: Math.min(cur, BB_REG_TO + 1), unavailable: ctx.unavailable || {}, cutRanks: cutRanks,
         lockMask: (lock && lock.mask) || null, lockVals: (lock && lock.vals) || null,
         all: { payPlace: f.payPlace, payAmt: f.payAmt },
-        playoff: (f.hasPods && f.po) ? { pod: f.pod, adv1: f.po.adv1, g2: f.po.g2, g3: f.po.g3, lastWeek: f.po.lastWeek,
+        // playoffs: while Round 1 runs, or playoffs-only in week 15 (Jack 12-15).
+        // From week 16 Round 2 is decided and the real Round-3 groups aren't in
+        // any file, so there is nothing honest left to sim.
+        playoff: (f.hasPods && f.po && cur <= BB_REG_TO + 1) ? { pod: f.pod, adv1: f.po.adv1, g2: f.po.g2, g3: f.po.g3, lastWeek: f.po.lastWeek,
                                          r2Prize: f.po.r2Prize, r3Prize: f.po.r3Prize, finalPrize: f.po.finalPrize, reps: f.po.reps } : null
       };
       var nTeams = (f.roster.start.length - 1).toLocaleString();
@@ -3821,12 +4249,15 @@
         (f.coresUsed > 1 ? ' on ' + f.coresUsed + ' cores' : '') + '. ' +
         (added.length ? 'Week' + (added.length > 1 ? 's ' + added[0] + '–' + added[added.length - 1] : ' ' + added[0]) +
           ' added to the file\'s points from Sleeper stats. ' : 'Points as pulled from Underdog. ') +
-        (lock && lock.nFinal ? 'Week ' + cur + ': ' + lock.nFinal + ' of ' + lock.nGames + ' games final — real points in for those players, the other games simmed. '
+        (lock && lock.nFinal && !lock.playoffWeek ? 'Week ' + cur + ': ' + lock.nFinal + ' of ' + lock.nGames + ' games final — real points in for those players, the other games simmed. '
           : (lock && lock.err ? 'Could not read this week\'s game status (' + lock.err + ') — week ' + cur + ' simmed as unplayed. ' : '')) +
         (pre && pre.nFinal ? 'The file was pulled with ' + pre.nFinal + ' week-' + pullWeek + ' game' + (pre.nFinal === 1 ? '' : 's') + ' already played — handled' +
           (pre.live ? ', but ' + pre.live + ' game' + (pre.live === 1 ? ' was' : 's were') + ' LIVE around the pull, so some points may be off' : '') + '. ' : '') +
         (res.weeksSimmed ? 'Weeks ' + res.fromWeek + '–' + res.regTo + ' simmed' + (res.playoff ? ', then the playoffs (weeks ' + (res.regTo + 1) + '–' + f.po.lastWeek + ') played out' : '') + '.'
-          : 'Regular season is over — these are the final standings.') +
+          : 'Regular season is over — these are the final standings' +
+            (res.playoffsOnly ? '; the advancers are set, and the playoffs (weeks ' + (res.regTo + 1) + '–' + f.po.lastWeek + ') are played out ' +
+              (f.po.reps || 1) + '× per sim' + (lock && lock.nFinal ? ' (week ' + cur + ': ' + lock.nFinal + ' of ' + lock.nGames + ' games final count for real)' : '') +
+              '. Round 2 groups are random draws of 14 advancers (the real groups aren\'t in the file)' : '') + '.') +
         ' The table is the whole leaderboard — tick My teams for yours.';
       $('bbf-detail').innerHTML = '';
       renderBBFieldTable();
@@ -3995,6 +4426,13 @@
     var avgR3 = (finalPool + r3Pool * nFin) / pl.round3;
     return po.r2Prize * Math.max(0, adv1 - adv2) + avgR3 * adv2;
   }
+  // Why a run has no playoff money (the old line always blamed draft groups).
+  function bbfNoPoReason(f) {
+    if (!f.hasPods) return 'the playoff money needs a file with draft groups';
+    if (!f.po) return 'no playoff bracket/prizes known for this tournament';
+    if ((f.nowWeek || 0) > BB_REG_TO + 1) return 'Round 2 (week ' + (BB_REG_TO + 1) + ') is already decided and the real Round 3 groups aren\'t in the file';
+    return 'press RUN OVERALL SIM again for the playoffs';
+  }
   function bbfReturnCards(f, card, nTeams, regEv, poEv, poSmooth) {
     var hasPo = poEv != null, total = regEv + (hasPo ? poEv : 0);
     var fee = (f.po && f.po.entryFee) || 0, fees = fee * nTeams;
@@ -4002,7 +4440,7 @@
     var st = poSmooth != null ? regEv + poSmooth : null;
     return card('Total expected return', bbfMoney(total),
         hasPo ? 'regular season ' + bbfMoney(regEv) + ' + playoffs ' + bbfMoney(poEv) + (st != null ? ' · steadier estimate ' + bbfMoney(st) : '')
-          : 'regular season only — the playoff money needs a file with draft groups') +
+          : 'regular season only — ' + bbfNoPoReason(f)) +
       (fees ? card('Entry fees', bbfMoney(fees), nTeams + ' × $' + fee) : '') +
       (fees && hasPo ? card('Return on entries', (100 * total / fees).toFixed(1) + '%',
         (total >= fees ? '+' : '−') + bbfMoney(Math.abs(total - fees)) + ' expected net' +
@@ -4347,8 +4785,11 @@
     { h: 'p90', k: 'p90', get: function (o) { return o.r.p90; } },
     { h: 'PPG', k: 'ppg', get: function (o) { return o.r.p50 / o.r.regTo; } },
     { h: 'vs field', k: 'vf', get: function (o) { return o.r.fieldAvg != null ? o.r.mean - o.r.fieldAvg : -1e9; } },
-    { h: 'Adv %', k: 'adv', get: function (o) { return o.r.adv != null ? o.r.adv : -1; } },
+    { h: 'Rd 2 %', k: 'adv', get: function (o) { return o.r.adv != null ? o.r.adv : -1; } },
+    { h: 'Rd 3 %', k: 'r3', get: function (o) { return o.ev && o.ev.pR3 != null ? o.ev.pR3 : -1; } },
     { h: 'Finals %', k: 'fin', get: function (o) { return o.ev ? o.ev.pFinals : -1; } },
+    { h: 'Win %', k: 'pwin', get: function (o) { return o.ev && o.ev.pWin != null ? o.ev.pWin : -1; } },
+    { h: 'Best finish', k: 'best', get: function (o) { var b = o.ev && o.ev.best; return b ? b.round * 1e6 - (b.place || 0) : -1; } },
     { h: 'EV $', k: 'ev', get: function (o) { return o.ev ? o.ev.ev : -1; } },
     { h: 'Pod win', k: 'win', get: function (o) { return o.r.win != null ? o.r.win : -1; } },
     { h: 'W15 med', k: 'w15', get: function (o) { return o.r.po[0] ? o.r.po[0].p50 : 0; } },
@@ -4381,7 +4822,9 @@
     var html = '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 10px">' +
       card('Teams', mine.length, tf === 'ALL' ? 'all tournaments' : esc(tf)) +
       card('Entry fees', '$' + fees.toFixed(0), '') +
-      (advN ? card('Avg advance', (100 * advSum / advN).toFixed(1) + '%',
+      (advN && state.bb.meta && state.bb.meta.fromWeek > BB_REG_TO ? card('Advanced', Math.round(advSum) + ' of ' + advN,
+        'made the playoffs (Round 1 is over)') : '') +
+      (advN && !(state.bb.meta && state.bb.meta.fromWeek > BB_REG_TO) ? card('Avg advance', (100 * advSum / advN).toFixed(1) + '%',
         'exp. ' + advSum.toFixed(1) + ' teams' +
         (baseN ? ' · even ' + (100 * baseAdvSum / baseN).toFixed(1) + '% = ' + baseAdvSum.toFixed(1) + ' teams' : '')) : '') +
       (advN ? card('Avg finals', (100 * finSum / advN).toFixed(2) + '%',
@@ -4399,7 +4842,8 @@
         '<option value="redraft"' + (m.mode === 'redraft' ? ' selected' : '') + '>flat $ per advancer (no bracket)</option>' +
         '<option value="eliminator"' + (m.mode === 'eliminator' ? ' selected' : '') + '>eliminator (weekly survivor)</option>' +
         '</select>' +
-        (m.mode !== 'eliminator' ? '<label>$ per advance <input type="number" id="bb-pz-adv" value="' + m.advCash + '" step="10"></label>' : '') +
+        (m.mode !== 'eliminator' && m.r2Lose == null ? '<label>$ per advance <input type="number" id="bb-pz-adv" value="' + m.advCash + '" step="10"></label>' : '') +
+        '<label title="teams advancing from each draft pod">pod: top <input type="number" id="bb-pz-a1" value="' + (m.adv1 || 2) + '" min="1" step="1" style="width:50px"></label>' +
         (m.mode === 'redraft'
           ? '<label>avg playoff $ per advancer <input type="number" id="bb-pz-pae" value="' + (m.perAdvEV || 0) + '" step="10"></label>' +
             '<label>P(finals | advance) <input type="number" id="bb-pz-pfa" value="' + (m.pFinGivenAdv != null ? m.pFinGivenAdv : 0.0048) + '" step="0.001" style="width:80px"></label>'
@@ -4409,11 +4853,20 @@
             '<label>other finalist $ <input type="number" id="bb-pz-ef" value="' + (m.elimFinal || 0) + '" step="500"></label>'
           : '') +
         (m.mode === 'ladder'
-          ? '<label>W15 advance 1-in-<input type="number" id="bb-pz-a15" value="' + (m.adv15N || 10) + '" min="2" step="1" style="width:60px"></label>' +
-            '<label>W16 1-in-<input type="number" id="bb-pz-a16" value="' + (m.adv16N || 10) + '" min="2" step="1" style="width:60px"></label>' +
+          ? '<label>W15 groups of <input type="number" id="bb-pz-a15" value="' + (m.adv15N || 10) + '" min="2" step="1" style="width:55px"></label>' +
+            '<label>top <input type="number" id="bb-pz-k15" value="' + (m.adv15K || 1) + '" min="1" step="1" style="width:45px"> advance</label>' +
+            '<label>out in W15 $<input type="number" id="bb-pz-r2" value="' + (m.r2Lose != null ? m.r2Lose : 0) + '" step="5" style="width:70px"></label>' +
+            '<label>W16 groups of <input type="number" id="bb-pz-a16" value="' + (m.adv16N || 10) + '" min="2" step="1" style="width:55px"></label>' +
+            '<label>top <input type="number" id="bb-pz-k16" value="' + (m.adv16K || 1) + '" min="1" step="1" style="width:45px"> advance</label>' +
+            '<label title="$ for each place in the W16 group that does NOT advance, best first; the last amount covers the rest">W16 places $<input id="bb-pz-r3" value="' +
+              esc((m.r3Place || []).join(', ')) + '" style="width:110px"></label>' +
             '<label>finals size <input type="number" id="bb-pz-fs" value="' + (m.finalsSize || 500) + '" min="2" step="1" style="width:70px"></label>'
           : '') +
         '</div>';
+      var preSrc = presetFor(tf);
+      html += '<div class="note" style="margin-bottom:4px">' + (preSrc
+        ? 'Structure + prizes: <b>' + esc(preSrc.src) + '</b> — Underdog\'s 2026 rules page (help.underdogsports.com). Prizes are totals by where a team finishes, not add-ons. Edit any box to override.'
+        : '⚠ No 2026 rules on file for this tournament — these are placeholder numbers; enter its real pods, groups and prizes.') + '</div>';
       if (m.mode === 'eliminator') {
         html += '<div class="note" style="margin-bottom:8px">Weekly survivor: top-6 of your 12-pod in wk 1, then a 50% head-to-head cut EVERY week to a ' +
           '3-person wk-17 final (baseline 1-in-65,536). The sim chains each week\'s win odds vs the pod field (real opponents on full boards, ADP-synthetic ' +
@@ -4447,7 +4900,7 @@
           }).join(' ') +
           ' <button id="bb-pz-add" style="padding:2px 9px">+ tier</button>' +
           ' <label>min cash $<input type="number" id="bb-pz-mc" value="' + (m.minCash || 0) + '" step="5" style="width:70px"></label>' +
-          ' <span>enter the CONTEST\'s real structure + payouts (prizes are placeholders)' + cutInfo + '</span></div>';
+          ' <span>' + (preSrc ? 'finals places beyond the last tier get the min cash' : 'enter the CONTEST\'s real structure + payouts (prizes are placeholders)') + cutInfo + '</span></div>';
       }
     } else if (evN) {
       html += '<div class="note">EV uses each tournament\'s saved prize model — pick a tournament in the filter to edit its cutoffs and payout ladder.</div>';
@@ -4461,6 +4914,11 @@
         if ($('bb-pz-adv')) m2.advCash = +$('bb-pz-adv').value || 0;
         if ($('bb-pz-a15')) m2.adv15N = Math.max(2, +$('bb-pz-a15').value || 10);
         if ($('bb-pz-a16')) m2.adv16N = Math.max(2, +$('bb-pz-a16').value || 10);
+        if ($('bb-pz-a1')) m2.adv1 = Math.max(1, +$('bb-pz-a1').value || 2);
+        if ($('bb-pz-k15')) m2.adv15K = Math.max(1, Math.min(m2.adv15N - 1, +$('bb-pz-k15').value || 1));
+        if ($('bb-pz-k16')) m2.adv16K = Math.max(1, Math.min(m2.adv16N - 1, +$('bb-pz-k16').value || 1));
+        if ($('bb-pz-r2')) m2.r2Lose = +$('bb-pz-r2').value || 0;
+        if ($('bb-pz-r3')) m2.r3Place = $('bb-pz-r3').value.split(/[ ,]+/).filter(Boolean).map(function (x) { return +x.replace(/[$]/g, '') || 0; });
         if ($('bb-pz-fs')) m2.finalsSize = Math.max(2, +$('bb-pz-fs').value || 500);
         if ($('bb-pz-mc')) m2.minCash = +$('bb-pz-mc').value || 0;
         if ($('bb-pz-pae')) m2.perAdvEV = +$('bb-pz-pae').value || 0;
@@ -4483,7 +4941,7 @@
         savePrize(tf, m2);
         renderBBTable();
       }
-      ['bb-pz-a15', 'bb-pz-a16', 'bb-pz-fs', 'bb-pz-mc', 'bb-pz-adv', 'bb-pz-pae', 'bb-pz-pfa', 'bb-pz-mode', 'bb-pz-ew', 'bb-pz-ef'].forEach(function (id) {
+      ['bb-pz-a1', 'bb-pz-k15', 'bb-pz-k16', 'bb-pz-r2', 'bb-pz-r3', 'bb-pz-a15', 'bb-pz-a16', 'bb-pz-fs', 'bb-pz-mc', 'bb-pz-adv', 'bb-pz-pae', 'bb-pz-pfa', 'bb-pz-mode', 'bb-pz-ew', 'bb-pz-ef'].forEach(function (id) {
         var el = $(id);
         if (el) el.addEventListener('change', function () { readAndSave(); });
       });
@@ -4503,6 +4961,17 @@
     }
   }
 
+  // furthest any sim got: Round 1 (out in the regular season), Round 2/3, or
+  // the finals place (Round 4)
+  function bbBestCell(ev) {
+    var b = ev && ev.best;
+    if (!b) return '—';
+    if (b.round === 4) {
+      var p = b.place, sfx = (p % 100 >= 11 && p % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[p % 10] || 'th');
+      return '<b' + (p <= 10 ? ' style="color:var(--acc)"' : '') + '>' + p + sfx + '</b> <span class="dim">of ' + ev.finalsSize + '</span>';
+    }
+    return b.round >= 2 ? 'Rd ' + b.round : '<span class="dim">Rd 1</span>';
+  }
   function renderBBTable() {
     if (!state.bb || !state.bb.results) return;
     var show = $('bb-show').value, tf = $('bb-tourney').value;
@@ -4519,8 +4988,13 @@
     });
     renderBBSummaryStats(out, tf);
     var ss = state.bbSort = state.bbSort || { key: 'mean', dir: 'desc' };
-    out = applySort(out, BB_COLS, ss);
-    var html = '<table><thead>' + thRow(BB_COLS, ss) + '</thead><tbody>';
+    // Round 1 over (Jack 12-15): advance + pod-win are settled 100% / 0% —
+    // those two columns drop out
+    var r1Done = !!(state.bb.meta && state.bb.meta.fromWeek > BB_REG_TO);
+    var cols = r1Done ? BB_COLS.filter(function (c) { return c.k !== 'adv' && c.k !== 'win'; }) : BB_COLS;
+    if (r1Done && (ss.key === 'adv' || ss.key === 'win')) { ss.key = 'ev'; ss.dir = 'desc'; }
+    out = applySort(out, cols, ss);
+    var html = '<table><thead>' + thRow(cols, ss) + '</thead><tbody>';
     out.forEach(function (o, i) {
       var r = o.r, t = o.t;
       var vf = r.fieldAvg != null ? r.mean - r.fieldAvg : null;
@@ -4534,12 +5008,15 @@
         '</td><td>' + fmt(r.p50, 0) + '</td><td class="dim">' + fmt(r.p90, 0) +
         '</td><td>' + fmt(r.p50 / r.regTo) +
         '</td><td style="color:' + vfCol + '">' + (vf == null ? '—' : (vf >= 0 ? '+' : '') + vf.toFixed(0)) +
-        '</td><td>' + (r.adv != null ? '<b>' + pctf(r.adv) + '</b>' +
-          (o.ev && o.ev.baseAdv != null ? ' <span class="dim" title="even-odds baseline for this format">/' + (100 * o.ev.baseAdv).toFixed(1) + '</span>' : '') : '—') +
+        (r1Done ? '' : '</td><td>' + (r.adv != null ? '<b>' + pctf(r.adv) + '</b>' +
+          (o.ev && o.ev.baseAdv != null ? ' <span class="dim" title="even-odds baseline for this format">/' + (100 * o.ev.baseAdv).toFixed(1) + '</span>' : '') : '—')) +
+        '</td><td>' + (o.ev && o.ev.pR3 != null ? fmtOdds(o.ev.pR3) : '—') +
         '</td><td class="dim">' + (o.ev ? fmtOdds(o.ev.pFinals) +
           (o.ev.baseFin != null ? ' <span title="even-odds baseline">/' + fmtOdds(o.ev.baseFin) + '</span>' : '') : '—') +
+        '</td><td>' + (o.ev && o.ev.pWin != null ? fmtOdds(o.ev.pWin) : '—') +
+        '</td><td>' + bbBestCell(o.ev) +
         '</td><td>' + (o.ev ? '<b>$' + o.ev.ev.toFixed(o.ev.ev < 10 ? 2 : 0) + '</b>' : '—') +
-        '</td><td>' + (r.win != null ? pctf(r.win) : '—') +
+        (r1Done ? '' : '</td><td>' + (r.win != null ? pctf(r.win) : '—')) +
         '</td><td>' + (r.po[0] ? fmt(r.po[0].p50) : '—') +
         '</td><td>' + (r.po[1] ? fmt(r.po[1].p50) : '—') +
         '</td><td>' + (r.po[2] ? fmt(r.po[2].p50) : '—') + '</td></tr>';
@@ -4558,17 +5035,105 @@
     document.querySelectorAll('#bb-table tbody tr').forEach(function (tr) {
       tr.addEventListener('click', function () { renderBBDetail(+tr.dataset.i); });
     });
-    wireSort('bb-table', BB_COLS, ss, renderBBTable);
+    wireSort('bb-table', cols, ss, renderBBTable);
   }
 
+  // TEAM POP-UP (Jack 12-15): click a portfolio team -> the whole roster with
+  // its projected best-ball starting lineup for this week, bench below, each
+  // player's projection for this week and the next two (playoff weeks in
+  // December), then the draft card. Out/IR from the last sim's Sleeper
+  // read sit (Out = this week only).
+  function bbModalEl() {
+    var m = $('bb-modal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'bb-modal';
+      m.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:1000;overflow:auto;padding:4vh 12px';
+      m.addEventListener('click', function (ev) { if (ev.target === m) m.style.display = 'none'; });
+      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') m.style.display = 'none'; });
+      document.body.appendChild(m);
+    }
+    return m;
+  }
+  function bbRosterWeeks(t, weeks, curWk) {
+    var unav = (state.bb.meta && state.bb.meta.unavailable) || {}, sc = E.PRESETS.half;
+    return t.picks.map(function (pk) {
+      var p = bbMatchPlayer(pk.name, pk.pos || null), pos = (p ? p.pos : pk.pos) || '';
+      if (pos === 'FB') pos = 'RB';
+      var u = p && p.sid != null ? unav[p.sid] : null, proj = {}, opp = {};
+      weeks.forEach(function (wk) {
+        var wp = p ? E.weeklyProjection(p, wk, sc, state.schedule) : null;
+        var sits = u === 'ir' || (u === 'out' && wk === curWk);
+        proj[wk] = (!wp || sits) ? 0 : E.effMean(wp);
+        opp[wk] = wp && wp.slot && wp.slot.opp ? wp.slot.opp : '';
+      });
+      return { name: p ? p.name : pk.name, pos: pos, tm: (p && (p.tmNow || p.tm)) || pk.tm || '', stub: !p, unav: u, proj: proj, opp: opp, pick: pk.pick };
+    });
+  }
+  // best-ball starters for one week: QB, 2 RB, 3 WR, TE, FLEX (+ SUPERFLEX)
+  function bbStarters(rows, wk, sf) {
+    var left = rows.slice().sort(function (a, b) { return b.proj[wk] - a.proj[wk]; }), out = [];
+    function take(slot, ok) {
+      for (var i = 0; i < left.length; i++) if (ok(left[i].pos)) { out.push({ slot: slot, x: left[i] }); left.splice(i, 1); return; }
+    }
+    take('QB', function (p) { return p === 'QB'; });
+    take('RB', function (p) { return p === 'RB'; }); take('RB', function (p) { return p === 'RB'; });
+    take('WR', function (p) { return p === 'WR'; }); take('WR', function (p) { return p === 'WR'; }); take('WR', function (p) { return p === 'WR'; });
+    take('TE', function (p) { return p === 'TE'; });
+    take('FLEX', function (p) { return p === 'RB' || p === 'WR' || p === 'TE'; });
+    if (sf) take('SF', function (p) { return p === 'QB' || p === 'RB' || p === 'WR' || p === 'TE'; });
+    return { starters: out, bench: left };
+  }
   function renderBBDetail(idx) {
     var t = state.bb && state.bb.teams[idx];
     if (!t) return;
     var r = (state.bb.results || []).filter(function (x) { return x.key === idx; })[0];
     var sc = E.PRESETS.half;
-    var html = '<h3>' + esc(t.title) + ' — ' + (t.slot ? 'slot ' + t.slot + ', ' : '') + t.size + '-man' +
-      (t.user ? ', @' + esc(t.user) : '') + (t.date ? ', drafted ' + t.date : '') +
-      (t.isMine ? (t.fee ? ', $' + t.fee.toFixed(0) : '') : ' — <span class="dim">opponent team</span>') + '</h3>';
+    var curWk = Math.max(1, Math.min(17, (state.bb.meta && state.bb.meta.fromWeek) || 1));
+    var weeks = [curWk, curWk + 1, curWk + 2].filter(function (w) { return w <= 17; });
+    var sf = isSfTeam(t), rws = bbRosterWeeks(t, weeks, curWk), lu = bbStarters(rws, curWk, sf);
+    var luTot = lu.starters.reduce(function (a, s) { return a + s.x.proj[curWk]; }, 0);
+    var html = '<div style="max-width:900px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px">' +
+      '<div style="display:flex;align-items:baseline;gap:10px"><h3 style="margin:0;flex:1">' + esc(t.title) + (t.teamName && t.teamName !== t.title ? ' – ' + esc(t.teamName) : '') +
+      ' <span class="dim" style="font-weight:normal">· ' + (t.slot ? 'slot ' + t.slot + ' · ' : '') + t.size + '-team pod' + (sf ? ' · superflex' : '') +
+      (t.user ? ' · @' + esc(t.user) : '') + (t.date ? ' · drafted ' + t.date : '') +
+      (t.isMine ? (t.fee ? ' · $' + t.fee.toFixed(0) : '') : ' · opponent team') + '</span></h3>' +
+      '<button id="bb-modal-x" style="padding:2px 9px">✕</button></div>';
+    // projected starting lineup, this week
+    function pr(v) { return v > 0 ? fmt(v) : '<span class="dim">0</span>'; }
+    function tag(x) {
+      return (x.unav === 'ir' ? ' <span style="color:#f85149" title="IR / suspended">IR</span>' : x.unav === 'out' ? ' <span style="color:#f85149">OUT</span>' : '') +
+        (x.stub ? ' <span class="dim" title="no projection — hurt or unrostered">no proj</span>' : '');
+    }
+    html += '<h4 style="margin:14px 0 6px">Projected starting lineup — week ' + curWk + ' <span class="dim" style="font-weight:normal">· ' + fmt(luTot) + ' pts projected</span></h4>' +
+      '<table><thead><tr><th>Slot</th><th class="l">Player</th><th>Pos</th><th>Team</th><th>Opp</th><th>Wk ' + curWk + ' proj</th></tr></thead><tbody>' +
+      lu.starters.map(function (s) {
+        return '<tr><td><b>' + s.slot + '</b></td><td class="l"><b>' + esc(s.x.name) + '</b>' + tag(s.x) + '</td><td class="dim">' + esc(s.x.pos) + '</td><td class="dim">' + esc(s.x.tm) +
+          '</td><td class="dim">' + esc(s.x.opp[curWk] || '') + '</td><td><b>' + pr(s.x.proj[curWk]) + '</b></td></tr>';
+      }).join('') + '</tbody></table>';
+    // whole roster: starters first, then bench, with the next weeks too
+    var order = { QB: 0, RB: 1, WR: 2, TE: 3 }, startSet = new Set(lu.starters.map(function (s) { return s.x; }));
+    var all = rws.slice().sort(function (a, b) {
+      return (startSet.has(b) - startSet.has(a)) || ((order[a.pos] || 9) - (order[b.pos] || 9)) || (b.proj[curWk] - a.proj[curWk]);
+    });
+    html += '<h4 style="margin:14px 0 6px">Whole roster <span class="dim" style="font-weight:normal">· ' + rws.length + ' players, starters marked ★ for week ' + curWk + '</span></h4>' +
+      '<table><thead><tr><th class="l">Player</th><th>Pos</th><th>Team</th><th>Pick</th>' +
+      weeks.map(function (w) { return '<th>Wk ' + w + ' proj</th>'; }).join('') + '</tr></thead><tbody>';
+    var lastStart = true;
+    all.forEach(function (x) {
+      var st = startSet.has(x);
+      html += '<tr' + (lastStart && !st ? ' style="border-top:2px solid var(--line)"' : '') + (x.stub ? ' class="dim"' : '') + '><td class="l">' + (st ? '★ <b>' + esc(x.name) + '</b>' : esc(x.name)) + tag(x) +
+        '</td><td class="dim">' + esc(x.pos) + '</td><td class="dim">' + esc(x.tm) + '</td><td class="dim">' + (x.pick || '—') + '</td>' +
+        weeks.map(function (w) {
+          var lw = bbStarters(rws, w, sf).starters.some(function (s) { return s.x === x; });
+          return '<td' + (lw ? '' : ' class="dim"') + '>' + pr(x.proj[w]) + '</td>';
+        }).join('') + '</tr>';
+      lastStart = st;
+    });
+    html += '</tbody></table><p class="dim" style="font-size:11px;margin:6px 0 10px">Proj = the engine\'s weekly mean (Vegas × defense, half PPR). ' +
+      'Starters = the best ball lineup on those means (QB, 2 RB, 3 WR, TE, FLEX' + (sf ? ', SUPERFLEX' : '') + '); in each week column the would-be starters are bright, bench dim. ' +
+      'Best ball picks the lineup AFTER the games, so a bench player who booms counts — the sim plays that out.</p>';
+    html += '<details><summary style="cursor:pointer;margin:6px 0">Sim odds + draft card</summary>';
     if (r && r.rankCounts && r.podSize) {
       var ranks = [];
       for (var rk = 1; rk <= r.podSize; rk++) ranks.push(((r.rankCounts[rk] || 0) / r.sims * 100).toFixed(0) + '%');
@@ -4629,9 +5194,12 @@
     html += '</tbody></table>' +
       '<p class="dim" style="font-size:11px">Reg proj = sum of pre-sample weekly means, weeks 1–' + BB_REG_TO +
       ' (Vegas × defense × windows/ramps). The best-ball lineup only starts 8 of these players each week, so the team total ' +
-      'sits well below this column\'s sum — the column is for spotting who actually carries the roster.</p>';
-    $('bb-detail').innerHTML = html;
-    $('bb-detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      'sits well below this column\'s sum — the column is for spotting who actually carries the roster.</p></details>';
+    var m = bbModalEl();
+    m.innerHTML = html + '</div>';
+    m.style.display = 'block';
+    m.scrollTop = 0;
+    $('bb-modal-x').addEventListener('click', function () { m.style.display = 'none'; });
   }
 
   // ---------------- TEAM PACE TRACKER ----------------
@@ -6386,7 +6954,7 @@
     var l = E.tdLuckAdj(p, sc) * Math.min(1, iA);
     if (Math.abs(l) >= 0.05) chips.push('TD luck ' + ntSigned(l, 1));
     if (wp && wp.why && wp.why.vegTeamAvg != null && Math.abs(wp.why.veg - 1) >= 0.005) chips.push('VEG game ' + ntSigned(100 * (wp.why.veg - 1), 0) + '% (' + p.tm + ' ' + ntF(wp.why.implied, 1) + ' vs own avg ' + ntF(wp.why.vegTeamAvg, 1) + '; team level in base)');   // P-20261023-1
-    var w = E.weatherMult(p, wk, slot); if (w !== 1) chips.push('weather ×' + ntF(w, 2));
+    var w = E.weatherMult(p, wk, slot); if (w !== 1) { var wn = E.weatherNote ? E.weatherNote(p, wk, slot) : ''; chips.push('weather ×' + ntF(w, 2) + (wn ? ' (' + wn + ')' : '')); }
     var pr = E.pressureMult(slot.opp, p.pos); if (pr !== 1) chips.push('soft rush ×' + ntF(pr, 2));
     var cs = E.cbShadowMult(slot.opp, p.pos, p); if (cs !== 1) chips.push('CB shadow ×' + ntF(cs, 2));
     var cb = E.cb1OutBoost(slot.opp, p.pos, p); if (cb !== 1) chips.push('CB1 out ×' + ntF(cb, 2));
@@ -6449,7 +7017,7 @@
       vegSplit ? 'Vegas game total vs his team\'s usual (' + p.tm + ' ' + ntF(w.implied, 1) + ' implied this game vs ' + ntF(w.vegTeamAvg, 1) + ' season avg)' : 'Vegas team total (' + p.tm + ' ' + ntF(w.implied, 1) + ' vs ' + ntF(w.avgImplied, 1) + ' league avg)'],
      ['opp', w.opp, oppLab, oppPub], ['cbShadow', w.cbShadow, 'CB shadow', 'shadowed by a top cornerback'],
      ['cb1Out', w.cb1Out, slot.opp + ' CB1 out', slot.opp + ' top cornerback out'], ['olOut', w.olOut, p.tm + ' OL starters out', p.tm + ' offensive line starters out'],
-     ['pressure', w.pressure, 'soft pass rush', slot.opp + ' soft pass rush'], ['weather', w.weather, 'wind', 'wind forecast'],
+     ['pressure', w.pressure, 'soft pass rush', slot.opp + ' soft pass rush'], ['weather', w.weather, (E.weatherNote && E.weatherNote(p, wk, slot)) || 'wind', (E.weatherNote && E.weatherNote(p, wk, slot)) || 'wind forecast'],
      ['snap', w.snap, snLab, snPub], ['route', w.route, 'route trend', 'route share trend'], ['ramp', w.ramp, 'return-from-injury ramp', 'first games back from injury'], ['avail', w.iA, avLab, avPub], ['vol', w.vol, 'pass-volume context (' + p.tm + ' script-driven throws' + (slot.spread > 0 ? ', underdog' : '') + ')', 'team pass volume so far that tends not to last']].forEach(function (m) {
       if (m[1] == null || m[1] === 1) return;
       var d = run * (m[1] - 1); run *= m[1]; push(m[0], d, m[2], m[3]);

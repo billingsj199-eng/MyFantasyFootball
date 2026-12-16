@@ -1,11 +1,10 @@
-=== news availability reads, weeks 1-11 (headline parser) ===
-  ruled out                    played 2/15 (13%)
-      miss: wk 10 Travis Etienne - Still on IR with hamstring injury; Saints haven't yet opened his 21-day practice window
-      miss: wk 10 Sam Darnold - Ruled out again for Week 10 (quad/rib); Macdonald says week-to-week, not headed to IR
-  doubtful / unlikely          played 1/5 (20%)
-      miss: wk 11 Baker Mayfield - Rapoport: trending toward sitting out Week 11 with a foot strain
-  game-time decision           played 6/10 (60%)
-  expected to play / cleared   played 19/21 (90%)
-      miss: wk 11 Tee Higgins - Full practice Thursday, trending to play Monday night vs. Commanders
-      miss: wk 11 Joe Burrow - Full practice Thursday, trending to play Monday night vs. Commanders
-  timelines: 21 items, 69 player-games inside the stated window already played out -> he played 0 (0%)
+=== news availability reads, weeks 1-14 (headline parser) ===
+  ruled out                    played 1/43 (2%)
+      miss: wk 14 Denzel Boston - Boston ruled out vs. Falcons with a concussion
+  doubtful / unlikely          played 0/7 (0%)
+  game-time decision           played 41/58 (71%)
+  expected to play / cleared   played 19/20 (95%)
+      miss: wk 12 Tee Higgins - Active and played through hamstring question in Bengals' 19-9 win over Saints
+  timelines: 37 items, 132 player-games inside the stated window already played out -> he played 2 (2%)
+      early return: TreVeyon Henderson played 1 of 1 games inside wk14-14 (ret, 2026-12-08) - On IR with an illness; eligible to return as early as Week 15
+      early return: Caleb Williams played 1 of 1 games inside wk14-16 (weeks, 2026-12-07) - Williams playing through a splinted finger injury, 4-6 weeks to fully heal

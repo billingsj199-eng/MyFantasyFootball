@@ -230,3 +230,6 @@ proposed; a 22-pt game for the same QB is -0.6% today, -6.9% proposed; a 22-pt g
   rank corr .954 with `redraft_rating.py` (top 120, half), pill / header / tiers / label switch, no console errors.
 - **Open (Jack):** go live; whether the rating becomes a default order; whether UPSIDE is retired or re-tested; consensus blend (+.012, outside input).
 - **LIVE 2026-11-24** (Jack "Go live"): pushed as 60dcd364 + f90cb538 (app.js ?v=2026-11-24-mffrating); deploy succeeded; live app.js has `_mffrCall` / `_vorRatingOn` / `vorRatingBtn`. Phone layout checked first (375 px: pill fits, no sideways scroll; the 0-99 number is not shown in phone rows).
+
+## P-20261208-1 - Caleb Williams healthy (dated healthy override) - applied 2026-12-08
+Jack: "just have him as healthy". engine.js dated-healthy support + overrides.js entry; branch sim-proj-w14-refresh-20261208 commit 21232a8d (not pushed).

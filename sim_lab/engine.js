@@ -306,6 +306,7 @@
     }
     // KICKERS FOLLOW THE CHART (2026-10-09, Jack "add kickers from depth charts too"): a sheet kicker who is not on his team's
     // ESPN special-teams K list no longer kicks there (NYJ: Blake Grupe out, Jason Sanders in) - skip him. Same kill as the pool.
+    // 2026-12-16 K1 ONLY (Jack 10-12 rule): ESPN keeps IR / benched kickers as K2-K3 (W15: Grupe LAR torn ACL, Loop BAL IR, Butker KC benched for Tucker), so only chart index 0 kicks.
     var kChart = {}, dChart = dpl && typeof window !== 'undefined' && window.SIM_DEPTH_2026 && window.SIM_DEPTH_2026.teams;
     if (dChart) Object.keys(dChart).forEach(function (t) { var kl = dChart[t] && dChart[t].K; if (kl && kl.length) kChart[normTeam(t)] = kl.map(norm); });
     var kOff = [];
@@ -313,7 +314,7 @@
       var c = clay[name];
       var pos = c.pos === 'PK' ? 'K' : c.pos;
       if (!POS_SIGMA[pos]) return;
-      if (pos === 'K' && !dplAdded[name] && kChart[normTeam(c.tm)] && kChart[normTeam(c.tm)].indexOf(norm(name)) < 0 && !(chartAt[keyOf(name)] && chartAt[keyOf(name)].pos === 'K')) { kOff.push(name); return; }   // a kicker charted on ANOTHER team moves there (CHART TEAMS) instead
+      if (pos === 'K' && !dplAdded[name]) { var kCa = chartAt[keyOf(name)], kTm = (kCa && kCa.pos === 'K') ? kCa.tm : normTeam(c.tm), kL = kChart[kTm]; if (kL && kL.indexOf(norm(name)) !== 0) { kOff.push(name); return; } }   // a kicker charted on ANOTHER team moves there (CHART TEAMS) instead
       var nk = norm(name), clayNk = nk;
       if (CLAY_NORM_ALIAS[nk]) nk = CLAY_NORM_ALIAS[nk];
       var sl = slByNorm[nk];
@@ -1067,7 +1068,7 @@
     QB: { w15: 0.94, w10: 0.97 },
     WR: { w15: 0.93, w10: 0.97 },
     TE: { w15: 0.95, w10: 0.98 },
-    K:  { w15: 0.95, w10: 0.95 }
+    K:  { w15: 0.95, w10: 0.95, cold: 0.92 }
   };
   function weatherMult(p, wk, slot) {
     var d = WEATHER_DOCK[p.pos];
@@ -1079,10 +1080,24 @@
     var home = slot.home ? p.tm : slot.opp;
     var t = m[home] || m[normTeam(home)];
     var w = t && (t[wk] || t[String(wk)]);
-    if (!w || w.wind == null) return 1;
-    if (w.wind >= 15) return d.w15;
-    if (w.wind >= 10) return d.w10;
-    return 1;
+    if (!w) return 1;
+    var m = 1;
+    if (w.wind != null) { if (w.wind >= 15) m = d.w15; else if (w.wind >= 10) m = d.w10; }
+    // KICKER COLD DOCK (P-20261216-2, Jack "Ship both" 12-16): kickoff temp <= 32F outdoors (domes have no entry) x0.92 on top of
+    // the wind dock. _tmp/wk_acc_1216/k_cold_pbp.py: pbp team kicker games 2013-25 cold MAE 3.531 -> 3.464 (9/13, fwd 4/4), rank
+    // rho +.003; kicker_weekly 2020/22-25 5/5, fwd 4/4. Frigid <=20F extra step failed. Kill: window.SIM_K_COLD = false.
+    if (p.pos === 'K' && d.cold && w.temp != null && w.temp <= 32 && wnd.SIM_K_COLD !== false) m *= d.cold;
+    return m;
+  }
+  // plain-words reason for a weather multiplier (NOTES chip + waterfall label)
+  function weatherNote(p, wk, slot) {
+    if (weatherMult(p, wk, slot) === 1) return '';
+    var m = window.SIM_WEATHER_2026 || {}, home = slot.home ? p.tm : slot.opp, t = m[home] || m[normTeam(home)], w = t && (t[wk] || t[String(wk)]);
+    if (!w) return '';
+    var parts = [];
+    if (w.wind != null && w.wind >= 10) parts.push('wind ' + w.wind + ' mph');
+    if (p.pos === 'K' && w.temp != null && w.temp <= 32 && window.SIM_K_COLD !== false) parts.push('cold ' + w.temp + '\u00b0F');
+    return parts.join(', ');
   }
 
   // ---------- in-season team pace / play-calling trend ----------
@@ -3346,7 +3361,10 @@
         var agrees = w.k === 'season' ? outish : (outish || (tInj === 'questionable' && !practicing) || practiced === 'DNP');
         if (!playedSince && agrees) nwin = w;
       }
-      var oDate = (o && o.length >= 3 && o[2]) ? String(o[2]) : ovAsOf;
+      // 2026-12-08 (Jack, Caleb Williams "just have him as healthy"): a DATED healthy entry { healthy: 'YYYY-MM-DD' } - like 0/null,
+      // but it beats news up to that date (a plain 0 uses the list ASOF and loses to newer news). Newer news still wins.
+      var oHealthy = !!(o && typeof o === 'object' && o.length === undefined && o.healthy && (o.wk == null || +o.wk === currentWeek));   // 2026-12-16: optional wk = this week only (Jack 'assume dandre swift is playing'); other weeks fall through to the report
+      var oDate = oHealthy ? String(o.healthy) : (o && o.length >= 3 && o[2]) ? String(o[2]) : ovAsOf;
       var newsNewer = !!(nwin && nwin.date > oDate);
       // manual window: wins while it is running, unless the news is newer than the entry. An EXPIRED window no
       // longer speaks for the player (2026-10-01: Dowdle, Out + no practice, projected at full strength behind an
@@ -3369,7 +3387,7 @@
           return;
         }
       }
-      if ((o === null || o === 0) && !newsNewer) return;
+      if ((o === null || o === 0 || oHealthy) && !newsNewer) return;
       if (nwin) {
         var ncv = {}; Object.keys(nwin.curve || {}).forEach(function (cw) { if (+cw > nwin.to) ncv[+cw] = nwin.curve[cw]; });
         if (nwin.to >= currentWeek) {
@@ -5808,6 +5826,26 @@
     if (t1 > flex) flex = t1;
     return qb + r0 + r1 + w0 + w1 + w2 + t0 + flex;
   }
+  // Superflex best-ball lineup (Jack 12-15, playoff week for every format):
+  // 1QB / 2RB / 3WR / 1TE / 1FLEX (RB/WR/TE) / 1SUPERFLEX (QB/RB/WR/TE).
+  // Slower than bbLineup (small sorts) — only used for the few SF squads.
+  function bbLineupSF(ix, from, to, vals, posC) {
+    var by = [[], [], [], []];
+    for (var i = from; i < to; i++) { var e = ix[i], v = vals[e], c = posC[e]; if (v > 0 && c < 4) by[c].push(v); }
+    for (var k = 0; k < 4; k++) by[k].sort(function (a, b) { return b - a; });
+    var need = [1, 2, 3, 1], tot = 0, left = [], qbLeft = [];
+    for (k = 0; k < 4; k++) {
+      for (var j = 0; j < by[k].length; j++) {
+        if (j < need[k]) tot += by[k][j];
+        else if (k === 0) qbLeft.push(by[k][j]);
+        else left.push(by[k][j]);
+      }
+    }
+    left.sort(function (a, b) { return b - a; });
+    var flex = left.length ? left[0] : 0;
+    var nextSkill = left.length > 1 ? left[1] : 0, qb2 = qbLeft.length ? qbLeft[0] : 0;
+    return tot + flex + Math.max(nextSkill, qb2);
+  }
   // Add one REAL week to every squad's banked total: vals[i] = that week's
   // actual points for roster.players[i]. Used to roll a roster file forward
   // week by week without pulling the field again.
@@ -5840,14 +5878,19 @@
     var start = roster.start, ix = roster.ix;
     var nQ = start.length - 1, nW = Math.max(0, regTo - fromWeek + 1), nE = roster.players.length;
     // opts.playoff (needs opts.all): after each sim's regular season, play the
-    // tournament out — see playoffPass. Only while Round 1 is still running.
-    var po = (opts.playoff && opts.all && nW > 0) ? opts.playoff : null;
+    // tournament out — see playoffPass. While Round 1 is still running, or
+    // PLAYOFFS-ONLY (Jack 12-15): Round 1 is over (fromWeek = first playoff
+    // week, nW = 0) — the advancers are fixed by the final regular-season
+    // totals and only the playoff weeks are simmed. S[0] is then the first
+    // playoff week, and lockMask/lockVals hold that week's finished games.
+    var poOnly = !!(opts.playoff && opts.all && nW === 0 && fromWeek === regTo + 1);
+    var po = (opts.playoff && opts.all && (nW > 0 || poOnly)) ? opts.playoff : null;
     var lastWk = po ? Math.max(regTo, Math.min(18, po.lastWeek || regTo + 3)) : regTo;
     var nWA = Math.max(0, lastWk - fromWeek + 1); // weeks sampled (regular + playoff)
 
-    var lockMask = (nW > 0 && opts.lockMask) || null, lockVals = opts.lockVals || null;
+    var lockMask = ((nW > 0 || poOnly) && opts.lockMask) || null, lockVals = opts.lockVals || null;
     var nowVals = null;
-    if (lockMask) {
+    if (lockMask && nW > 0) { // standings add this week's finished games only in the regular season
       nowVals = new Float64Array(Math.max(1, nE));
       for (var l0 = 0; l0 < nE; l0++) if (lockMask[l0]) nowVals[l0] = lockVals[l0];
     }
@@ -5902,10 +5945,15 @@
       while (lo < hi) { var mid = (lo + hi) >> 1; if (pl[mid] < r) lo = mid + 1; else hi = mid; }
       return lo < pl.length ? all.payAmt[lo] : 0;
     }
+    // opts.sf (optional, Uint8Array per squad): 1 = superflex squad
+    var sfQ = opts.sf || null;
+    function lineupOf(q, vals) {
+      return (sfQ && sfQ[q]) ? bbLineupSF(ix, start[q], start[q + 1], vals, posC) : bbLineup(ix, start[q], start[q + 1], vals, posC);
+    }
     function total(q, live) {
       var t = banked[q];
-      if (live) for (var w = 0; w < nW; w++) t += bbLineup(ix, start[q], start[q + 1], S[w], posC);
-      else if (nowVals) t += bbLineup(ix, start[q], start[q + 1], nowVals, posC);
+      if (live) for (var w = 0; w < nW; w++) t += lineupOf(q, S[w]);
+      else if (nowVals) t += lineupOf(q, nowVals);
       return t;
     }
     function binOf(x) { var h = (x * HB) | 0; return h < 0 ? 0 : (h >= HN ? HN - 1 : h); }
@@ -5998,8 +6046,9 @@
         var en = entries[e];
         if (!en.wps || en.unav === 'ir') continue;
         for (var w2 = nW; w2 < nWA; w2++) {
+          if (w2 === 0 && lockMask && lockMask[e]) continue; // playoffs-only: his game this week is final, keep the real points
           var wp = en.wps[w2];
-          S[w2][e] = (!wp || (en.pPlay < 1 && rng.rand() >= en.pPlay)) ? 0 : samplePlayerScore(en.p, wp, envs[w2], rng, scaleOf[e]);
+          S[w2][e] = (!wp || (en.unav === 'out' && w2 === 0) || (en.pPlay < 1 && rng.rand() >= en.pPlay)) ? 0 : samplePlayerScore(en.p, wp, envs[w2], rng, scaleOf[e]);
         }
       }
     }
@@ -6134,7 +6183,7 @@
       },
       result: function () {
         return {
-          sims: sims, fromWeek: fromWeek, regTo: regTo, weeksSimmed: nW,
+          sims: sims, fromWeek: fromWeek, regTo: regTo, weeksSimmed: nW, playoffsOnly: !!(po && poOnly),
           nSquads: nQ, fieldWeight: fieldW, nPlayers: nE,
           teams: res.map(function (r) {
             return { squad: r.squad, banked: r.banked, curRank: r.curRank,
@@ -6185,7 +6234,7 @@
     buildSchedule: buildSchedule, buildPlayers: buildPlayers,
     applyInSeasonInjuries: applyInSeasonInjuries, qsCandidates: qsCandidates, qsForce: qsForce, injAdj: injAdj, injAvail: injAvail, injGroup: injGroup, linesUp: linesUp, injSignalInfo: injSignalInfo, bangedDock: bangedDock, returnDock: returnDock, injuryState: injuryState, newsFlags: newsFlags, ascendingFlag: ascendingFlag, injPlay: injPlay, rookieLevel: rookieLevel, rbUsagePg: rbUsagePg, learnedShadowCorr: learnedShadowCorr, lgbPredict: lgbPredict, lgbExplain: lgbExplain, learnedShadowExplain: learnedShadowExplain, ctxNote: ctxNote,
     scoringFromLeague: scoringFromLeague, seasonPoints: seasonPoints, dstWeeklyMean: dstWeeklyMean, dstScoringDelta: dstScoringDelta,
-    weeklyProjection: weeklyProjection, vegasMult: vegasMult, vegasTeamAvg: vegasTeamAvg, defenseAdj: defenseAdj, cbShadowMult: cbShadowMult, cb1OutBoost: cb1OutBoost, olOutDock: olOutDock, pressureMult: pressureMult, tdLuckAdj: tdLuckAdj, weatherMult: weatherMult, snapMult: snapMult, routeMult: routeMult, paceMult: paceMult,
+    weeklyProjection: weeklyProjection, vegasMult: vegasMult, vegasTeamAvg: vegasTeamAvg, defenseAdj: defenseAdj, cbShadowMult: cbShadowMult, cb1OutBoost: cb1OutBoost, olOutDock: olOutDock, pressureMult: pressureMult, tdLuckAdj: tdLuckAdj, weatherMult: weatherMult, weatherNote: weatherNote, snapMult: snapMult, routeMult: routeMult, paceMult: paceMult,
     jsBasePg: jsBasePg, jsOppMult: jsOppMult, ncCacheReset: ncCacheReset,
     propAnchorMean: propAnchorMean, gammaMedRatio: gammaMedRatio, marketRate: marketRate, propImpliedFp: propImpliedFp, propCacheReset: propCacheReset,
     marketObsContaminated: marketObsContaminated,

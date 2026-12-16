@@ -84,11 +84,20 @@ window.IN_SEASON_OUT_OVERRIDES = {
   'James Conner': [3, 11, '2026-11-15', 14],   // 2026-11-15 recheck: foot, still IR, window not opened, out W9 (RotoWire 11/5); no timeline (low)
   'Christian Kirk': [9, 12, '2026-11-15', 15],   // 2026-11-15 recheck: right meniscus (practice ~11/5), back on IR 11/7 = out W9-W12 min; surgery undecided, SF short on DTR slots (49ers Webzone / NBCS Bay Area, med)
   'Jeremiyah Love': [9, 12, '2026-11-15', 14],   // 2026-11-15 add: high ankle (re-injured W8), IR 11/3, out 4-5 weeks (NFL Network / azfamily 11/3-4, med-high)
-  'Brian Robinson Jr.': [9, 12, '2026-11-15'],   // 2026-11-15 add: hamstring, IR 11/7, at least 4 games (AJC / Underdog, med); no timeline past the minimum
+  'Brian Robinson Jr.': [9, 15, '2026-12-16', 17],   // 2026-12-16 Jack 'fix the IR guys': still IR, 21-day window NOT opened (Stefanski 12-09 'won't be activated W14, should return before season end', RotoWire via ESPN); out W15, 50% W16 -> 90% W17 (was stale [9,12] -> 4.6 W15)
   'Romeo Doubs': [7, 11, '2026-11-15', 13],   // 2026-11-15 add: right shoulder, IR 10/19; targeting post-bye return W12 vs LAC (FantasyNerds 10/20), Vrabel no timeline (Boston.com 10/20, low-med)
   'Aaron Rodgers': [12, 12, '2026-11-25', 'firm'],   // 2026-11-25 add: benched, INACTIVE (coach's decision, not injury) Fri W12 vs DEN; Rudolph starts (NFL.com / ESPN 11-24, high). Later weeks: chart backup.
   'Daniel Jones': [12, 12, '2026-11-25', 'firm'],   // 2026-11-25 add: released by IND 11-20 (free agent, no team for W12); Richardson Sr. starts (high). Re-check if he signs.
+  'Caleb Williams': { healthy: '2026-12-08' },   // 2026-12-08 Jack: "just have him as healthy" - 12-07 news ("playing through a splinted finger, 4-6 weeks to fully heal") misread as a W14-16 absence; played W13 (21.2), Sleeper Q. Newer news still wins (P-20261208-1).
   'RJ Harvey': [9, 12, '2026-11-15', 13],   // 2026-11-15 add: knee (practice), short-term IR, 'not severe or long term', can't return before W13 vs MIA (Denver Post via TFF, low-med; season dating unclear)
+  // 2026-12-16 Jack 'fix Davante Adams and the IR guys too' + Bucky Irving (W15 recheck: Sleeper status 12-16 00:18Z + ESPN/RotoWire notes)
+  'Davante Adams': [14, 15, '2026-12-16', 17],   // hamstring, IR; McVay 12-14 'not that I'm aware of' re opening the 21-day window; Rapoport: if opened, target W16 (Christmas) not W15 (Athletic / NFLN via ESPN, med-high)
+  "Wan'Dale Robinson": [11, 18, '2026-12-16'],   // ankle, IR 11-17; Saleh 11-18: out for the rest of the season (TitanInsider via ESPN, high) - the news-return parse gave him a W15 return curve
+  'Will Mallory': [15, 15, '2026-12-16'],   // hamstring, Out W10-14 (5 straight), DNP all last week, ruled out Fri 12-11 (Steichen); no W15 practice yet - out W15, soft landing after (low-med)
+  'Mo Alie-Cox': [11, 15, '2026-12-16'],   // groin, IR 11-14, first eligible W15; no designation to return (Sleeper IR 12-16) - out W15, soft landing after (med)
+  'Davis Allen': [13, 16, '2026-12-16'],   // high-ankle, IR 11-28, 4-6 weeks, earliest return W17 (RotoWire via ESPN, high)
+  "D'Andre Swift": { healthy: '2026-12-16', wk: 15 },   // Jack 12-16 'also assume dandre swift is playing': W15 ONLY, lifts the Out-last-week 50% hold (knee, Sleeper Out from W14); W16+ the report decides again
+  'Bucky Irving': [15, 18, '2026-12-16'],   // Jack 12-16: publicly retired - OUT rest of season but KEEP on the board (row stays at 0; TB RBs get the usual redistribution). TB moving on without him (Palmer, B/R 12-15)
 };
 
 // ELITE_CBS_2026: the shadow-corner list (backtest_cb_shadow.py — an elite

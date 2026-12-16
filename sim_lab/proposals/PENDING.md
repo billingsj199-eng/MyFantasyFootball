@@ -112,6 +112,15 @@
   since). act / proj: 0-.05 1.025 (n 14) | .05-.15 .939 (36) | .15-.30 1.061 (33) | .30+ .856 (11). Top bucket still low, but the
   middle no longer slopes. Proposal form: e .10 MSE -0.5%, MAE +0.3% (worse), closer on 39%; e .15 MSE -0.7%, MAE +0.5%. The MSE gain
   comes from a few big top-bucket misses (Mayfield W7, D. Jones W5/W6). Confidence: low, leaning weaker; engine replay still required.
+- **Update 2026-12-01 (STATS run, Mac): 2026 read through W12 - flat.** `_tmp/qbvac_2026_read_w12.log`: 101 QB rows (W12 actuals are
+  Thanksgiving games only; the Sunday W12 stats were not pulled yet). act / proj: 0-.05 1.012 (n 15) | .05-.15 .917 (38) | .15-.30
+  1.050 (37) | .30+ .840 (11). Proposal form: e .10 MAE 4.093 vs 4.087 (+0.15%, worse), MSE -0.2%, closer on 42%; e .15 MAE +0.2%,
+  MSE -0.2%. Same pattern as 11-24: only the top bucket supports it. Confidence: low; engine replay still required. Expiry 2026-12-31.
+- **Update 2026-12-15 (STATS run, Mac): 2026 read through W13 - first slightly positive read.** `_tmp/qbvac_2026_read_w13.log`: 142 QB
+  rows (full W12 actuals now in). act / proj: 0-.05 .974 (n 24) | .05-.15 .881 (51) | .15-.30 .994 (52) | .30+ .792 (15). Proposal form:
+  e .10 MAE 3.619 vs 3.625 (-0.17%), MSE 19.20 vs 19.25 (-0.3%), closer on 46%; e .15 MAE 3.618 (-0.19%), MSE -0.2%. Still driven by
+  the top bucket (Brissett W8, Mayfield W7, D. Jones W5/W6, Daniels W6-8); middle buckets do not slope. Confidence: low; engine replay
+  still required. Expiry 2026-12-31.
 
 
 ## P-20261121-1 - QB-only dud component in the weekly sampler (shape only, mean unchanged)
@@ -393,3 +402,79 @@
 - **Superflex excluded:** SIM VOR's superflex QB replacement = 25th QB by TOTAL read per game; today Sam Darnold 17.2 / g (5 games) = the same 17.2 as
   QB13 Bo Nix, so superflex QBs are priced like 1QB on the live SIM VOR board. Pre-existing; needs Jack's call.
 - **Gotcha:** sw.js serves the old app.js for an unchanged ?v=; bump the cache-bust to test locally.
+
+(P-20261208-1 Caleb Williams healthy override - expired 2026-12-11; already applied, record in APPLIED.md. Removed by NEWS run 2026-12-12.)
+
+## P-20261210-1 - Isiah Pacheco (DET RB) zeroed W14-W17 by his IR tag while he practices fully - NEWS run 2026-12-10
+- **What:** origin/main export (12-11 00:20Z) has Pacheco 0 in W14-W17 (src `ir`, return chance W18 .18). News: designated to return
+  12-05, **practiced fully Wednesday 12-09** (report FP-FP), Campbell says he's in line to be activated if Gibbs (ankle, DNP-DNP) sits.
+  His overrides.js window `[3, 13, '2026-11-15', 15]` ended at W13, so the IR designation took over and zeroes him.
+- **Change:** overrides.js `'Isiah Pacheco': [3, 13, '2026-12-10', 15]` (W14 ~50%, W15 rising to 90%); switch the 4th element to
+  `'firm'` if DET activates him before Sunday. Engine follow-up (separate call): an IR player with LP/FP on the current report should
+  use the return curve, not the IR zero (overrides.js comment says practicing players "land firm", but the IR tag wins today).
+- **Size:** base 5.9 ppg; W14 matters mostly if Gibbs sits (qs branch already gives Vaki 10.7 in the Gibbs-out case; Pacheco would
+  take part of that). **Evidence:** team news 12-09 + practice report in the export (`sq` FP-FP). **Confidence:** high that 0 thru W17
+  is wrong; medium on the W14 number. **Expires:** 2026-12-15.
+- **Update 2026-12-12 (NEWS run):** Friday report = Questionable, FP-FP-FP; Lions' plan is to activate him if Gibbs (now Q, DNP-DNP-LP)
+  sits. Export 12-12 00:22Z still has him 0 W14-W17 (src `ir`). Still valid. If DET did not activate him by Saturday's roster deadline,
+  use `[3, 14, '2026-12-12', 16]` instead (W14 out, soft W15+).
+
+## P-20261210-2 - Tyrone Tracy Jr. (NYG RB) zeroed W14-W17 by his IR tag; coach expects activation W14 - NEWS run 2026-12-10
+- **What:** export has Tracy 0 W14-W17 (src `ir`, W18 return chance .06). News 12-10: Harbaugh "pretty optimistic" Tracy (hamstring,
+  on IR) is activated for W14 at Seattle, "up in the air"; practice report LP-LP.
+- **Change:** overrides.js `'Tyrone Tracy Jr.': [13, 13, '2026-12-10', 15]` (W14 ~50%, ~90% by W15). Same engine gap as P-20261210-1.
+- **Size:** small - base 2.0 ppg; the main effect is trimming Skattebo's W14+ share a little (Skattebo himself is GTD, calf, in the qs branch).
+  **Confidence:** medium. **Expires:** 2026-12-15.
+- **Update 2026-12-12 (NEWS run):** Friday report = Questionable, LP-LP-LP; still 0 W14-W17 in the export. Skattebo (calf) and Nabers
+  confirmed playing W14 (12-11), so Tracy's W14 share is smaller still. Still valid, low impact.
+
+## P-20261210-3 - Parker Washington (JAX WR) full strength W15+ despite "multiple weeks" AC sprain - NEWS run 2026-12-10 (conditional)
+- **What:** Rapoport 12-07: AC joint sprain "could cost him multiple weeks"; Out W13. Export: W14 10.2 (in the JAX qs Questionable
+  branch), W15 11.5, W16 14.1 - no absence window, no dock after W14. Feed left `avail` empty, so the injury-signal parser built
+  nothing (same gap as P-20261014-1 Henderson in October: "multiple weeks" isn't parsed).
+- **Change (only if Friday's report lists him Out or DNP all week):** overrides.js `'Parker Washington': [14, 14, '2026-12-10', 16]`
+  (W14 out, W15 ~50%, W16 ~90%). If he gets LP/FP this week, no change - the qs branch already covers W14.
+- **Size:** news_status.log now has timelines at 1/117 player-games played inside the stated window - but "could cost" is a hedge, so
+  the soft W15 landing rather than a longer zero. **Confidence:** medium-low. **Expires:** 2026-12-13 (JAX W14 kickoff).
+- **Update 2026-12-12 (NEWS run):** condition NOT met - the 12-12 export has him Questionable in the JAX qs branch (no Out tag, no
+  inj entry, W14 10.5). No change recommended; lapses at JAX W14 kickoff 12-13.
+
+## P-20261212-1 - Kimani Vidal (LAC RB) gets 2.3 W14 points although he is officially Out - NEWS run 2026-12-12
+- **What:** feed 12-12: "Vidal (knee) ruled Out again for Week 14" (MCL sprain). Export (12-12 00:22Z) already shows `gs` Out, `sq`
+  DNP-DNP, yet W14 = 2.3 (m .50): the inj entry's src is `news-return` (11-30 "at least two weeks" -> return curve 14 .5 / 15 .7 /
+  16 .9), and that curve beats the week-scoped official Out. Out-flag guard says a week-scoped Out zeroes, so W14 should be 0.
+- **Change:** overrides.js `'Kimani Vidal': [14, 14, '2026-12-12']` (W14 out, then the default soft landing .60 / .80 / .90).
+  Engine follow-up (separate call, same family as P-20261210-1): a week-scoped official Out on the current report should win over an
+  older news-return curve for that week.
+- **Size:** small - 2.3 pts W14 back into the LAC RB group (Hampton 13.2, Mitchell 4.8); LAC qs branch already has the Vidal-out case
+  (Vidal 0). W15 moves .70 -> .60 of base. **Evidence:** official report via feed item 12-12 + export `gs` Out. Ruled-out players played
+  6% per news_status.log. **Confidence:** high on the fact, low points impact. **Expires:** 2026-12-15 (after LAC W14).
+
+
+## P-20261216-1 - Kickers: K1 ONLY in the engine pool (IR / benched K2-K3 still projected) - weekly accuracy review 2026-12-16
+- **What:** W15 export (12-16 00:21Z) projects three kickers who will not kick: **Blake Grupe LAR 10.2 = #1 on the W15 K board**
+  (torn ACL W6, IR, out for season - news 10-19), **Harrison Butker KC 9.2 (#10)** (Coach's Decision Out; Tucker kicked W13-14),
+  **Tyler Loop BAL 7.6** (Groin, IR; Patterson kicks). The real K1s (McManus, Tucker, Patterson) are ALSO projected, so the board
+  carries two kickers for LAR / KC / BAL.
+- **Cause:** engine.js buildPlayers ~line 316 keeps any sheet kicker who appears ANYWHERE on his team's ESPN K list (`indexOf < 0`),
+  and the chart-team exception (`chartAt...pos === 'K'`) also fires for his own team. ESPN lists IR / benched kickers as K2-K3.
+  Kickers never get Sleeper IR/Out handling (no `inj` entry for any of the three).
+- **Change:** engine.js line 316 -> skip a sheet kicker unless he is index 0 on his chart team's K list (chart team = where ESPN
+  charts him, else sheet team). Candidate file (parse-checked, NOT live): `sim_lab\_tmp\wk_acc_1216\engine.js.k1fix_candidate_20261216`
+  (2-line diff). Matches Jack's 10-12 rule "kickers = depth-chart K1 only". Effect today: exactly those 3 rows drop; every other K1 matches.
+- **Ship steps if approved:** backup engine.js.bak_pre_k1only_20261216, copy candidate over, node export_site_proj.js, spot-check W15
+  K board (no Grupe / Butker / Loop), export_sleeper_extension_data.py + manifest bumps, backup_to_branch.py.
+- **Confidence:** high (data bug, no backtest needed). **Expires:** 2026-12-18 (W15 TNF) for the W15 board; the fix stays valid after.
+
+## P-20261216-2 - Kicker cold dock x0.92 at kickoff temp <= 32F outdoor (on top of the wind dock) - weekly accuracy review 2026-12-16
+- **What:** engine.js weatherMult: for K, multiply by 0.92 when the SIM_WEATHER_2026 kickoff temp is <= 32F (outdoor only; domes
+  have no entry). Needs the existing weather factor's `wp.why` / `ntWhy` line + NOTES chip to say "cold" when it fires.
+- **Evidence** (`_tmp\wk_acc_1216\k_cold_pbp.py`, `kdst_hist.py`): base = LOYO a+b x implied x shipped wind dock.
+  pbp-reconstructed team kicker games 2013-25 (n 6,398; cold n 220): residual in cold games -0.61 pts; mult form k -.082:
+  cold-game MAE 3.531 -> 3.464 (-1.9%), 9/13 seasons, forward 2022-25 4/4, within-week rank rho .1607 -> .1640, top-12 overlap
+  .466 -> .468, fantasy-playoff-week MAE 3.647 -> 3.633. Second dataset (kicker_weekly.js 2020/22-25, n 2,349, cold n 76):
+  board MAE 3.550 -> 3.541 (-0.25%, 5/5), fwd 4/4, rho .143 -> .150, playoff MAE 3.575 -> 3.536. Graded form (-0.5%/degree below
+  40F) also passes (9/13, 4/4) - the step at 32F is simpler. Frigid <=20F extra step FAILS (0/4 fwd) - not included.
+- **Size:** ~-0.6 pts for a kicker in a freezing outdoor game; W15 forecast: BUF home 30F (both kickers). Rank effect small - kicker
+  weekly rank is near-noise in every source (2026 rho: ours .07, consensus .06).
+- **Confidence:** medium (consistent, small sample of cold games). **Expires:** none (season-structural; most useful W15-W17).

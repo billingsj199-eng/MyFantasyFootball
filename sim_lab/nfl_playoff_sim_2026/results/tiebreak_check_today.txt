@@ -1,0 +1,3 @@
+2026 games 272, played 180, remaining 92; sd 12.95, HFA 1.46, sims 1
+AFC if the season ended today: ['BUF', 'KC', 'JAX', 'CIN', 'DEN', 'PIT', 'NE']
+NFC if the season ended today: ['SF', 'CHI', 'NYG', 'CAR', 'DET', 'MIN', 'LAR']

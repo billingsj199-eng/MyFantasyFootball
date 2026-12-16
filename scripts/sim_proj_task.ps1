@@ -203,4 +203,6 @@ if (-not $changed) {
 
 $lines = Get-Content $Log
 if ($lines.Count -gt 400) { $lines | Select-Object -Last 400 | Set-Content -Path $Log -Encoding utf8 }
+# dated copy of the inputs git does not keep, for next year's testing (2026-12-16); never blocks the export
+try { Write-Log ((& $Python -I (Join-Path $SimLab 'archive_inputs.py') 2>&1 | Out-String).Trim()) } catch {}
 Write-Log '=== done ==='

@@ -404,11 +404,20 @@ body .mff-top .toolbox:not(:has(.active)) #navMoreBtn:not([aria-expanded=true]):
   body:not(.rnk-mob-ctl-open) #pageRankings #rankTopNLbl{display:none!important}
   #pageRankings .rnk-scoring-row{padding-inline:12px!important}
   #pageRankings #tbody{padding-inline:0}
+  #pageRankings #tbody .pc-namecol .player-name{-webkit-line-clamp:unset}
+  #pageRankings #search::placeholder{font-size:.82rem}
   #pageRankings #tbody tr:is([data-idx],[data-devy-idx]){
     margin-block:0;border-radius:0;border-top:0!important
   }
   #pageRankings #tbody tr:is([data-idx],[data-devy-idx]):first-child{border-top:1px solid var(--border)!important}
   body.rnk-can-edit:has(#pageRankings.active) #toast{bottom:calc(18px + env(safe-area-inset-bottom,0px));padding:7px 12px}
+}
+/* Keep the name and ownership badge readable beside the weekly stats. */
+@media(max-width:360px){
+  body.format-weekly #pageRankings #tbody .player-headshot-sm{display:none}
+}
+@media(max-width:400px){
+  body.format-weekly.rnk-edit #pageRankings #tbody .player-headshot-sm{display:none}
 }
 @media(min-width:601px){
   body.rnk-desk-ctl-closed #pageRankings #rankTopNLbl{display:none!important}

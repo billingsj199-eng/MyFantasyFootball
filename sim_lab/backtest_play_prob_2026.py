@@ -55,6 +55,7 @@ for W in sorted(map(int, Q)):
                          level=float(np.mean(prior)), pts=(fp.get(W, 0.0) if pl else 0.0)))
 R = pd.DataFrame(rows)
 R = R[~((R.s1 == "FP") & (R.s2 == "FP") & (R.s3 == "FP") & (R.des == "none"))]   # never on the report that week (all-FP carry-in, no designation)
+R.to_pickle(os.path.join(HERE, "_tmp", "play_prob_rows_2026.pkl"))
 print(f"2026 W1-14: {len(R)} starter injury-weeks, played {R.played.mean():.3f}, missed-last-game {R.missed.mean():.3f}")
 M = T.fit(A, 2025); adj = T.fit_adj(A, M)
 for stage, k, final in (("thu", 2, False), ("fri", 3, True)):

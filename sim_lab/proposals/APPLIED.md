@@ -302,3 +302,33 @@ Jack: "just have him as healthy". engine.js dated-healthy support + overrides.js
   P automatically. **Confidence:** high on direction (7/7 every stage), medium on exact size. **Expires:** none.
 
 **SHIPPED 2026-12-16 ~09:00 ET (Jack: "Put it live").** engine.js: PRAC_TRAJ table + pracPlay(); applied in applyInSeasonInjuries after overrides / news windows / IR-zero / dx-season / news-out and before the Sleeper-designation rules (src prac-model, play x cond, Q_NEXT kept). Sleeper Out/Doubtful only reach the model while Sleeper still projects him and kickoff is 36 h+ away; reserve lists never. News 'expected to play' -> >= .95. Elite shift omitted. Kill SIM_PLAY_PROB=false. build_injury_signals.py: prac[wk][n].rd/.rdn = report-day sequence (kickoff -4/-3/-2, Wed-Sat games -3/-2/-1, days nobody was archived skipped). app.js NOTES chip 'practice report: LP Tue -> 85% to play'; export_site_proj.js exports the why line as inj.nt. Backups *.bak_pre_playprob_20261216. Schedule (existing tasks extended, no new task): MFF Practice Reports + Wed/Thu/Fri 17:20; MFF Sim Proj Export + Wed/Thu/Fri 17:40, Sun 11:50, Sun 15:10 (existing daily 19:15 + Sun 11:30/14:35 kept); both scripts now start with host_lease should-run (commit b41abd23). W15 at ship (Wed morning, only SF/LAC Thursday-game reports out): Evans 7.8 -> 5.4, Tre Harris 5.4 -> 3.6, Deebo 8.5 -> 7.5, Njoku 4.7 -> 3.8, Mac Jones 1.6 -> 1.0.
+
+## P-20261216-5 - Player-history layer for the practice play model ("Evans does this every week then plays") - NEEDS JACK
+- **Ask (Jack 12-16):** "mike evans does this every week then plays though" (W15 Evans 7.8 -> 5.4, "DNP Tue -> 54% to play").
+- **Evans 2026:** first report day DNP in 10 listed weeks (W3, 4, 6, 7, 9, 10, 11, 12, 13, 14; hip / ribs / Achilles, no rest tag).
+  He played 7 of 10. He played every week that ended Questionable or with no designation (7/7, incl. W14 DNP-DNP-DNP + Q, 68% snaps).
+  The 3 misses (W7, 9, 10) were weeks designated Out.
+- **What changes (engine.js pracPlay, behind SIM_PLAY_HIST, default off until approved):** a player-season intercept. Over his
+  PRIOR weeks this season whose first report day was DNP / LP, compare how often he played (hits / n) with what the model said
+  (pbar): shift = logit((hits + 16*pbar) / (n + 16)) - logit(pbar), added to the model's logit. The shift grows with more weeks.
+  Friday Out / Doubtful stay hard. Why chip: "DNP Tue - his pattern: played 7/10 such weeks (model said 45%)".
+- **Evidence (backtest_play_hist.py, 2019-25 leave-one-season-out + 2026 W1-14, vs the model shipped this morning):**
+  | variant | Thu Brier | Thu pts MAE | Fri Brier | Fri pts MAE | 2026 Thu Brier / MAE |
+  |---|---|---|---|---|---|
+  | **K=16, all early-DNP/LP weeks (recommended)** | .0962 -> .0948 (7/7) | 4.739 -> 4.729 (6/7) | .0563 -> .0561 (5/7) | 4.361 -> 4.356 (5/7) | .1323 -> .1306 / 4.743 -> 4.719 |
+  | K=8, same | .0962 -> .0946 (6/7) | 4.739 -> 4.726 (5/7) | .0563 -> .0561 (4/7) | 4.361 -> 4.353 (5/7) | .1323 -> .1305 / 4.743 -> 4.710 |
+  | only weeks that ENDED Q / no designation (Jack's "played every time") K=16 | .0962 -> .0948 (7/7) | 4.739 -> 4.748 (1/7, worse) | .0563 -> .0561 | 4.361 -> 4.361 (3/7) | - |
+  | K=2-4, all weeks | worse or flat | | | | |
+  Small but consistent gain. Counting ONLY the weeks that ended with him playing over-trusts the pattern and loses on points.
+- **W15 if shipped (Wed AM reports):** Evans P 48% -> 57%, about 5.4 -> 6.4 pts (W15 still updates with the Wed/Thu/Fri reports; a Friday
+  Questionable with his history lands higher). Others now on a W15 report barely move: T. Harris 63 -> 62%, Njoku 79 -> 80%,
+  Mac Jones 61 -> 59%, Deebo 84 -> 82%.
+- **Ship steps:** back up engine.js / app.js / build_injury_signals.py (.bak_pre_playhist_<date>).
+  1. build_injury_signals.py: emit prac[wk][n].hist = {n, hits, pbar} from prior weeks' rd + played weeks.
+  2. engine.js pracPlay(): add the shift + note, behind the kill switch SIM_PLAY_HIST.
+  3. app.js chip text.
+  4. node syntax check, then sim_proj_task.ps1 export, diff W15.
+  5. export_sleeper_extension_data.py + manifest bumps, backup_to_branch.py, update_simlab.bat, move this item to APPLIED.md.
+- **Confidence:** medium (consistent direction, small size). **Expires:** none.
+
+**SHIPPED 2026-12-16 (Jack: "Ship it").** K=16, all early-DNP/LP weeks. build_injury_signals.py prac[cw][n].hist; engine.js history shift inside the prac-model block (kill SIM_PLAY_HIST=false), why text appended to the note (app chip + site inj.nt show it). Backups *.bak_pre_playhist_20261216. W15 at ship (export 09:36): Evans plays 54% -> 63%, 5.4 -> 6.3 pts; Njoku 3.8 -> 3.9; D. Robinson (SF) 5.1 -> 4.7 (less Evans vacancy); others +-0.2; W16-17 unchanged.

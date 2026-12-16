@@ -508,6 +508,23 @@ def build(allp=None, now=None):
         for n, r in W.items():
             rd, rdn = report_seq(r.get("days") or {}, (kicks.get(str(wk)) or {}).get(r.get("tm") or ""), reached, wk_days)
             prac[wk][n] = {"inj": r.get("inj", ""), "g": grp(r.get("inj")), "gs": r.get("gs", ""), "seq": seq_str(r.get("days") or {}), "rd": rd, "rdn": rdn}
+    # 2026-12-16 PLAYER HISTORY (P-20261216-5, Jack "mike evans does this every week then plays"): for this week's listed players,
+    # every earlier 2026 week whose first report day was DNP / LP -> [rd, gs, played that week, missed his previous team game].
+    # The engine prices those weeks with the same model at this week's stage and nudges him toward how often he really played.
+    try:
+        pw = played_weeks()
+        for n, r in (prac.get(str(cur)) or {}).items():
+            tm = (seq.get(str(cur), {}).get(n) or {}).get("tm") or ""
+            gw = [w for w, _ in team_games(kicks, tm)] if tm else []
+            h = []
+            for w in range(1, cur):
+                x = (prac.get(str(w)) or {}).get(n)
+                if not x or not x.get("rd") or x["rd"].split("-")[0] not in ("DNP", "LP"): continue
+                prev = [g for g in gw if g < w]
+                h.append([x["rd"], x.get("gs", ""), int(w in pw.get(n, set())), int(bool(prev) and prev[-1] not in pw.get(n, set()))])
+            if h: r["hist"] = h
+    except Exception as e:
+        print(f"  WARN player history skipped ({e})")
     # --- news ---
     news = {}
     try:

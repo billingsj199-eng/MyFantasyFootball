@@ -3476,6 +3476,27 @@
           var ppInj = String((ppR && ppR.inj) || (pr && pr.inj) || '').toLowerCase();
           var ppMiss = missStreak(p) >= 1;
           var ppP = pracPlay(p.pos, ppSeq.slice(-3), ppDes, ppMiss, { rest: /rest|not injury/.test(ppInj), vet: p.age != null && p.age >= 30, conc: /concussion/.test(ppInj) });
+          // PLAYER HISTORY (P-20261216-5, Jack 2026-12-16 "mike evans does this every week then plays though"; "Ship it"): over his
+          // earlier 2026 weeks that STARTED with a DNP / LP (build_injury_signals prac[cw][n].hist = [rd, gs, played, missedPrev]),
+          // how often he really played vs what this model said at today's stage -> logit shift log((hits+16*pbar)/(n+16)) - logit(pbar).
+          // Friday Out / Doubtful still decide (handled above). backtest_play_hist.py: Thu Brier .0962 -> .0948 (7/7), MAE 6/7; Fri 5/7;
+          // 2026 Thu .1323 -> .1306. Kill: SIM_PLAY_HIST = false.
+          var ppHistTxt = '';
+          if (wnd.SIM_PLAY_HIST !== false && ppR && ppR.hist && ppR.hist.length) {
+            var phK = Math.min(3, ppSeq.length), phN = 0, phHits = 0, phPs = 0;
+            ppR.hist.forEach(function (h) {
+              var hs = String(h[0] || '').split('-').slice(0, phK), hg = String(h[1] || '').toLowerCase(), hp;
+              if (!hs.length || !hs[0]) return;
+              if (ppDes && (hg === 'out' || hg === 'doubtful')) hp = hg === 'out' ? 0 : 0.01;
+              else hp = pracPlay(p.pos, hs, ppDes ? (hg === 'questionable' ? 'Questionable' : 'none') : '', !!h[3], { rest: /rest|not injury/.test(ppInj), vet: p.age != null && p.age >= 30, conc: /concussion/.test(ppInj) });
+              phN++; phHits += h[2] ? 1 : 0; phPs += Math.min(0.98, Math.max(0.02, hp));
+            });
+            if (phN) {
+              var phBar = phPs / phN, phSh = _lgt((phHits + 16 * phBar) / (phN + 16)) - _lgt(phBar);
+              ppP = _sgm(_lgt(ppP) + phSh);
+              ppHistTxt = ', his pattern: played ' + phHits + '/' + phN + ' such weeks (model said ' + Math.round(100 * phBar) + '%)';
+            }
+          }
           var ppNews = newsPlayOf(p);
           if (ppNews) ppP = Math.max(ppP, PLAY_NEWS);
           var ppCls = (ppDes === 'Questionable' || ppLast !== 'FP') ? 'Q-' + ppLast : null;
@@ -3483,7 +3504,7 @@
           if (ppP * ppCond < 0.995) {
             var ppDays = String((ppR && ppR.rdn) || '').split(','), ppTxt = ppSeq.slice(-3).map(function (x, i) { return x + (ppDays[ppDays.length - Math.min(3, ppSeq.length) + i] ? ' ' + ppDays[ppDays.length - Math.min(3, ppSeq.length) + i] : ''); }).join(', ');
             map[p.norm] = { from: currentWeek, to: currentWeek, mult: +(ppP * ppCond).toFixed(3), play: +ppP.toFixed(3), cond: ppCond, src: 'prac-model', g: injGroup(p, currentWeek),
-              note: ppTxt + (ppDes === 'Questionable' ? ', Questionable' : ppDes === 'none' ? ', no designation' : '') + (ppMiss ? ', missed last game' : '') + (ppNews ? ', news: expected to play' : '') + ' -> ' + Math.round(100 * ppP) + '% to play' };
+              note: ppTxt + (ppDes === 'Questionable' ? ', Questionable' : ppDes === 'none' ? ', no designation' : '') + (ppMiss ? ', missed last game' : '') + ppHistTxt + (ppNews ? ', news: expected to play' : '') + ' -> ' + Math.round(100 * ppP) + '% to play' };
             if (ppDes === 'Questionable' && ppCls && Q_NEXT[ppCls] && Q_NEXT[ppCls][p.pos] && wnd.SIM_Q_NEXT !== false) {
               var ppGw = (players.schedule && players.schedule.gameWeeks && players.schedule.gameWeeks[p.tm]) || [], ppNx = ppGw.filter(function (w0) { return w0 > currentWeek; })[0];
               if (ppNx) { map[p.norm].curve = {}; map[p.norm].curve[ppNx] = Q_NEXT[ppCls][p.pos]; }

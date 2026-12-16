@@ -4880,3 +4880,13 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   #pageGames #authAnchorGames {margin:0}
   #pageGames .arc-tools {margin-bottom:4px}
 }
+
+/* Keep the player finder useful alongside sign-in on narrow screens. */
+@media(max-width:600px) {
+  #pageRankings .controls {padding:8px;gap:6px}
+  #pageRankings .controls .search-box {min-width:125px;flex:1 1 125px}
+  #pageRankings .search-box input {font-size:16px!important;height:40px;padding-right:6px}
+  #pageRankings .search-suggest {width:min(90vw,360px)}
+  #pageRankings .controls .help-btn {min-height:40px}
+  #toast {bottom:calc(76px + env(safe-area-inset-bottom,0px));width:max-content;max-width:90vw;text-align:center}
+}

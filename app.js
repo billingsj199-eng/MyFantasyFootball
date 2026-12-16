@@ -12436,7 +12436,7 @@ function render() {
         }
       }
       _statTd1 = `<td class="pts-cell ppg-proj-cell"${_cwTip}${_projColor?' style="color:'+_projColor+';font-weight:700"':''}>${_projPpg==null?'—':_projPpg+(_projPpg>0&&d.s?_mobPosRankTag(d,'disp'):'')}</td>`;
-      if (_rosPtsOn()) { const _rc = _rosPtsCellHtml(d, _rowPpgColor); if (_rc) _statTd1 = _rc; }
+      if (_rosPtsOn()) { const _rc = _rosPtsCellHtml(d, _rowPpgColor); _statTd1 = _rc || '<td class="pts-cell ppg-proj-cell" title="No sim projection for the fantasy weeks left">—</td>'; }
       // DYNASTY boards (Jack 2026-10-09): VALUE (Dynasty SIM) replaces L4 PPG.
       let _l4Td = `<td class="pts-cell l4ppg-cell"${_l4Cell.color?' style="color:'+_l4Cell.color+';font-weight:700"':''}>${_l4Cell.html}</td>`;
       if (_isDynSimMode() && currentVersion === 'mffv') {
@@ -14643,7 +14643,7 @@ document.querySelectorAll('.rnk-scoring-btn').forEach(btn => {
     if (rnkStatMode === 'fantasy') {
       const projTh = document.querySelector('th[data-sort="pts"]');
       const projFmt = projTh && projTh.querySelector('.th-fmt');
-      if (projFmt) projFmt.textContent = _scoringLabelsRnk[rankingScoringFmt];
+      if (projFmt) { const _rw = (rnkStatMode === 'fantasy' && _rosPtsOn()) ? _rosWeeks() : null; projFmt.textContent = (_rw ? 'W' + _rw[0] + '-' + _rw[_rw.length - 1] + ' · ' : '') + _scoringLabelsRnk[rankingScoringFmt]; }
       const ppg25Fmt = document.querySelector('#ppg25Header .th-fmt');
       if (ppg25Fmt) ppg25Fmt.textContent = _scoringLabelsRnk[rankingScoringFmt];
       const l4Fmt = document.querySelector('#l4ppgHeader .th-fmt');

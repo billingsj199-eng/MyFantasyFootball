@@ -31,6 +31,8 @@ async function savedLeagues(page) {
 }
 
 test('roster filter, opponent, ownership and lineup link use the active league', async ({page})=>{
+  // Use the full Redraft roster. The in-season Weekly default can exclude QBs.
+  await page.addInitScript(()=>localStorage.setItem('mff_board_mode','redraft'));
   await home(page,320);
   await savedLeagues(page);
   await expect(page.locator('#whSummary')).toContainText('1 empty starting spot');
@@ -61,6 +63,9 @@ test('roster filter, opponent, ownership and lineup link use the active league',
 test('quick picks restore the Start/Sit format, Compare and recent history can be cleared', async ({page})=>{
   await home(page);
   await page.click('#navMoreBtn');
+  // Startup may select a board programmatically while the dropdown is open.
+  await page.evaluate(()=>document.querySelector('.mode-tab.active').click());
+  await expect(page.locator('#navMoreBtn')).toHaveAttribute('aria-expanded','true');
   await page.click('.sidebar [data-page=startsit]');
   await page.click('#sstFmt [data-fmt=half]');
   await page.click('#sstSuggestions button');

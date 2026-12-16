@@ -27402,7 +27402,9 @@ document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
     if(e.key==='Escape' && !links.hidden){e.preventDefault();set(false);more.focus();}
   });
   document.addEventListener('click',e=>{
-    if(!links.hidden && (!box.contains(e.target) || e.target.closest('#toolLinks .nav-btn'))) {
+    // A late weekly settings response can click the default board tab.
+    // Only a visitor clicking outside Tools should dismiss the dropdown.
+    if(!links.hidden && ((e.isTrusted && !box.contains(e.target)) || e.target.closest('#toolLinks .nav-btn'))) {
       const keyboard=!e.detail && links.contains(e.target);
       set(false);
       if(keyboard)more.focus({preventScroll:true});

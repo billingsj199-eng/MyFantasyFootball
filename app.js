@@ -26762,6 +26762,7 @@ function switchPage(page) {
 // typeof-guarded and repeat-safe, so switchPage runs it again once a lazy app
 // chunk for the page lands.
 function _pageEnterHooks(page) {
+  if (page==='games' && location.hash==='#games' && !new URLSearchParams(location.search).has('draftday')) window._gamesShowTab?.('hub',{keepHash:true});
   // Lazy-load PFF grades on first access of any page that consumes them.
   // pff_grades.js is ~121 KB; only buildProspectData reads it, so the rankings
   // page never pays for it.
@@ -27393,6 +27394,158 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
 };
 
 //#chunk games
+// Shared UI and progression live in the lazy Games bundle.
+window.MffArcade = (() => {
+  const $ = id => document.getElementById(id);
+  const day = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const dailyKey = new URLSearchParams(location.search).get('gday');
+  const keyFor = game => 'mff_played_'+game;
+  const entries = [...document.querySelectorAll('.games-tab')];
+  const names = Object.fromEntries(entries.map(b=>[b.dataset.gamesTab,b.querySelector('strong').textContent]));
+  const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower'];
+  const read = (key,fallback='')=>{try{return localStorage.getItem(key)||fallback;}catch(_){return fallback;}};
+  const save = (key,val)=>{try{localStorage.setItem(key,val);}catch(_){}};
+  const daily = id=>dailyGames.includes(id) && dailyKey===id;
+  function randomFor(id) {
+    if (!daily(id)) return Math.random;
+    let state=5381;
+    for(const c of day+id) state=(Math.imul(state,33)+c.charCodeAt(0))>>>0;
+    return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  }
+  const titles=['Rookie','Starter','Playmaker','All-Pro','MVP','Hall of Fame'];
+  function profile() {
+    let p;
+    try { p=JSON.parse(read('mff_arc_profile')); } catch(_) {}
+    return p && p.best && Number.isSafeInteger(p.xp) ? p : {xp:0,best:{},wins:0,perfect:0,dates:0};
+  }
+  function paint() {
+    const p=profile(), level=1+Math.floor(p.xp/100);
+    const earned=[
+      ['Kickoff',p.xp>0,'Finish a game'],['Versatile',Object.keys(p.best).length>=5,'Try five games'],
+      ['Perfect game',p.perfect,'Ace a game'],['Regular',p.dates>=3,'Play on three dates'],
+      ['Closer',p.wins>=10,'Win ten games']
+    ];
+    $('arcLevel').textContent='Lv '+level+' · '+titles[Math.min(level-1,5)];
+    $('arcXp').textContent=p.xp+' XP';
+    $('arcProgress').value=p.xp%100;
+    $('arcBadges').innerHTML=earned.map(([label,on,hint])=>`<span class="${on?'earned':''}">${on?'✓':'○'} ${label}<small>${hint}</small></span>`).join('');
+    $('arcUnlocks').textContent=earned.filter(a=>a[1]).length+' / 5 badges';
+    const existing={blindrank:'mff_blind_best',higherlower:'hl_best_streak',elitepull:'epu_best_streak',fantasygame:'fg_highscore',careerpath:'mff_path_best'};
+    entries.forEach(b=>{
+      const k=b.dataset.gamesTab;
+      const high=Math.max(Number(p.best[k])||0,Number(read(existing[k]))||0);
+      b.querySelector('em').textContent=k==='leaderboard'?'View ranks':k==='daily'?'Play today':high?'Best '+high:'Play';
+    });
+    $('arcDailyList').innerHTML=dailyGames.map(k=>`<a href="?gday=${k}#games-${k}">${names[k]} <b>${read(keyFor(k))===day?'✓':'→'}</b></a>`).join('');
+  }
+  let sound=read('mff_arc_sound')==='1', audio;
+  function syncSound() {
+    $('arcSound').setAttribute('aria-pressed',String(sound));
+    $('arcSound').textContent=sound?'Sound on':'Sound off';
+  }
+  function tone(kind='hit') {
+    if (!sound || document.hidden || !$('pageGames').classList.contains('active')) return;
+    try {
+      audio ||= new (window.AudioContext||window.webkitAudioContext)();
+      if(audio.state==='suspended') audio.resume().catch(()=>{});
+      const cheer=kind==='win';
+      const notes=cheer?[440,554,659,880]:kind==='miss'?[260,185]:kind==='tick'?[800]:[550,740];
+      const now=audio.currentTime;
+      notes.forEach((freq,i)=>{
+        const o=audio.createOscillator(),g=audio.createGain(),t=now+i*.09;
+        o.frequency.value=freq;
+        g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.045,t+.01);
+        g.gain.exponentialRampToValueAtTime(.0001,t+.17);
+        o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.18);
+      });
+      if(cheer){
+        const buffer=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
+        const d=buffer.getChannelData(0);
+        for(let i=0;i<d.length;i++) d[i]=(Math.random()-.5)*Math.sin(Math.PI*i/d.length)*.11;
+        const src=audio.createBufferSource(),filter=audio.createBiquadFilter();
+        src.buffer=buffer;filter.type='bandpass';filter.frequency.value=1100;
+        src.connect(filter).connect(audio.destination);src.start();
+      }
+    } catch(_) {}
+  }
+  $('arcSound').onclick=()=>{sound=!sound;save('mff_arc_sound',+sound);syncSound();tone();};
+  syncSound();
+  function celebrate() {
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches || !$('pageGames').classList.contains('active')) return;
+    const layer=document.createElement('div');
+    layer.className='arc-rain';layer.setAttribute('aria-hidden','true');
+    for(let i=0;i<38;i++) {
+      const c=document.createElement('i');
+      c.style.cssText=`left:${Math.random()*100}%;animation-delay:${Math.random()*.35}s;background:${['#ffc04a','#53eacc','#ecf4ff'][i%3]}`;
+      layer.appendChild(c);
+    }
+    document.body.appendChild(layer);setTimeout(()=>layer.remove(),1800);
+  }
+  function poster(id,score,detail) {
+    const c=document.createElement('canvas');c.width=1080;c.height=1350;
+    const ctx=c.getContext('2d');
+    const bg=ctx.createLinearGradient(0,0,1080,1350);
+    bg.addColorStop(0,'#1d3552');bg.addColorStop(.62,'#0b1526');bg.addColorStop(1,'#09101c');
+    ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1350);
+    ctx.fillStyle='#ffffff12';
+    for(let i=0;i<11;i++){ ctx.fillRect(0,280+i*80,1080,2);for(let x of [140,930])ctx.fillRect(x,268+i*80,6,24); }
+    function text(msg,y,size,color) {
+      ctx.textAlign='center';ctx.fillStyle=color;ctx.font='900 '+size+'px Arial';ctx.fillText(msg,540,y,940);
+    }
+    text('M F F    /    G A M E S',150,46,'#fbb847');
+    text(names[id].toUpperCase(),430,78,'#fff');
+    text(score,715,204,'#ffbd44');
+    text(detail,825,43,'#ebf1ff');
+    text((daily(id)?'DAILY  •  ':'')+day,1025,36,'#95b6db');
+    text('myfantasyfootball.co',1240,56,'#fff');
+    const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='MFF-'+id+'-'+day+'.png';a.click();
+  }
+  // Scope results to this round so replaying or repainting can't double-award.
+  function finish(root,id,score,detail,win=false,perfect=false,field='') {
+    if(!root || root.querySelector('.arc-result')) return;
+    const replay=daily(id) && read(keyFor(id))===day;
+    const xp=replay?0:perfect?40:win?20:5;
+    const p=profile();
+    if(!replay) {
+      p.xp+=xp;p.wins+=+win;p.perfect+=+perfect;
+      if(p.last!==day){p.dates++;p.last=day;}
+      p.best[id]=Math.max(Number(p.best[id])||0,score);
+      save('mff_arc_profile',JSON.stringify(p));
+      if(daily(id)) save(keyFor(id),day);
+      if(field && score>0) window._mffArcSave?.(field,score);
+    }
+    paint();
+    const result=document.createElement('div');result.className='arc-result';
+    const line=document.createElement('span');line.textContent=(replay?'Practice':('+'+xp+' XP'))+' · '+detail;
+    const download=document.createElement('button');download.type='button';download.textContent='Save scorecard';
+    download.onclick=e=>{e.stopPropagation();poster(id,String(score),detail);};
+    result.append(line,download);root.appendChild(result);
+    if(root.closest('.games-subpage.active')){
+      tone(win?'win':'miss');if(perfect)celebrate();
+    }
+  }
+  function route(id) {
+    const pg=$('pageGames');
+    pg.classList.toggle('arc-playing',!!id);
+    $('arcBack').hidden=!id;
+    $('arcBoard').hidden=id==='leaderboard';
+    const banner=$('arcMode');
+    banner.hidden=!dailyGames.includes(id);
+    if(!banner.hidden) {
+      banner.innerHTML=daily(id)?
+        `<span>Daily · ${day} · ${read(keyFor(id))===day?'Practice':'First finish counts'}</span><a href="?#games-${id}">Free play</a>`:
+        `<a href="?gday=${id}#games-${id}">Play today’s challenge →</a>`;
+    }
+    pg.scrollTop=0;
+    paint();
+  }
+  $('arcBack').onclick=()=>window._gamesShowTab('hub');
+  $('arcBoard').onclick=()=>window._gamesShowTab('leaderboard');
+  $('arcLevel').onclick=()=>{window._gamesShowTab('hub');$('arcProfile').open=true;};
+  route(document.querySelector('.games-tab.active')?.dataset.gamesTab);
+  return {finish,route,daily,randomFor,tone,celebrate};
+})();
+
 // === GUESS WHO — Daily Player Guessing Game (picture + type name) ===
 // NOTE: HTML IDs use ep* prefix and localStorage uses ep_* / ep_v3_* keys — legacy from pre-swap naming.
 (function() {
@@ -27751,6 +27904,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     revealImage();
     updateStreak(won);
     saveState();
+    queueMicrotask(()=>window.MffArcade.finish(epResult,'elitepull',streak,'Daily photo · '+streak+' streak',won));
     if (typeof window._lbUpdateDaily === 'function') window._lbUpdateDaily(won, streak);
     if (typeof window._saveGameDataToCloud === 'function') window._saveGameDataToCloud();
 
@@ -28100,7 +28254,18 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   }
 
   // allNamesU is declared and populated above in _rebuildAllNamesU (kept in sync with EP_PLAYERS_U)
-  const MAX_GUESSES_U = 1;
+  let MAX_GUESSES_U = 1;
+  const photoMode=document.getElementById('photoMode');
+  function focusPhoto() {
+    const blur=MAX_GUESSES_U===1?0:[12,6,1][guessesU.length]||0;
+    epuImage.style.filter='blur('+blur+'px) brightness(1.05)';
+    if(MAX_GUESSES_U>1) epuStats.textContent=(3-guessesU.length)+' guesses left · '+(3-guessesU.length)+' points available';
+  }
+  photoMode.onchange=()=>{
+    MAX_GUESSES_U=photoMode.value==='classic'?1:3;
+    document.querySelector('#gamesElitepull .elite-pull-subtitle').textContent=MAX_GUESSES_U===1?'Identify the player in one guess.':'Each miss sharpens the photo. Score up to 3 points.';
+    startRoundU();
+  };
 
   const epuImage = document.getElementById('epuImage');
   const epuPlaceholder = document.getElementById('epuPlaceholder');
@@ -28165,6 +28330,17 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     epuSuggestions.classList.remove('show');
     epuImage.classList.add('ep-reveal');
     epuImage.style.filter = 'blur(0) brightness(1.05)';
+    const earned=won?MAX_GUESSES_U-guessesU.length+1:0;
+    if(MAX_GUESSES_U>1) {
+      epuResult.style.display='block';
+      epuResult.innerHTML='<div class="ep-result-text">'+(won?'Correct!':'Out of guesses')+'</div>'+_epCardLink(currentPlayerU.name,'color:var(--accent)');
+      epuStats.textContent=earned+' / 3 points';
+      epuNextBtn.style.display='inline-block';
+      epuNextBtn.textContent='NEXT PLAYER';
+      window.MffArcade.finish(epuResult,'elitepull',earned,'Focus · '+earned+'/3 points',won,earned===3,'arcFocus');
+      return;
+    }
+    queueMicrotask(()=>window.MffArcade.finish(epuResult,'elitepull',streakU,'Classic · '+streakU+' streak',won,won && streakU%5===0));
     totalPlayedU++;
     if (won) { totalCorrectU++; streakU++; if (streakU > bestStreakU) { bestStreakU = streakU; localStorage.setItem('epu_best_streak', bestStreakU); } } else {
       const finalStreak = streakU;
@@ -28223,6 +28399,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       setTimeout(() => { epuInput.style.borderColor = ''; }, 600);
       return;
     }
+    if(guessesU.includes(matched.name) || !currentPlayerU || epuImage.style.display==='none') return;
     guessesU.push(matched.name);
     epuInput.value = '';
     epuSuggestions.classList.remove('show');
@@ -28234,8 +28411,8 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     } else if (guessesU.length >= MAX_GUESSES_U) {
       endGameU(false);
     } else {
-      const remaining = MAX_GUESSES_U - guessesU.length;
-      epuImage.style.filter = 'blur(0) brightness(1.05)';
+      focusPhoto();
+      window.MffArcade.tone('miss');
     }
   }
 
@@ -28327,7 +28504,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         }
         epuPlaceholder.style.display = 'none';
         epuImage.style.display = 'block';
-        epuImage.style.filter = 'blur(0) brightness(1.05)';
+        focusPhoto();
       };
       epuImage.onerror = () => {
         if (myToken !== _epuLoadToken) return;
@@ -28934,7 +29111,19 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   const GW_MAX_GUESSES_CURRENT = 6;
   const GW_MAX_GUESSES_ALLTIME = 8;
   const GW_MAX_GUESSES_COLLEGE = 8;
-  function gwMaxGuesses() { return gwMode === 'current' ? GW_MAX_GUESSES_CURRENT : gwMode === 'college' ? GW_MAX_GUESSES_COLLEGE : GW_MAX_GUESSES_ALLTIME; }
+  const level=document.getElementById('gwLevel'),hint=document.getElementById('gwHint');
+  let hinted=false;
+  function gwMaxGuesses() {
+    const normal=gwMode==='current'?GW_MAX_GUESSES_CURRENT:gwMode==='college'?GW_MAX_GUESSES_COLLEGE:GW_MAX_GUESSES_ALLTIME;
+    return normal+(level.value==='easy'?2:level.value==='hard'?-2:0);
+  }
+  level.onchange=()=>{ if(gwPlayMode!=='custom') gwStartRound(); };
+  hint.onclick=()=>{
+    if(!gwTarget || gwGameOver || gwInput.disabled) return;
+    hinted=true;
+    hint.textContent=gwTarget.pos+' · starts with '+gwTarget.name.charAt(0);
+    hint.disabled=true;
+  };
   function _gwIsEraMode() { return gwMode === 'alltime' || gwMode === '2000s' || gwMode === '2010s'; }
   let gwTarget = null;
   let gwGuesses = [];
@@ -29207,6 +29396,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
 
   function gwEndGame(won) {
     gwGameOver = true;
+    level.disabled=false;hint.disabled=true;
     gwInput.disabled = true;
     gwGuessBtn.disabled = true;
     gwSuggestions.classList.remove('show');
@@ -29231,7 +29421,8 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     const shareTitle = 'ELITE PULL — ' + modeLabel;
     const shareSub = won ? ('Guessed in ' + gwGuesses.length + '/' + gwMaxGuesses()) : ('X/' + gwMaxGuesses());
     const challengeLink = gwChallengeUrl(gwTarget, gwMode);
-    gwShowSharePopup(shareTitle, shareSub, gwResultRows, challengeLink);
+    const points=won?Math.max(5,({normal:80,easy:60,hard:100}[level.value])-10*(gwGuesses.length-1)-(hinted?15:0)):0;
+    window.MffArcade.finish(gwResult,'guesswho',points,points+' pts · '+shareSub,won,won && !hinted && gwGuesses.length===1,'arcElite');
     // Re-open share on button click
     const reBtn = gwResult.querySelector('.gw-share-reopen');
     if (reBtn) {
@@ -29251,6 +29442,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     // Don't allow duplicate guesses
     if (gwGuesses.some(g => g.toLowerCase() === matched.name.toLowerCase())) { window._mffGuessMiss(gwInput); return; }
 
+    level.disabled=true;
     gwGuesses.push(matched.name);
     gwInput.value = '';
     gwSuggestions.classList.remove('show');
@@ -29258,6 +29450,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     const result = gwCompare(matched);
     gwResultRows.push(result.cells.map(c => c.match));
     gwRenderRow(result);
+    if (matched.name!==gwTarget.name) window.MffArcade.tone('tick');
 
     if (matched.name.toLowerCase() === gwTarget.name.toLowerCase()) {
       gwEndGame(true);
@@ -29327,6 +29520,9 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     gwGiveUpBtn.style.display = '';
     gwUpdateHeader();
     gwPickTarget();
+    hinted=false;hint.disabled=level.value==='hard';
+    hint.textContent=hint.disabled?'No hints':'Hint';
+    level.disabled=false;
     gwRenderStats();
   }
 
@@ -29866,6 +30062,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       suggestions.classList.remove('show');
       updateStreak(won);
       saveState();
+      queueMicrotask(()=>window.MffArcade.finish(result,'guesswho',won?guesses.length:0,'Daily · '+config.modeLabel+' · '+(won?guesses.length+' guesses':'Missed'),won,won&&guesses.length===1));
       if (typeof config.lbUpdate === 'function') config.lbUpdate(won, streak);
       if (typeof window._saveGameDataToCloud === 'function') window._saveGameDataToCloud();
       result.style.display = 'block';
@@ -31270,6 +31467,12 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     return SLOTS.filter(s => !roster[s.id] && canFitSlot(s, pos));
   }
 
+  const fieldBtn=document.getElementById('fgField');
+  fieldBtn.onclick=()=>{
+    const field=slotsContainer.classList.toggle('arc-field');
+    fieldBtn.setAttribute('aria-pressed',String(field));
+    fieldBtn.textContent=field?'List view':'Field view';
+  };
   function renderRoster() {
     slotsContainer.innerHTML = '';
     SLOTS.forEach(slot => {
@@ -31330,6 +31533,10 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       slotsContainer.appendChild(div);
     });
     const total = Object.values(roster).reduce((s,r) => s + _fgScore(r.bestSeason), 0);
+    if(+totalPtsEl.textContent!==total && total>0) {
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches) totalPtsEl.animate?.([{transform:'scale(1.18)',color:'var(--green)'},{}],350);
+      if(slotsContainer.closest('.active')) window.MffArcade.tone();
+    }
     totalPtsEl.textContent = total.toFixed(1);
     renderHighScore();
   }
@@ -31684,6 +31891,14 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     gameOverEl.style.display = 'block';
     const total = Object.values(roster).reduce((s,r) => s + _fgScore(r.bestSeason), 0);
     finalScoreEl.textContent = total.toFixed(1) + ' PTS';
+    gameOverEl.querySelector('.arc-result')?.remove();
+    const target=(fgMode==='week'?35:300)*(fgLeague==='college'?1.15:1)*SLOTS.length;
+    const ratio=total/target;
+    const grade=ratio>=1.1?'A+':ratio>=1?'A':ratio>=.85?'B':ratio>=.7?'C':ratio>=.55?'D':'F';
+    const detail='Grade '+grade+' · A target '+Math.round(target)+' pts';
+    window.MffArcade.finish(gameOverEl,'fantasygame',+total.toFixed(1),detail,ratio>=.85,ratio>=1.1);
+    const card=gameOverEl.querySelector('.arc-result');
+    if(card) finalScoreEl.after(card);
 
     if (fgDaily) {
       // DRAFT DAY: its own day bucket (leaderboard/{uid}.draftDay) and result
@@ -32068,9 +32283,21 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   const elSeason = $('hlSeason'), elPrompt = $('hlPrompt'), elResult = $('hlResult'), elStats = $('hlStats');
   const elNext = $('hlNextBtn'), elShare = $('hlShareBtn'), elLoading = $('hlLoading');
   const elChoice = $('hlChoice'), elHigher = $('hlHigherBtn'), elLower = $('hlLowerBtn');
+  const arc=window.MffArcade;
+  const stat=$('hlStat');
+  const dailyHL=arc.daily('higherlower');
+  stat.disabled=dailyHL;
+  const units={pts:'PPR',yards:'scrimmage yards',rec:'receptions',pass:'passing yards'};
+  function metricRows(year,metric) {
+    const rows=seasonRows(year);
+    return metric==='pts'?rows:rows.filter(r=>r[metric]>0 && (metric==='pass'?r.pos==='QB':r.pos!=='QB'))
+      .map(r=>({...r,pts:r[metric]}));
+  }
+  const duelRows=year=>metricRows(year,stat.value);
   const LS = { played: 'hl_played', correct: 'hl_correct', streak: 'hl_streak', best: 'hl_best_streak' };
   const lsNum = k => { try { return parseInt(localStorage.getItem(k) || '0', 10) || 0; } catch (_) { return 0; } };
   let played = lsNum(LS.played), correct = lsNum(LS.correct), streak = lsNum(LS.streak), best = lsNum(LS.best);
+  if(dailyHL) {streak=0;best=0;played=0;correct=0;}
   if (streak > best) best = streak;
   const DEPTH = { QB: 32, RB: 60, WR: 60, TE: 32 };
   const MIN_PTS = 60, MIN_GP = 4, MIN_GROUP = 8;
@@ -32083,7 +32310,8 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   let cur = null, locked = false, runOver = false, lastRun = 0;
   const used = new Set();
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const rnd = n => Math.floor(Math.random() * n);
+  let hlRandom=arc.randomFor('higherlower');
+  const rnd = n => Math.floor(hlRandom() * n);
 
   // The season in progress (Sep–Dec, and January while it finishes) has moving totals.
   function _liveSeason() {
@@ -32101,7 +32329,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         const pts = _ppr(s);
         if (pts < MIN_PTS) return;
         const y = by[s.yr] || (by[s.yr] = {});
-        (y[p.pos] || (y[p.pos] = [])).push({ name: p.name, pos: p.pos, yr: s.yr, tm: s.tm || '', pts: pts, rank: 0, debut: p.debut || 0, last: p.last || 0 });
+        (y[p.pos] || (y[p.pos] = [])).push({ name: p.name, pos: p.pos, yr: s.yr, tm: s.tm || '', pts: pts, yards:(s.ry||0)+(s.rcy||0), rec:s.rc||0, pass:s.py||0, rank: 0, debut: p.debut || 0, last: p.last || 0 });
       });
     });
     Object.keys(by).forEach(yr => Object.keys(by[yr]).forEach(pos => {
@@ -32136,7 +32364,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     // change the old season is skipped so the next pair really is a new year.
     const pool = years.length > 1 && skipYear ? years.filter(y => y !== skipYear) : years;
     let w = 0; pool.forEach(y => { w += y >= 2010 ? 2 : 1; });
-    let r = Math.random() * w;
+    let r = hlRandom() * w;
     for (const y of pool) { r -= y >= 2010 ? 2 : 1; if (r < 0) return y; }
     return pool[pool.length - 1];
   }
@@ -32148,13 +32376,13 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   }
   function tryPair(lo, hi, tries) {
     for (let t = 0; t < tries; t++) {
-      const rows = seasonRows(pickYear()).filter(r => !used.has(r.name));
+      const rows = duelRows(pickYear()).filter(r => !used.has(r.name));
       if (rows.length < 2) continue;
       const a = rows[rnd(rows.length)];
       const cands = rows.filter(r => r !== a && Math.abs(r.pts - a.pts) >= lo && Math.abs(r.pts - a.pts) <= hi);
       if (!cands.length) continue;
       const b = cands[rnd(cands.length)];
-      return Math.random() < 0.5 ? [a, b] : [b, a];
+      return hlRandom() < 0.5 ? [a, b] : [b, a];
     }
     return null;
   }
@@ -32164,13 +32392,14 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   // player slides left and the old one leaves, so a big scorer can't hold the chair
   // and win for free. When that season runs dry the chain restarts with a fresh pair.
   function challengerFor(prev, lo, hi) {
-    const rows = seasonRows(prev.yr).filter(r => r.name !== prev.name && !used.has(r.name) && r.pts !== prev.pts);
+    const rows = duelRows(prev.yr).filter(r => r.name !== prev.name && !used.has(r.name) && r.pts !== prev.pts);
     const cands = rows.filter(r => Math.abs(r.pts - prev.pts) >= lo && Math.abs(r.pts - prev.pts) <= hi);
     return cands.length ? cands[rnd(cands.length)] : (rows.length ? rows[rnd(rows.length)] : null);
   }
   function pickPair(prev) {
     if (!byYear) return null;
-    const band = gapBand(streak), lo = Math.max(1, band[0]);
+    const scale={pts:1,rec:.25,yards:5,pass:8}[stat.value];
+    const band = gapBand(streak).map(n=>n*scale), lo = Math.max(1, band[0]);
     if (prev) { const b = challengerFor(prev, lo, band[1]); if (b) return [prev, b]; }
     let pair = tryPair(lo, band[1], 80) || tryPair(1, 1e9, 80);
     if (!pair) { used.clear(); pair = tryPair(lo, band[1], 80) || tryPair(1, 1e9, 80); }
@@ -32293,15 +32522,19 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     cur = { a: pair[0], b: pair[1] }; locked = false; runOver = false;
     used.add(pair[0].name); used.add(pair[1].name);
     elSeason.textContent = pair[0].yr;
+    pane.querySelector('.elite-pull-subtitle').textContent=(dailyHL?'Daily streak':units[stat.value])+' · one miss ends the run';
     elPrompt.textContent = 'Did ' + lastName(cur.b) + ' score higher or lower?';
     [[elA, cur.a], [elB, cur.b]].forEach(([el, r]) => {
       el.className = 'hl-player' + (el === elA ? ' hl-known' : ' hl-new'); el.disabled = true; el.innerHTML = cardHtml(r);
-      el.setAttribute('aria-label', showName(r.name) + ', ' + r.pos + (r.tm ? ', ' + teamLabel(r.tm) : '') + (el === elA ? ', ' + r.pts.toFixed(1) + ' PPR points' : ''));
+      const colors=_faceTeamColors(canonTm(r.tm),r.yr);
+      el.style.setProperty('--club-team',colors?.p||'#185c82');
+      el.querySelector('.hl-pts-lbl').textContent=units[stat.value];
+      el.setAttribute('aria-label', showName(r.name) + ', ' + r.pos + (r.tm ? ', ' + teamLabel(r.tm) : '') + (el === elA ? ', ' + r.pts.toFixed(1) + ' '+units[stat.value] : ''));
       paintPhoto(el, r);
     });
     // The left card is known: its points show from the start.
     elA.querySelector('.hl-pts-num').textContent = cur.a.pts.toFixed(1);
-    elA.querySelector('.hl-pts-lbl').textContent = cur.a.pos + cur.a.rank + ' · PPR';
+    elA.querySelector('.hl-pts-lbl').textContent = stat.value==='pts'?cur.a.pos + cur.a.rank + ' · PPR':units[stat.value];
     [elHigher, elLower].forEach(b => { b.disabled = false; b.classList.remove('hl-chosen', 'hl-right', 'hl-wrong'); });
     elChoice.style.display = '';
     elResult.style.display = 'none'; elResult.innerHTML = '';
@@ -32318,7 +32551,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     btn.classList.add('hl-chosen', won ? 'hl-right' : 'hl-wrong');
     elB.classList.add('hl-picked', won ? 'hl-win' : 'hl-lose');
     elB.querySelector('.hl-pick-mark').textContent = won ? '✓' : '✗';
-    elB.querySelector('.hl-pts-lbl').textContent = b.pos + b.rank + ' · PPR';
+    elB.querySelector('.hl-pts-lbl').textContent = stat.value==='pts'?b.pos + b.rank + ' · PPR':units[stat.value];
     countUp(elB.querySelector('.hl-pts-num'), b.pts);
     played++;
     let newSeason = false;
@@ -32328,8 +32561,9 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       if (streak % SEASON_RUN === 0) { newSeason = true; skipYear = b.yr; prev = null; }
     }
     else { lastRun = streak; streak = 0; runOver = true; prev = null; }
-    persist();
-    if (typeof window._lbUpdateHigherLower === 'function') window._lbUpdateHigherLower(played, correct, streak, best);
+    if (stat.value==='pts' && !dailyHL) persist();
+    else if(!dailyHL) localStorage.setItem('mff_hl_'+stat.value,best);
+    if (stat.value==='pts' && !dailyHL && typeof window._lbUpdateHigherLower === 'function') window._lbUpdateHigherLower(played, correct, streak, best);
     renderStats();
     const diff = Math.abs(a.pts - b.pts).toFixed(1), rel = b.pts > a.pts ? 'more' : 'fewer';
     elPrompt.textContent = won ? 'Correct!' : 'Not this time';
@@ -32350,12 +32584,25 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         '</div>';
       elNext.textContent = 'PLAY AGAIN';
     }
+    if(won) {
+      const milestone=streak%5===0;
+      arc.tone(milestone?'win':'hit');
+      if(milestone) {
+        arc.celebrate();
+        elPrompt.textContent='🔥 '+streak+' straight!';
+      }
+    } else {
+      arc.finish(elResult,'higherlower',lastRun,lastRun+' straight · '+units[stat.value],lastRun>=3,lastRun>=10,stat.value!=='pts'?'arcStat':'');
+    }
     elNext.style.display = '';
     setTimeout(() => { try { elNext.focus({ preventScroll: true }); } catch (_) {} }, 50);
   }
   function next() {
     if (cur && !locked) return;               // mid-question: no skipping
-    if (runOver) { used.clear(); prev = null; }     // a new run may reuse players
+    if (runOver) {
+      used.clear();prev=null;skipYear=0;
+      if(dailyHL) hlRandom=arc.randomFor('higherlower');
+    }     // a new run may reuse players
     newRound();
   }
   function share() {
@@ -32381,6 +32628,15 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       newRound();
     });
   }
+  stat.onchange=()=>{
+    if(dailyHL) return;
+    prev=null;skipYear=0;used.clear();
+    played=correct=streak=0;
+    if(stat.value==='pts') {
+      played=lsNum(LS.played);correct=lsNum(LS.correct);streak=lsNum(LS.streak);best=lsNum(LS.best);
+    } else best=lsNum('mff_hl_'+stat.value);
+    if(byYear) newRound();
+  };
   window._hlStart = start;
   elHigher.addEventListener('click', () => answer('higher'));
   elLower.addEventListener('click', () => answer('lower'));
@@ -32390,7 +32646,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   document.addEventListener('keydown', e => {
     if (!cur || !pane.classList.contains('active') || !document.getElementById('pageGames').classList.contains('active')) return;
     const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag==='BUTTON' && e.key==='Enter' || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'ArrowUp' && !locked) { e.preventDefault(); answer('higher'); }
     else if (e.key === 'ArrowDown' && !locked) { e.preventDefault(); answer('lower'); }
     else if (e.key === 'Enter' && locked && e.target !== elNext && e.target !== elShare) { e.preventDefault(); next(); }
@@ -32403,9 +32659,12 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   const board = $('gamesBlindrank');
   if (!board) return;
   let hand, slots, turn, bestRank = lsNum('mff_blind_best');
+  let rankStat='pts';
   function deal() {
-    const season = years.filter(y => y >= 2010);
-    const rows = seasonRows(season[rnd(season.length)]);
+    const rand=arc.randomFor('blindrank');
+    const rnd=n=>Math.floor(rand()*n);
+    const season = years.filter(y => y >= 2010 && y<=2024);
+    const rows = metricRows(season[rnd(season.length)],rankStat);
     hand = [];
     while (rows.length && hand.length < 5) {
       const r = rows.splice(rnd(rows.length), 1)[0];
@@ -32431,7 +32690,8 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     const headline = player ? name(player) : score === 10 ? 'Perfect order!' : score + ' / 10 pairs right';
     board.innerHTML = `
       <div class="br-title"><h2>Blind Rank</h2><span>Best ${bestRank}/10</span></div>
-      <p>${player ? 'Rank five seasons by total PPR points. Pick a spot to lock it in. No swaps.' : 'One point per correctly ordered pair. True ranks appear on the right.'}</p>
+      <p>${player ? 'Rank by '+units[rankStat]+'. Drag or tap a spot to lock it in. No swaps.' : 'One point per correctly ordered pair. True ranks appear on the right.'}</p>
+      ${turn===0&&!arc.daily('blindrank')?'<label class="arc-control">Rank by <select id="brMetric">'+Object.entries(units).map(([k,v])=>'<option value="'+k+'" '+(k===rankStat?'selected':'')+'>'+v+'</option>').join('')+'</select></label>':''}
       <div class="br-hero" role="status">
         <svg class="br-play" aria-hidden="true" viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M15 80V55L53 17m-14 1 15-2-2 15M80 80V41l22-22m-13 0 14-1-1 14"/>
@@ -32441,10 +32701,10 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         </svg>
         ${player ? '<div class="hl-photo"></div>' : ''}
         <div><small>${player ? 'Pick '+(turn+1)+' of 5' : hand[0].yr+' · Final score'}</small>
-        <strong>${headline}</strong>${player ? meta(player) : 'Season totals · Full PPR'}</div>
+        <strong>${headline}</strong>${player ? meta(player) : 'Season totals · '+units[rankStat]}</div>
       </div>
       <div class="br-meter" aria-hidden="true">${hand.map((_,i) => '<i class="'+(i<turn?'filled':'')+'"></i>').join('')}</div>
-      <div class="br-label"><span>Your order</span><span>${player ? '#1 = Most points' : 'PPR / Rank'}</span></div>
+      <div class="br-label"><span>Your order</span><span>${player ? '#1 = Most points' : 'Total / Rank'}</span></div>
       ${slots.map((p,i) => {
         const rank = order.indexOf(p);
         return p ? `<div class="br-slot"><b>${i+1}</b><div>${name(p)}<small>${meta(p)}</small></div>
@@ -32452,8 +32712,40 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
           : `<button class="br-slot" data-slot="${i}" aria-label="Rank ${name(player)} number ${i+1}"><b>${i+1}</b>Place here<span>+</span></button>`;
       }).join('')}
       ${player ? '' : '<div class="br-actions"><button id="brAgain">Play again</button><button id="brCopy">Copy score</button></div>'}`;
-    if (player) paintPhoto(board, player);
+    if (player) {
+      paintPhoto(board,player);
+      if($('brMetric')) $('brMetric').onchange=e=>{rankStat=e.target.value;deal();};
+      const hero=board.querySelector('.br-hero');
+      hero.classList.add('arc-drag');
+      let hover;
+      // Keep native fling gestures from swallowing the next tap after a drop.
+      hero.addEventListener('touchstart',e=>{if(e.touches.length===1)e.preventDefault();},{passive:false});
+      hero.onpointerdown=e=>{
+        if(e.button!==0) return;
+        if(e.pointerType==="mouse") e.preventDefault();
+        hero.setPointerCapture(e.pointerId);
+        const x=e.clientX,y=e.clientY;
+        hero.onpointermove=move=>{
+          hero.style.transform='translate('+(move.clientX-x)+'px,'+(move.clientY-y)+'px) scale(.85)';
+          hero.classList.add('moving');
+          hover?.classList.remove('arc-hover');
+          hover=document.elementFromPoint(move.clientX,move.clientY)?.closest('#gamesBlindrank [data-slot]');
+          hover?.classList.add('arc-hover');
+        };
+        hero.onpointerup=hero.onpointercancel=up=>{
+          hero.onpointermove=null;
+          hero.style.transform='';hero.classList.remove('moving');
+          hover?.classList.remove('arc-hover');
+          hero.releasePointerCapture(up.pointerId);
+          const drop=hover;
+          if(up.type==='pointerup' && drop) requestAnimationFrame(()=>drop.click());
+          hover=null;
+        };
+      };
+    }
     else {
+      board.querySelectorAll('.br-slot').forEach((item,i)=>{item.classList.add('arc-flip');item.style.animationDelay=(i*90)+'ms';});
+      arc.finish(board,'blindrank',score,units[rankStat]+' · '+score+'/10 pairs',score>=7,score===10,'arcBlind');
       $('brAgain').onclick = deal;
       $('brCopy').onclick = async function() {
         const summary = 'Blind Rank · '+hand[0].yr+' · '+score+'/10 pairs\n'+slots.map((p,i) => order[i] === p ? '🟩' : '⬛').join('')+'\nhttps://www.myfantasyfootball.co/#games-blindrank';
@@ -32466,6 +32758,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     const btn = e.target.closest('[data-slot]');
     if (!btn || slots[btn.dataset.slot] || !hand[turn]) return;
     slots[btn.dataset.slot] = hand[turn++];
+    if(turn<5) arc.tone();
     drawRank();
     if (!e.detail) board.querySelector('button').focus({preventScroll:true});
   });
@@ -32485,7 +32778,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
 
   // Use completed seasons through 2024. Some 2025 records reflect later roster moves.
   const archiveYears = Array.from({length:15}, (_,i) => 2010+i);
-  const pickOne = list => list[rnd(list.length)];
+
   function mix(list, random = Math.random) {
     const a = list.slice();
     for (let i = a.length-1; i > 0; --i) {
@@ -32526,37 +32819,62 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       if (!peak || peak.yr < 2005 || _ppr(peak) < (p.pos==='TE'?145:200) || path.length < 2) continue;
       stars.push({...p, path, peak, tm:peak.tm, yr:peak.yr, key:JSON.stringify(path)});
     }
-    let quiz, index, score, choices;
+    let quiz, index, score, choices, hard=false, shown, points, random;
+    const shuffle=list=>mix(list,random);
+    const normalizePath=name=>showName(name).toLowerCase().replace(/\s+(jr|sr|ii|iii|iv)\.?$/,'').replace(/[^a-z0-9]/g,'');
+    function answerPath(answer) {
+      const right=answer===quiz[index];
+      if(right) {
+        score++;
+        points+=hard ? Math.max(10,20-(shown-1)*3) : 10;
+      }
+      if(index!==4) arc.tone(right?'hit':'miss');
+      render(answer);
+    }
     function startQuiz() {
-      quiz = mix(stars).slice(0,5);
+      random=arc.randomFor('careerpath');
+      points=0;
+      quiz = shuffle(stars).slice(0,5);
       index = score = 0;
       question();
     }
     function question() {
       const p = quiz[index];
-      const others = mix(stars.filter(v => v.pos===p.pos && v.key!==p.key && v.name!==p.name))
+      shown=1;
+      const others = shuffle(stars.filter(v => v.pos===p.pos && v.key!==p.key && v.name!==p.name))
         .sort((a,b) => Math.abs(a.yr-p.yr)-Math.abs(b.yr-p.yr));
-      choices = mix([p,...mix(others.slice(0,15)).slice(0,3)]);
+      choices = shuffle([p,...shuffle(others.slice(0,15)).slice(0,3)]);
       render();
     }
     function render(answer) {
       const p = quiz[index], done = answer !== undefined, final = done && index===4;
       const correct = answer === p;
       const best = bestOf('mff_path_best',score);
-      root.innerHTML = title('Career Path', 'Score '+score+' / 5') +
+      root.innerHTML = title('Career Path',score+' / 5 · '+points+' pts') +
+        (!done && !index && !arc.daily('careerpath')?action('level',hard?'Switch to multiple choice':'Pro mode · type your answers'):'') +
         `<p>Which ${p.pos} followed this route? One team per season through 2024. Teams use current abbreviations.</p>
         <div class="ag-panel">
           <small>Route ${index+1} / 5 · ${p.pos} · ${p.path.length} stops</small>
-          <div class="ag-path">${p.path.map(h =>
+          <div class="ag-path">${p.path.slice(0,hard && !done?shown:p.path.length).map(h =>
             `<div title="${esc(fullTeam(h.tm))}"><b><img alt="" width="36" height="36" src="https://a.espncdn.com/i/teamlogos/nfl/500/${TEAM_LOGO_IDS[fullTeam(h.tm)]}.png">${h.tm}</b>${h.start}${h.start===h.end?'':'–'+String(h.end).slice(-2)}</div>`).join('')}</div>
         </div>
-        <div class="ag-options">${choices.map((v,i) =>
+        ${hard && !done?`<p>Type a full name. Earn ${Math.max(10,20-(shown-1)*3)} points now. Each extra stop costs up to 3 points.</p>
+          <form class="ag-actions"><input placeholder="Full name" aria-label="Full name" autocomplete="off" required><button class="ag-main">Guess</button></form>
+          ${shown<p.path.length?action('more','Reveal next team'):''}${action('pass','Give up')}`:''}
+        <div class="ag-options">${(hard?[]:choices).map((v,i) =>
           `<button data-pick="${i}" ${done?'disabled':''} class="${done && v===p?'ag-right':v===answer?'ag-wrong':''}">${label(v)}</button>`).join('')}</div>
         ${done ? `<div class="ag-reveal" role="status">${helmet}<div><strong>${correct?'Correct!':'It was'} ${label(p)}</strong>
           <p>Peak through 2024 · ${p.yr} · ${_ppr(p.peak).toFixed(1)} PPR</p></div></div>
           ${final?`<p>Final score ${score}/5 · Personal best ${best}/5</p>`:''}
           ${action('next',final?'Play again':'Next player',true)}` :
-          action('hint','Show a hint')}`;
+          hard?'':action('hint','Show a hint')}`;
+      const form=root.querySelector('form');
+      if(form) form.onsubmit=e=>{
+        e.preventDefault();
+        const q=normalizePath(form.querySelector('input').value.trim());
+        if(q) answerPath(q===normalizePath(p.name)?p:null);
+      };
+      if(final) arc.finish(root,'careerpath',points,score+'/5 correct · '+(hard?'Pro':'Classic'),score>=3,score===5,'arcPath');
       root.querySelectorAll('.ag-path img').forEach(img => {
         img.onerror = () => img.remove();
         if (img.complete && !img.naturalWidth) img.remove();
@@ -32566,6 +32884,10 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     root.onclick = e => {
       const btn = e.target.closest('button');
       if (!btn || btn.disabled) return;
+      if(btn.type==='submit' && btn.form) return;
+      if(btn.dataset.act==='level') {hard=!hard;shown=1;render();return;}
+      if(btn.dataset.act==='more') {shown++;render();return;}
+      if(btn.dataset.act==='pass') return answerPath(null);
       if (btn.dataset.act==='next') return ++index===5 ? startQuiz() : question();
       if (btn.dataset.act==='hint') {
         const p = quiz[index];
@@ -32574,8 +32896,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         return;
       }
       const answer = choices[+btn.dataset.pick];
-      if (answer===quiz[index]) score++;
-      render(answer);
+      if(answer) answerPath(answer);
     };
     startQuiz();
   }
@@ -32649,11 +32970,25 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         ${a.map((p,i)=>`<div class="ag-line"><span>${label(p)} <b>${p.pts.toFixed(1)}</b></span>
           <small>${positions[i]}</small><span>${one?esc(teamLabel(p.tm)):label(b[i])+' <b>'+b[i].pts.toFixed(1)+'</b>'}</span></div>`).join('')}
         <div class="ag-actions">${action('menu','Play again',!one)}${action('copy','Copy challenge link',one)}</div>`;
+      root.querySelectorAll('.ag-line').forEach((row,i)=>{
+        row.style.animationDelay=(i*230)+'ms';
+        if(!one && a[i].pts!==b[i].pts) row.children[a[i].pts>b[i].pts?0:2].classList.add('arc-winner');
+      });
+      root.querySelector('.ag-score').classList.add('arc-final');
+      const victory=!one && diff!==0 && (mode==='local'||diff>0);
+      const points=mode==='local'?Math.max(total(a),total(b))/10:total(a)/10;
+      const result=()=>arc.finish(root,'draftbattle',points,outcome+' · '+year,victory,victory,mode==='local'?'':'arcBattle');
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches) result();
+      else {
+        const panel=root.querySelector('.ag-score');
+        setTimeout(()=>{if(panel.isConnected) result();},1150);
+      }
     }
     root.onclick = async e => {
       const btn = e.target.closest('button');
       if (!btn) return;
       const act = btn.dataset.act;
+      if (act==='menu' && arc.daily('draftbattle')) return dailyBattle();
       if (act==='menu') {
         const clean = new URL(location.href);
         clean.searchParams.delete('battle');
@@ -32674,6 +33009,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       }
       const picks = second ? theirs : mine;
       picks.push(+btn.dataset.pick);
+      if(picks.length<5) arc.tone();
       if (picks.length < 5) return draft();
       if (mode==='local' && !second) {
         second = true;
@@ -32682,9 +33018,18 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
           action('ready','Start second draft',true);
         return;
       }
-      if (mode==='cpu') theirs = positions.map(()=>rnd(3));
+      if (mode==='cpu') {
+        const random=arc.randomFor('draftbattle');
+        theirs = positions.map(()=>Math.floor(random()*3));
+      }
       results();
     };
+    function dailyBattle() {
+      mode='cpu';
+      dealPacks(Math.floor(arc.randomFor('draftbattle')()*4294967296));
+      draft();
+    }
+    if(arc.daily('draftbattle')) return dailyBattle();
     const url = new URL(location.href);
     const code = url.searchParams.get('battle');
     if (!code) return menu();
@@ -32716,10 +33061,11 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
   ];
   // Each of the four chosen clues must match exactly four tiles and no
   // player may match two clues. All stats, positions and teams share a season.
-  function makePuzzle(year) {
+  function makePuzzle(year,random) {
+    const pickOne=list=>list[Math.floor(random()*list.length)];
     const rows = records(year).filter(p => p.gp>=4 && _ppr(p)>=70 && fullTeam(p.tm));
     for (const p of rows) p.div = TEAM_DIVISION[fullTeam(p.tm)];
-    const teams = mix([...new Set(rows.map(p=>p.tm))]);
+    const teams = mix([...new Set(rows.map(p=>p.tm))],random);
     for (const team of teams) {
       const teammates = rows.filter(p=>p.tm===team);
       if (teammates.length<4) continue;
@@ -32738,7 +33084,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         if (matches.length===1) pools[clues.indexOf(matches[0])].push(p);
       }
       if (pools.some(group=>group.length<4)) continue;
-      const groups = pools.map((pool,i)=>({clue:clues[i][0], tiles:mix(pool).slice(0,4)}));
+      const groups = pools.map((pool,i)=>({clue:clues[i][0], tiles:mix(pool,random).slice(0,4)}));
       if (new Set(groups.flatMap(g=>g.tiles.map(p=>showName(p.name)))).size===16) return groups;
     }
     return null;
@@ -32746,30 +33092,40 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
 
   function connectionsGame(root) {
     let groups, tiles, year, solved, chosen, mistakes, attempts, hints;
+    let difficulty='classic',usedClues=false;
+    const lives=()=>difficulty==='pro'?2:difficulty==='rookie'?6:4;
     function restart() {
-      for (const season of mix(archiveYears)) {
+      const random=arc.randomFor('connections');
+      for (const season of mix(archiveYears,random)) {
         year = season;
-        groups = makePuzzle(year);
+        groups = makePuzzle(year,random);
         if (groups) break;
       }
       if (!groups) throw new Error('No puzzle available');
-      tiles = mix(groups.flatMap(g=>g.tiles));
+      tiles = mix(groups.flatMap(g=>g.tiles),random);
+      usedClues=false;
       solved=[]; chosen=[]; mistakes=0; attempts=new Set(); hints=false;
       render();
     }
     function render(message='') {
-      const win = solved.length===4, over = win || mistakes===4;
+      const win = solved.length===4, over = win || mistakes===lives();
       const reveal = over ? solved.concat(groups.filter(g=>!solved.includes(g))) : solved;
       const names = g=>g.tiles.map(label).join(' · ');
       root.innerHTML = title('Fantasy Connections',year+' season') +
+        (!over && !arc.daily('connections')?`<label class="arc-control">Difficulty <select id="arcDifficulty" ${attempts.size||usedClues?'disabled':''}>${['rookie','classic','pro'].map((v,i)=>'<option value="'+v+'" '+(v===difficulty?'selected':'')+'>'+['Rookie · 6 misses','Classic · 4 misses','Pro · 2 misses, no clues'][i]+'</option>').join('')}</select></label>`:'')+
         `<p>Find four groups of four. Look for a team, a division, a position and a stat milestone in ${year}.</p>
-        <div class="ag-life"><span>${solved.length}/4 groups</span><span>${4-mistakes} misses left ${'●'.repeat(4-mistakes)}</span></div>
+        <div class="ag-life"><span>${solved.length}/4 groups</span><span>${lives()-mistakes} misses left ${'●'.repeat(lives()-mistakes)}</span></div>
         ${reveal.map(g=>`<div class="ag-solved ag-set${groups.indexOf(g)}"><b>${solved.includes(g)?'✓ ':''}${esc(g.clue)}</b>${names(g)}</div>`).join('')}
         ${over ? `<div class="ag-note" role="status">${win?'All four solved!':'Out of guesses. Answers revealed.'}</div>${action('new','New puzzle',true)}` :
         `<div class="ag-grid">${tiles.map((p,i)=>`<button data-tile="${i}" aria-pressed="${chosen.includes(p)}">${label(p)}</button>`).join('')}</div>
         <div class="ag-note" role="status">${message}</div>
-        <div class="ag-actions">${action('shuffle','Shuffle')}${action('hint',hints?'Hide clues':'Clues')}${action('check','Check',true)}</div>
+        <div class="ag-actions">${action('shuffle','Shuffle')}${difficulty==='pro'?'':action('hint',hints?'Hide clues':'Clues')}${action('check','Check',true)}</div>
         ${hints?'<p>'+groups.filter(g=>!solved.includes(g)).map(g=>esc(g.clue)).join(' · ')+'</p>':''}`}`;
+      if($('arcDifficulty')) $('arcDifficulty').onchange=e=>{difficulty=e.target.value;render();};
+      if(over) {
+        const points=Math.max(0,solved.length*15+(win?({rookie:10,classic:25,pro:40}[difficulty]):0)-mistakes*4-(usedClues?10:0));
+        arc.finish(root,'connections',points,points+' pts · '+difficulty,win,win&&!mistakes&&!usedClues,'arcConnect');
+      }
       update();
     }
     function update() {
@@ -32789,7 +33145,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       const act = btn.dataset.act;
       if (act==='new') return restart();
       if (act==='shuffle') { tiles=mix(tiles); return render(); }
-      if (act==='hint') { hints=!hints; return render(); }
+      if (act==='hint') { hints=!hints; usedClues=true; return render(); }
       if (act==='check') {
         const key = chosen.map(p=>p.name).sort().join('|');
         if (attempts.has(key)) return render('Already tried. Swap a player.');
@@ -32798,11 +33154,13 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         const match = groups[counts.indexOf(4)];
         if (match) {
           solved.push(match);
+          if(solved.length<4) arc.tone();
           tiles=tiles.filter(p=>!chosen.includes(p));
           chosen=[];
           return render('Group found!');
         }
         mistakes++;
+        if(mistakes<lives()) arc.tone('miss');
         return render(counts.includes(3)?'One away! Swap a player.':'No match. Tap to deselect.');
       }
       const p = tiles[btn.dataset.tile];
@@ -32820,6 +33178,12 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
       .replace(/\b(jr|sr|ii|iii|iv|v)\.?$/i,'').replace(/[^a-z0-9]/g,'');
     const spans = [2020,2015,2010];
     let start=2020, feat=0, players, found, end, timer, running=false;
+    let combo,points,bonus,lastTick;
+    if(arc.daily('clock')) {
+      const random=arc.randomFor('clock');
+      start=spans[Math.floor(random()*spans.length)];
+      feat=Math.floor(random()*feats.length);
+    }
     const key = ()=>'mff_sprint_'+start+'_'+feat;
     const prompt = ()=>feats[feat][0]+' in a single season, '+start+'–'+(start+4);
     function menu() {
@@ -32831,12 +33195,13 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         <label>Seasons<select id="agEra">${spans.map(y=>`<option value="${y}" ${y===start?'selected':''}>${y}–${y+4}</option>`).join('')}</select></label>
         <p id="agBest"></p></div>
         ${action('start','Start 60 seconds',true)}
-        <p>Enter a full name or a unique last name. The timer keeps running if you leave this tab.</p>`;
+        <p>Score 10 points per name. Every three straight raises the multiplier (up to 3×) and adds 3 seconds (up to 15). Misses break your combo. The clock keeps running on other tabs.</p>`;
       function change() {
         feat = +$('agFeat').value;
         start = +$('agEra').value;
         $('agBest').textContent = 'Personal best · '+lsNum(key());
       }
+      $('agFeat').disabled=$('agEra').disabled=arc.daily('clock');
       $('agFeat').onchange = $('agEra').onchange = change;
       change();
     }
@@ -32851,9 +33216,10 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         players.push({name, pos:p.pos, year:sample.yr, full:normalize(name), last:normalize(parts[parts.length-1])});
       }
       found = [];
+      combo=points=bonus=lastTick=0;
       root.innerHTML = title('Beat the Clock','<span id="agCount">0</span> / '+players.length) +
         `<div class="ag-panel ag-score"><small>${prompt()}</small><strong id="agTimer" role="timer">01:00</strong>
-        <progress value="60" max="60" aria-label="Seconds remaining"></progress></div>
+        <div id="arcCombo">0 pts · 1×</div><progress value="60" max="60" aria-label="Seconds remaining"></progress></div>
         <form class="ag-actions"><input maxlength="60" aria-label="Player name" placeholder="Player name" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
           <button class="ag-main">Enter</button></form>
         <div class="ag-note" role="status">Full name or unique last name</div>
@@ -32873,10 +33239,16 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         input.value = '';
         let matches = players.filter(p=>p.full===q);
         if (!matches.length) matches=players.filter(p=>p.last===q);
-        if (!matches.length) { status.textContent='No match. Try another name.'; return; }
+        if (!matches.length) { combo=0;arc.tone('miss');$('arcCombo').textContent=points+' pts · 1×';status.textContent='No match. Combo reset.'; return; }
         if (matches.length>1) { status.textContent='More than one match. Use a full name.'; return; }
         const p = matches[0];
         if (found.includes(p)) { status.textContent=p.name+' already scored.'; return; }
+        const multiplier=Math.min(3,1+Math.floor(combo/3));
+        combo++;points+=10*multiplier;
+        const extra=combo%3===0 && bonus<15;
+        if(extra){bonus+=3;end+=3000;}
+        $('arcCombo').textContent=points+' pts · '+Math.min(3,1+Math.floor(combo/3))+'× · '+combo+' straight'+(extra?' · +3 sec':'');
+        arc.tone(extra?'win':'hit');
         found.push(p);
         $('agCount').textContent=found.length;
         status.textContent='+1 · '+p.name+' · '+p.year;
@@ -32887,7 +33259,10 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
     function tick() {
       const remaining = end-Date.now();
       if (remaining<=0) return finish();
-      $('agTimer').textContent = remaining>59000?'01:00':'00:'+String(Math.ceil(remaining/1000)).padStart(2,'0');
+      const sec=Math.ceil(remaining/1000);
+      $('agTimer').textContent='0'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+      if(sec<=10 && sec!==lastTick && root.classList.contains('active')) arc.tone('tick');
+      lastTick=sec;
       $('agTimer').classList.toggle('urgent',remaining<=10000);
       root.querySelector('progress').value=remaining/1000;
     }
@@ -32904,6 +33279,7 @@ window._mffEliteDailyTarget = function(pool, seedOffset) {
         <div class="ag-actions">${action('start','Play again',true)}${action('menu','Change challenge')}</div>
         <div class="ag-tags">${tags(found)}</div>
         ${missed.length?`<details><summary>Missed players (${missed.length})</summary><div class="ag-tags">${tags(missed)}</div></details>`:''}`;
+      arc.finish(root,'clock',points,points+' pts · '+found.length+' names',found.length>=5,!missed.length,'arcClock');
     }
     root.onclick = e=>{
       const act = e.target.closest('button')?.dataset.act;
@@ -47766,6 +48142,9 @@ window.fmtHeight = fmtHeight;
   // current day / week / month (dayKey+dayBest, wkKey+wkBest, moKey+moBest), so
   // the TODAY / WEEK / MONTH filters rank real period bests. Before, they only
   // showed all-time bests that happened to be set inside the period.
+  window._mffArcSave = (field,score) => {
+    if (['arcBlind', 'arcPath', 'arcBattle', 'arcConnect', 'arcClock', 'arcElite', 'arcFocus', 'arcStat'].includes(field) && Number.isFinite(score)) _lbSaveScore(field,score);
+  };
   function _lbSaveScore(field, score) {
     const user = getUser(); const db = getDb();
     if (!user || !db || !(score > 0)) return;
@@ -47784,7 +48163,10 @@ window.fmtHeight = fmtHeight;
       if (!changed) return;
       const update = { name: name, email: _lbNoEmail(), ...getLbBadge(), updatedAt: new Date().toISOString() };
       update[field] = m;
-      docRef.set(update, { merge: true }).catch(e => console.warn('[LB] ' + field + ' save error:', e));
+      docRef.set(update, { merge: true }).then(()=>{
+        _lbLastLoad=0;
+        if(document.getElementById('gamesLeaderboard')?.classList.contains('active')) loadLeaderboards();
+      }).catch(e => console.warn('[LB] ' + field + ' save error:', e));
     }).catch(e => console.warn('[LB] ' + field + ' read error:', e));
   }
   // Daily Trivia: first completion of today's board. Streak is the trivia
@@ -48112,6 +48494,9 @@ window.fmtHeight = fmtHeight;
       snap.forEach(doc => { all.push({ id: doc.id, ...doc.data() }); });
       _lbPurgeLegacyEmails(db, all);
 
+      for (const field of ['arcBlind', 'arcPath', 'arcBattle', 'arcConnect', 'arcClock', 'arcElite', 'arcFocus', 'arcStat']) {
+        _lbRenderScoreSection(all,uid,field,tf,[field+'List',field+'Loading',field+'Empty']);
+      }
       // --- FANTASY GAME / COLLEGE FANTASY (period bests for the time filter) ---
       _lbRenderScoreSection(all, uid, 'fantasygame', tf, ['lbFantasygameList', 'lbFantasygameLoading', 'lbFantasygameEmpty']);
       _lbRenderScoreSection(all, uid, 'fantasygameWeek', tf, ['lbFantasygameWeekList', 'lbFantasygameWeekLoading', 'lbFantasygameWeekEmpty']);
@@ -48373,15 +48758,24 @@ window.fmtHeight = fmtHeight;
     });
   });
 
+  document.querySelectorAll('[data-tool]').forEach(btn => {
+    btn.onclick = () => {
+      const key=btn.dataset.tool;
+      document.querySelector('.nav-btn[data-page="'+key+'"]')?.click();
+      if(key==='rankings') document.getElementById('pageRankings').scrollTop=0;
+    };
+  });
   // Games page sub-tab switching. window._gamesShowTab(key) is the programmatic form
   // (#games-<key> deep links from the hash router, home cards); the hash follows the open
   // tab so a game is bookmarkable / shareable (2026-10-29, Higher / Lower share permalink).
   window._gamesShowTab = function(key, opts) {
     const tab = document.querySelector('.games-tab[data-games-tab="' + key + '"]');
-    if (!tab) return false;
+    if (!tab && key!=='hub') return false;
     document.querySelectorAll('.games-tab').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.games-subpage').forEach(p => p.classList.remove('active'));
-    tab.classList.add('active');
+    if (tab) tab.classList.add('active');
+    document.getElementById('pageGames').classList.toggle('arc-playing',!!tab);
+    window.MffArcade?.route(tab ? key : '');
     const target = document.getElementById('games' + key.charAt(0).toUpperCase() + key.slice(1));
     if (target) target.classList.add('active');
     // Opening LEADERBOARD shows fresh scores (it used to load once at startup).
@@ -48390,7 +48784,7 @@ window.fmtHeight = fmtHeight;
       if (lbActiveTab === 'daily') loadDailyLeaderboards();
     }
     try {
-      const h = key === 'daily' ? '#games' : '#games-' + key;
+      const h = key === 'hub' ? '#games' : '#games-' + key;
       const pg = document.getElementById('pageGames');
       if (!(opts && opts.keepHash) && pg && pg.classList.contains('active') && location.hash !== h) history.replaceState(history.state, '', location.pathname + location.search + h);
     } catch (_) {}

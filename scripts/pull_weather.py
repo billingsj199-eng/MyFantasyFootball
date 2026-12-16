@@ -158,6 +158,8 @@ def parse_games(j):
             games[home] = {
                 'away': away, 'home': home,
                 'kick': ev.get('date'),
+                # 2026-12-16: no kickoff time set yet (late-season flex games): ESPN sends midnight ET, which gave a night forecast
+                'tbd': comp.get('timeValid', True) is False,
                 'venue': venue.get('fullName'),
                 'city': addr.get('city'),
                 # PR-3 (Jack 'Ship both' 2026-12-16): SoFi Stadium (LAR / LAC) has a fixed roof - ESPN reports indoor=false, nflverse
@@ -212,6 +214,8 @@ def enrich(games):
     for home, g in games.items():
         if g['indoor'] or not g.get('kick'):
             continue
+        if g.get('tbd'):
+            continue  # forecast waits until the kickoff time is set
         coords = coords_for(g)
         if not coords:
             continue  # unknown venue: ESPN headline only

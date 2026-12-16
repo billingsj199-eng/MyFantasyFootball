@@ -1213,3 +1213,6 @@ exports.adminReport = require("./admin_report").build({
   SEASON_PASS_PRICE_ID,
   SEASON_PASS_END_MS,
 });
+
+// Shared, read-only NFL scoreboard. Does not read account data or use secrets.
+exports.liveNfl = require("./live_nfl").build(onRequest, ALLOWED_ORIGINS);

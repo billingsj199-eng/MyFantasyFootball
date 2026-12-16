@@ -1,0 +1,99 @@
+name: 49ers at Chargers · Live dashboard check
+run-name: >-
+  SF at LAC · ${{ github.event_name == 'workflow_dispatch' && 'Pregame rehearsal' ||
+    github.event.schedule == '14 1 18 12 *' && '8:45 PM ET' ||
+    github.event.schedule == '14 2 18 12 *' && '9:45 PM ET' || '10:45 PM ET' }}
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Thu Dec 17, 2026 ET is Fri Dec 18 UTC. Allow 31 minutes for runner
+    # queues and setup. Separate schedules make each target unambiguous.
+    - cron: '14 1 18 12 *'
+    - cron: '14 2 18 12 *'
+    - cron: '14 3 18 12 *'
+
+permissions: {}
+
+jobs:
+  check:
+    name: Desktop and emulated phone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 47
+    permissions:
+      contents: read
+    steps:
+      - name: Limit scheduled checks to this game
+        id: plan
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            echo "target=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$SCHEDULE" in
+            '14 1 18 12 *') hour=01 ;;
+            '14 2 18 12 *') hour=02 ;;
+            '14 3 18 12 *') hour=03 ;;
+            *) exit 1 ;;
+          esac
+          target=$(date -u -d "2026-12-18 $hour:45:00 UTC" +%s)
+          now=$(date -u +%s)
+          if (( now < target - 2400 || now > target + 3600 )); then
+            echo 'Outside the game window. No browsers started.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install locked test dependencies
+        working-directory: tests
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          google-chrome --version
+          node --test tnf-assess.test.cjs
+      - name: Check the production dashboard
+        working-directory: tests
+        env:
+          TARGET: ${{ steps.plan.outputs.target }}
+          GAME_EVIDENCE: ${{ runner.temp }}/game-check
+        run: |
+          if [[ "$TARGET" == 0 ]]; then
+            node tnf-check.cjs --pregame
+          else
+            delay=$((TARGET - $(date -u +%s)))
+            if (( delay > 0 )); then sleep "$delay"; fi
+            node tnf-check.cjs
+          fi
+      - name: Save screenshots, results and timing samples
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SF-LAC-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/game-check/
+          retention-days: 14
+          if-no-files-found: warn
+
+  retire:
+    name: Disable this one-game schedule
+    needs: check
+    if: always() && github.event_name == 'schedule' && github.event.schedule == '14 3 18 12 *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      # Isolated job. No checkout and no website or test code runs with this permission.
+      - name: Retire the dashboard check after the final slot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/tnf-check.yml/disable"

@@ -6314,25 +6314,30 @@ window._mtQuickImport = async function (force) {
 // _updateViewOptsSummary, so a filter hidden in the drawer is never silent.
 function _rnkMobCtlApply(open) {
   document.body.classList.toggle('rnk-mob-ctl-open', open);
-  const btn = document.getElementById('rnkMobCtlToggle');
-  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  _syncRnkFilterButton();
   if (window._stickyFilterSync) window._stickyFilterSync();
 }
-// Laptop / desktop (2026-10-20): the same button folds the stack there too, but
-// open by default — body.rnk-desk-ctl-closed, localStorage mff_rnk_desk_ctl.
-// The query mirrors the two phone @media blocks in index.html.
+// Keep the phone and desktop preferences separate when rotating or resizing.
+// The first query mirrors the two phone @media blocks in index.html.
 const _RNK_MOB_CTL_MQ = '(max-width:600px), (min-width:601px) and (max-width:900px) and (max-height:520px)';
+const _rnkPhoneLayout = window.matchMedia(_RNK_MOB_CTL_MQ);
+const _rnkCompactLayout = window.matchMedia('(max-width:1180px), (max-height:760px)');
+function _syncRnkFilterButton() {
+  const btn = document.getElementById('rnkMobCtlToggle');
+  if (!btn) return;
+  const open = _rnkPhoneLayout.matches
+    ? document.body.classList.contains('rnk-mob-ctl-open')
+    : !document.body.classList.contains('rnk-desk-ctl-closed');
+  btn.setAttribute('aria-expanded', String(open));
+  btn.title = open ? 'Hide the controls to fit more players' : 'Show model, format, view and scoring controls';
+}
 function _rnkDeskCtlApply(closed) {
   document.body.classList.toggle('rnk-desk-ctl-closed', closed);
-  const btn = document.getElementById('rnkMobCtlToggle');
-  if (btn) {
-    btn.setAttribute('aria-expanded', closed ? 'false' : 'true');
-    btn.title = closed ? 'Show model, format, view and scoring controls' : 'Hide the controls to fit more players';
-  }
+  _syncRnkFilterButton();
   if (window._stickyFilterSync) window._stickyFilterSync();
 }
 window._toggleRnkMobCtl = function () {
-  if (!window.matchMedia(_RNK_MOB_CTL_MQ).matches) {
+  if (!_rnkPhoneLayout.matches) {
     const closed = !document.body.classList.contains('rnk-desk-ctl-closed');
     try { localStorage.setItem('mff_rnk_desk_ctl', closed ? '1' : '0'); } catch (e) {}
     _rnkDeskCtlApply(closed);
@@ -6364,9 +6369,15 @@ function _updateRnkMobCtlSummary() {
   let open = false;
   try { open = localStorage.getItem('mff_rnk_mob_ctl') === '1'; } catch (e) {}
   _rnkMobCtlApply(open);
-  let closed = false;
-  try { closed = localStorage.getItem('mff_rnk_desk_ctl') === '1'; } catch (e) {}
-  _rnkDeskCtlApply(closed);
+  // Start with more rows on small displays, but always honor a saved choice.
+  const fit = () => {
+    let choice = null;
+    try { choice = localStorage.getItem('mff_rnk_desk_ctl'); } catch (e) {}
+    _rnkDeskCtlApply(choice === null ? _rnkCompactLayout.matches : choice === '1');
+  };
+  fit();
+  _rnkCompactLayout.addEventListener('change', fit);
+  _rnkPhoneLayout.addEventListener('change', _syncRnkFilterButton);
 })();
 
 // === Saved view presets ===
@@ -16923,7 +16934,7 @@ document.querySelectorAll('.mode-tab[data-mode]').forEach(btn => {
       if (typeof window._ensureDraftPicksData === 'function') window._ensureDraftPicksData();
     }
     render();
-    toast(currentMode === 'weekly' ? ('Weekly — Week ' + (window._weeklyActiveWeek || window._weeklyPublishedWeek || 1)) : currentMode === 'dynastysf' ? 'Dynasty Superflex' : currentMode === 'dynasty' ? 'Dynasty 1QB' : currentMode === 'superflex' ? 'Superflex' : currentMode === 'bestball' ? 'Best Ball' : 'Redraft');
+    if (!window._modeAutoPick) toast(currentMode === 'weekly' ? ('Weekly — Week ' + (window._weeklyActiveWeek || window._weeklyPublishedWeek || 1)) : currentMode === 'dynastysf' ? 'Dynasty Superflex' : currentMode === 'dynasty' ? 'Dynasty 1QB' : currentMode === 'superflex' ? 'Superflex' : currentMode === 'bestball' ? 'Best Ball' : 'Redraft');
     // Show/hide "Copy from Redraft" button (Best Ball only)
     if (typeof window._updateCopyFromRedraftBtn === 'function') window._updateCopyFromRedraftBtn();
     // Rookie pick view RETIRED for the 2026 class (Jack 2026-09-01: post-draft
@@ -26116,23 +26127,22 @@ function renderCompareGrid() {
               + 'onmouseout="this.style.borderColor=\'var(--border)\';this.style.background=\'var(--surface2)\'" '
               + 'title="Click to compare">'
               + '<span class="pos-badge ' + s.pos + '" style="font-size:.6875rem;padding:1px 5px">' + s.pos + '</span>'
-              + '<span style="font-weight:600">' + (s.a.n.split(' ').slice(-1)[0]) + '</span>'
+              + '<span style="font-weight:600">' + _shortName(s.a.n) + '</span>'
               + '<span style="color:var(--text2);font-size:.7rem">vs</span>'
-              + '<span style="font-weight:600">' + (s.b.n.split(' ').slice(-1)[0]) + '</span>'
+              + '<span style="font-weight:600">' + _shortName(s.b.n) + '</span>'
             + '</button>'
           ).join('')
         + '</div></div>';
     }
     const _cmpSummaryElEmpty = document.getElementById('compareSummary');
     if (_cmpSummaryElEmpty) _cmpSummaryElEmpty.innerHTML = '';
-    compareGrid.innerHTML = '<div style="text-align:center;padding:40px 16px;color:var(--text2)">'
-      + '<div style="font-size:2rem;margin-bottom:8px;opacity:.25">&#127944;</div>'
-      + '<p style="font-size:.85rem;margin:0">Search above to add any player — current or retired.<br>Or pin players with + COMPARE on any player card and tap SIDE BY SIDE,<br>or check players in the rankings table.</p>'
+    compareGrid.innerHTML = '<div class="cmp-empty">'
+      + '<p>Search for current or retired players, or choose a matchup below.</p>'
       // Audit 2026-11-23 #8: in season most Compare visits are a tap-and-leave from the
       // MORE sheet; the weekly lineup call has its own tool, so point there.
       + (document.documentElement.classList.contains('nav-draft-phase') ? '' :
           '<div class="cmp-sst-jump" style="margin:16px auto 0;max-width:420px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);display:flex;align-items:center;gap:10px;justify-content:space-between;text-align:left">'
-          + '<span style="font-size:.78rem;color:var(--text);line-height:1.35">Deciding who to start this week? Start/Sit lines them up with projections, matchups and Vegas lines.</span>'
+          + '<span style="font-size:.82rem;color:var(--text);line-height:1.4">Setting your lineup? Check this week’s projections and matchups.</span>'
           + '<button type="button" class="cmp-sst-btn" onclick="switchPage(\'startsit\')" style="flex:none;padding:7px 12px;border-radius:6px;border:1px solid var(--accent);background:none;color:var(--accent);font-family:\'Bebas Neue\',sans-serif;font-size:.95rem;letter-spacing:1px;cursor:pointer">START / SIT &rarr;</button>'
           + '</div>')
       + _suggestHtml
@@ -26707,11 +26717,14 @@ function switchPage(page) {
     const el = document.getElementById(id);
     if (el) el.classList.remove('active');
   });
-  document.querySelectorAll('.nav-btn[data-page]').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn[data-page]').forEach(b => {
+    const current = b.dataset.page === page;
+    b.classList.toggle('active', current);
+    if (current) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
   const target = document.getElementById(pageMap[page]);
   if (target) target.classList.add('active');
-  const btn = document.querySelector(`.nav-btn[data-page="${page}"]`);
-  if (btn) btn.classList.add('active');
   // Move auth bar into this page's anchor
   const authBar = document.getElementById('globalAuthBar');
   const anchor = document.getElementById(anchorMap[page]);
@@ -27204,7 +27217,20 @@ document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
     more.classList.toggle('active', o);
     more.setAttribute('aria-expanded', o ? 'true' : 'false');
   };
-  more.addEventListener('click', e => { e.stopPropagation(); set(!side.classList.contains('more-open')); });
+  more.addEventListener('click', e => {
+    e.stopPropagation();
+    const opening = !side.classList.contains('more-open');
+    set(opening);
+    if (opening && e.detail === 0) {
+      [...side.querySelectorAll('[data-page="askjack"],[data-nav-tier="2"]')].find(b => b.offsetWidth)?.focus();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !side.classList.contains('more-open')) return;
+    set(false);
+    more.focus();
+  });
+  window.matchMedia('(max-width:600px)').addEventListener('change', () => set(false));
   side.addEventListener('click', e => { const b = e.target.closest('.nav-btn'); if (b && b !== more) set(false); });
   document.addEventListener('click', e => { if (side.classList.contains('more-open') && !side.contains(e.target)) set(false); });
 })();
@@ -44713,37 +44739,33 @@ window.fmtHeight = fmtHeight;
     }
   })();
 
-  // === Embed mode ===
-  // ?embed=trivia&id=<docId> → hide page chrome and auto-load the trivia board.
-  // Designed for iframe usage in Discord/Twitter/blog embeds.
+  // A saved Trivia link follows the same admin gate as the page. Wait for
+  // restored auth before switching. Guests keep a usable rankings page.
   function _applyEmbedMode() {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const embed = params.get('embed');
-      if (!embed) return;
+    const params = new URLSearchParams(location.search);
+    const embed = params.get('embed');
+    if (!embed) return;
+    if (embed !== 'trivia') {
       document.body.classList.add('mff-embed');
-      if (embed === 'trivia') {
-        // Embeds are public; the builder/AI controls hide via .trivia-admin-only.
+      return;
+    }
+    _whenFirebaseReady(() => {
+      if (!auth || !isConfigured) return;
+      const stop = auth.onAuthStateChanged(() => {
+        stop();
+        if (!window.isAdmin?.() || !document.getElementById('pageRankings').classList.contains('active')) return;
+        switchPage('trivia');
+        if (!document.getElementById('pageTrivia').classList.contains('active')) return;
+        document.body.classList.add('mff-embed');
         const id = params.get('id');
-        // Navigate to trivia page first (force-show even if normally admin-gated)
-        const triviaBtn = document.querySelector('.nav-btn[data-page="trivia"]');
-        if (triviaBtn) {
-          triviaBtn.style.display = '';
-          triviaBtn.click();
-        }
-        // Load the catalog board if an id was provided
-        if (id && /^[A-Za-z0-9]{6,40}$/.test(id)) {
-          const _try = () => {
-            if (typeof window._triviaLoadFromCatalog === 'function') {
-              window._triviaLoadFromCatalog(id);
-            } else {
-              setTimeout(_try, 200);
-            }
-          };
-          setTimeout(_try, 600);
-        }
-      }
-    } catch (_e) {}
+        if (!id || !/^[A-Za-z0-9]{6,40}$/.test(id)) return;
+        window._ensureChunk('trivia').then(() => {
+          if (window.isAdmin?.() && document.getElementById('pageTrivia').classList.contains('active')) {
+            window._triviaLoadFromCatalog?.(id);
+          }
+        }).catch(() => document.body.classList.remove('mff-embed'));
+      });
+    });
   }
   setTimeout(_applyEmbedMode, 100);
 
@@ -72969,6 +72991,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   function _mtSetSetupOpen(open) {
     const body = document.getElementById('mtSetupBody');
     const chev = document.getElementById('mtSetupChevron');
+    document.getElementById('mtSetupToggle')?.setAttribute('aria-expanded', String(open));
     if (body) body.style.display = open ? '' : 'none';
     if (chev) chev.textContent = open ? '▴' : '▾';
   }

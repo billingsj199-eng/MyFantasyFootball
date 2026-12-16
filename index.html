@@ -91,12 +91,12 @@
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-16-club3" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-16-fit1" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-xp1" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-fit1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -107,7 +107,7 @@
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-16-speed" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-16-club3">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-16-fit1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -404,7 +404,7 @@ Continue with Google
 <!-- Sidebar Navigation -->
 <nav class="sidebar" aria-label="Primary">
 <div class="sidebar-logo" aria-hidden="true"><svg viewBox="0 0 44 44" width="32" height="32" style="display:block"><rect x="7" y="28" width="6" height="9" rx="1.5" fill="#f59e0b" opacity=".25"/><rect x="15" y="22" width="6" height="15" rx="1.5" fill="#f59e0b" opacity=".4"/><rect x="23" y="15" width="6" height="22" rx="1.5" fill="#f59e0b" opacity=".65"/><rect x="31" y="8" width="6" height="29" rx="1.5" fill="#f59e0b" opacity=".9"/><polyline points="10,25 18,19 26,12 34,5" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round"/><circle cx="34" cy="5" r="2.5" fill="#f59e0b"/></svg></div>
-<button class="nav-btn active" data-page="rankings" title="Rankings" aria-label="Rankings">
+<button class="nav-btn active" aria-current="page" data-page="rankings" title="Rankings" aria-label="Rankings">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
 <span class="nav-label">Rankings</span>
 </button>
@@ -946,9 +946,9 @@ body.mff-embed .season-strip{display:none!important}
      _tickerSwitch in app.js sets #tickerRow[data-ticker]); the in-season
      week strip docks at the right end. -->
 <nav class="season-dock" aria-label="Fantasy shortcuts">
-<strong>My Fantasy Football</strong>
+<strong><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 10 10 14 14 21 6M15 6h6v6"/></svg>My Fantasy Football</strong>
 <button type="button" data-tool="rankings" aria-current="page">Rankings</button>
-<button type="button" data-tool="myteams">My Teams</button>
+<button type="button" data-tool="myteams"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-4 4-4h6q4 0 4 4v2M17 4a4 4 0 0 1 0 7M19 15q3 1 3 4v2"/></svg>My Teams</button>
 <button type="button" data-tool="startsit">Start / Sit</button>
 <button type="button" data-tool="trade">Trade Calc</button>
 </nav>
@@ -1014,9 +1014,8 @@ body.mff-embed .season-strip{display:none!important}
 <!-- Phone controls collapse (2026-10-09, Jack): ≤600px the MODEL / FORMAT rows,
      toolbar, SCORING row and the extra position filters fold behind this bar;
      the summary mirrors the live state (accent when a filter is on). State in
-     localStorage mff_rnk_mob_ctl. Laptop / desktop (2026-10-20, Jack): the same
-     button folds MODEL / FORMAT / week / VIEW / SCORING and the stats line, open
-     by default (body.rnk-desk-ctl-closed, localStorage mff_rnk_desk_ctl). -->
+     localStorage mff_rnk_mob_ctl. On larger screens the button folds the model,
+     format, week, view and stats rows. Scoring has its own toggle. -->
 <button type="button" id="rnkMobCtlToggle" class="rnk-mob-ctl" onclick="window._toggleRnkMobCtl()" aria-expanded="false" aria-controls="rnkFilterRows"><span class="rmc-lbl">FILTERS</span><span id="rnkMobCtlSummary" class="rmc-sum"></span><span id="rnkMobCtlArrow" class="rmc-arrow">▾</span></button>
 <div class="toolbar">
 <button class="tb-btn" id="btnSave" title="Save rankings & tiers to cloud" style="display:none">
@@ -1423,8 +1422,7 @@ CLEAR ALL
     body:not(.rnk-desk-ctl-closed) #rnkMobCtlToggle .rmc-arrow{transform:rotate(180deg)}
     body.rnk-desk-ctl-closed #pageRankings .filter-row-top,
     body.rnk-desk-ctl-closed #pageRankings #adminViewToggle,
-    body.rnk-desk-ctl-closed #pageRankings #viewOptsWrap,
-    body.rnk-desk-ctl-closed #pageRankings #statsRow{display:none!important}
+    body.rnk-desk-ctl-closed #pageRankings #statsRow:not(:has(#rnkLgBar select)){display:none!important}
   }
   /* === WEEKLY FORMAT (admin-only) column swap ===
      Default state: OPP + TEAM TOTAL columns hidden, ADP/AGE/P-SOS visible.
@@ -2201,7 +2199,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 </div>
 <div class="lg-controls" style="margin-bottom:.6rem">
 <div class="lg-search-wrap">
-<input type="text" class="lg-search" id="lgSearch" placeholder="Add a player to compare..." autocomplete="off">
+<input type="text" class="lg-search" id="lgSearch" aria-label="Find a player to compare" placeholder="Add a player to compare..." autocomplete="off">
 <svg class="lg-search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35"/></svg>
 <div class="lg-dropdown" id="lgDropdown" style="display:none"></div>
 </div>
@@ -2221,7 +2219,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <span class="compare-title">START / SIT <span id="sstWeekLbl" class="sst-week"></span></span>
 <div class="career-log-toggle" id="sstFmt" title="Scoring format for the projection"><button data-fmt="ppr" class="active">PPR</button><button data-fmt="half">Half</button><button data-fmt="std">Std</button></div>
 </div>
-<div class="sst-sub">Add the players you're deciding between. Every card shows our projection beside the sportsbook projection, plus matchup, spread, Vegas team total and this week's lines side by side — the top projection gets the START call and the best number in each row lights up green.</div>
+<div class="sst-sub">Compare weekly projections and matchups. The highest projection gets the START call.</div>
 <div id="sstLockHint" role="note" style="display:none;margin:0 0 .6rem;padding:.5rem .7rem;background:var(--surface2);border-left:3px solid var(--accent);border-radius:4px;font-size:.78rem;line-height:1.4;color:var(--text)"></div>
 <div class="lg-controls" style="margin-bottom:.6rem">
 <div class="lg-search-wrap">
@@ -2253,7 +2251,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="arc-return"><button data-tool="rankings">Rankings ↗</button><button data-tool="myteams">My Teams ↗</button></div></div>
 <details id="arcProfile"><summary><b id="arcXp">0 XP</b><progress id="arcProgress" max="100" value="0" aria-label="XP toward next level"></progress><span id="arcUnlocks">Badges</span></summary>
 <div id="arcBadges"></div><p>+5 XP for finishing, +20 for a win or +40 for a perfect game. Level up every 100 XP. Signed-in players sync XP, badges and game room records across devices. Guest progress joins the next account that signs in here.</p></details>
-<button id="arcSync" type="button" aria-live="polite" style="display:block;margin:-6px 0 14px;background:none;color:var(--text2);border:0;font-size:.78rem;cursor:pointer;padding:5px 0">Checking account…</button>
+<button id="arcSync" type="button" aria-live="polite">Checking account…</button>
 <div class="games-tabs" aria-label="Choose a game" role="group">
 <button class="games-tab" data-games-tab="daily" style="--tint:255 193 73"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4"/></svg><strong>Daily challenges</strong><span>Same puzzles for everyone</span><em>Play</em></button>
 <button class="games-tab" data-games-tab="draftbattle" style="--tint:245 138 67"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 4h6v9H3zM15 11h6v9h-6zM13 5h7l-2-2m2 2-2 2M11 19H4l2 2m-2-2 2-2"/></svg><strong>Draft Battles</strong><span>Draft against a friend</span><em>Play</em></button>
@@ -3568,11 +3566,10 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 
 <!-- ADD A LEAGUE — explainer + import cards, collapsible (2026-09-02 declutter: auto-collapses once a league is saved or loaded; window._mtToggleSetup) -->
 <div id="mtSetup" style="margin-top:20px;margin-bottom:16px">
-<div onclick="window._mtToggleSetup()" style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px">
-<span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:1.5px;color:var(--accent)" class="sc-label">Add a league</span>
-<span style="font-size:.6875rem;color:var(--text2)">Sleeper · ESPN · Yahoo · or every league from a Sleeper username</span>
-<span id="mtSetupChevron" style="margin-left:auto;color:var(--text2);font-size:.8rem">▾</span>
-</div>
+<button type="button" id="mtSetupToggle" aria-expanded="true" aria-controls="mtSetupBody" onclick="window._mtToggleSetup()">
+<strong>Add a league</strong><span>Sleeper · ESPN · Yahoo</span>
+<span id="mtSetupChevron" aria-hidden="true">▴</span>
+</button>
 <div id="mtSetupBody" style="margin-top:10px">
 <!-- Quick add (2026-10-14): one box for everything — a Sleeper / ESPN / Yahoo league ID,
      a league URL, or a Sleeper username. app.js _mtQuickImport detects the site and hands
@@ -3580,12 +3577,12 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
      cards behind ALL IMPORT OPTIONS (body.mt-import-all). -->
 <div id="mtQuickAdd" class="mt-quick">
 <div class="mt-quick-row">
-<input type="text" id="mtQuickInput" placeholder="Paste a league ID, league URL, or Sleeper username" autocomplete="off" onkeydown="if(event.key==='Enter')window._mtQuickImport()">
+<input type="text" id="mtQuickInput" placeholder="League ID or URL" aria-label="League ID, URL or Sleeper username" aria-describedby="mtQuickHint" autocomplete="off" autocapitalize="none" spellcheck="false" onkeydown="if(event.key==='Enter')window._mtQuickImport()">
 <button type="button" id="mtQuickBtn" class="sc-label" onclick="window._mtQuickImport()">Import</button>
 </div>
 <div id="mtQuickPick" class="mt-quick-pick" hidden><span>Which site is this league on?</span><button type="button" onclick="window._mtQuickImport('espn')">ESPN</button><button type="button" onclick="window._mtQuickImport('yahoo')">Yahoo</button></div>
 <div id="mtQuickStatus" class="mt-quick-status"></div>
-<div class="mt-quick-hint">Sleeper · ESPN · Yahoo — free with an account (sign in to import; your leagues save to your account). Private ESPN / Yahoo leagues use the free MFF extension (see the cards below).</div>
+<div class="mt-quick-hint" id="mtQuickHint">Sign in to import and save leagues for free. You can also enter a Sleeper username to import every league. Private ESPN and Yahoo leagues need the free MFF extension.</div>
 </div>
 <!-- Empty-state preview — what you unlock after importing a league. Auto-hides via JS once
      teams are loaded (the import grid stays at top until then for completion-rate reasons). -->
@@ -4855,17 +4852,17 @@ Additional ADP sources require a <span class="md-premium-link" id="mdAdpPremiumL
 <div class="md-setup-row">
 <label class="md-label">Number of Teams</label>
 <div class="md-stepper">
-<button class="md-step-btn" id="mdTeamsDec">−</button>
+<button class="md-step-btn" id="mdTeamsDec" aria-label="Decrease number of teams">−</button>
 <span class="md-step-val" id="mdTeamsVal">12</span>
-<button class="md-step-btn" id="mdTeamsInc">+</button>
+<button class="md-step-btn" id="mdTeamsInc" aria-label="Increase number of teams">+</button>
 </div>
 </div>
 <div class="md-setup-row">
 <label class="md-label">Your Pick</label>
 <div class="md-stepper">
-<button class="md-step-btn" id="mdPickDec">−</button>
+<button class="md-step-btn" id="mdPickDec" aria-label="Decrease draft position">−</button>
 <span class="md-step-val" id="mdPickVal">1</span>
-<button class="md-step-btn" id="mdPickInc">+</button>
+<button class="md-step-btn" id="mdPickInc" aria-label="Increase draft position">+</button>
 </div>
 </div>
 <div class="md-setup-row">
@@ -4880,15 +4877,15 @@ Additional ADP sources require a <span class="md-premium-link" id="mdAdpPremiumL
 <div class="md-setup-divider"></div>
 <div class="md-lineup-title">STARTING LINEUP</div>
 <div class="md-lineup-grid" id="mdLineupGrid">
-<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--qb-bg);color:var(--qb)">QB</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="QB">−</button><span class="md-step-val md-lu-val" data-lupos="QB">1</span><button class="md-step-btn md-lu-inc" data-lupos="QB">+</button></div></div>
-<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--rb-bg);color:var(--rb)">RB</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="RB">−</button><span class="md-step-val md-lu-val" data-lupos="RB">2</span><button class="md-step-btn md-lu-inc" data-lupos="RB">+</button></div></div>
-<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--wr-bg);color:var(--wr)">WR</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="WR">−</button><span class="md-step-val md-lu-val" data-lupos="WR">2</span><button class="md-step-btn md-lu-inc" data-lupos="WR">+</button></div></div>
-<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--te-bg);color:var(--te)">TE</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="TE">−</button><span class="md-step-val md-lu-val" data-lupos="TE">1</span><button class="md-step-btn md-lu-inc" data-lupos="TE">+</button></div></div>
-<div class="md-lineup-slot"><span class="md-ls-pos" style="background:rgba(245,158,11,.12);color:var(--accent)">FLEX</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="FLEX">−</button><span class="md-step-val md-lu-val" data-lupos="FLEX">1</span><button class="md-step-btn md-lu-inc" data-lupos="FLEX">+</button></div></div>
-<div class="md-lineup-slot" id="mdSflexSlot"><span class="md-ls-pos" style="background:rgba(168,85,247,.1);color:#a855f7">SFLEX</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="SFLEX">−</button><span class="md-step-val md-lu-val" data-lupos="SFLEX">0</span><button class="md-step-btn md-lu-inc" data-lupos="SFLEX">+</button></div></div>
-<div class="md-lineup-slot" id="mdKSlot"><span class="md-ls-pos" style="background:rgba(245,158,11,.12);color:var(--accent)">K</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="K">−</button><span class="md-step-val md-lu-val" data-lupos="K">1</span><button class="md-step-btn md-lu-inc" data-lupos="K">+</button></div></div>
-<div class="md-lineup-slot" id="mdDstSlot"><span class="md-ls-pos" style="background:rgba(107,114,128,.12);color:#6b7280">D/ST</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="DST">−</button><span class="md-step-val md-lu-val" data-lupos="DST">1</span><button class="md-step-btn md-lu-inc" data-lupos="DST">+</button></div></div>
-<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--elev-2);color:var(--text2)">BENCH</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="BN">−</button><span class="md-step-val md-lu-val" data-lupos="BN">6</span><button class="md-step-btn md-lu-inc" data-lupos="BN">+</button></div></div>
+<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--qb-bg);color:var(--qb)">QB</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="QB" aria-label="Remove QB slot">−</button><span class="md-step-val md-lu-val" data-lupos="QB">1</span><button class="md-step-btn md-lu-inc" data-lupos="QB" aria-label="Add QB slot">+</button></div></div>
+<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--rb-bg);color:var(--rb)">RB</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="RB" aria-label="Remove RB slot">−</button><span class="md-step-val md-lu-val" data-lupos="RB">2</span><button class="md-step-btn md-lu-inc" data-lupos="RB" aria-label="Add RB slot">+</button></div></div>
+<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--wr-bg);color:var(--wr)">WR</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="WR" aria-label="Remove WR slot">−</button><span class="md-step-val md-lu-val" data-lupos="WR">2</span><button class="md-step-btn md-lu-inc" data-lupos="WR" aria-label="Add WR slot">+</button></div></div>
+<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--te-bg);color:var(--te)">TE</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="TE" aria-label="Remove TE slot">−</button><span class="md-step-val md-lu-val" data-lupos="TE">1</span><button class="md-step-btn md-lu-inc" data-lupos="TE" aria-label="Add TE slot">+</button></div></div>
+<div class="md-lineup-slot"><span class="md-ls-pos" style="background:rgba(245,158,11,.12);color:var(--accent)">FLEX</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="FLEX" aria-label="Remove FLEX slot">−</button><span class="md-step-val md-lu-val" data-lupos="FLEX">1</span><button class="md-step-btn md-lu-inc" data-lupos="FLEX" aria-label="Add FLEX slot">+</button></div></div>
+<div class="md-lineup-slot" id="mdSflexSlot"><span class="md-ls-pos" style="background:rgba(168,85,247,.1);color:#a855f7">SFLEX</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="SFLEX" aria-label="Remove SFLEX slot">−</button><span class="md-step-val md-lu-val" data-lupos="SFLEX">0</span><button class="md-step-btn md-lu-inc" data-lupos="SFLEX" aria-label="Add SFLEX slot">+</button></div></div>
+<div class="md-lineup-slot" id="mdKSlot"><span class="md-ls-pos" style="background:rgba(245,158,11,.12);color:var(--accent)">K</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="K" aria-label="Remove K slot">−</button><span class="md-step-val md-lu-val" data-lupos="K">1</span><button class="md-step-btn md-lu-inc" data-lupos="K" aria-label="Add K slot">+</button></div></div>
+<div class="md-lineup-slot" id="mdDstSlot"><span class="md-ls-pos" style="background:rgba(107,114,128,.12);color:#6b7280">D/ST</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="DST" aria-label="Remove DST slot">−</button><span class="md-step-val md-lu-val" data-lupos="DST">1</span><button class="md-step-btn md-lu-inc" data-lupos="DST" aria-label="Add DST slot">+</button></div></div>
+<div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--elev-2);color:var(--text2)">BENCH</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="BN" aria-label="Remove BN slot">−</button><span class="md-step-val md-lu-val" data-lupos="BN">6</span><button class="md-step-btn md-lu-inc" data-lupos="BN" aria-label="Add BN slot">+</button></div></div>
 </div>
 <div class="md-roster-total" id="mdRosterTotal">Roster size: 15 — Rounds will match</div>
 <div id="mdFormatHint" style="font-size:.6875rem;color:var(--accent);font-style:italic;margin-top:4px;display:none">Auto-detected: Superflex (using superflex ADP &amp; rankings)</div>
@@ -6219,7 +6216,7 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
-<script defer src="app.js?v=2026-12-16-xp1"></script>
+<script defer src="app.js?v=2026-12-16-fit1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

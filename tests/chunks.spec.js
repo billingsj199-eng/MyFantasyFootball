@@ -56,8 +56,20 @@ test.describe('lazy app chunks', () => {
     expect(errors).toEqual([]);
   });
 
-  test('trivia embed (public) loads the trivia chunk', async ({ page }) => {
-    const errors = await boot(page, '/?embed=trivia');
+  test('a guest opening a restricted Trivia link keeps working navigation', async ({ page }) => {
+    const errors = await boot(page, '/?embed=trivia&id=ExampleBoard');
+    await expect(page.locator('#pageRankings')).toHaveClass(/active/);
+    await expect(page.locator('#navTriviaBtn')).toBeHidden();
+    await expect(page.locator('#pageTrivia')).toBeHidden();
+    await page.locator('.season-dock [data-tool=myteams]').click();
+    await expect(page.locator('#pageMyTeams')).toHaveClass(/active/);
+    if (SPLIT) expect(await chunkRequests(page)).not.toContain('app-chunk-trivia.js');
+    expect(errors).toEqual([]);
+  });
+
+  test('Trivia loads its chunk for an admin', async ({ page }) => {
+    const errors = await boot(page);
+    await page.evaluate(() => { window.isAdmin = () => true; window.switchPage('trivia'); });
     await expect.poll(() => page.evaluate(() => typeof window._triviaTabSwitch), { timeout: 30_000 }).toBe('function');
     await expect(page.locator('#pageTrivia')).toHaveClass(/active/);
     if (SPLIT) expect(await chunkRequests(page)).toContain('app-chunk-trivia.js');

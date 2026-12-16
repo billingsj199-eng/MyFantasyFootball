@@ -67,13 +67,25 @@
             var ao = doc && doc.fields && doc.fields.assumeOut && doc.fields.assumeOut.mapValue && doc.fields.assumeOut.mapValue.fields;
             var arr = ao && ao[String(cur)] && ao[String(cur)].arrayValue && ao[String(cur)].arrayValue.values;
             var outNames = (arr || []).map(function (v) { return v.stringValue; }).filter(Boolean);
-            var qf = E.qsForce(state.players, cur, state.schedule, outNames, { restore: { active: active } });
+            // 2026-12-16 (Jack: in or out "based on reports online and practice reports", 50%+ = in): the site fills that list by
+            // itself every Monday and freezes it, so by midweek it sat 19 names, 14 of them healthy or likely to play (Lamb,
+            // Mahomes, Swift, Gibbs). A listed player now sits here only if his CURRENT chance is under 50%; everyone else keeps
+            // the injury layer's number, the same one the site export uses. Old rule: window.SIM_LAB_SITE_LIST = true.
+            var qf;
+            if (window.SIM_LAB_SITE_LIST) qf = E.qsForce(state.players, cur, state.schedule, outNames, { restore: { active: active } });
+            else {
+              qf = { force: {} };
+              outNames.forEach(function (n) {
+                var p = state.players.byNorm[E.norm(n)], m = p && st.map && st.map[p.norm]; if (!p || !m || cur < m.from || cur > m.to) return;
+                if ((m.play != null ? +m.play : +m.mult) < 0.5) qf.force[p.name] = 'out';
+              });
+            }
             if (Object.keys(qf.force).length) {
               st = E.applyInSeasonInjuries(state.players, cur, { active: active, force: qf.force });
               state.injuryForce = qf.force;
               var nOut = Object.keys(qf.force).filter(function (k) { return qf.force[k] === 'out'; }), nIn = Object.keys(qf.force).filter(function (k) { return qf.force[k] === 'in'; });
-              state.inOutNote = 'in/out list: ' + nOut.length + ' assumed out, ' + nIn.length + ' questionable played in';
-              state.inOutTitle = 'ASSUMED OUT (site list): ' + (nOut.join(', ') || 'none') + '\nQuestionable, kept IN: ' + (nIn.join(', ') || 'none');
+              state.inOutNote = 'in/out list: ' + nOut.length + ' assumed out (under 50% to play)' + (nIn.length ? ', ' + nIn.length + ' questionable played in' : '');
+              state.inOutTitle = 'ASSUMED OUT (under 50% to play): ' + (nOut.join(', ') || 'none') + (nIn.length ? '\nQuestionable, kept IN: ' + nIn.join(', ') : '');
             }
           }
         } catch (eAO) { state.inOutNote = 'in/out list unavailable - default injury reads'; }
@@ -3708,6 +3720,8 @@
     pwBackground(ctx);
   }
   // after every run, in small slices: each questionable player in vs out with everyone else as set now
+  function pwAddF(one, v, tn, x) { var f = one.f = one.f || {}, o = f[tn] = f[tn] || { in: 0, out: 0 }; o[v] += x; }
+  function pwSw(one) { return one && pwState.scope ? (one.f && one.f[pwState.scope]) || { in: 0, out: 0 } : one; }
   async function pwBackground(ctx) {
     var job = ctx.job = (ctx.job || 0) + 1, sets = Object.assign({}, pwState.sets), T0 = ctx.cur.T, S0 = ctx.cur.S, sw = pwState.swing = {};
     var mineG = {}; ctx.teams.forEach(function (t) { if (t.mine) mineG[t.group] = 1; });
@@ -3717,16 +3731,16 @@
       for (var d = 0; d < 2; d++) {
         await pwPause(); if (job !== ctx.job || pwState.ctx !== ctx) return;
         var v = d ? 'out' : 'in', o = Object.assign({}, sets); o[x.name] = v;
-        if (sets[x.name] === v) { one[v] = pwMyTotal(pwState.last.rows, ctx.groups); continue; }
+        if (sets[x.name] === v) { one[v] = pwMyTotal(pwState.last.rows, ctx.groups); if (ctx.groups) pwState.last.rows.forEach(function (r) { if (r.t.mine) pwAddF(one, v, r.t.tournament, r.adv); }); continue; }
         var w = pwWorld(ctx, x.g, o), S = S0.slice(), T = T0.slice(), t1 = performance.now(), sq = ctx.squadsOfG[x.g] || [];
         ctx.byG[x.g].forEach(function (e) { S[e] = w[e]; });
         for (var k = 0; k < sq.length; k++) { T[sq[k]] = pwTot(ctx, sq[k], S); if (performance.now() - t1 > 40) { await pwPause(); if (job !== ctx.job || pwState.ctx !== ctx) return; t1 = performance.now(); } }
-        if (ctx.groups) { var sum = 0; Object.keys(mineG).forEach(function (g) { pwAdvOf(ctx, g, T, true).res.forEach(function (r) { if (r) sum += r.adv; }); }); one[v] = sum; }
+        if (ctx.groups) { var sum = 0; Object.keys(mineG).forEach(function (g) { pwAdvOf(ctx, g, T, true).res.forEach(function (r) { if (r) { sum += r.adv; pwAddF(one, v, ctx.teams[r.q].tournament, r.adv); } }); }); one[v] = sum; }
         else { var ss = 0, nn = 0; ctx.teams.forEach(function (t, q) { if (!t.mine) return; var z = 0; for (var s = 0; s < ctx.N; s++) z += T[q][s]; ss += z / ctx.N; nn++; }); one[v] = nn ? ss / nn : 0; }
       }
       sw[x.name] = one;
       var el = document.querySelector('[data-pwsw="' + i + '"]');
-      if (el) { var c = el.cells, L = c.length, df = one.in - one.out; c[L - 3].textContent = one.in.toFixed(2); c[L - 2].textContent = one.out.toFixed(2); c[L - 1].innerHTML = pwSign(df); }
+      if (el) { var c = el.cells, L = c.length, o1 = pwSw(one), df = o1.in - o1.out; c[L - 3].textContent = o1.in.toFixed(2); c[L - 2].textContent = o1.out.toFixed(2); c[L - 1].innerHTML = pwSign(df); }
     }
     if (job === ctx.job) { ctx.swKey = JSON.stringify(sets); ctx.swDone = sw; pwRenderQ(); await pwCeil(ctx, job); }
   }
@@ -3792,6 +3806,19 @@
     var el = $('pw-ceilx'); if (el) el.innerHTML = pwDreamHtml(ctx);
   }
   // how many of his teams (in the chosen format) go through in each sim; returns how many teams that is
+  // ONE TOURNAMENT AT A TIME (Jack 12-16: "sort by tournament format for the best edges, I want to isolate BBM"): a picker on top
+  // of the report filters every part of it; the choice is remembered in this browser.
+  function pwIn(t) { return !pwState.scope || t.tournament === pwState.scope; }
+  function pwSetScope(v) {
+    var ctx = pwState.ctx; if (!ctx || $('pw-run').disabled || v === (pwState.scope || '')) return;
+    pwState.scope = v; pwState.open = null; try { localStorage.setItem('simlab_pw_scope', v); } catch (e) {}
+    pwRenderSum(ctx); renderPlayoffWeek(); pwRenderQ(); pwBackground(ctx);
+  }
+  function pwScopeBar(ctx) {
+    var f = {}, n = 0; ctx.teams.forEach(function (t) { if (t.mine) { f[t.tournament] = (f[t.tournament] || 0) + 1; n++; } });
+    var b = function (k, l, c) { return '<button data-pwscope="' + esc(k) + '"' + ((pwState.scope || '') === k ? ' class="go"' : '') + ' style="padding:4px 11px;margin:0 5px 5px 0">' + esc(l) + ' (' + c + ')</button>'; };
+    return '<div style="margin:14px 0 2px;text-align:left"><div class="note" style="margin-bottom:4px">Show one tournament or all of them. This changes the whole report below.</div>' + b('', 'All tournaments', n) + Object.keys(f).sort(function (x, y) { return f[y] - f[x] || (x < y ? -1 : 1); }).map(function (k) { return b(k, k, f[k]); }).join('') + '</div>';
+  }
   function pwCount(ctx, cnt) {
     var n = 0, scope = pwState.scope || '';
     Object.keys(ctx.vec).forEach(function (q) { if (scope && ctx.teams[q].tournament !== scope) return; n++; var v = ctx.vec[q]; for (var s = 0; s < ctx.N; s++) cnt[s] += v[s]; });
@@ -3810,8 +3837,7 @@
     for (var s = 0; s < N; s++) { if (cnt[s] > mx) { mx = cnt[s]; sBest = s; } if (cnt[s] < mi) mi = cnt[s]; }
     function share(fn) { var c = 0; for (var z = 0; z < N; z++) if (fn(cnt[z])) c++; return c / N; }
     function pct(v) { return v === 0 ? 'under ' + (100 / N).toFixed(2) + '%' : v < 0.01 ? (100 * v).toFixed(2) + '%' : v < 0.1 ? (100 * v).toFixed(1) + '%' : Math.round(100 * v) + '%'; }
-    var h = '<h4 style="margin:16px 0 4px">Best and worst weeks</h4><div style="margin:4px 0"><label>Format <select id="pw-scope"><option value="">All formats (' + Object.keys(f).reduce(function (a, k) { return a + f[k]; }, 0) + ' teams)</option>' +
-      Object.keys(f).sort(function (a, b) { return f[b] - f[a]; }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === scope ? ' selected' : '') + '>' + esc(k) + ' (' + f[k] + ' team' + (f[k] > 1 ? 's' : '') + ')</option>'; }).join('') + '</select></label></div>';
+    var h = '<h4 style="margin:16px 0 4px">Best and worst weeks' + (scope ? ': ' + esc(scope) : '') + '</h4>';
     var p0 = share(function (c) { return c === 0; }), bars = '', top = Math.min(mx, 16);
     for (var k = 0; k <= top; k++) { var v = share(function (c) { return k === top && mx > top ? c >= k : c === k; }); bars += '<div style="display:inline-block;width:46px;text-align:center;vertical-align:bottom;font-size:11px">' + (v ? (100 * v).toFixed(v < 0.01 ? 1 : 0) + '%' : '0%') + '<div style="height:' + Math.round(v * 220) + 'px;background:' + (k ? '#3fb950' : '#f85149') + ';margin:2px 6px"></div>' + k + (k === top && mx > top ? '+' : '') + '</div>'; }
     h += '<div style="font-size:15px;line-height:1.6;text-align:left"><b style="color:#f85149">Chance NONE of your ' + tot + ' advance: ' + pct(p0) + '</b> · Best week in ' + N.toLocaleString() + ' simmed weeks: <b style="color:#3fb950">' + mx + ' of ' + tot + '</b> · Middle week: <b>' + Array.from(cnt).sort(function (a, b) { return a - b; })[N >> 1] + '</b></div><div class="note">How often each number of teams goes through:</div><div style="white-space:nowrap;overflow-x:auto;padding:4px 0">' + bars + '</div>';
@@ -3859,8 +3885,7 @@
       '<details><summary style="cursor:pointer">See who goes off and who flops</summary><div style="display:flex;gap:18px;flex-wrap:wrap">' + pwPlTbl(ctx, 'Goes off', ['Normal', 'That week', 'Winning teams using him'], rw(C.up)) + pwPlTbl(ctx, 'Flops', ['Normal', 'That week', 'Opponents with him'], rw(C.dn)) + '</div></details>';
   }
   function pwDrawCeil(ctx) {
-    var el = $('pw-ceil'); el.innerHTML = ctx.groups ? pwCeilHtml(ctx) : ''; var sc = $('pw-scope'); if (!sc) return;
-    sc.addEventListener('change', function () { pwState.scope = sc.value; ctx.ceil = null; pwDrawCeil(ctx); pwBackground(ctx); });
+    var el = $('pw-ceil'); el.innerHTML = ctx.groups ? pwCeilHtml(ctx) : '';
   }
   function pwSign(d, dec) { if (d == null) return '…'; return '<b style="color:' + (d > 0.06 ? '#3fb950' : d < -0.06 ? '#f85149' : 'inherit') + '">' + (d > 0 ? '+' : '') + d.toFixed(dec == null ? 2 : dec) + '</b>'; }
   function pwMyTotal(rows, groups) {
@@ -3908,12 +3933,12 @@
       pwAdvOf(ctx, g, ctx.cur.T, true).res.forEach(function (r) {
         if (!r) return;
         ctx.vec[r.q] = r.vec;
-        var seen = {}, cnt = {}, mineE = {}, L = {};
+        var seen = {}, cnt = {}, mineE = {}, L = {}, tn = ctx.teams[r.q].tournament;
         ctx.groupsOf[g].forEach(function (q) {
           for (var k = ctx.start[q]; k < ctx.start[q + 1]; k++) {
-            var e = ctx.ix[k], o = R[e] = R[e] || { e: e, lift: 0, mine: 0, opp: 0 };
-            if (q === r.q) { o.mine++; mineE[e] = 1; } else { cnt[e] = (cnt[e] || 0) + 1; if (!ctx.teams[q].mine) o.opp++; }
-            if (!seen[e]) { seen[e] = 1; o.lift += (L[e] = pwLift(ctx, e, r.vec)); }
+            var e = ctx.ix[k], o = R[e] = R[e] || { e: e, lift: 0, mine: 0, opp: 0, f: {} }, of = o.f[tn] = o.f[tn] || { e: e, lift: 0, mine: 0, opp: 0 };
+            if (q === r.q) { o.mine++; of.mine++; mineE[e] = 1; } else { cnt[e] = (cnt[e] || 0) + 1; if (!ctx.teams[q].mine) { o.opp++; of.opp++; } }
+            if (!seen[e]) { seen[e] = 1; o.lift += (L[e] = pwLift(ctx, e, r.vec)); of.lift += L[e]; }
           }
         });
         // EDGES (Jack 12-16: "if I have Quentin Johnston and the other 13 don't, him doing good impacts me way more than
@@ -3956,36 +3981,40 @@
     return h + late;
   }
   function pwSumHtml(ctx) {
-    var L = pwState.last, rows = L.rows.filter(function (r) { return r.t.mine; });
+    var L = pwState.last, rows = L.rows.filter(function (r) { return r.t.mine && (!ctx.groups || pwIn(r.t)); }), one = ctx.groups && pwState.scope, top = one ? 15 : 8;
     function pc(v) { return (100 * v).toFixed(v < 0.1 ? 1 : 0) + '%'; }
     if (!ctx.groups) return '<h4 style="margin:12px 0 4px">Week ' + L.wk + ' report</h4><div class="note">' + rows.length + ' teams. Load your pods file to see chances to advance.</div>';
     var exp = 0, even = 0, none = 1, N = ctx.N, cnt = new Uint16Array(N);
     rows.forEach(function (r) { exp += r.adv; even += r.rule.k / r.gsize; var v = ctx.vec[r.q]; for (var s = 0; s < N; s++) cnt[s] += v[s]; });
     var srt = Array.from(cnt).sort(function (a, b) { return a - b; }), above = rows.filter(function (r) { return r.adv > r.rule.k / r.gsize; }).length;
-    var best = rows.slice().sort(function (a, b) { return b.adv - a.adv; }).slice(0, 8);
+    var best = rows.slice().sort(function (a, b) { return b.adv - a.adv; }).slice(0, top);
     var ed = [];
     rows.forEach(function (r) { (ctx.edge[r.q] || []).forEach(function (x) { if (x.n <= 0.1 * (r.gsize - 1) && x.l > 0) ed.push({ r: r, x: x }); }); });
     ed.sort(function (a, b) { return b.x.l - a.x.l; });
-    var h = '<h4 style="margin:14px 0 4px">Week ' + L.wk + ' report</h4><div style="font-size:15px;line-height:1.6;text-align:left"><b>' + exp.toFixed(1) + ' of your ' + rows.length + ' teams</b> are expected to advance (' + even.toFixed(1) + ' if every team in every pod were equal). ' +
+    var h = pwScopeBar(ctx) + '<h4 style="margin:14px 0 4px">Week ' + L.wk + ' report' + (one ? ': ' + esc(pwState.scope) : '') + '</h4><div style="font-size:15px;line-height:1.6;text-align:left"><b>' + exp.toFixed(1) + ' of your ' + rows.length + ' ' + esc(one || '') + (one ? ' ' : '') + 'team' + (rows.length === 1 ? '' : 's') + '</b> ' + (rows.length === 1 ? 'is' : 'are') + ' expected to advance (' + even.toFixed(1) + ' if every team in every pod were equal). ' +
       'Most likely between <b>' + srt[Math.floor(N * 0.1)] + ' and ' + srt[Math.floor(N * 0.9)] + '</b>. <b>' + above + '</b> teams are better than an even shot in their pod, <b>' + (rows.length - above) + '</b> are worse.' + pwSoFar(ctx, rows, exp) + '</div>';
-    h += '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px"><div class="pw-col"><b>Your best teams</b><table class="tbl"><thead><tr><th>Team</th><th>Pod</th><th>Advance</th><th>Best edge</th></tr></thead><tbody>' +
-      best.map(function (r) { var e = (ctx.edge[r.q] || [])[0]; return '<tr data-pwgo="' + r.q + '" style="cursor:pointer"><td>' + esc(r.t.label) + '</td><td>' + esc(r.t.tournament) + ' (' + r.gsize + ')</td><td><b>' + pc(r.adv) + '</b></td><td>' + (e ? esc(ctx.plist[e.e].name) : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    h += '<div class="pw-col"><b>Your biggest edges: players almost nobody else in the pod has</b><table class="tbl"><thead><tr><th>Player</th><th>Pod</th><th>Others with him</th><th>Good game adds</th></tr></thead><tbody>' +
-      ed.slice(0, 8).map(function (o) { var p = ctx.plist[o.x.e]; return '<tr data-pwgo="' + o.r.q + '" style="cursor:pointer"><td>' + esc(p.name) + ' <span class="dim">' + esc(p.pos + ' ' + (p.tm || '')) + '</span></td><td>' + esc(o.r.t.tournament) + ' (' + o.r.gsize + ')</td><td>' + o.x.n + ' of ' + (o.r.gsize - 1) + '</td><td>' + pwSign(100 * o.x.l, 1) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    h += '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px"><div class="pw-col"><b>Your best teams</b><table class="tbl"><thead><tr><th>Team</th>' + (one ? '' : '<th>Pod</th>') + '<th>Advance</th><th>Best edge' + (one ? 's' : '') + '</th></tr></thead><tbody>' +
+      best.map(function (r) { var e = (ctx.edge[r.q] || [])[0]; return '<tr data-pwgo="' + r.q + '" style="cursor:pointer"><td>' + esc(r.t.label) + '</td>' + (one ? '' : '<td>' + esc(r.t.tournament) + ' (' + r.gsize + ')</td>') + '<td><b>' + pc(r.adv) + '</b></td><td>' + (one ? (ctx.edge[r.q] || []).slice(0, 3).map(function (x) { return esc(ctx.plist[x.e].name); }).join(', ') : e ? esc(ctx.plist[e.e].name) : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    h += '<div class="pw-col"><b>Your biggest edges: players almost nobody else in the pod has</b><table class="tbl"><thead><tr><th>Player</th><th>' + (one ? 'On your team' : 'Pod') + '</th><th>Others with him</th><th>Good game adds</th></tr></thead><tbody>' +
+      ed.slice(0, top).map(function (o) { var p = ctx.plist[o.x.e]; return '<tr data-pwgo="' + o.r.q + '" style="cursor:pointer"><td>' + esc(p.name) + ' <span class="dim">' + esc(p.pos + ' ' + (p.tm || '')) + '</span></td><td>' + (one ? esc(o.r.t.label) + ' <span class="dim">' + pc(o.r.adv) + '</span>' : esc(o.r.t.tournament) + ' (' + o.r.gsize + ')') + '</td><td>' + o.x.n + ' of ' + (o.r.gsize - 1) + '</td><td>' + pwSign(100 * o.x.l, 1) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     return h + '<div class="note">Click any row to open that pod. "Good game adds" = points of chance to advance when he has a good game instead of a bad one.</div>';
   }
   function pwRenderSum(ctx) {
-    var el = pwBox('pw-sum'); el.innerHTML = pwSumHtml(ctx); $('pw-root').innerHTML = pwRootHtml(ctx); ctx.ceil = null; if (!ctx.teams.some(function (t) { return t.mine && t.tournament === pwState.scope; })) pwState.scope = ''; pwDrawCeil(ctx);
+    if (pwState.scope == null) { try { pwState.scope = localStorage.getItem('simlab_pw_scope') || ''; } catch (e) { pwState.scope = ''; } }
+    if (!ctx.groups || !ctx.teams.some(function (t) { return t.mine && t.tournament === pwState.scope; })) pwState.scope = '';
+    var el = pwBox('pw-sum'); el.innerHTML = pwSumHtml(ctx); $('pw-root').innerHTML = pwRootHtml(ctx); ctx.ceil = null; pwDrawCeil(ctx);
+    Array.prototype.forEach.call(el.querySelectorAll('[data-pwscope]'), function (b) { b.addEventListener('click', function () { pwSetScope(b.getAttribute('data-pwscope')); }); });
     Array.prototype.forEach.call(el.querySelectorAll('[data-pwgo]'), function (tr) { tr.addEventListener('click', function () { pwOpen(+tr.getAttribute('data-pwgo')); }); });
   }
   function pwRootHtml(ctx) {
     if (!ctx || !ctx.root) return '';
+    var sc = pwState.scope, rt = sc ? ctx.root.map(function (o) { return o.f[sc]; }).filter(Boolean).sort(function (a, b) { return b.lift - a.lift; }) : ctx.root;
     function list(a, ttl) {
       return '<div class="pw-col"><b>' + ttl + '</b><table class="tbl"><thead><tr><th>Player</th><th>Game</th><th>My teams</th><th>Opponents</th><th>Worth</th></tr></thead><tbody>' +
         a.map(function (o) { var p = ctx.plist[o.e]; return '<tr><td>' + esc(p.name) + ' <span class="dim">' + esc(p.pos + ' ' + (p.tm || '')) + '</span></td><td>' + esc(pwGameTxt(ctx, p)) + '</td><td>' + o.mine + '</td><td>' + o.opp + '</td><td>' + pwSign(o.lift) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     }
-    return '<details open style="margin:10px 0"><summary style="cursor:pointer"><b>Who to root for this week, all teams together</b></summary><div class="note">Worth = how many more of your teams move on when he has a good game than when he has a bad one. It counts your copies and your opponents\' copies.</div><div style="display:flex;gap:18px;flex-wrap:wrap">' +
-      list(ctx.root.slice(0, 12), 'ROOT FOR') + list(ctx.root.slice(-12).reverse(), 'ROOT AGAINST') + '</div></details>';
+    return '<details open style="margin:10px 0"><summary style="cursor:pointer"><b>Who to root for this week, ' + (sc ? esc(sc) : 'all teams together') + '</b></summary><div class="note">Worth = how many more of your teams move on when he has a good game than when he has a bad one. It counts your copies and your opponents\' copies.</div><div style="display:flex;gap:18px;flex-wrap:wrap">' +
+      list(rt.filter(function (o) { return o.lift > 0; }).slice(0, 12), 'ROOT FOR') + list(rt.filter(function (o) { return o.lift < 0; }).slice(-12).reverse(), 'ROOT AGAINST') + '</div></details>';
   }
   // click a team: its roster, its pod, and who to root for and against in that pod
   function pwTeamHtml(ctx, q) {
@@ -4031,7 +4060,11 @@ if (!el) el = pwBox('pw-q');
     if (!ctx || !pwState.last) { el.innerHTML = ''; return; }
     if (!ctx.on) { el.innerHTML = '<div class="note">In/out switches need this week\'s injury reads, which did not load. Refresh the page.</div>'; return; }
     var sets = pwState.sets || {}, sw = pwState.swing || {}, G = ctx.groups;
-    var rows = ctx.q.map(function (x, i) { var s = sw[x.name]; return { x: x, i: i, s: s, d: s ? s.in - s.out : null }; });
+    var rows = ctx.q.map(function (x, i) { var s = pwSw(sw[x.name]); return { x: x, i: i, s: s, d: s ? s.in - s.out : null, mine: x.mine, opp: x.opp }; });
+    if (G && pwState.scope) { // copies inside the chosen tournament, and only players somebody there has
+      rows.forEach(function (r) { var e = ctx.plist.indexOf(r.x.p); r.mine = r.opp = 0; ctx.teams.forEach(function (t, q) { if (!pwIn(t)) return; for (var k = ctx.start[q]; k < ctx.start[q + 1]; k++) if (ctx.ix[k] === e) { if (t.mine) r.mine++; else r.opp++; break; } }); });
+      rows = rows.filter(function (r) { return r.mine + r.opp; });
+    }
     if (rows.every(function (r) { return r.d != null; })) { ctx.order = rows.slice().sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); }).map(function (r) { return r.i; }); }
     if (ctx.order) rows.sort(function (a, b) { return ctx.order.indexOf(a.i) - ctx.order.indexOf(b.i); });
     var extra = Object.keys(sets).filter(function (n) { return !ctx.q.some(function (x) { return x.name === n; }); });
@@ -4039,12 +4072,12 @@ if (!el) el = pwBox('pw-q');
       var cur = sets[n] || 'auto';
       return ['in', 'out', 'auto'].map(function (v) { return '<button data-pwn="' + esc(n) + '" data-pwv="' + v + '"' + (cur === v ? ' class="go"' : '') + ' style="padding:2px 9px;margin-right:3px">' + (v === 'auto' ? 'CHANCE' : v.toUpperCase()) + '</button>'; }).join('');
     }
-    var h = '<h4 style="margin:12px 0 4px">Questionable players: in or out</h4><div class="note">Starts with 50% or better IN and the rest OUT. CHANCE plays him in some sims and sits him in the rest. Teammates move with him. Ruled-out and IR players stay out. A difference under about 0.06 is noise.</div>' +
+    var h = '<h4 style="margin:12px 0 4px">Questionable players: in or out' + (G && pwState.scope ? ' (' + esc(pwState.scope) + ' numbers)' : '') + '</h4><div class="note">Starts with 50% or better IN and the rest OUT. CHANCE plays him in some sims and sits him in the rest. Teammates move with him. Ruled-out and IR players stay out. A difference under about 0.06 is noise.</div>' +
       '<div class="bar"><button data-pwall="def">BY 50% RULE</button> <button data-pwall="in">ALL IN</button> <button data-pwall="out">ALL OUT</button> <button data-pwall="auto">ALL BY CHANCE</button> <input id="pw-addn" placeholder="Any other player" style="width:170px"> <button data-add="in">SET IN</button> <button data-add="out">SET OUT</button></div>';
     h += '<table class="tbl"><thead><tr><th>Player</th><th>Chance to play</th><th>On my teams</th>' + (G ? '<th>On opponents</th>' : '') + '<th>Set</th><th>' + (G ? 'My teams through if IN' : 'My avg score if IN') + '</th><th>If OUT</th><th>Helps me by playing</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       var x = r.x, f = function (v) { return v == null ? '…' : v.toFixed(2); };
-      h += '<tr data-pwsw="' + r.i + '"><td>' + esc(x.name) + ' <span class="dim">' + esc(x.p.pos + ' ' + x.p.tm) + '</span></td><td>' + Math.round(100 * x.play) + '%</td><td>' + x.mine + '</td>' + (G ? '<td>' + x.opp + '</td>' : '') + '<td style="white-space:nowrap">' + btns(x.name) + '</td><td>' +
+      h += '<tr data-pwsw="' + r.i + '"><td>' + esc(x.name) + ' <span class="dim">' + esc(x.p.pos + ' ' + x.p.tm) + '</span></td><td>' + Math.round(100 * x.play) + '%</td><td>' + r.mine + '</td>' + (G ? '<td>' + r.opp + '</td>' : '') + '<td style="white-space:nowrap">' + btns(x.name) + '</td><td>' +
         f(r.s && r.s.in) + '</td><td>' + f(r.s && r.s.out) + '</td><td>' + pwSign(r.d) + '</td></tr>';
     });
     extra.forEach(function (n) { h += '<tr><td>' + esc(n) + ' <span class="dim">set by you</span></td><td>—</td><td>—</td>' + (G ? '<td>—</td>' : '') + '<td style="white-space:nowrap">' + btns(n) + '</td><td>—</td><td>—</td><td>—</td></tr>'; });
@@ -4072,7 +4105,7 @@ if (!el) el = pwBox('pw-q');
     var L = pwState.last;
     if (!L) return;
     var showAll = $('pw-all') && $('pw-all').checked && L.groups;
-    var rows = L.rows.filter(function (r) { return showAll || r.t.mine; });
+    var rows = L.rows.filter(function (r) { return (showAll || r.t.mine) && (!L.groups || pwIn(r.t)); });
     rows.sort(L.groups ? function (a, b) { return (b.adv - a.adv) || (b.mean - a.mean); } : function (a, b) { return b.mean - a.mean; });
     function f1(v) { return v == null ? '—' : v.toFixed(1); }
     function pc(v) { return v == null ? '—' : (v >= 0.995 ? '99+' : (v * 100).toFixed(v < 0.1 ? 1 : 0)) + '%'; }
@@ -4094,7 +4127,7 @@ if (!el) el = pwBox('pw-q');
       h += '<table class="tbl" style="margin-bottom:10px"><thead><tr><th>Format</th><th>Your teams</th><th>Group</th><th>Advance</th><th>Even odds</th><th>Your avg</th><th>Expected through</th><th>Best team</th></tr></thead><tbody>' +
         Object.keys(by).sort().map(function (k) {
           var b = by[k], ru = b.r.rule, sz = b.r.gsize;
-          return '<tr><td>' + esc(b.r.t.tournament || '?') + (b.r.t.round && b.r.t.round.number ? ' · Rd ' + b.r.t.round.number : '') + (b.r.t.sf ? ' [SF]' : '') +
+          return '<tr data-pwscope="' + esc(b.r.t.tournament || '') + '" style="cursor:pointer' + (pwState.scope && b.r.t.tournament === pwState.scope ? ';outline:1px solid #3fb950' : '') + '" title="Show only this tournament"><td>' + esc(b.r.t.tournament || '?') + (b.r.t.round && b.r.t.round.number ? ' · Rd ' + b.r.t.round.number : '') + (b.r.t.sf ? ' [SF]' : '') +
             (b.bad ? ' <b>⚠ ' + b.bad + ' with no roster</b>' : '') + '</td><td>' + b.n + '</td><td>' + sz + (ru.rulesN ? ' <b>⚠ rules say ' + ru.rulesN + '</b>' : '') +
             '</td><td>' + (ru.fin ? 'final (win %)' : 'top ' + ru.k + (ru.sure ? '' : ' (assumed)')) + '</td><td>' + pc(ru.k / sz) + '</td><td><b>' + pc(b.adv / b.n) + '</b></td><td>' + f1(b.adv) + '</td><td>' + pc(b.best) + '</td></tr>';
         }).join('') + '</tbody></table>';
@@ -4107,7 +4140,7 @@ if (!el) el = pwBox('pw-q');
       var x = r.adv * r.gsize / r.rule.k, col = x >= 1.25 ? '#3fb950' : x <= 0.75 ? '#f85149' : '#d29922', w = x >= 1.25 ? 'GOOD' : x <= 0.75 ? 'BAD' : 'EVEN';
       return '<td style="white-space:nowrap"><b style="color:' + col + ';font-size:15px">' + pc(r.adv) + '</b>' + (r.rule.sure ? '' : '*') + ' <span style="color:' + col + ';font-size:11px">' + w + '</span></td>';
     }
-    h += '<h4 style="margin:12px 0 2px">All your teams, best to worst</h4><div class="note">' + (G ? 'Green = better than an even share of its pod, yellow = about even, red = worse. ' : '') + 'Click a team to open its whole pod, its roster and every player to root for and against.</div>' +
+    h += '<h4 style="margin:12px 0 2px">' + (G && pwState.scope ? 'Your ' + esc(pwState.scope) + ' teams' : 'All your teams') + ', best to worst</h4><div class="note">' + (G ? 'Green = better than an even share of its pod, yellow = about even, red = worse. ' : '') + 'Click a team to open its whole pod, its roster and every player to root for and against.</div>' +
       '<table class="tbl pw-teams"><thead><tr><th>#</th><th>Team</th><th>Tournament</th>' + (G ? '<th>Advance</th>' + (hasBase ? '<th>Since games began</th>' : '') + (hasDef ? '<th>vs 50% rule</th>' : '') + '<th>Even odds</th><th>You need big games from</th><th>You need these to flop</th>' : '') + '<th>Pts so far</th><th>Proj</th></tr></thead><tbody>';
     rows.forEach(function (r, i) {
       var w = hasBase ? pwWas(C, r) : null;
@@ -4119,6 +4152,7 @@ if (!el) el = pwBox('pw-q');
     });
     $('pw-table').innerHTML = h + '</tbody></table>' + (L.groups && L.rows.some(function (r) { return r.rule && !r.rule.sure; }) ? '<div class="note">* no advance rule on file for this format, so top 1 (or top half for survivor formats) is assumed.</div>' : '');
     var openQ = pwState.open;
+    Array.prototype.forEach.call($('pw-table').querySelectorAll('[data-pwscope]'), function (tr) { tr.addEventListener('click', function () { var v = tr.getAttribute('data-pwscope'); pwSetScope(v === pwState.scope ? '' : v); }); });
     Array.prototype.forEach.call($('pw-table').querySelectorAll('[data-pwt]'), function (tr) {
       function show() {
         var d = document.createElement('tr'); d.className = 'pw-det'; d.innerHTML = '<td style="text-align:left" colspan="' + tr.cells.length + '">' + pwTeamHtml(pwState.ctx, +tr.getAttribute('data-pwt')) + '</td>';

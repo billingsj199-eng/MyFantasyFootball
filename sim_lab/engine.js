@@ -64,6 +64,12 @@
   // NEGATIVE, which a floor-at-zero gamma cannot produce).
   var SIGMA_CAL = { QB: 1.0, RB: 1.15, WR: 1.15, TE: 1.10, K: 1.28 };
   var DST_SIGMA_CAL = 1.34;
+  // QB weekly spread in POINTS (2026-12-16, _tmp/qb_range_1216): a QB week misses its projection by about the same
+  // number of points (sd 7.5 half-PPR, 4-pt pass TDs) whether he is projected for 12 or 24, so a spread that scales
+  // with the projection was far too narrow for low QBs. 2013-25: range score -0.9%, 13/13 seasons; 80% range 76 -> 79%.
+  // Ranges only: the average is held (qbTrunc) and the prop conversion (gammaMedRatio) keeps the old width.
+  // Kill switch: window.SIM_QB_FLAT_SD = false. window.SIM_QB_SD overrides the 7.5.
+  var QB_SD = 7.5, QB_SD_MIN_PROJ = 5, QB_SD_MAX_REL = 1.0;
   var DST_SHIFT = 4; // shifted-gamma offset for DST sampling
 
   // Position-specific boom/bust thresholds (half-PPR frame): a 4-pt QB week
@@ -1448,7 +1454,17 @@
   // curve by position + injury (P(plays) scales the week, the rest flows to teammates), then the return ramp.
   // backtest_shadow_return.py, 1,668 absence states 2019-25, next four games: held out Brier .422, curve .222
   // (-47%); expected games 1.91 vs actual 1.84 (hold 0.00). Kill: window.SIM_NC_RETURN = false (hold every week).
-  function shadowOut(p, wk) {
+  // QB IR WINDOW, THIS WEEK (2026-12-16): a quarterback still tagged IR whose return window is open, or who has a researched chance for
+  // this week (Willis 45%), was held at 0 in the shadow and read as the chart's 3rd QB, so he showed 1.7 and his fill-in kept the whole
+  // job (McCord 9.6). For the CURRENT week only he now goes back to his pre-injury chart spot with his chance as his availability, and
+  // the fill-in gets the rest. Weeks after this one still read him as out now (raw), so they do not change. Kill: window.SIM_QB_IR_NOW = false.
+  function qbIrNow(p, wk) {
+    if (!p || p.pos !== 'QB' || !_inj || !(_inj.week >= 1) || wk !== _inj.week || !_inj.map || (typeof window !== 'undefined' && window.SIM_QB_IR_NOW === false)) return false;
+    var m = _inj.map[p.norm];
+    return !!(m && m.mult > 0 && (m.set || /^ir$/i.test(String(p.injFlag || '').split('|')[0])));
+  }
+  function shadowOut(p, wk, raw) {
+    if (!raw && qbIrNow(p, wk)) return null;
     if (!p || (typeof window !== 'undefined' && window.SIM_NC_OUT === false)) return null;
     if (_inj && _inj.week >= 1 && wk > _inj.week && !(typeof window !== 'undefined' && window.SIM_NC_RETURN === false)) return null;   // later weeks: the injury layer (iA) decides
     var ov = (typeof window !== 'undefined' && window.IN_SEASON_OUT_OVERRIDES) ? window.IN_SEASON_OUT_OVERRIDES[p.name] : null;
@@ -1500,8 +1516,10 @@
     var d = typeof window !== 'undefined' ? window.SIM_DEPTH_2026 : null;
     var lst = d && d.teams && tm && d.teams[tm] ? d.teams[tm][pos] : null;
     if (!lst || !lst.length) return lst || null;
-    if (window.SIM_NC_CHARTPRE === false || !_inj || !(_inj.week >= 1) || !(wk > _inj.week) || !_poolByNorm) return lst;
-    var ck = tm + '|' + pos;
+    if (window.SIM_NC_CHARTPRE === false || !_inj || !(_inj.week >= 1) || !_poolByNorm) return lst;
+    var isCw = wk === _inj.week;   // this week only a QB back off IR moves (QB IR WINDOW)
+    if (!(wk > _inj.week) && !(isCw && pos === 'QB')) return lst;
+    var ck = tm + '|' + pos + (isCw ? '|now' : '');
     if (_chartPreCache[ck]) return _chartPreCache[ck];
     var S = injSig(), CP = (S && S.chartPre) || {}, cw = _inj.week, moves = [], seen = {}, room = [];
     var keys = Object.keys(_poolByNorm);
@@ -1509,12 +1527,12 @@
     var nowIdx = {}; for (var j = 0; j < lst.length; j++) nowIdx[norm(lst[j])] = j;
     room.forEach(function (q) {
       var m = _inj.map[q.norm];
-      var outNow = (m && m.mult === 0 && m.from <= cw && m.to >= cw) || !!shadowOut(q, cw);
-      if (!outNow) return;
+      var outNow = (m && m.mult === 0 && m.from <= cw && m.to >= cw) || !!shadowOut(q, cw, true);
+      if (isCw ? !qbIrNow(q, wk) : !outNow) return;
       // only a player who is projected BACK this season is put back: one who is out for every remaining week never
       // takes a spot, and restoring him would price his full starter number as "lost" on top of a replacement the
       // chart already lists first (Dart / Winston: the fill-in's own starter prior + 85% of Dart's)
-      var back = false; for (var w2 = cw + 1; w2 <= WEEKS && !back; w2++) if (injAdj(q, w2) > 0) back = true;
+      var back = isCw; for (var w2 = cw + 1; w2 <= WEEKS && !back; w2++) if (injAdj(q, w2) > 0) back = true;
       if (!back) return;
       var pre = CP[q.norm], idx = null;
       if (pre && pre.pos === pos && normTeam(pre.tm) === normTeam(tm)) idx = pre.i;
@@ -4516,7 +4534,7 @@
             // listed BELOW him on the chart with 0 < cap < 1 (a ruled-out week stays the plain fill-in case). Kill: window.SIM_QB_CHART_SWAP = false.
             if (bestQb === p && !(typeof window !== 'undefined' && window.SIM_QB_CHART_SWAP === false)) {
               var pDs = depthString(p);
-              all.forEach(function (q) { var c = C[q.norm]; if (q === p || !(c.cap > 0 && c.cap < 1) || !(c.full >= meC.full)) return; var qDs = depthString(q); if (pDs != null && qDs != null && qDs > pDs && c.cap > qbSwapCap) { qbSwapCap = c.cap; qbSwapFull = c.full; } });
+              all.forEach(function (q) { var c = C[q.norm]; if (q === p || !(c.cap > 0 && c.cap < 1) || !(c.full >= meC.full)) return; var qDs = depthString(q); if (pDs != null && qDs != null && qDs > pDs && c.cap > qbSwapCap) { qbSwapCap = c.cap; qbSwapFull = qbIrNow(q, wk) ? c.full / Math.max(0.5, returnDock(q, wk, schedule) || 1) : c.full; } });
             }
           }
         } else {
@@ -4759,7 +4777,7 @@
       rmMean = (espnPts != null && espnPts > 0.5 && ncMean > 0) ? NC_SHADOW.rankMixW * ncMean + (1 - NC_SHADOW.rankMixW) * espnPts : ncMean;
       rmFinal = (propSrc === 'line' && propMean != null && propWUsed != null) ? Math.max(0, propMean + (1 - propWUsed) * (rmMean - baseM)) : rmMean;   // same market, our base swapped in
     }
-    return { balloc: ncBalloc, vfade: ncVfadeD > 0 && ncAtVac > 0 ? ncVfadeD * ncMean / ncAtVac : 0, ncPeck: ncPeckM, ncPeckRank: ncPeckRk, ncQbf: ncQbfM, qb2: qb2Tag, mean: mean, mult: mult, slot: slot, comps: compsWk, compsU: compsU, gameIdx: gameIdx, jsMean: jsMean, propMean: propMean, propSrc: propSrc, propW: propWUsed, luckAdj: luckAdj, ncMean: ncMean, ncSrc: ncSrc, rmMean: rmMean, rmFinal: rmFinal, espnPts: espnPts, lcCorr: lcCorr, peck: mPeck, peckRank: peckR.rank, use: lvU, jsNoUse: jsNoUse, ret: mRet, qbf: mQbf, health: hLift, vol: mVol, bb: bbW, jsPre: jsPre,
+    return { qbSdK: p.pos === 'QB' && sc && sc.pass_td > 4 ? 1 + 0.13 * (sc.pass_td - 4) : 1, balloc: ncBalloc, vfade: ncVfadeD > 0 && ncAtVac > 0 ? ncVfadeD * ncMean / ncAtVac : 0, ncPeck: ncPeckM, ncPeckRank: ncPeckRk, ncQbf: ncQbfM, qb2: qb2Tag, mean: mean, mult: mult, slot: slot, comps: compsWk, compsU: compsU, gameIdx: gameIdx, jsMean: jsMean, propMean: propMean, propSrc: propSrc, propW: propWUsed, luckAdj: luckAdj, ncMean: ncMean, ncSrc: ncSrc, rmMean: rmMean, rmFinal: rmFinal, espnPts: espnPts, lcCorr: lcCorr, peck: mPeck, peckRank: peckR.rank, use: lvU, jsNoUse: jsNoUse, ret: mRet, qbf: mQbf, health: hLift, vol: mVol, bb: bbW, jsPre: jsPre,
       // WHY (2026-09-16, NOTES per-player why notes): every factor of the JS model in engine order - app.js ntWhy turns it into a points waterfall
       why: { clayPg: clayPg, clayPg0: clayPg0, health: hLift, jsBase: jsBase0, rook: mRook, jsPgRook: jsPgRook, usage: rbU, jsPg: qbInh > 0 ? jsPgOwn : jsPg, veg: mult, implied: slot.implied, avgImplied: schedule.avgImplied, vegTeamAvg: vegTA,
              opp: oppM, dAdj: dAdj, cbShadow: mCbS, cb1Out: mCb1, olOut: mOl, pressure: mPr, weather: mWx, ret: mRet, avail: injAvail(p, wk), qbFloor: mQbf, rosTilt: mRos, snap: mSnap, route: mRoute, ramp: rampF, iA: (qbInh > 0 && jsPgOwn > 0) ? jsPg / jsPgOwn : iA,
@@ -4856,12 +4874,29 @@
     var useJs = !w || w.SIM_USE_JS_MEAN !== false;
     return (useJs && wkProj.jsMean != null) ? wkProj.jsMean : wkProj.mean;
   }
+  // mean of max(.25, 1 + s*z): what the .25 floor below adds to the average at common-factor spread s
+  function qbTrunc(rel, f2) {
+    var s = rel * Math.sqrt(f2), a = 0.75 / s, x = 1 / (1 + 0.2316419 * a), d = 0.3989422804 * Math.exp(-a * a / 2);
+    var up = d * x * (0.319381530 + x * (-0.356563782 + x * (1.781477937 + x * (-1.821255978 + x * 1.330274429))));
+    return 1 + s * (d - a * up);
+  }
+  // QB relative width for one week, or null = use the old width (switch off / under 5 points)
+  function qbFlatRel(p, wkProj) {
+    var w = typeof window !== 'undefined' ? window : null;
+    if (p.pos !== 'QB' || (w && w.SIM_QB_FLAT_SD === false)) return null;
+    var mu = effMean(wkProj);
+    if (!(mu >= QB_SD_MIN_PROJ)) return null;
+    var sd = ((w && typeof w.SIM_QB_SD === 'number') ? w.SIM_QB_SD : QB_SD) * (wkProj.qbSdK || 1);
+    return Math.min(QB_SD_MAX_REL, sd / mu);
+  }
   function samplePlayerScore(p, wkProj, env, rng, meanScale) {
     if (!wkProj || wkProj.mean <= 0.05) return 0;
     var base = effMean(wkProj) * (meanScale || 1);
     var totalRel = p._relW !== undefined ? p._relW
       : Math.sqrt(Math.pow(RESID_SHRINK * p.sigmaPct, 2) + 0.04);
     var ld = playerLoading(p, wkProj, env, rng);
+    var qr = qbFlatRel(p, wkProj);
+    if (qr != null) { base *= qbTrunc(totalRel, ld.f2) / qbTrunc(qr, ld.f2); totalRel = qr; }
     var m = base * Math.max(0.25, 1 + totalRel * ld.L);
     var sd = base * totalRel * Math.sqrt(Math.max(0.06, 1 - ld.f2));
     if (sd <= 0.01) return m;

@@ -1,0 +1,1010 @@
+{
+ "asOf": "2026-12-16 12:26",
+ "season": 2026,
+ "gamesPlayed": 208,
+ "firstOpenWeek": 15,
+ "sims": 1500,
+ "note": "watch list only, not used by any projection",
+ "history": {
+  "secondToLastWeek": {
+   "seed locked": [
+    0,
+    null,
+    null,
+    null,
+    null
+   ],
+   "eliminated": [
+    154,
+    0.047,
+    0.023,
+    0.028,
+    0.08
+   ],
+   "playing for No. 1": [
+    50,
+    0,
+    0,
+    0.026,
+    0.068
+   ],
+   "in, seed open": [
+    37,
+    0,
+    0.03,
+    0.02,
+    0.039
+   ],
+   "fighting for a spot": [
+    175,
+    0.039,
+    0.033,
+    0.017,
+    0.046
+   ]
+  },
+  "lastWeek": {
+   "seed locked": [
+    29,
+    0.385,
+    0.385,
+    0.278,
+    0.259
+   ],
+   "eliminated": [
+    202,
+    0.04,
+    0.046,
+    0.026,
+    0.067
+   ],
+   "playing for No. 1": [
+    32,
+    0.032,
+    0.065,
+    0.024,
+    0.032
+   ],
+   "in, seed open": [
+    67,
+    0.109,
+    0.094,
+    0.075,
+    0.115
+   ],
+   "fighting for a spot": [
+    86,
+    0.041,
+    0.027,
+    0.023,
+    0.067
+   ]
+  },
+  "text": [
+   "share of starters who were healthy but sat, or were pulled early (under 60% of their usual snaps; includes some in-game injuries)",
+   "                                     second-to-last week                     LAST week",
+   "                             teams      QB    RB/WR/TE     teams      QB    RB/WR/TE",
+   "seed locked                      0       -           -        29     77%         54%",
+   "in, seed open                   37      3%          6%        67     20%         19%",
+   "playing for No. 1               50      0%          9%        32     10%          6%",
+   "fighting for a spot            175      7%          6%        86      7%          9%",
+   "eliminated                     154      7%         11%       202      9%          9%",
+   "No team in those 13 seasons had its seed locked before the second-to-last week. Eliminated teams mostly play their starters as usual."
+  ]
+ },
+ "weeks": {
+  "17": {
+   "BUF": {
+    "record": "11-2",
+    "opp": "at MIA",
+    "nothing": 0.141,
+    "locked": 0.141,
+    "lockedSeeds": {
+     "1": 0.141
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.543,
+    "seedOpen": 0.316,
+    "forSpot": 0.0,
+    "madePlayoffs": 1.0,
+    "no1": 0.704
+   },
+   "MIA": {
+    "record": "1-12",
+    "opp": "vs BUF",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "NE": {
+    "record": "7-6",
+    "opp": "vs DEN",
+    "nothing": 0.02,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.02,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.98,
+    "madePlayoffs": 0.466,
+    "no1": 0.0
+   },
+   "NYJ": {
+    "record": "4-9",
+    "opp": "vs MIN",
+    "nothing": 0.86,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.86,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.14,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "BAL": {
+    "record": "4-9",
+    "opp": "at CIN",
+    "nothing": 0.878,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.878,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.122,
+    "madePlayoffs": 0.001,
+    "no1": 0.0
+   },
+   "CIN": {
+    "record": "9-4",
+    "opp": "vs BAL",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.105,
+    "seedOpen": 0.509,
+    "forSpot": 0.387,
+    "madePlayoffs": 0.982,
+    "no1": 0.016
+   },
+   "CLE": {
+    "record": "8-5",
+    "opp": "vs IND",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.089,
+    "forSpot": 0.911,
+    "madePlayoffs": 0.73,
+    "no1": 0.0
+   },
+   "PIT": {
+    "record": "8-5",
+    "opp": "at TEN",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.159,
+    "forSpot": 0.841,
+    "madePlayoffs": 0.812,
+    "no1": 0.0
+   },
+   "HOU": {
+    "record": "5-8",
+    "opp": "at GB",
+    "nothing": 0.603,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.603,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.397,
+    "madePlayoffs": 0.018,
+    "no1": 0.0
+   },
+   "IND": {
+    "record": "4-9",
+    "opp": "at CLE",
+    "nothing": 0.97,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.97,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.03,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "JAX": {
+    "record": "9-4",
+    "opp": "vs WAS",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.159,
+    "seedOpen": 0.679,
+    "forSpot": 0.162,
+    "madePlayoffs": 0.997,
+    "no1": 0.031
+   },
+   "TEN": {
+    "record": "2-11",
+    "opp": "vs PIT",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "DEN": {
+    "record": "10-3",
+    "opp": "at NE",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.415,
+    "seedOpen": 0.482,
+    "forSpot": 0.103,
+    "madePlayoffs": 0.997,
+    "no1": 0.243
+   },
+   "KC": {
+    "record": "9-4",
+    "opp": "at LAC",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.025,
+    "seedOpen": 0.609,
+    "forSpot": 0.365,
+    "madePlayoffs": 0.99,
+    "no1": 0.005
+   },
+   "LAC": {
+    "record": "2-11",
+    "opp": "vs KC",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "LV": {
+    "record": "5-8",
+    "opp": "at ARI",
+    "nothing": 0.713,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.713,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.287,
+    "madePlayoffs": 0.006,
+    "no1": 0.0
+   },
+   "DAL": {
+    "record": "5-8",
+    "opp": "vs NYG",
+    "nothing": 0.759,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.759,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.241,
+    "madePlayoffs": 0.033,
+    "no1": 0.0
+   },
+   "NYG": {
+    "record": "7-5-1",
+    "opp": "at DAL",
+    "nothing": 0.013,
+    "locked": 0.013,
+    "lockedSeeds": {
+     "3": 0.013
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.033,
+    "forSpot": 0.953,
+    "madePlayoffs": 0.67,
+    "no1": 0.0
+   },
+   "PHI": {
+    "record": "4-9",
+    "opp": "at SF",
+    "nothing": 0.993,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.993,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.007,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "WAS": {
+    "record": "6-6-1",
+    "opp": "at JAX",
+    "nothing": 0.047,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.047,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.953,
+    "madePlayoffs": 0.302,
+    "no1": 0.0
+   },
+   "CHI": {
+    "record": "11-2",
+    "opp": "vs DET",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.38,
+    "seedOpen": 0.475,
+    "forSpot": 0.145,
+    "madePlayoffs": 0.997,
+    "no1": 0.045
+   },
+   "DET": {
+    "record": "10-3",
+    "opp": "at CHI",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.067,
+    "seedOpen": 0.585,
+    "forSpot": 0.349,
+    "madePlayoffs": 0.935,
+    "no1": 0.008
+   },
+   "GB": {
+    "record": "7-6",
+    "opp": "vs HOU",
+    "nothing": 0.087,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.087,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.913,
+    "madePlayoffs": 0.163,
+    "no1": 0.0
+   },
+   "MIN": {
+    "record": "10-3",
+    "opp": "at NYJ",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.033,
+    "seedOpen": 0.873,
+    "forSpot": 0.094,
+    "madePlayoffs": 0.996,
+    "no1": 0.004
+   },
+   "ATL": {
+    "record": "3-10",
+    "opp": "vs NO",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "CAR": {
+    "record": "7-6",
+    "opp": "vs SEA",
+    "nothing": 0.01,
+    "locked": 0.01,
+    "lockedSeeds": {
+     "4": 0.01
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.423,
+    "forSpot": 0.567,
+    "madePlayoffs": 0.91,
+    "no1": 0.0
+   },
+   "NO": {
+    "record": "3-10",
+    "opp": "at ATL",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "TB": {
+    "record": "5-8",
+    "opp": "vs LAR",
+    "nothing": 0.433,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.433,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.567,
+    "madePlayoffs": 0.092,
+    "no1": 0.0
+   },
+   "ARI": {
+    "record": "4-9",
+    "opp": "vs LV",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "LAR": {
+    "record": "7-6",
+    "opp": "at TB",
+    "nothing": 0.452,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.452,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.548,
+    "madePlayoffs": 0.15,
+    "no1": 0.0
+   },
+   "SEA": {
+    "record": "8-5",
+    "opp": "at CAR",
+    "nothing": 0.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.047,
+    "forSpot": 0.953,
+    "madePlayoffs": 0.751,
+    "no1": 0.0
+   },
+   "SF": {
+    "record": "12-1",
+    "opp": "vs PHI",
+    "nothing": 0.071,
+    "locked": 0.071,
+    "lockedSeeds": {
+     "1": 0.071
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.445,
+    "seedOpen": 0.484,
+    "forSpot": 0.0,
+    "madePlayoffs": 1.0,
+    "no1": 0.943
+   }
+  },
+  "18": {
+   "BUF": {
+    "record": "11-2",
+    "opp": "vs NYJ",
+    "nothing": 0.488,
+    "locked": 0.488,
+    "lockedSeeds": {
+     "1": 0.481,
+     "2": 0.007,
+     "3": 0.001
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.405,
+    "seedOpen": 0.107,
+    "forSpot": 0.0,
+    "madePlayoffs": 1.0,
+    "no1": 0.707
+   },
+   "MIA": {
+    "record": "1-12",
+    "opp": "at NE",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "NE": {
+    "record": "7-6",
+    "opp": "vs MIA",
+    "nothing": 0.354,
+    "locked": 0.005,
+    "lockedSeeds": {
+     "5": 0.001,
+     "6": 0.002,
+     "7": 0.001
+    },
+    "eliminated": 0.349,
+    "forNo1": 0.0,
+    "seedOpen": 0.075,
+    "forSpot": 0.571,
+    "madePlayoffs": 0.462,
+    "no1": 0.0
+   },
+   "NYJ": {
+    "record": "4-9",
+    "opp": "at BUF",
+    "nothing": 0.985,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.985,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.015,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "BAL": {
+    "record": "4-9",
+    "opp": "vs PIT",
+    "nothing": 0.994,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.994,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.006,
+    "madePlayoffs": 0.001,
+    "no1": 0.0
+   },
+   "CIN": {
+    "record": "9-4",
+    "opp": "vs CLE",
+    "nothing": 0.013,
+    "locked": 0.013,
+    "lockedSeeds": {
+     "2": 0.005,
+     "3": 0.002,
+     "4": 0.005,
+     "6": 0.001,
+     "7": 0.001
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.067,
+    "seedOpen": 0.839,
+    "forSpot": 0.081,
+    "madePlayoffs": 0.982,
+    "no1": 0.014
+   },
+   "CLE": {
+    "record": "8-5",
+    "opp": "at CIN",
+    "nothing": 0.048,
+    "locked": 0.025,
+    "lockedSeeds": {
+     "4": 0.003,
+     "6": 0.009,
+     "7": 0.014
+    },
+    "eliminated": 0.023,
+    "forNo1": 0.0,
+    "seedOpen": 0.489,
+    "forSpot": 0.463,
+    "madePlayoffs": 0.732,
+    "no1": 0.0
+   },
+   "PIT": {
+    "record": "8-5",
+    "opp": "at BAL",
+    "nothing": 0.029,
+    "locked": 0.019,
+    "lockedSeeds": {
+     "4": 0.001,
+     "6": 0.005,
+     "7": 0.013
+    },
+    "eliminated": 0.01,
+    "forNo1": 0.001,
+    "seedOpen": 0.579,
+    "forSpot": 0.392,
+    "madePlayoffs": 0.814,
+    "no1": 0.0
+   },
+   "HOU": {
+    "record": "5-8",
+    "opp": "vs TEN",
+    "nothing": 0.917,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.917,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.083,
+    "madePlayoffs": 0.02,
+    "no1": 0.0
+   },
+   "IND": {
+    "record": "4-9",
+    "opp": "vs JAX",
+    "nothing": 0.994,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.994,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.006,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "JAX": {
+    "record": "9-4",
+    "opp": "at IND",
+    "nothing": 0.134,
+    "locked": 0.134,
+    "lockedSeeds": {
+     "2": 0.003,
+     "3": 0.028,
+     "4": 0.103
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.137,
+    "seedOpen": 0.707,
+    "forSpot": 0.023,
+    "madePlayoffs": 0.996,
+    "no1": 0.035
+   },
+   "TEN": {
+    "record": "2-11",
+    "opp": "at HOU",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "DEN": {
+    "record": "10-3",
+    "opp": "vs LAC",
+    "nothing": 0.102,
+    "locked": 0.102,
+    "lockedSeeds": {
+     "1": 0.08,
+     "2": 0.021,
+     "5": 0.001,
+     "6": 0.001
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.311,
+    "seedOpen": 0.559,
+    "forSpot": 0.028,
+    "madePlayoffs": 0.997,
+    "no1": 0.238
+   },
+   "KC": {
+    "record": "9-4",
+    "opp": "vs LV",
+    "nothing": 0.049,
+    "locked": 0.049,
+    "lockedSeeds": {
+     "2": 0.001,
+     "3": 0.001,
+     "4": 0.001,
+     "5": 0.045
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.028,
+    "seedOpen": 0.833,
+    "forSpot": 0.091,
+    "madePlayoffs": 0.99,
+    "no1": 0.006
+   },
+   "LAC": {
+    "record": "2-11",
+    "opp": "at DEN",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "LV": {
+    "record": "5-8",
+    "opp": "at KC",
+    "nothing": 0.917,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.917,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.083,
+    "madePlayoffs": 0.006,
+    "no1": 0.0
+   },
+   "DAL": {
+    "record": "5-8",
+    "opp": "at WAS",
+    "nothing": 0.862,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.862,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.138,
+    "madePlayoffs": 0.033,
+    "no1": 0.0
+   },
+   "NYG": {
+    "record": "7-5-1",
+    "opp": "vs PHI",
+    "nothing": 0.295,
+    "locked": 0.197,
+    "lockedSeeds": {
+     "3": 0.192,
+     "4": 0.005
+    },
+    "eliminated": 0.097,
+    "forNo1": 0.0,
+    "seedOpen": 0.125,
+    "forSpot": 0.58,
+    "madePlayoffs": 0.671,
+    "no1": 0.0
+   },
+   "PHI": {
+    "record": "4-9",
+    "opp": "at NYG",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "WAS": {
+    "record": "6-6-1",
+    "opp": "vs DAL",
+    "nothing": 0.376,
+    "locked": 0.041,
+    "lockedSeeds": {
+     "3": 0.039,
+     "4": 0.002
+    },
+    "eliminated": 0.335,
+    "forNo1": 0.0,
+    "seedOpen": 0.041,
+    "forSpot": 0.583,
+    "madePlayoffs": 0.303,
+    "no1": 0.0
+   },
+   "CHI": {
+    "record": "11-2",
+    "opp": "at MIN",
+    "nothing": 0.109,
+    "locked": 0.109,
+    "lockedSeeds": {
+     "1": 0.002,
+     "2": 0.054,
+     "5": 0.045,
+     "6": 0.007
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.239,
+    "seedOpen": 0.635,
+    "forSpot": 0.017,
+    "madePlayoffs": 0.997,
+    "no1": 0.045
+   },
+   "DET": {
+    "record": "10-3",
+    "opp": "at GB",
+    "nothing": 0.135,
+    "locked": 0.135,
+    "lockedSeeds": {
+     "2": 0.037,
+     "5": 0.051,
+     "6": 0.032,
+     "7": 0.015
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.047,
+    "seedOpen": 0.67,
+    "forSpot": 0.148,
+    "madePlayoffs": 0.934,
+    "no1": 0.007
+   },
+   "GB": {
+    "record": "7-6",
+    "opp": "vs DET",
+    "nothing": 0.627,
+    "locked": 0.003,
+    "lockedSeeds": {
+     "7": 0.003
+    },
+    "eliminated": 0.624,
+    "forNo1": 0.0,
+    "seedOpen": 0.003,
+    "forSpot": 0.371,
+    "madePlayoffs": 0.16,
+    "no1": 0.0
+   },
+   "MIN": {
+    "record": "10-3",
+    "opp": "vs CHI",
+    "nothing": 0.205,
+    "locked": 0.205,
+    "lockedSeeds": {
+     "2": 0.103,
+     "5": 0.068,
+     "6": 0.033
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.029,
+    "seedOpen": 0.744,
+    "forSpot": 0.023,
+    "madePlayoffs": 0.995,
+    "no1": 0.003
+   },
+   "ATL": {
+    "record": "3-10",
+    "opp": "at CAR",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "CAR": {
+    "record": "7-6",
+    "opp": "vs ATL",
+    "nothing": 0.251,
+    "locked": 0.251,
+    "lockedSeeds": {
+     "3": 0.058,
+     "4": 0.193
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.369,
+    "forSpot": 0.379,
+    "madePlayoffs": 0.907,
+    "no1": 0.0
+   },
+   "NO": {
+    "record": "3-10",
+    "opp": "vs TB",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "TB": {
+    "record": "5-8",
+    "opp": "at NO",
+    "nothing": 0.617,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 0.617,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.383,
+    "madePlayoffs": 0.096,
+    "no1": 0.0
+   },
+   "ARI": {
+    "record": "4-9",
+    "opp": "vs SF",
+    "nothing": 1.0,
+    "locked": 0.0,
+    "lockedSeeds": {},
+    "eliminated": 1.0,
+    "forNo1": 0.0,
+    "seedOpen": 0.0,
+    "forSpot": 0.0,
+    "madePlayoffs": 0.0,
+    "no1": 0.0
+   },
+   "LAR": {
+    "record": "7-6",
+    "opp": "vs SEA",
+    "nothing": 0.629,
+    "locked": 0.001,
+    "lockedSeeds": {
+     "7": 0.001
+    },
+    "eliminated": 0.629,
+    "forNo1": 0.0,
+    "seedOpen": 0.005,
+    "forSpot": 0.366,
+    "madePlayoffs": 0.147,
+    "no1": 0.0
+   },
+   "SEA": {
+    "record": "8-5",
+    "opp": "at LAR",
+    "nothing": 0.128,
+    "locked": 0.087,
+    "lockedSeeds": {
+     "6": 0.031,
+     "7": 0.056
+    },
+    "eliminated": 0.041,
+    "forNo1": 0.0,
+    "seedOpen": 0.38,
+    "forSpot": 0.492,
+    "madePlayoffs": 0.758,
+    "no1": 0.0
+   },
+   "SF": {
+    "record": "12-1",
+    "opp": "at ARI",
+    "nothing": 0.585,
+    "locked": 0.585,
+    "lockedSeeds": {
+     "1": 0.582,
+     "2": 0.003
+    },
+    "eliminated": 0.0,
+    "forNo1": 0.299,
+    "seedOpen": 0.116,
+    "forSpot": 0.0,
+    "madePlayoffs": 1.0,
+    "no1": 0.944
+   }
+  }
+ }
+}

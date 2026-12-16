@@ -3396,6 +3396,22 @@
         }
         if (ncv[currentWeek] != null && outish) {
           // past the reported minimum but not activated yet: the soft landing prices this week
+          // 2026-12-16 IR-ZERO (P-20261216-4, Jack "Yes, do all three"): a player still on a reserve list (IR / PUP / NFI) whose
+          // return window has NOT opened - no LP / FP on any practice report since the window began (IR players only appear on
+          // the report once the team opens the 21-day window) and none on the current report - gets 0 this week, not the
+          // landing share (Adams .6 / Wan'Dale .5 in W15 with the window closed). Later weeks keep the curve; a report with
+          // him practicing lifts it the same day. Manual overrides were applied above and still win. Kill: SIM_IR_ZERO = false.
+          if (wnd.SIM_IR_ZERO !== false && /^(ir|pup|nfi)$/.test(tInj) && !(practiced === 'LP' || practiced === 'FP')) {
+            var irOpen = false;
+            if (SIG && SIG.prac) for (var iw = Math.max(1, nwin.from); iw <= currentWeek; iw++) {
+              var ipr = SIG.prac[iw] && SIG.prac[iw][p.norm];
+              if (ipr && /\b(LP|FP)\b/.test(String(ipr.seq || ''))) { irOpen = true; break; }
+            }
+            if (!irOpen) {
+              map[p.norm] = { from: currentWeek, to: currentWeek, mult: 0, play: 0, cond: 1, src: 'ir-closed', curve: ncv, note: 'still on IR, return window not opened (no practice since wk ' + nwin.from + ') - ' + nwin.date + ' ' + nwin.hl };
+              return;
+            }
+          }
           map[p.norm] = { from: currentWeek, to: currentWeek, mult: ncv[currentWeek], play: ncv[currentWeek], cond: 1, src: 'news-return', curve: ncv, note: nwin.date + ' ' + nwin.hl };
           return;
         }

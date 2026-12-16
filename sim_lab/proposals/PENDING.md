@@ -451,30 +451,30 @@
   6% per news_status.log. **Confidence:** high on the fact, low points impact. **Expires:** 2026-12-15 (after LAC W14).
 
 
-## P-20261216-1 - Kickers: K1 ONLY in the engine pool (IR / benched K2-K3 still projected) - weekly accuracy review 2026-12-16
-- **What:** W15 export (12-16 00:21Z) projects three kickers who will not kick: **Blake Grupe LAR 10.2 = #1 on the W15 K board**
-  (torn ACL W6, IR, out for season - news 10-19), **Harrison Butker KC 9.2 (#10)** (Coach's Decision Out; Tucker kicked W13-14),
-  **Tyler Loop BAL 7.6** (Groin, IR; Patterson kicks). The real K1s (McManus, Tucker, Patterson) are ALSO projected, so the board
-  carries two kickers for LAR / KC / BAL.
-- **Cause:** engine.js buildPlayers ~line 316 keeps any sheet kicker who appears ANYWHERE on his team's ESPN K list (`indexOf < 0`),
-  and the chart-team exception (`chartAt...pos === 'K'`) also fires for his own team. ESPN lists IR / benched kickers as K2-K3.
-  Kickers never get Sleeper IR/Out handling (no `inj` entry for any of the three).
-- **Change:** engine.js line 316 -> skip a sheet kicker unless he is index 0 on his chart team's K list (chart team = where ESPN
-  charts him, else sheet team). Candidate file (parse-checked, NOT live): `sim_lab\_tmp\wk_acc_1216\engine.js.k1fix_candidate_20261216`
-  (2-line diff). Matches Jack's 10-12 rule "kickers = depth-chart K1 only". Effect today: exactly those 3 rows drop; every other K1 matches.
-- **Ship steps if approved:** backup engine.js.bak_pre_k1only_20261216, copy candidate over, node export_site_proj.js, spot-check W15
-  K board (no Grupe / Butker / Loop), export_sleeper_extension_data.py + manifest bumps, backup_to_branch.py.
-- **Confidence:** high (data bug, no backtest needed). **Expires:** 2026-12-18 (W15 TNF) for the W15 board; the fix stays valid after.
 
-## P-20261216-2 - Kicker cold dock x0.92 at kickoff temp <= 32F outdoor (on top of the wind dock) - weekly accuracy review 2026-12-16
-- **What:** engine.js weatherMult: for K, multiply by 0.92 when the SIM_WEATHER_2026 kickoff temp is <= 32F (outdoor only; domes
-  have no entry). Needs the existing weather factor's `wp.why` / `ntWhy` line + NOTES chip to say "cold" when it fires.
-- **Evidence** (`_tmp\wk_acc_1216\k_cold_pbp.py`, `kdst_hist.py`): base = LOYO a+b x implied x shipped wind dock.
-  pbp-reconstructed team kicker games 2013-25 (n 6,398; cold n 220): residual in cold games -0.61 pts; mult form k -.082:
-  cold-game MAE 3.531 -> 3.464 (-1.9%), 9/13 seasons, forward 2022-25 4/4, within-week rank rho .1607 -> .1640, top-12 overlap
-  .466 -> .468, fantasy-playoff-week MAE 3.647 -> 3.633. Second dataset (kicker_weekly.js 2020/22-25, n 2,349, cold n 76):
-  board MAE 3.550 -> 3.541 (-0.25%, 5/5), fwd 4/4, rho .143 -> .150, playoff MAE 3.575 -> 3.536. Graded form (-0.5%/degree below
-  40F) also passes (9/13, 4/4) - the step at 32F is simpler. Frigid <=20F extra step FAILS (0/4 fwd) - not included.
-- **Size:** ~-0.6 pts for a kicker in a freezing outdoor game; W15 forecast: BUF home 30F (both kickers). Rank effect small - kicker
-  weekly rank is near-noise in every source (2026 rho: ours .07, consensus .06).
-- **Confidence:** medium (consistent, small sample of cold games). **Expires:** none (season-structural; most useful W15-W17).
+## P-20261216-3 - Play probability from practice reports (replaces the flat 50% Out-last-week hold) - NEEDS JACK
+- **Ask (Jack 12-16):** "make the assumption if playing or out based on reports online and practice reports".
+- **What changes (engine.js applyInSeasonInjuries, behind window.SIM_PLAY_PROB, default OFF until approved):** each listed
+  player's P(plays) this week = the calibrated practice-TRAJECTORY model already on the site (_PRAC_TRAJ in app.js,
+  build_practice_trajectory.py, FootballDB every-day reports 2019-25): Wed/Thu/Fri sequence (e.g. DNP-LP-FP 97%, DNP-DNP-DNP 11%),
+  + rest/vet/elite/concussion shifts, + NEW 'missed his last game' logit shift (-1.2 midweek, -.75 with the final designation).
+  Replaces: the out-unconfirmed .50/.20 hold, q-dnp .75, and the Friday Q-FP/LP/DNP class table. KEEPS: final Out = 0,
+  Doubtful = .01 (the hard designations beat the model), IR/PUP/21-day windows, news windows, manual overrides (Jack always wins),
+  game-day inactives (out-gameday). Reliable news: "ruled out / won't play / retired / benched" = 0 (2% played), "expected to
+  play / cleared" = max(P, .95) (95% played; NEWS_PLAY now .90), "game-time decision" = .71.
+- **Evidence (backtest_play_prob.py + _tmp/play_prob_hybrid.py, leave-one-season-out 2019-25, 6,076 starter injury-weeks,
+  final week excluded; baseline = today's engine rules emulated):**
+  | stage | Brier base -> new | called right base -> new | exp-pts MAE base -> new | seasons better |
+  |---|---|---|---|---|
+  | Thursday (2 report days) | .1619 -> .0962 | 73.0% -> 87.9% | 5.58 -> 4.74 | 7/7 Brier, 7/7 MAE |
+  | Friday final (+ designation, Out/Doubtful kept hard) | .0633 -> .0563 | 92.3% -> 92.3% | 4.47 -> 4.36 | 7/7 Brier, 7/7 MAE |
+  | **2026 W1-14 out of sample** Thursday (fit on all 2019-25; backtest_play_prob_2026.py, 597 rows) | .2054 -> .1323 | 65.0% -> 82.7% | 5.81 -> 4.74 | W1-7 and W8-14 both better |
+  | **2026** Friday final | .0637 -> .0630 | 91.3% -> 91.3% | 4.18 -> 4.08 | MAE better both halves; Brier flat (Q group .189 -> .203 worse, no-designation .034 -> .026 better) |
+  The missed-last-game group (the 50% hold): played 46.9%, so .50 is right on AVERAGE but blind - Brier .250 -> .131 once the
+  practice trend sorts them (DNP-DNP 24%, DNP-LP 84%). Biggest Friday gain: on a report with NO designation he plays 96%, not 100%.
+- **Refresh (needs Jack's OK - no Task Scheduler change made):** run the existing sim_proj_task.ps1 after each report lands
+  (Wed/Thu/Fri ~5:30 pm ET, + Sunday 11:45 am inactives); each status change gets a one-line why in inj.note
+  (e.g. "DNP-LP-FP, Q -> plays 89%").
+- **Caveats:** the baseline is an emulation (Sleeper's live status history before 2026 doesn't exist); 2026 not in the folds yet
+  (needs 2026 snaps joined to data/practice_seq_2026.json - next step before wiring). Teammate redistribution scales with the new
+  P automatically. **Confidence:** high on direction (7/7 every stage), medium on exact size. **Expires:** none.

@@ -6947,7 +6947,7 @@
         if (isg.lines != null && (iA < 1 || isg.gs || desig)) ib.push(isg.lines ? 'lines up at ' + isg.lines + ' book' + (isg.lines > 1 ? 's' : '') : 'no lines up');
         if (isg.news && isg.news.flag) ib.push('news: ' + ({ play: 'expected to play', doubt: 'unlikely to play', gtd: 'game-time decision' }[isg.news.flag.k] || isg.news.flag.k));
         if (isg.news && isg.news.expert) ib.push('analyst: ' + String(isg.news.expert.hl || '').slice(0, 70));
-        if (/^(news|dx-)/.test(isg.src || '') && isg.note) ib.push(({ 'news-season': 'out for the season', 'dx-season': 'out for the season', 'news-out': 'ruled out', 'news-return': 'return window', news: 'reported timeline' }[isg.src] || isg.src) + ' (' + isg.note.slice(0, 80) + ')');
+        if (/^(news|dx-|ir-closed)/.test(isg.src || '') && isg.note) ib.push(({ 'news-season': 'out for the season', 'dx-season': 'out for the season', 'news-out': 'ruled out', 'news-return': 'return window', 'ir-closed': 'IR, window not opened', news: 'reported timeline' }[isg.src] || isg.src) + ' (' + isg.note.slice(0, 80) + ')');
         if (ib.length) chips.push('INJ: ' + ib.join(' · '));
       }
     }

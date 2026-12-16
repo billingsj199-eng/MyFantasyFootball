@@ -233,3 +233,43 @@ proposed; a 22-pt game for the same QB is -0.6% today, -6.9% proposed; a 22-pt g
 
 ## P-20261208-1 - Caleb Williams healthy (dated healthy override) - applied 2026-12-08
 Jack: "just have him as healthy". engine.js dated-healthy support + overrides.js entry; branch sim-proj-w14-refresh-20261208 commit 21232a8d (not pushed).
+
+## P-20261216-1 - Kickers: K1 ONLY in the engine pool (IR / benched K2-K3 still projected) - weekly accuracy review 2026-12-16
+- **What:** W15 export (12-16 00:21Z) projects three kickers who will not kick: **Blake Grupe LAR 10.2 = #1 on the W15 K board**
+  (torn ACL W6, IR, out for season - news 10-19), **Harrison Butker KC 9.2 (#10)** (Coach's Decision Out; Tucker kicked W13-14),
+  **Tyler Loop BAL 7.6** (Groin, IR; Patterson kicks). The real K1s (McManus, Tucker, Patterson) are ALSO projected, so the board
+  carries two kickers for LAR / KC / BAL.
+- **Cause:** engine.js buildPlayers ~line 316 keeps any sheet kicker who appears ANYWHERE on his team's ESPN K list (`indexOf < 0`),
+  and the chart-team exception (`chartAt...pos === 'K'`) also fires for his own team. ESPN lists IR / benched kickers as K2-K3.
+  Kickers never get Sleeper IR/Out handling (no `inj` entry for any of the three).
+- **Change:** engine.js line 316 -> skip a sheet kicker unless he is index 0 on his chart team's K list (chart team = where ESPN
+  charts him, else sheet team). Candidate file (parse-checked, NOT live): `sim_lab\_tmp\wk_acc_1216\engine.js.k1fix_candidate_20261216`
+  (2-line diff). Matches Jack's 10-12 rule "kickers = depth-chart K1 only". Effect today: exactly those 3 rows drop; every other K1 matches.
+- **Ship steps if approved:** backup engine.js.bak_pre_k1only_20261216, copy candidate over, node export_site_proj.js, spot-check W15
+  K board (no Grupe / Butker / Loop), export_sleeper_extension_data.py + manifest bumps, backup_to_branch.py.
+- **Confidence:** high (data bug, no backtest needed). **Expires:** 2026-12-18 (W15 TNF) for the W15 board; the fix stays valid after.
+
+## P-20261216-2 - Kicker cold dock x0.92 at kickoff temp <= 32F outdoor (on top of the wind dock) - weekly accuracy review 2026-12-16
+- **What:** engine.js weatherMult: for K, multiply by 0.92 when the SIM_WEATHER_2026 kickoff temp is <= 32F (outdoor only; domes
+  have no entry). Needs the existing weather factor's `wp.why` / `ntWhy` line + NOTES chip to say "cold" when it fires.
+- **Evidence** (`_tmp\wk_acc_1216\k_cold_pbp.py`, `kdst_hist.py`): base = LOYO a+b x implied x shipped wind dock.
+  pbp-reconstructed team kicker games 2013-25 (n 6,398; cold n 220): residual in cold games -0.61 pts; mult form k -.082:
+  cold-game MAE 3.531 -> 3.464 (-1.9%), 9/13 seasons, forward 2022-25 4/4, within-week rank rho .1607 -> .1640, top-12 overlap
+  .466 -> .468, fantasy-playoff-week MAE 3.647 -> 3.633. Second dataset (kicker_weekly.js 2020/22-25, n 2,349, cold n 76):
+  board MAE 3.550 -> 3.541 (-0.25%, 5/5), fwd 4/4, rho .143 -> .150, playoff MAE 3.575 -> 3.536. Graded form (-0.5%/degree below
+  40F) also passes (9/13, 4/4) - the step at 32F is simpler. Frigid <=20F extra step FAILS (0/4 fwd) - not included.
+- **Size:** ~-0.6 pts for a kicker in a freezing outdoor game; W15 forecast: BUF home 30F (both kickers). Rank effect small - kicker
+  weekly rank is near-noise in every source (2026 rho: ours .07, consensus .06).
+- **Confidence:** medium (consistent, small sample of cold games). **Expires:** none (season-structural; most useful W15-W17).
+
+**SHIPPED 2026-12-16 08:03 ET (Jack in chat: "Ship both").** engine.js (backup engine.js.bak_pre_k1cold_20261216): K1-only kicker filter + WEATHER_DOCK.K.cold .92 / weatherNote(); app.js (backup app.js.bak_pre_k1cold_20261216): NOTES chip + waterfall label say wind / cold. Kill switches: SIM_DEPTH_POOL_ON=false (K filter), SIM_K_COLD=false. Exports 5c59287c (07:56) + 8dc107f8 (08:03) pushed; live on the site 13:03Z. W15 K board: Grupe 10.2 / Butker 9.2 / Loop 7.6 removed; McManus / Tucker / Patterson sole LAR / KC / BAL kickers; BUF game 31F: Bass 9.3 -> 9.0, Santos 9.0 -> 8.8 (the dock hits the model half; the book-line anchor holds the rest). Extensions synced, Sleeper 0.29.73 / ESPN 0.20.83 / Yahoo 0.9.72. Same ship: W15 IR / Irving / Swift overrides in overrides.js (backup overrides.js.bak_pre_k1cold_20261216).
+
+## P-20261216-4 - IR return curve gives a share to IR players with no window opened - NEEDS JACK
+- **What:** the news-return parse (build_injury_signals.py "targeting Week N return") gives an IR player .5-.7 of a game in the
+  target week even when his 21-day window has NOT opened (Davante Adams 8.2 and Wan'Dale Robinson 3.2 in W15 before today's manual
+  fixes). Proposal: an IR/PUP player with no practice on the current report and no "window opened / designated to return" item
+  gets 0 for the week; the curve starts the week after the window opens. **Evidence:** 12-16 W15 board (Adams, Wan'Dale,
+  BRob Jr. stale override); news_status.log timelines: 2 of 132 player-games inside a stated window were played.
+  **Confidence:** medium (needs a backtest of window-opened -> activated lag). **Expires:** none.
+
+**SHIPPED 2026-12-16 (Jack "Yes, do all three").** engine.js news-return branch: reserve (IR/PUP/NFI) + no LP/FP on any report since the window began + not practicing now -> 0 this week (src ir-closed, NOTES chip "IR, window not opened"); later weeks keep the curve. Kill SIM_IR_ZERO=false. Backups engine.js / app.js .bak_pre_irzero_20261216. W15 effect: Josh Palmer (BUF) .8 share -> 0 (Brady 12-15: not designated W15); Love (window opened, LP W13) and Vidal (not IR) unchanged.

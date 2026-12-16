@@ -66,6 +66,7 @@ if ($dirty -and (Repair-Leftovers -Files $Files -LogFn { param($m) Write-Log $m 
 if ($dirty) {
     Write-Log "SKIP: uncommitted changes present:`n$dirty"
     try { . (Join-Path $Repo 'scripts\mff_alert.ps1'); Send-MffAlert -Key 'sim-export-skipped' -Message "Sim update skipped - unsaved changes in: $($dirty -join ', ')" } catch {}
+    try { $out = & $Python -I (Join-Path $SimLab 'export_guard\push_skip.py') (($dirty | ForEach-Object { $_.Substring(3) }) -join ', ') 2>&1 | Out-String; Write-Log ('phone alert: ' + $out.Trim()) } catch {}   # 2026-12-16: the alert above is a PC pop-up only
     exit 0
 }
 

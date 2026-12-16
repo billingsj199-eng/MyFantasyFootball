@@ -91,12 +91,12 @@
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-16-teams1" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-16-tools1" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-teams1" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-tools1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -107,8 +107,8 @@
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-16-speed" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-16-teams1">
-<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-redo3">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-16-tools1">
+<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-tools1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -2247,8 +2247,8 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- COMPARE PAGE -->
 <div class="page page-compare" id="pageCompare">
 <div class="auth-anchor" id="authAnchorCompare"></div>
-<div style="max-width:1600px;margin:0 auto;width:100%;padding:1.5rem;flex:1;overflow-y:auto">
-<div class="compare-header" style="margin-bottom:1rem">
+<div class="tool-shell">
+<div class="compare-header">
 <span class="compare-title">Compare players</span>
 </div>
 <div class="lg-controls" style="margin-bottom:.6rem">
@@ -2269,7 +2269,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- START / SIT PAGE — one-mode sibling of Compare for the weekly lineup call (JS: app.js "START / SIT PAGE") -->
 <div class="page page-startsit" id="pageStartSit">
 <div class="auth-anchor" id="authAnchorStartSit"></div>
-<div style="max-width:1600px;margin:0 auto;width:100%;padding:1.5rem;flex:1;overflow-y:auto">
+<div class="tool-shell">
 <div class="compare-header" style="margin-bottom:.35rem;flex-wrap:wrap;gap:.5rem">
 <span class="compare-title">Start / Sit <span id="sstWeekLbl" class="sst-week"></span></span>
 <div class="career-log-toggle" id="sstFmt" title="Scoring format for the projection"><button data-fmt="ppr" class="active">PPR</button><button data-fmt="half">Half</button><button data-fmt="std">Std</button></div>
@@ -3395,9 +3395,9 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
      locked teaser for signed-in free users, forms/answers for premium. -->
 <div class="page" id="pageAskJack" style="padding:0;overflow:auto">
 <div class="auth-anchor" id="authAnchorAskJack"></div>
-<div style="width:100%;margin:0 auto;padding:20px 28px;min-width:0;box-sizing:border-box">
+<div class="tool-shell">
 <div class="compare-header" style="margin-bottom:.35rem;flex-wrap:wrap;gap:.5rem">
-<span class="compare-title">ASK JACK</span>
+<span class="compare-title">Ask Jack</span>
 <!-- Admin view (2026-11-04): Jack's MEMBER VIEW / INBOX toggle. app.js _qaAdminSync
      shows it for admins only and remembers the pick (localStorage aj_admin_view). -->
 <div id="ajAdminBar" class="aj-admin-bar" style="display:none">
@@ -4554,29 +4554,31 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <div class="auth-anchor" id="authAnchorTrade"></div>
 <div class="trade-wrapper">
 <div class="trade-header">
+<div>
 <div class="trade-title">Trade calculator</div>
 <div class="trade-subtitle" id="tradeSubtitle">Add players and draft picks to each side to evaluate trades</div>
 </div>
-<div class="trade-mode-tabs">
+<div class="trade-view-tabs">
+<button class="trade-view-tab active" data-tview="calc">Calculator</button>
+<button class="trade-view-tab" data-tview="finder">Find trade</button>
+</div>
+</div>
+<div class="trade-options">
+<div class="trade-mode-tabs" role="group" aria-label="League format">
 <button class="trade-mode-tab active" data-tmode="redraft">Redraft</button>
 <button class="trade-mode-tab" data-tmode="superflex">Superflex</button>
 <button class="trade-mode-tab" data-tmode="dynasty">Dynasty 1QB</button>
 <button class="trade-mode-tab" data-tmode="dynastysf">Dynasty SF</button>
 </div>
-<div style="font-family:'DM Sans',sans-serif;font-weight:600;font-size:.75rem;color:var(--text2);margin-bottom:4px;text-align:center">Rankings</div>
-<div class="trade-mode-tabs" style="margin-bottom:1.25rem;flex-wrap:wrap">
+<div class="trade-mode-tabs" role="group" aria-label="Rankings source">
 <button class="trade-src-tab active" data-tsrc="consensus">Consensus</button>
 <button class="trade-src-tab" data-tsrc="jacks"><svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Jack's</button>
 <button class="trade-src-tab" data-tsrc="mff" style="display:none" title="MFF VALUE — our dynasty value score: today's market price re-ordered by the Dynasty SIM and where the market is expected to move (FAIR VALUE), deeper players and rookie picks by Dynasty SIM value on the same scale. Dynasty only."><svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>MFF VALUE</button>
 <button class="trade-src-tab" data-tsrc="mine">My ranks</button>
 </div>
+</div>
 <div class="mff-mode-bar" id="mffModeBarTrade"><span class="mff-mode-lbl" title="Tilt MFF VALUE toward your team's window. BALANCED = the standard value. CONTENDER leans on this season and next; REBUILDER on the seasons after. Applies to the MFF VALUE board, trade calculator and My Teams.">TEAM MODE</span><button class="mff-mode-chip" data-mffmode="contender" title="Win now: weights the rest of this season and next most — producing veterans gain, picks and stashes lose">CONTENDER</button><button class="mff-mode-chip active" data-mffmode="balanced" title="The standard MFF VALUE">BALANCED</button><button class="mff-mode-chip" data-mffmode="rebuilder" title="Build for later: weights the seasons after next most — picks and young players gain, aging producers lose">REBUILDER</button></div>
 <!-- ADP SOURCE row removed 2026-10-08 (Jack): the calculator prices on rankings only - consensus / Jack's / my ranks -->
-<!-- View toggle: CALCULATOR vs FIND TRADE -->
-<div class="trade-view-tabs">
-<button class="trade-view-tab active" data-tview="calc">CALCULATOR</button>
-<button class="trade-view-tab" data-tview="finder">FIND TRADE</button>
-</div>
 
 <div id="tradeCalcView">
 <!-- League + per-side team pickers — hidden until at least one synced league exists -->
@@ -4599,7 +4601,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <div class="trade-side-label side-a">TEAM B RECEIVES<span class="sc-label" style="display:block;font-size:.75rem;color:var(--text2);font-weight:normal;letter-spacing:1px;margin-top:2px">from Team A</span></div>
 <div class="trade-search-wrap">
 <svg class="trade-search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35"/></svg>
-<input type="text" class="trade-search" id="tradeSearchA" placeholder="Search player..." autocomplete="off">
+<input type="text" class="trade-search" id="tradeSearchA" aria-label="Add a player from Team A" placeholder="Search player..." autocomplete="off">
 <div class="trade-dropdown" id="tradeDropA"></div>
 </div>
 <div class="trade-players" id="tradePlayersA"></div>
@@ -4630,7 +4632,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <div class="trade-side-label side-b">TEAM A RECEIVES<span class="sc-label" style="display:block;font-size:.75rem;color:var(--text2);font-weight:normal;letter-spacing:1px;margin-top:2px">from Team B</span></div>
 <div class="trade-search-wrap">
 <svg class="trade-search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35"/></svg>
-<input type="text" class="trade-search" id="tradeSearchB" placeholder="Search player..." autocomplete="off">
+<input type="text" class="trade-search" id="tradeSearchB" aria-label="Add a player from Team B" placeholder="Search player..." autocomplete="off">
 <div class="trade-dropdown" id="tradeDropB"></div>
 </div>
 <div class="trade-players" id="tradePlayersB"></div>
@@ -4799,7 +4801,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <div class="auth-anchor" id="authAnchorDraftStrategy"></div>
 <div class="ds-wrapper">
 <div class="ds-header">
-<div class="ds-title">DRAFT STRATEGY</div>
+<div class="ds-title">Draft strategy</div>
 <div class="ds-subtitle">What six seasons of ESPN draft data say about when to take each position</div>
 </div>
 
@@ -4852,7 +4854,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <div id="mdSetup">
 <div class="md-header" style="position:relative">
 <button class="help-btn" id="mdHelpBtn" title="How Mock Draft works" style="position:absolute;right:0;bottom:0">?</button>
-<div class="md-title">MOCK DRAFT</div>
+<div class="md-title">Mock draft</div>
 <div class="md-subtitle" id="mdSubtitle">Configure your draft settings and simulate against CPU teams</div>
 </div>
 <!-- Live Draft Helper promo — visible to all visitors. Opens the install modal. -->
@@ -4978,7 +4980,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 </div>
 </div>
 </div>
-<button class="md-start-btn" id="mdStartBtn">START DRAFT</button>
+<button class="md-start-btn" id="mdStartBtn" disabled>START DRAFT</button>
 </div>
 </div>
 
@@ -6273,7 +6275,7 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-16-teams1"></script>
+<script defer src="app.js?v=2026-12-16-tools1"></script>
 <script defer src="week-hub.js?v=2026-12-16-redo1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->

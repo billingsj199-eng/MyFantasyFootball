@@ -85,17 +85,24 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 }
 
 /* Keep the next action easy to find in the individual tools. */
+.tool-shell{width:100%;min-width:0;max-width:1248px;padding:20px 24px;margin:0 auto}
+:is(#pageCompare,#pageStartSit) .tool-shell{flex:1;overflow-y:auto}
+#pageCompare .compare-header{margin-bottom:12px}
+#pageStartSit .sst-sub{margin-bottom:10px}
+:is(#pageCompare,#pageStartSit) .lg-search-wrap{max-width:480px}
+:is(#pageCompare,#pageStartSit) .lg-drop-item,#pageTrade .trade-drop-item{min-height:42px}
+:is(#pageCompare,#pageStartSit) .lg-chips{margin-bottom:10px}
 #pageStartSit .lg-controls,#pageCompare .lg-controls{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;gap:8px;align-items:center}
 #pageStartSit .sst-edge-row{width:100%;color:var(--text);font:inherit;text-align:left;line-height:1.35}
 #pageStartSit .sst-edge-row:hover{background:var(--surface2)}
 .sst-guide{margin-bottom:8px}
-#sstSuggestions:not(:empty){margin:16px 0}
+#sstSuggestions:not(:empty){margin:12px 0}
 #cmpContinue:not(:empty){margin:10px 0}
 #sstSuggestions small{color:var(--accent)}
 #pageStartSit #sstFmt button,#pageStartSit .lg-pos-btn,#pageCompare .lg-pos-btn{min-height:36px}
 #pageStartSit #sstSearch,#pageCompare #lgSearch{min-height:42px}
 #pageStartSit .compare-header,#pageCompare .compare-header{align-items:center}
-#pageStartSit .sst-edges{border-top:1px solid var(--border);padding-top:16px;margin-top:16px}
+#pageStartSit .sst-edges{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
 @media(max-width:600px){
   #pageStartSit .lg-controls,#pageCompare .lg-controls{padding:8px;gap:6px}
   #pageStartSit .sst-edge-row{gap:6px}
@@ -103,7 +110,11 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
   .sst-guide summary{min-height:42px}
   #pageStartSit #sstSearch,#pageCompare #lgSearch{font-size:16px}
   #pageStartSit .lg-pos-btn,#pageCompare .lg-pos-btn{padding-inline:6px}
-  #pageStartSit .sst-sum-row{min-height:50px}
+  #pageStartSit .sst-week{font-size:.74rem;margin-left:2px}
+  #pageStartSit #sstFmt button{padding-inline:7px}
+  :is(#pageCompare,#pageStartSit) .lg-search-wrap{flex-basis:100%;max-width:none}
+  :is(#sstPosFilter,#lgPosFilter){width:100%;gap:3px}
+  :is(#sstPosFilter,#lgPosFilter) button{flex:1;padding-inline:3px!important}
 }
 
 /* Use the body typeface for working screens so labels survive font loading. */
@@ -116,40 +127,232 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 #cardLeagues details[open] summary{padding-right:72px}
 #cardLeagues details[open] button{font-size:.8rem}
 #sstChips:empty,#sstGrid:empty,#pageCompare #lgChips:empty{display:none}
-#pageStartSit .sst-card .sst-x{position:absolute;top:9px;right:9px;z-index:1}
-#pageStartSit .sst-card .card-hero{padding-right:22px}
+#pageStartSit .sst-card .sst-x{position:absolute;top:4px;right:4px;z-index:1}
+#pageStartSit .sst-card .sst-x::after{inset:-3px}
 #pageStartSit .sst-edges-title,#pageStartSit .sst-week{letter-spacing:.04em}
 #pageStartSit .sst-edge-name{display:flex;flex-wrap:wrap;gap:2px 6px}
 #pageStartSit .sst-edge-name .sst-dim{margin:0;white-space:nowrap}
 #pageStartSit .sst-edge-row .sst-edge-why{font-size:.75rem}
-#pageStartSit .sst-edge-row .sst-edge-item{display:block;margin-top:3px}
+#pageStartSit .sst-edge-row .sst-edge-item{display:block;margin-top:1px}
+#pageStartSit .sst-edge-item+.sst-edge-item:before{content:none}
 #pageStartSit .sst-edge-split{white-space:normal}
 #pageStartSit .sst-edge-main{flex:1;min-width:0}
 #pageStartSit .sst-edge-row>div:last-child{flex:0 0 94px;text-align:right}
 #pageStartSit .sst-edges-cols{align-items:start}
-#pageCompare .cmp-empty{padding-top:8px}
-#pageCompare .cmp-suggest-btn{min-height:46px}
-:is(#pageCompare,#pageStartSit) .compare-title,#pageMyTeams .mt-page-title,#pageTrade .trade-title{
+#pageCompare .cmp-empty{padding:4px 0}
+:is(#pageCompare,#pageStartSit,#pageAskJack) .compare-title,#pageMyTeams .mt-page-title,#pageTrade .trade-title,
+#pageProspect .pm-title,#pageDraftStrategy .ds-title,#pageMockdraft .md-title{
   font:750 clamp(1.25rem,2.2vw,1.75rem)/1.25 'DM Sans',system-ui,sans-serif;letter-spacing:-.03em;color:var(--text);background:none;-webkit-text-fill-color:currentColor
 }
 #pageTrade .trade-empty{padding:12px 0;font-style:normal}
 #pageTrade .trade-players:has(.trade-empty){min-height:38px}
 #pageMyTeams :is(#mtQuickInput,.mt-src-btn,#mtSetupToggle),#pageTrade .trade-search{min-height:40px}
 @media(max-width:600px){
-  #pageStartSit .sst-edge-row{display:grid;grid-template-columns:auto minmax(0,1fr) 58px;gap:7px;padding:10px 8px}
+  #pageStartSit .sst-edge-row{display:grid;grid-template-columns:auto minmax(0,1fr) 58px;gap:3px 7px;padding:8px}
   #pageStartSit .sst-edge-row .sst-edge-split{line-height:1.4}
   #pageStartSit .sst-edge-row .sst-edge-why{grid-column:1/-1}
   #pageStartSit .sst-edge-main{display:contents}
   #pageStartSit .sst-edge-row>div:last-child{grid-area:1/3/2/4}
   #pageStartSit .sst-edge-row .sst-edge-name{flex-direction:column;font-size:.9rem}
   #pageStartSit #sstEdges .lg-pos-btns{gap:4px}
-  #pageStartSit .sst-card .card-name{font-size:1.22rem}
-  #pageCompare>div:nth-child(2){padding-inline:12px!important}
   #pageTrade .trade-title{text-align:left}
   #pageTrade .trade-players:has(.trade-empty){min-height:28px}
   #pageTrade .trade-empty{padding:5px 0}
   #pageTrade .trade-total-val{font-size:1.25rem}
   #pageTrade input[type=text],#mtQuickInput{font-size:16px}
+}
+
+/* A single divider between players, with no gutters or overlapping hit targets. */
+#pageStartSit .sst-edge-row,#pageTrade :is(.trade-player-chip,.rt-row),
+#pageMockdraft :is(.md-avail-row,.md-roster-pick,.mdr-row){
+  margin:0;border:0;border-bottom:1px solid var(--border);border-radius:0
+}
+#pageMockdraft :is(.md-avail-row,.md-roster-pick,.mdr-row),#pageTrade .trade-player-chip{
+  flex-shrink:0;gap:6px;padding:5px 8px
+}
+#pageMockdraft :is(.md-rp-name,.mdr-name,.md-ar-info),#pageTrade .tp-name{
+  white-space:normal;overflow-wrap:anywhere
+}
+#pageStartSit .sst-edges-cols>div{min-width:0}
+#pageStartSit .sst-edge-col-title{margin-bottom:6px}
+#pageStartSit .sst-edge-row:focus-visible{outline-offset:-2px}
+#pageCompare .cmp-suggestions{margin:14px auto 0;max-width:760px;text-align:left}
+#pageCompare .cmp-suggestions h3{color:var(--text);font-size:.94rem}
+#sstSuggestions .wh-pairs,#pageCompare .cmp-pairs{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin-top:6px
+}
+#sstSuggestions .wh-pairs button,#pageCompare .cmp-suggest-btn{
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;
+  width:100%;min-height:44px;padding:6px 10px;background:var(--surface);
+  border:0;border-radius:0;border-bottom:1px solid var(--border);color:var(--text);
+  font:600 .82rem/1.35 'DM Sans',sans-serif;cursor:pointer;text-align:left
+}
+#sstSuggestions .wh-pairs small,#pageCompare .cmp-suggest-btn .pos-badge{min-width:28px;text-align:center}
+#pageCompare .cmp-suggest-btn span:nth-child(even){flex:1;text-align:center}
+#sstSuggestions .wh-pairs button:hover,#pageCompare .cmp-suggest-btn:hover{background:var(--surface2)}
+
+/* Keep the swipe strip on phones. Reserve space for the card actions at every width. */
+:is(#compareGrid,#sstGrid){gap:10px;padding-bottom:10px}
+:is(#compareGrid,#sstGrid) .card-header{padding:12px}
+:is(#compareGrid,#sstGrid) .card-body{padding:12px}
+:is(#compareGrid,#sstGrid) .card-hero{gap:10px;margin:0;padding-right:26px}
+:is(#compareGrid,#sstGrid) .card-hero>div{min-width:0}
+:is(#compareGrid,#sstGrid) .card-hero img{width:62px!important;height:62px!important;flex:none}
+:is(#compareGrid,#sstGrid) .card-name{font:750 1.15rem/1.18 'DM Sans',sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere}
+:is(#compareGrid,#sstGrid) .card-meta{gap:4px 6px}
+#compareGrid .card-hero{padding-right:58px}
+#compareGrid :is(.remove-from-search,.remove-from-compare,.cmp-dup-btn),#pageStartSit .sst-card .sst-x{
+  min-width:32px;min-height:32px;top:4px;right:4px;font-size:1.15rem
+}
+#compareGrid .cmp-dup-btn{right:36px;font-size:.9rem}
+@media(min-width:601px){
+  :is(#compareGrid,#sstGrid)>.compare-col{flex:1 0 320px;min-width:0;max-width:600px}
+  /* Align the stat sections when only one header contains injury news. */
+  @supports(grid-template-rows:subgrid){
+    :is(#compareGrid,#sstGrid):has(>.compare-col){
+      display:grid;grid-auto-flow:column;grid-template-rows:auto 1fr;grid-auto-columns:minmax(310px,1fr);row-gap:0
+    }
+    :is(#compareGrid,#sstGrid)>.compare-col{display:grid;grid-row:span 2;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}
+  }
+}
+@media(max-width:700px){
+  #sstSuggestions .wh-pairs,#pageCompare .cmp-pairs{grid-template-columns:minmax(0,1fr)}
+  :is(#compareGrid,#sstGrid) :is(.card-header,.card-body){padding:10px}
+  :is(#compareGrid,#sstGrid) .card-hero{gap:8px}
+  :is(#compareGrid,#sstGrid) .card-hero img{width:46px!important;height:46px!important}
+  :is(#compareGrid,#sstGrid) .card-name{font-size:1rem}
+  #compareGrid .card-hero{padding-right:28px}
+  #compareGrid .cmp-dup-btn{top:36px;right:4px}
+}
+
+#sstGrid .sst-proj-row{flex-wrap:wrap;gap:10px}
+#sstGrid .sst-proj-stats{flex:1 1 190px;justify-content:space-between;gap:6px}
+
+/* Keep the calculator mode and both teams in the same working area. */
+#pageTrade .trade-wrapper{max-width:1080px}
+#pageTrade :is(.trade-header,.trade-options){
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:8px 12px;margin-bottom:12px;text-align:left
+}
+#pageTrade :is(.trade-mode-tabs,.trade-view-tabs){margin:0;min-width:0}
+#pageTrade .trade-mode-tabs{display:flex;flex-wrap:wrap;gap:2px}
+#pageTrade :is(.trade-mode-tabs,.trade-view-tabs)>button{
+  display:flex;align-items:center;justify-content:center;gap:3px;flex:1 0 auto;
+  font:600 .78rem 'DM Sans',sans-serif;letter-spacing:0;min-height:36px;padding:5px 10px
+}
+#pageTrade .trade-layout{gap:10px}
+#pageTrade .trade-side{padding:12px;container-type:inline-size}
+#pageTrade .trade-side-label{
+  display:flex;justify-content:space-between;align-items:center;gap:4px 8px;flex-wrap:wrap;
+  margin-bottom:8px;padding-bottom:6px;text-align:left;letter-spacing:1px;overflow-wrap:anywhere
+}
+#pageTrade .trade-search-wrap{margin-bottom:6px}
+#pageTrade .trade-player-chip{min-height:46px;padding-right:2px}
+#pageTrade .trade-player-chip .tp-remove{min-width:36px;min-height:36px;font-size:1.25rem}
+#pageTrade .tp-sub{display:flex;flex-wrap:wrap;gap:1px 8px;font-size:.6875rem;color:var(--text2)}
+#pageTrade .tp-sub>span{white-space:nowrap}
+#pageTrade .tp-values{display:flex;gap:6px;align-items:center;flex:none}
+#pageTrade .tp-val{min-width:26px;text-align:right}
+#pageTrade .tp-vor{margin:0;white-space:nowrap}
+#pageTrade .trade-total{margin-top:8px;padding:6px 10px}
+#pageTrade :is(.trade-pick-btn,.trade-yr-tab){min-height:36px}
+#pageTrade :is(.trade-result,.trade-real,.trade-lineup){max-width:100%;margin-top:12px;padding:12px}
+#pageTrade :is(.trade-finder-controls,.calc-league-picker){margin-bottom:12px;padding:12px}
+#pageTrade .trade-reset-btn{min-height:38px;margin-top:0;padding:6px 12px}
+#pageTrade .tla-grid{gap:0}
+#pageTrade .tla-row{border-radius:0;border-width:0 0 1px;min-height:36px}
+#pageTrade .tla-name{white-space:normal;overflow-wrap:anywhere}
+@container (max-width:360px){
+  #pageTrade .trade-player-chip{gap:4px;padding-left:4px}
+  #pageTrade .trade-player-chip .tp-pos{padding-inline:3px}
+  #pageTrade .tp-values{flex-direction:column-reverse;align-items:flex-end;gap:1px}
+  #pageTrade .trade-player-chip .tp-vor{font-size:.65rem;padding-inline:3px}
+  #pageTrade .trade-drop-item{padding:6px;gap:5px}
+}
+@media(max-width:768px){
+  #pageTrade .trade-wrapper{max-width:580px}
+  #pageTrade .trade-side{width:100%;max-width:none;padding:10px}
+  #pageTrade .trade-vs{display:none}
+  #pageTrade .trade-mode-tabs{width:100%}
+  #pageTrade .trade-options{gap:6px}
+  #pageTrade .trade-mode-tabs>button{padding-inline:5px}
+  #pageTrade :is(.finder-row,.trade-layout){gap:8px}
+  #pageTrade .finder-select{min-width:0;max-width:100%;min-height:40px;font-size:16px}
+}
+@media(max-width:600px){
+  #pageTrade #tradeStickyVerdict{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  #pageTrade:has(.trade-search:focus) #tradeStickyVerdict{visibility:hidden}
+  #pageTrade .trade-header{margin-bottom:6px}
+  #pageTrade .trade-view-tabs{width:100%}
+  #pageTrade .trade-reset-btn{padding-inline:7px;letter-spacing:.5px}
+  #pageTrade .finder-label{flex-basis:100%}
+  #pageTrade .finder-select{flex-basis:100%}
+}
+@media(max-width:410px){
+  #pageTrade .trade-options:has(.active[data-tmode^="dynasty"]) .trade-src-tab{flex-basis:40%}
+}
+@media(max-width:360px){
+  #pageTrade .trade-mode-tabs .trade-mode-tab{flex-basis:40%}
+}
+
+/* Draft room and roster controls must shrink inside the available width. */
+#pageMockdraft :is(.md-your-team,.md-pick-area){padding:10px}
+#pageMockdraft .md-draft-top{gap:6px 10px;padding:8px 10px;margin-bottom:10px;flex-wrap:wrap}
+#pageMockdraft .md-draft-info{gap:8px;flex-wrap:wrap}
+#pageMockdraft .md-draft-layout{gap:12px}
+#pageMockdraft .md-board-area{max-width:100%}
+#pageMockdraft .md-avail-row{min-height:46px}
+#pageMockdraft .md-avail-row .md-ar-btn{min-height:36px}
+#pageMockdraft :is(.md-pos-btn,.md-sort-btn){min-height:34px}
+#pageMockdraft .md-header,#pageProspect .pm-header,#pageDraftStrategy .ds-header{margin-bottom:12px}
+#pageDraftStrategy .ds-rule-title{margin-bottom:4px}
+#pageDraftStrategy :is(.ds-rule-why,.ds-lede){line-height:1.5}
+#pageDraftStrategy .ds-lede{margin-bottom:10px}
+#pageAskJack :is(.aj-slotlist,.aj-roster-grid,.aj-pick-tiles){row-gap:0}
+#pageAskJack .aj-roster-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+#pageAskJack .aj-slotrow,#pageAskJack :is(.aj-roster-grid,.aj-pick-tiles) .aj-pcard{
+  border-radius:0;border-bottom:1px solid var(--border);min-width:0
+}
+#pageAskJack .aj-slotrow-name{overflow-wrap:anywhere}
+#pageProspect .pm-controls{margin-bottom:12px}
+#pageProspect :is(.pm-pos-tab,.pm-search,#pmDraftClassFilter,#pmTeamFilter){min-height:38px}
+#pageProspect .pm-header{padding-inline:40px}
+#pageProspect .pm-table-wrap{container-type:inline-size}
+#pageProspect .pm-table td[colspan]:has(.premium-wall-btn)>div{
+  position:sticky;left:0;width:100cqi;padding:12px 0!important
+}
+@media(min-width:601px){
+  #pageProspect .pm-table tbody td{height:40px}
+}
+@media(max-width:768px){
+  #pageMockdraft .md-board-area{order:-1;width:100%}
+  #pageMockdraft .md-your-team{min-width:0}
+  #pageMockdraft .md-pos-btn{flex:1;padding-inline:4px}
+  #pageMockdraft .md-reset-btn{padding-inline:8px;min-height:34px}
+  #pageMockdraft .md-pos-filters{gap:3px}
+  #pageMockdraft .md-avail-row{gap:4px;padding-inline:4px}
+  #pageMockdraft .md-avail-row .md-ar-rank{width:22px;letter-spacing:0}
+  #pageMockdraft .md-avail-row .md-ar-pos{padding-inline:4px}
+  #pageMockdraft .md-avail-row .md-ar-btn{padding-inline:8px}
+}
+@media(max-width:600px){
+  #pageCompare,#pageProspect{padding-inline:0!important}
+  #pageTrade,#pageMockdraft{padding-inline:12px!important}
+  #pageAskJack .tool-shell,#pageProspect .pm-wrapper,#pageDraftStrategy .ds-wrapper{padding:12px 12px 24px!important}
+  #pageProspect .pm-header{padding-inline:0}
+  #pageProspect .pm-table-wrap{padding:0;max-height:none}
+  #pageProspect .pm-table td[colspan]:has(.premium-wall-btn)>div>div{padding:16px 12px!important}
+  #pageProspect #pmPosTabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  #pageProspect .pm-pos-tab{padding-inline:2px;letter-spacing:.4px}
+  #pageProspect .pm-class-grade-header{padding:8px 10px;gap:6px;flex-wrap:wrap}
+  #pageProspect .pm-class-all-wrap{padding:6px}
+  #pageProspect .pm-class-chip{min-height:36px;justify-content:center}
+  #pageProspect .pm-table td:first-child{white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:440px){
+  #pageProspect #pmPosTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #pageProspect .pm-controls>:is(#pmTeamFilter,#pmDraftClassFilter){grid-column:1/-1}
+  #pageProspect #pmTeamFilter{max-width:none!important}
 }
 @media(min-width:1161px) and (max-width:1350px){
   #pageRankings .table-wrap table td.ppsos-cell{padding-inline:2px}

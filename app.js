@@ -17295,7 +17295,9 @@ document.querySelectorAll('.mode-tab[data-mode]').forEach(btn => {
     }
     syncMode();
     renumber();
-    compareSet.clear();
+  // The weekly default can arrive while someone is already comparing players.
+  // Only a deliberate board switch should discard their selections.
+  if (!window._modeAutoPick) compareSet.clear();
     updateCompareBtn();
     updateRnkAdpForMode();
     // PROJECTIONS / BETTING LINES headers change meaning in WEEKLY (per-game
@@ -26634,13 +26636,10 @@ function renderCompareGrid() {
     });
     let _suggestHtml = '';
     if (_suggestions.length) {
-      _suggestHtml = '<div style="margin-top:18px"><div style="font-family:\'Bebas Neue\',sans-serif;font-size:.7rem;letter-spacing:1.5px;color:var(--text2);margin-bottom:8px">SUGGESTED COMPARISONS</div>'
-        + '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">'
+      _suggestHtml = '<div class="cmp-suggestions"><h3>Suggested comparisons</h3>'
+        + '<div class="cmp-pairs">'
         + _suggestions.map(s =>
             '<button class="cmp-suggest-btn" data-aidx="' + s.a.idx + '" data-bidx="' + s.b.idx + '" '
-              + 'style="display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:\'DM Sans\',sans-serif;font-size:.78rem;cursor:pointer;transition:all .15s" '
-              + 'onmouseover="this.style.borderColor=\'var(--accent)\';this.style.background=\'rgba(245,158,11,.06)\'" '
-              + 'onmouseout="this.style.borderColor=\'var(--border)\';this.style.background=\'var(--surface2)\'" '
               + 'title="Click to compare">'
               + '<span class="pos-badge ' + s.pos + '" style="font-size:.6875rem;padding:1px 5px">' + s.pos + '</span>'
               + '<span style="font-weight:600">' + _shortName(s.a.n) + '</span>'
@@ -41165,7 +41164,7 @@ window.fmtHeight = fmtHeight;
     const pl = d && d.s === 'DST' ? 'D/STs' : (d && d.s) + 's';
     const bits = _tradeStatParts(d).map(b => b.lbl + ' <b style="font-weight:700' + (b.c ? ';color:' + b.c : '') + '">' + b.v + '</b>'
       + (b.r ? '<span title="#' + b.r.rank + ' of ' + b.r.of + ' ' + pl + '" style="cursor:help"> (' + b.r.rank + ')</span>' : ''));
-    return bits.length ? '<span class="tp-sub" style="font-size:.6875rem;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + bits.join(' · ') + '</span>' : '';
+    return bits.length ? '<span class="tp-sub"><span>' + bits.join('</span><span>') + '</span></span>' : '';
   }
 
   function renderSide(side, containerId, totalId, sideClass) {
@@ -41186,23 +41185,23 @@ window.fmtHeight = fmtHeight;
             <span style="display:flex;align-items:center;min-width:0"><a class="tp-name tp-card-link" href="javascript:void(0)" data-didx="${idx}" style="color:inherit;text-decoration:none;cursor:pointer">${d.n}</a>${_injPill(d)}</span>
             ${_tradeStatLine(d)}
           </span>
-          ${tierHtml}${_tradeVorTag(d)}
-          <span class="tp-val">${val}</span>
-          <button class="tp-remove" data-idx="${idx}" data-side="${sideClass}">&times;</button>
+          ${tierHtml}
+          <span class="tp-values">${_tradeVorTag(d)}<span class="tp-val">${val}</span></span>
+          <button class="tp-remove" aria-label="Remove ${escapeHTML(d.n)}" data-idx="${idx}" data-side="${sideClass}">&times;</button>
         </div>`;
       });
       side.picks.forEach((p, i) => {
         const val = getPickValue(p.round, p.year, p.slot, p._pickNum);
         // Real picks (with _pickNum from synced rosters) display as "2027 1.04 · via Sam"
         // so it's clear which exact pick is in the trade. Falls back to generic slot label.
-        const pickLabel = p._pickNum
-          ? (p.year + ' ' + p._pickNum + (p.original ? ' <span style="color:var(--text2);font-weight:400">· via ' + _esc(p.original) + '</span>' : ''))
-          : (p.year + ' ' + slotLabel(p.slot) + ' ' + p.round);
+        const pickName = p.year + ' ' + (p._pickNum || slotLabel(p.slot) + ' ' + p.round);
+        const pickLabel = escapeHTML(pickName) + (p._pickNum && p.original
+          ? ' <span style="color:var(--text2);font-weight:400">· via ' + _esc(p.original) + '</span>' : '');
         html += `<div class="trade-player-chip">
           <span class="tp-pos" style="background:rgba(245,158,11,.12);color:var(--accent);font-size:.6875rem">PICK</span>
           <span class="tp-name">${pickLabel}</span>
           <span class="tp-val">${val}</span>
-          <button class="tp-remove" data-pick-idx="${i}" data-side="${sideClass}">&times;</button>
+          <button class="tp-remove" aria-label="Remove ${escapeHTML(pickName)} pick" data-pick-idx="${i}" data-side="${sideClass}">&times;</button>
         </div>`;
       });
       container.innerHTML = html;
@@ -41829,7 +41828,7 @@ window.fmtHeight = fmtHeight;
     const input = document.getElementById(inputId);
     const drop = document.getElementById(dropId);
     const sideKey = side === sideA ? 'a' : 'b';
-    let debounce = null;
+    let debounce, closeTimer;
     input.addEventListener('input', () => {
       clearTimeout(debounce);
       debounce = setTimeout(() => {
@@ -41859,8 +41858,15 @@ window.fmtHeight = fmtHeight;
         });
       }, 150);
     });
-    input.addEventListener('blur', () => { setTimeout(() => drop.classList.remove('show'), 200); });
-    input.addEventListener('focus', () => { if (input.value.trim().length >= 2) input.dispatchEvent(new Event('input')); });
+    // Allow the result click to finish, without closing a new search on refocus.
+    input.addEventListener('blur', () => {
+      clearTimeout(debounce);
+      closeTimer = setTimeout(() => drop.classList.remove('show'), 200);
+    });
+    input.addEventListener('focus', () => {
+      clearTimeout(closeTimer);
+      if (input.value.trim().length >= 2) input.dispatchEvent(new Event('input'));
+    });
   }
   setupSearch('tradeSearchA', 'tradeDropA', sideA);
   setupSearch('tradeSearchB', 'tradeDropB', sideB);
@@ -48363,11 +48369,7 @@ window.fmtHeight = fmtHeight;
     };
     _initLiveGradeData();
 
-    // Switch screens
-    document.getElementById('mdSetup').style.display = 'none';
-    document.getElementById('mdDraft').style.display = '';
-    document.getElementById('mdComplete').style.display = 'none';
-    document.getElementById('mdYourPickNum').textContent = '(Pick #' + mdUserPick + ')';
+    showDraftRoom();
 
     // Rebuild log from saved picks
     const log = document.getElementById('mdLog');
@@ -49030,6 +49032,7 @@ window.fmtHeight = fmtHeight;
   function resetDraft() {
     mdState = null;
     _mdClearProgress();
+    document.getElementById('pageMockdraft').scrollTop = 0;
     document.getElementById('mdSetup').style.display = '';
     document.getElementById('mdDraft').style.display = 'none';
     document.getElementById('mdComplete').style.display = 'none';
@@ -49181,6 +49184,16 @@ window.fmtHeight = fmtHeight;
     setTimeout(() => { _renderPastDrafts(); _mdRenderResumeBanner(); }, 200);
   }
 
+  function showDraftRoom() {
+    document.getElementById('mdSetup').style.display = 'none';
+    document.getElementById('mdDraft').style.display = '';
+    document.getElementById('mdComplete').style.display = 'none';
+    document.getElementById('mdYourPickNum').textContent = '(Pick #' + mdUserPick + ')';
+    // The setup button is well below the fold on phones. Start and resume
+    // at the current pick, without carrying the form's scroll offset over.
+    document.getElementById('pageMockdraft').scrollTop = 0;
+  }
+
   function startDraft() {
     const rounds = getMdRounds();
     const adpBoard = getADPBoard();
@@ -49206,10 +49219,7 @@ window.fmtHeight = fmtHeight;
     _assignArchetypes();
     _initLiveGradeData();
     _mdSaveProgress();
-    document.getElementById('mdSetup').style.display = 'none';
-    document.getElementById('mdDraft').style.display = '';
-    document.getElementById('mdComplete').style.display = 'none';
-    document.getElementById('mdYourPickNum').textContent = '(Pick #' + mdUserPick + ')';
+    showDraftRoom();
     document.getElementById('mdLog').innerHTML = '';
     document.getElementById('mdSearch').value = '';
     mdPosFilter = 'ALL'; mdSearchQuery = ''; mdSortBy = 'rank';
@@ -49227,7 +49237,9 @@ window.fmtHeight = fmtHeight;
     advanceDraft();
   }
 
-  document.getElementById('mdStartBtn').addEventListener('click', startDraft);
+  const mdStartBtn = document.getElementById('mdStartBtn');
+  mdStartBtn.addEventListener('click', startDraft);
+  mdStartBtn.disabled = false;
   document.getElementById('mdResetBtn').addEventListener('click', resetDraft);
   document.getElementById('mdNewDraftBtn').addEventListener('click', resetDraft);
 })();
@@ -84221,20 +84233,22 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     host.innerHTML =
       secRules(H) + secPlan(H) + secGrids(H) + secCliffs(H) +
       secStream(H) + secExtremes(H) + secMethod(H);
-    // Phone jump bar (2026-10-09): seven sections / ~8,000px on a phone — a
-    // sticky row of section chips at the top. Hidden on desktop (main.css).
-    const SHORT = ['Rules', 'Round by round', 'Value grid', 'Where it stops', 'K / DST', 'Extremes', 'Stability'];
+    // A single phone control leaves room for the article and exposes every section.
     const secs = [...host.querySelectorAll(':scope > .ds-section')];
     secs.forEach((s, i) => { s.id = 'dsSec' + i; });
     const nav = document.createElement('nav');
-    nav.className = 'ds-jump x-scroll-fade';
+    nav.className = 'ds-jump';
     nav.setAttribute('aria-label', 'Jump to section');
-    nav.innerHTML = secs.map((s, i) => '<button type="button" data-i="' + i + '">'
-      + (SHORT[i] || (s.querySelector('.ds-h2') || {}).textContent || ('Section ' + (i + 1))) + '</button>').join('');
-    nav.querySelectorAll('button').forEach(b => { b.onclick = () => secs[+b.dataset.i].scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    const jump = document.createElement('select');
+    jump.setAttribute('aria-label', 'Jump to section');
+    jump.add(new Option('Jump to section', ''));
+    secs.forEach((s, i) => jump.add(new Option(s.querySelector('.ds-h2')?.textContent || ('Section ' + (i + 1)), i)));
+    jump.onchange = () => {
+      if (jump.value !== '') secs[+jump.value].scrollIntoView({block:'start'});
+      jump.value = '';
+    };
+    nav.appendChild(jump);
     host.insertBefore(nav, host.firstChild);
-    // Edge fade until scrolled to the end (core IIFE wires the static rows at load).
-    if (window._xScrollFadeWire) window._xScrollFadeWire(nav);
   };
 
 })();

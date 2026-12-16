@@ -1546,7 +1546,7 @@ header{padding:1rem}h1{font-size:1.8rem}.controls{padding:.75rem 1rem;gap:.4rem}
 .trade-drop-item .td-pos.TE{background:var(--te-bg);color:var(--te)}
 .trade-drop-item .td-team{color:var(--text2);font-size:.7rem;margin-left:auto}
 .trade-drop-item .td-val{font-family:'Bebas Neue',sans-serif;font-size:.85rem;color:var(--accent);letter-spacing:1px;margin-left:4px}
-.trade-players{display:flex;flex-direction:column;gap:6px;min-height:60px}
+.trade-players{display:flex;flex-direction:column}
 .trade-player-chip{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;animation:slideUp .15s ease}
 .trade-player-chip .tp-pos{font-size:.6875rem;font-weight:700;letter-spacing:.5px;padding:2px 6px;border-radius:3px;flex-shrink:0}
 .trade-player-chip .tp-pos.QB{background:var(--qb-bg);color:var(--qb)}
@@ -1810,7 +1810,7 @@ header{padding:1rem}h1{font-size:1.8rem}.controls{padding:.75rem 1rem;gap:.4rem}
 .md-your-team{width:280px;min-width:240px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem;flex-shrink:0;max-height:calc(100vh - 200px);overflow-y:auto}
 @media(max-width:768px){.md-your-team{width:100%;max-height:none}}
 .md-panel-title{font-family:'Bebas Neue',sans-serif;font-size:.95rem;letter-spacing:2px;color:var(--accent);text-align:center;margin-bottom:.75rem;padding-bottom:.5rem;border-bottom:1px solid var(--border)}
-.md-your-roster{display:flex;flex-direction:column;gap:4px}
+.md-your-roster{display:flex;flex-direction:column}
 .md-roster-pick{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:5px;border:1px solid var(--border);background:var(--surface2);font-size:.78rem;min-height:36px}
 .md-roster-pick.empty{border-style:dashed;opacity:.4}
 .md-roster-pick .md-rp-rd{font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.7rem;color:var(--text2);letter-spacing:.04em;width:22px;flex-shrink:0;text-align:center}
@@ -1858,7 +1858,7 @@ header{padding:1rem}h1{font-size:1.8rem}.controls{padding:.75rem 1rem;gap:.4rem}
 .md-alert .md-alert-title{font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.7rem;letter-spacing:.04em;color:var(--accent);font-weight:700}
 .md-alert.tier-break .md-alert-title{color:var(--green)}
 .md-alert.position-need .md-alert-title{color:var(--red)}
-.md-avail-list{display:flex;flex-direction:column;gap:4px;max-height:340px;overflow-y:auto}
+.md-avail-list{display:flex;flex-direction:column;max-height:clamp(340px,54vh,600px);overflow-y:auto}
 .md-avail-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .12s;font-size:.82rem}
 .md-avail-row:hover{border-color:var(--accent);background:rgba(245,158,11,.06)}
 .md-avail-row .md-ar-rank{font-family:'Bebas Neue',sans-serif;font-size:.85rem;color:var(--text2);width:28px;text-align:center;flex-shrink:0;letter-spacing:1px}
@@ -1889,7 +1889,7 @@ header{padding:1rem}h1{font-size:1.8rem}.controls{padding:.75rem 1rem;gap:.4rem}
 @keyframes spin{to{transform:rotate(360deg)}}
 .md-complete{text-align:center;padding:2rem 0}
 .md-complete-sub{color:var(--text2);font-size:.85rem;margin-top:4px;margin-bottom:1rem}
-.md-final-roster{display:flex;flex-direction:column;gap:3px;max-width:520px;margin:0 auto;text-align:left}
+.md-final-roster{display:flex;flex-direction:column;max-width:520px;margin:0 auto;text-align:left}
 .md-final-roster .mdr-section{font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.7rem;letter-spacing:.04em;color:var(--text2);padding:8px 0 2px 4px;border-bottom:1px solid var(--border);margin-top:6px}
 .md-final-roster .mdr-section:first-child{margin-top:0}
 .md-final-roster .mdr-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);font-size:.8rem}
@@ -1915,7 +1915,6 @@ header{padding:1rem}h1{font-size:1.8rem}.controls{padding:.75rem 1rem;gap:.4rem}
   .md-title{font-size:2rem;letter-spacing:2px}
   .md-setup-card{padding:1.25rem}
   .md-setup-row{flex-direction:column;align-items:flex-start;gap:6px}
-  .md-draft-top{flex-direction:column;gap:8px;align-items:flex-start}
   .md-your-team{width:100%}
   .md-avail-list{max-height:260px}
   .md-final-roster{max-width:100%}
@@ -2049,7 +2048,7 @@ tr.pm-cmp-selected td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
   .pm-table{min-width:0;white-space:normal;display:block;border-spacing:0}
   .pm-table thead{display:none}
   .pm-table tbody{display:block}
-  .pm-table tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 10px;margin:0 0 5px;background:var(--surface);border:1px solid var(--border);border-radius:10px}
+  .pm-table tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--border)}
   .pm-table tbody tr td{display:block;border:none!important;padding:0!important;background:transparent!important;position:static!important;box-shadow:none!important;min-width:0}
   /* line 1: name + chips fill; JM badge pinned right */
   .pm-table tbody tr td:first-child{flex:1 1 calc(100% - 72px);max-width:none!important;width:auto!important;white-space:normal!important;overflow:visible!important;line-height:1.4}
@@ -2507,8 +2506,9 @@ body.pm-wl-docked .pm-weight-lab .pm-wl-thresh-input{width:38px;font-size:.7rem}
 .ds-pos{font-weight:700;font-size:.78rem;letter-spacing:.5px}
 
 /* --- Rules --- */
-.ds-rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-3)}
-.ds-rule{display:flex;gap:var(--space-3);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:var(--space-4)}
+.ds-rules{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.ds-rule{display:flex;gap:var(--space-3);padding:12px}
+.ds-rule+.ds-rule{border-top:1px solid var(--border)}
 .ds-rule-num{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:rgba(245,158,11,.14);color:var(--accent);font-weight:700;font-size:.8rem;display:flex;align-items:center;justify-content:center}
 .ds-rule-title{font-size:.92rem;font-weight:600;color:var(--text);line-height:1.45;margin-bottom:var(--space-2)}
 .ds-rule-why{font-size:.82rem;color:var(--text2);line-height:1.65}
@@ -2654,7 +2654,7 @@ body.pm-wl-docked .pm-weight-lab .pm-wl-thresh-input{width:38px;font-size:.7rem}
   /* 2026-10-09 phone pass: the intro ran five lines before the search box. */
   #pageStartSit > div > .sst-sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:.6rem}
   #sstSummary:not(:empty){display:block;margin:0 0 .8rem;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface)}
-  .sst-sum-head,.sst-sum-row{display:grid;grid-template-columns:74px 1fr 44px 44px;align-items:center;gap:6px;padding:0 10px}
+.sst-sum-head,.sst-sum-row{display:grid;grid-template-columns:clamp(48px,15vw,74px) minmax(0,1fr) 40px 40px;align-items:center;gap:4px;padding:4px 8px}
   .sst-sum-head{padding-top:6px;padding-bottom:4px;font-family:'DM Sans',sans-serif;font-weight:600;font-size:.625rem;letter-spacing:.06em;color:var(--text2);border-bottom:1px solid var(--border)}
   .sst-sum-head span:first-child{grid-column:1 / span 2}
   .sst-sum-head span:not(:first-child){text-align:right}
@@ -2666,7 +2666,7 @@ body.pm-wl-docked .pm-weight-lab .pm-wl-thresh-input{width:38px;font-size:.7rem}
   .sst-sum-row.sst-v-toss .sst-sum-v{color:#facc15}
   .sst-sum-row.sst-v-sit .sst-sum-v{color:var(--red)}
   .sst-sum-row.sst-v-lock .sst-sum-v{color:#94a3b8}
-  .sst-sum-name{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sst-sum-name{display:flex;align-items:center;gap:5px;min-width:0;font-weight:600;font-size:.82rem;overflow-wrap:anywhere}
   .sst-sum-name .pos-badge{flex:0 0 auto}
   .sst-sum-num{text-align:right;font-family:'DM Mono',monospace;font-weight:700;font-size:.85rem}
   .sst-sum-book{color:var(--text2)}
@@ -2678,7 +2678,7 @@ body.pm-wl-docked .pm-weight-lab .pm-wl-thresh-input{width:38px;font-size:.7rem}
   #sstEdges:not(.sst-edges-all) .sst-edges-cols > div > .sst-edge-row:nth-child(n+7){display:none}
   .sst-edges-more{display:block;width:100%;margin-top:.6rem;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font-family:'DM Sans',sans-serif;font-weight:600;font-size:.72rem;letter-spacing:.06em;cursor:pointer}
 }
-.sst-edges-more{display:none}
+@media(min-width:601px){.sst-edges-more{display:none}}
 /* RECENT REAL TRADES panel (trade calculator, FantasyCalc feed) */
 .trade-real{margin-top:1rem;padding:1rem 1.1rem;background:var(--surface);border:1px solid var(--border);border-radius:10px;text-align:left}
 .rt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:.6rem}
@@ -2691,7 +2691,7 @@ body.pm-wl-docked .pm-weight-lab .pm-wl-thresh-input{width:38px;font-size:.7rem}
 .rt-n{font-family:'DM Mono',monospace;font-size:.6875rem;opacity:.8}
 .rt-refresh{font-size:.85rem;padding:3px 8px}
 .rt-empty{font-size:.74rem;color:var(--text2);padding:.6rem 0}
-.rt-list{display:flex;flex-direction:column;gap:8px}
+.rt-list{display:flex;flex-direction:column}
 .rt-row{border:1px solid var(--border);border-radius:8px;padding:.55rem .7rem;background:var(--surface2)}
 .rt-other-fmt{opacity:.78}
 .rt-meta{display:flex;gap:8px;align-items:center;font-size:.6875rem;color:var(--text2);margin-bottom:.4rem;flex-wrap:wrap}
@@ -3362,9 +3362,6 @@ tbody td{font-size:.8125rem}
 @media (max-width:600px){
   #pageTrade .trade-header{margin-bottom:.7rem}
   #pageTrade .trade-subtitle{display:none}
-  #pageTrade .trade-mode-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;margin-bottom:.55rem}
-  #pageTrade .trade-mode-tabs::-webkit-scrollbar{display:none}
-  #pageTrade .trade-mode-tabs > button{flex:0 0 auto;min-height:32px}
   #pageTrade .trade-view-tabs{margin-bottom:.6rem}
   #pageTrade .trade-layout{gap:.35rem}
   #pageTrade .trade-side{padding:.75rem}
@@ -3374,7 +3371,6 @@ tbody td{font-size:.8125rem}
   #pageTrade .trade-vs-icon{width:30px;height:30px;font-size:.8rem;letter-spacing:1px}
   #pageTrade .trade-total{margin-top:.5rem;padding:6px 10px}
   #pageTrade .trade-total-val{font-size:1.3rem}
-  #pageTrade .trade-player-chip .tp-remove{min-width:32px;min-height:32px;margin:-8px -8px -8px 0;font-size:1.25rem}
   #pageTrade .rt-btn{min-height:30px}
 }
 /* Sticky verdict (app.js _tradeStickySync) — phones only, above the 64px tab bar;
@@ -3469,9 +3465,8 @@ tbody td{font-size:.8125rem}
    ("ADP ↔ finish") may wrap so the table fits instead of scrolling 19px. === */
 .ds-jump{display:none}
 @media (max-width:600px){
-  #pageDraftStrategy .ds-jump{display:flex;gap:6px;position:sticky;top:0;z-index:20;margin:0 -12px 1rem;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
-  #pageDraftStrategy .ds-jump::-webkit-scrollbar{display:none}
-  #pageDraftStrategy .ds-jump button{flex:0 0 auto;min-height:32px;padding:0 12px;border:1px solid var(--border);border-radius:16px;background:var(--surface2);color:var(--text);font-family:'DM Sans',sans-serif;font-weight:600;font-size:.72rem;letter-spacing:.03em;white-space:nowrap;cursor:pointer}
+  #pageDraftStrategy .ds-jump{display:block;position:sticky;top:0;z-index:20;margin:0 0 8px;padding:6px 0;background:var(--bg)}
+  #pageDraftStrategy .ds-jump select{width:100%;min-height:40px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);font:600 1rem 'DM Sans',sans-serif}
   #pageDraftStrategy .ds-section{scroll-margin-top:56px}
   #pageDraftStrategy #extHubStrip{display:none!important}
   #pageDraftStrategy .ds-table th{white-space:normal;line-height:1.2;letter-spacing:.02em;overflow-wrap:anywhere}
@@ -4975,8 +4970,6 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   #pageGames #arcLobby .games-tab svg {display:block}
   .arc-control :is(button,select){padding-inline:7px}
   #pageGames .arc-control select {max-width:64vw;font-size:.84rem}
-  #pageTrade .trade-mode-tabs:has([data-tmode]) {display:grid;grid-template-columns:1fr 1fr;max-width:100%;width:100%;gap:2px;overflow:visible}
-  #pageTrade .trade-mode-tab {min-width:0;padding:7px 3px;min-height:38px}
   #pageGames .arc-result button {min-height:40px}
   #pageGames .arc-result {justify-content:center;text-align:center}
   #pageGames .ag-grid button {overflow-wrap:anywhere}

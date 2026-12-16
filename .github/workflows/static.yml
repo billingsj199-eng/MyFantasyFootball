@@ -61,6 +61,15 @@ jobs:
           # loaded after first paint via index.html _LATE_DATA_FILES. The script checks that
           # both halves merge back to the original weeks and fails the deploy if not.
           node scripts/split_props.js
+          # Site speed 2026-12-16: COMBINE_DATA rows for older players who are not on the board
+          # (draft class < 2020) move to data/combine_data_old.js, loaded right after first paint
+          # (index.html window._loadCombineOld). Checks the halves merge back to the original;
+          # anything unexpected leaves the file whole (never fails the deploy).
+          node scripts/split_combine.js
+          # Site speed 2026-12-16: phones only need the 2 newest seasons of weekly_stats_active.js
+          # (board L4 PPG / xFP); older seasons move to data/weekly_stats_active_old.js, first in
+          # index.html _loadWeeklyData (card open / desktop idle). Same never-fail checks.
+          node scripts/split_weekly_active.js
           rm -rf .build-tools
       - name: Minify app.js
         run: |

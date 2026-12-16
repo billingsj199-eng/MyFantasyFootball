@@ -24,7 +24,8 @@ import sys
 # If you reorder, edit both this list AND the script tag in index.html in lockstep.
 BUNDLED_FILES = [
     "ktc_rankings.js",
-    "underdog_ids.js",
+    # underdog_ids.js left out 2026-12-16 (site speed): ~35 KB gz read only by the
+    # EXPORT -> Underdog button, which loads it on click (index.html _loadUnderdogIds).
     "legend_birth_years.js",
     "pff_qb_risk.js",
     "college_logo_ids.js",

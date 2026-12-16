@@ -47,7 +47,9 @@ const _SOS_POS = new Set(['QB', 'RB', 'WR', 'TE', 'K', 'DST']);
     const need = [].concat(names || []).filter(n => !window._chunkLoaded(n));
     if (!need.length) return Promise.resolve();
     document.body.classList.add('mff-chunk-loading');
-    return Promise.all(need.map(n => pending[n] || (pending[n] = Promise.resolve(PRE[n] ? PRE[n]() : null).then(() => new Promise((res, rej) => {
+    // Every chunk also waits for the older COMBINE_DATA rows (deploy split, index.html _loadCombineOld).
+    const cbOld = () => (typeof window._loadCombineOld === 'function' ? window._loadCombineOld() : null);
+    return Promise.all(need.map(n => pending[n] || (pending[n] = Promise.all([PRE[n] ? PRE[n]() : null, cbOld()]).then(() => new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = 'app-chunk-' + n + '.js?v=' + encodeURIComponent(ver());
       s.async = false;
@@ -17334,7 +17336,9 @@ document.getElementById('btnPrintSheet').addEventListener('click', () => {
 });
 
 // Export to Underdog format CSV (id, playerId, firstName, lastName, rank — Aug 2026 underdogsports.com schema)
-document.getElementById('btnExportUnderdog').addEventListener('click', () => {
+document.getElementById('btnExportUnderdog').addEventListener('click', async () => {
+  // underdog_ids.js loads on this click (2026-12-16 site speed, index.html _loadUnderdogIds)
+  if (!window.UNDERDOG_IDS && typeof window._loadUnderdogIds === 'function') await window._loadUnderdogIds();
   // Always export in BOARD order, whatever column the table is sorted by:
   // Underdog's importer takes the ranking from row order (their 'adp' column
   // is ADP, not rank), so a table sorted by +/- or PROJ shipped a scrambled
@@ -21765,6 +21769,14 @@ _renderDataFreshness();
   const stamp = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') +
                 String(now.getDate()).padStart(2, '0') + String(now.getHours()).padStart(2, '0');
   const _inSeason = _seasonStarted();
+  // Site speed 2026-12-16: these two history files (~1.1 MB of JSON, ~115 KB gz) and the table
+  // re-render they trigger ran inside the first render (~130 ms of main thread). The movers strip
+  // stays hidden until they land anyway, so start them once the first rows are up and the page
+  // is idle. A card / trend view that needs _consRankHist sooner still fetches it (_trendEnsure).
+  const _histIdle = window.requestIdleCallback ? (cb => requestIdleCallback(cb, { timeout: 2500 })) : (cb => setTimeout(cb, 600));
+  const _histGo = () => _histIdle(_histFetch);
+  if (document.readyState === 'complete') _histGo(); else window.addEventListener('load', _histGo, { once: true });
+  function _histFetch() {
   fetch('data/ud_adp_history.json?d=' + stamp)
     .then(r => (r && r.ok) ? r.json() : null)
     .then(j => {
@@ -21777,8 +21789,9 @@ _renderDataFreshness();
   if (_inSeason) {
     fetch('data/cons_rank_history.json?d=' + stamp)
       .then(r => (r && r.ok) ? r.json() : null)
-      .then(j => { if (j) { _consHist = j; window._consRankHist = j; _renderRanks(_span); } })
+      .then(j => { if (j) { _consHist = j; if (!window._consRankHist) window._consRankHist = j; _renderRanks(_span); } })
       .catch(() => {});
+  }
   }
 })();
 
@@ -26547,6 +26560,16 @@ document.addEventListener('mff:latedata', () => {
   const active = id => { const p = document.getElementById(id); return !!(p && p.classList.contains('active')); };
   try { if (active('pageRankings') && (filter === 'K' || filter === 'DST' || window._ownMax != null)) render(); } catch (e) {}
   try { if (active('pageStartSit') && typeof window._sstRender === 'function') window._sstRender(); } catch (e) {}
+  try {
+    if (modal && modal.classList.contains('open') && window._cardOpenName && typeof window.openPlayerCard === 'function') {
+      const d = D.find(p => p.n === window._cardOpenName);
+      if (d) window.openPlayerCard(d);
+    }
+  } catch (e) {}
+});
+// Older COMBINE_DATA rows (index.html _loadCombineOld, 2026-12-16) landed: a card opened for an
+// older player before them drew without its bio / combine numbers, so redraw it.
+document.addEventListener('mff:combineold', () => {
   try {
     if (modal && modal.classList.contains('open') && window._cardOpenName && typeof window.openPlayerCard === 'function') {
       const d = D.find(p => p.n === window._cardOpenName);

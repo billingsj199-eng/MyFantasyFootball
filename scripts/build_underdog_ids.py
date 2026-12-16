@@ -9,8 +9,9 @@ loading on Underdog. Fix:
 
     1. Download the current rankings CSV from Underdog (My Rankings -> Export).
     2. python scripts/build_underdog_ids.py "path/to/rankings-....csv"
-    3. python scripts/bundle_lookups.py
-    4. Bump the ?v= on the data/_bundle_lookups.js script tag in index.html.
+    3. Bump the ?v= on data/underdog_ids.js in index.html (window._loadUnderdogIds).
+       Since 2026-12-16 this file is NOT in _bundle_lookups.js: it loads on the
+       EXPORT -> Underdog click.
 
 Output: data/underdog_ids.js with two maps, both keyed by the SITE player
 name (d.js `n` field, which is what the export button looks up):

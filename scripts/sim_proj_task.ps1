@@ -59,9 +59,13 @@ if (Test-RepoBlocked -Log { param($m) Write-Log $m } -Job 'sim proj export') { e
 # Refuse to run over uncommitted work on the target files.
 $Files = @('data/sim_proj_2026.js', 'data/sim_proj_2026.json', 'data/injury_updates.js', 'data/weather_2026.js', 'index.html', 'data/future_totals_2026.js',
            'data/practice_2026.js', 'data/depth_charts_2026.js', 'data/matchup_edges_2026.js', 'data/proj_why_2026.json')  # the .json twins are gitignored (local-only, like weather_2026.json)
+# 2026-12-16: leftovers of an unfinished automatic run are committed instead of blocking every update (Week 13: 3 days stale)
+. (Join-Path $Repo 'scripts\heal_leftovers.ps1')
 $dirty = git status --porcelain -- @Files
+if ($dirty -and (Repair-Leftovers -Files $Files -LogFn { param($m) Write-Log $m })) { $dirty = $null }
 if ($dirty) {
     Write-Log "SKIP: uncommitted changes present:`n$dirty"
+    try { . (Join-Path $Repo 'scripts\mff_alert.ps1'); Send-MffAlert -Key 'sim-export-skipped' -Message "Sim update skipped - unsaved changes in: $($dirty -join ', ')" } catch {}
     exit 0
 }
 

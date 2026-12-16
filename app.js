@@ -447,6 +447,10 @@ window._lastSeasonOf = (function() {
 })();
 window._fixHeadshotUrl = function(url) {
   if (!url || typeof url !== 'string') return url;
+  // Local StatMuse portraits: big surfaces get the 384px file.
+  if (url.indexOf('headshots/96/') !== -1) return url.replace('headshots/96/', 'headshots/384/');
+  // nflverse GSIS headshots (static.www.nfl.com, Cloudinary) ship ~3400px wide: ask for 350px.
+  if (/static\.www\.nfl\.com\/image\/(?:upload|private)\//.test(url) && url.indexOf(',w_') === -1) return url.replace(/\/image\/(upload|private)\/(?:[a-z]_[^\/]*\/)?/, '/image/$1/f_auto,q_auto,w_350/');
   // Only rewrite ESPN combiner URLs that force a fixed w×h box.
   if (!url.includes('a.espncdn.com/combiner')) return url;
   return url.replace(/&w=\d+&h=\d+/, '&w=350');
@@ -456,8 +460,211 @@ window._fixHeadshotUrl = function(url) {
 // the phone list (2026-10-13 mobile perf). Width-only, so the ratio is kept.
 window._thumbHeadshotUrl = function(url) {
   const u = window._fixHeadshotUrl(url);
+  if (typeof u === 'string' && u.indexOf('headshots/384/') !== -1) return u.replace('headshots/384/', 'headshots/96/');
+  if (typeof u === 'string' && u.indexOf('static.www.nfl.com/image/') !== -1) return u.replace(',w_350/', ',w_96/');
   return (typeof u === 'string' && u.includes('a.espncdn.com/combiner')) ? u.replace(/&w=350\b/, '&w=96') : u;
 };
+
+// === UNIFIED NFL/RETIRED HEADSHOT RESOLVER (2026-12-16, StatMuse kit) ===
+// Order for NFL + retired players:
+//   a) the player's existing ESPN NFL headshot, unless known blank/missing
+//      (name in BAKED_ESPN_MISSES, or the audit rescued it = its id failed)
+//   b) RESCUED_NFL_HEADSHOTS[name]   (Jr./Sr./II suffix fixes, nflverse GSIS urls)
+//   c) STATMUSE_HEADSHOTS[slug]      -> headshots/96|384/<slug>-<TEAM>.webp
+//   d) CUTOUT_TEAMS[slug]            -> img/cutouts/<slug>/<TEAM>.webp
+// Devy / college-only players (_isDevy, _s27Only, college-football CDN urls,
+// DEVY_HEADSHOTS names with no NFL id) are never touched: they keep their
+// existing team-coloured initials / college-logo fallback.
+// data/statmuse_headshots.js is written by mff_statmuse_headshots.py.
+(function() {
+  const NFL_RE = /a\.espncdn\.com\/(?:combiner\/i\?img=\/?)?i\/headshots\/nfl\/players\/full\/(\d+)\.png/;
+  const LOCAL_RE = /(?:^|\/)(?:headshots\/(?:96|384)\/([a-z0-9-]+)-[A-Z0-9]+\.webp|img\/cutouts\/([a-z0-9-]+)\/[A-Z0-9]+\.webp)/;
+  const SFX_RE = /\s+(?:jr\.?|sr\.?|ii|iii|iv|v)$/i;
+  const TM_CANON = { LA: 'LAR', STL: 'LAR', SD: 'LAC', OAK: 'LV', RAI: 'LV', WSH: 'WAS', JAC: 'JAX', OIL: 'TEN', PHO: 'ARI', PHX: 'ARI', BOS: 'NE', NYT: 'NYJ', BLT: 'BAL', CLV: 'CLE', ARZ: 'ARI', GNB: 'GB', KAN: 'KC', NWE: 'NE', NOR: 'NO', SFO: 'SF', TAM: 'TB' };
+  // Statmuse/kit slug drops apostrophes ("aidan-oconnell"); the img/cutouts
+  // folders (scripts/legend_teams.py) turn them into a dash ("aidan-o-connell").
+  const slugA = n => String(n || '').toLowerCase().trim().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const slugB = n => String(n || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const slugsFor = n => {
+    const out = [];
+    const add = s => { if (s && out.indexOf(s) === -1) out.push(s); };
+    add(slugA(n)); add(slugB(n));
+    // "Marvin Harrison" (the retired one) is filed as marvin-harrison-sr.
+    if (!SFX_RE.test(String(n || '').trim())) { add(slugA(n) + '-sr'); }
+    return out;
+  };
+  const canon = t => { const u = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return TM_CANON[u] || u; };
+  const teamTokens = team => String(team || '').split(/[\/,]/).map(s => s.trim()).filter(Boolean).map(s => {
+    const abbr = (window.TEAM_ABBR_MAP && window.TEAM_ABBR_MAP[s]) || s;
+    return canon(abbr);
+  });
+  let _missSet = null;
+  const missSet = () => {
+    if (_missSet) return _missSet;
+    const m = window.BAKED_ESPN_MISSES;
+    if (!Array.isArray(m)) return new Set();
+    return (_missSet = new Set(m));
+  };
+  const rescued = n => { const r = window.RESCUED_NFL_HEADSHOTS; return (r && n && r[n]) || ''; };
+
+  window._mffSlug = slugA;
+
+  window._mffIsCollegeOnly = function(name, d) {
+    if (d) {
+      if (d._isDevy || d._s27Only) return true;
+      if (typeof d._slImg === 'string' && d._slImg.indexOf('college-football') !== -1) return true;
+      return false;
+    }
+    const dv = window.DEVY_HEADSHOTS;
+    if (!dv || !name || !dv[name]) return false;
+    const hasNfl = (window.BAKED_ESPN_IDS && window.BAKED_ESPN_IDS[name]) ||
+      (window.RETIRED_ESPN_IDS && window.RETIRED_ESPN_IDS[name]) || rescued(name);
+    return !hasNfl;
+  };
+
+  // True when this player's ESPN NFL headshot is known blank / missing.
+  window._mffEspnKnownBad = function(name) {
+    return !!(name && (missSet().has(name) || rescued(name)));
+  };
+
+  // StatMuse portrait for a name/slug: '' when none. size 'sm' (<=120px) | 'lg'.
+  function statmuseFor(slugs, size) {
+    const sm = window.STATMUSE_HEADSHOTS;
+    if (!sm) return '';
+    for (const s of slugs) {
+      if (sm[s]) return 'headshots/' + (size === 'sm' ? '96' : '384') + '/' + s + '-' + sm[s] + '.webp';
+    }
+    return '';
+  }
+  function cutoutFor(slugs, team) {
+    const ct = window.CUTOUT_TEAMS;
+    if (!ct) return '';
+    const want = teamTokens(team);
+    for (const s of slugs) {
+      const v = ct[s];
+      if (!v) continue;
+      const list = Array.isArray(v) ? v : [v];
+      let pick = list[0];
+      if (want.length) {
+        const hit = list.find(tm => want.indexOf(tm) !== -1) || list.find(tm => want.indexOf(canon(tm)) !== -1);
+        if (hit) pick = hit;
+      }
+      return 'img/cutouts/' + s + '/' + pick + '.webp';
+    }
+    return '';
+  }
+
+  // The non-ESPN fallbacks (b, c, d) in order, for a name (or bare slug).
+  // opts: {team, size: 'sm'|'lg', slug}
+  window._mffHeadshotChain = function(name, opts) {
+    opts = opts || {};
+    const slugs = name ? slugsFor(name) : [];
+    if (opts.slug && slugs.indexOf(opts.slug) === -1) slugs.push(opts.slug);
+    const out = [];
+    const r = name ? rescued(name) : '';
+    if (r) out.push(opts.size === 'sm' ? window._thumbHeadshotUrl(r) : window._fixHeadshotUrl(r));
+    const s = statmuseFor(slugs, opts.size);
+    if (s) out.push(s);
+    const c = cutoutFor(slugs, opts.team);
+    if (c) out.push(c);
+    return out;
+  };
+
+  // Best headshot URL for an NFL / retired player ('' when none).
+  // opts: {current: existing url (_slImg / ESPN url), team, size, d: D row}
+  window._mffHeadshotUrl = function(name, opts) {
+    opts = opts || {};
+    const cur = opts.current || '';
+    if (window._mffIsCollegeOnly(name, opts.d)) return cur;
+    const isEspnNfl = !!(cur && NFL_RE.test(cur));
+    // (a) keep a valid ESPN NFL headshot; keep any non-ESPN url (sleeper, cutout, statmuse) as-is
+    if (cur && (!isEspnNfl || !window._mffEspnKnownBad(name))) return cur;
+    const chain = window._mffHeadshotChain(name, opts);
+    return chain[0] || cur;
+  };
+
+  // Next fallback after `failedSrc` for this player, skipping urls already tried.
+  window._mffHeadshotNext = function(name, failedSrc, tried, opts) {
+    opts = opts || {};
+    if (name && window._mffIsCollegeOnly(name, opts.d)) return '';
+    const abs = u => { try { return new URL(u, document.baseURI).href; } catch (e) { return u; } };
+    const failed = abs(failedSrc || '');
+    const seen = (tried || []).map(abs);
+    const chain = window._mffHeadshotChain(name, opts);
+    for (const u of chain) {
+      const a = abs(u);
+      if (a !== failed && seen.indexOf(a) === -1) return u;
+    }
+    return '';
+  };
+
+  // Fill _slImg on D rows (active + retired), never devy/college, D/ST or picks.
+  // The original url is kept in _hsOrig so the daily Guess Who pool is unchanged.
+  window._mffSeedHeadshots = function(rows) {
+    rows = rows || (typeof D !== 'undefined' ? D : []);
+    for (const d of rows) {
+      if (!d || !d.n || d._hsSeeded) continue;
+      if (d.s === 'DST' || d.s === 'D/ST' || d.s === 'PICK' || String(d.n).indexOf('D/ST') !== -1) continue;
+      if (window._mffIsCollegeOnly(d.n, d)) continue;
+      const url = window._mffHeadshotUrl(d.n, { current: d._slImg || '', team: d.t, size: 'lg', d: d });
+      if (url && url !== d._slImg) { d._hsOrig = d._slImg || null; d._slImg = url; }
+      d._hsSeeded = true;
+    }
+  };
+
+  // Find the player behind a failed <img>: data-hs-name, alt text, ESPN id or local path.
+  let _idToName = null;
+  function idToName(id) {
+    if (!_idToName) {
+      _idToName = {};
+      const add = m => { if (m) for (const k in m) { const v = String(m[k]); if (!_idToName[v]) _idToName[v] = k; } };
+      add(window.BAKED_ESPN_IDS); add(window.RETIRED_ESPN_IDS); add(window.FALLBACK_IDS);
+      try { add(JSON.parse(sessionStorage.getItem('espnIdCache12') || '{}')); } catch (e) {}
+      if (typeof D !== 'undefined') for (const d of D) {
+        const src = d && (d._hsOrig || d._slImg);
+        const m = src && NFL_RE.exec(src);
+        if (m && !_idToName[m[1]]) _idToName[m[1]] = d.n;
+      }
+    }
+    return _idToName[id] || '';
+  }
+  function whoIs(img, src) {
+    const dn = img.getAttribute('data-hs-name');
+    if (dn) return { name: dn };
+    const m = NFL_RE.exec(src);
+    if (m) { const n = idToName(m[1]); if (n) return { name: n }; }
+    const l = LOCAL_RE.exec(src);
+    if (l) return { name: img.alt || '', slug: l[1] || l[2] };
+    const alt = (img.alt || '').trim();
+    if (alt && window._mffHeadshotChain(alt).length) return { name: alt };
+    return null;
+  }
+
+  // (f) Global fallback: a broken ESPN / GSIS / local headshot walks the chain
+  // (rescued -> StatMuse -> cutout) before the element's own onerror runs, so
+  // each surface's existing initials / hide fallback stays the last resort.
+  // Capture phase on window = runs before the target's inline onerror.
+  window.addEventListener('error', function(e) {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    if (img.id === 'epImage' || img.id === 'epuImage') return; // games run their own loaders
+    const src = img.currentSrc || img.src || '';
+    if (!src || src.indexOf('teamlogos') !== -1) return;
+    const who = whoIs(img, src);
+    if (!who || (who.name && window._mffIsCollegeOnly(who.name))) return;
+    const tried = (img.getAttribute('data-hs-tried') || '').split('|').filter(Boolean);
+    tried.push(src);
+    const w = img.getAttribute('width') || img.width || 0;
+    const small = /headshots\/96\/|&w=96\b/.test(src) || (w && +w <= 120);
+    const next = window._mffHeadshotNext(who.name, src, tried, { slug: who.slug, team: img.getAttribute('data-hs-team') || '', size: small ? 'sm' : 'lg' });
+    if (!next) return;
+    e.stopPropagation();
+    img.setAttribute('data-hs-tried', tried.concat(next).join('|'));
+    img.src = next;
+  }, true);
+
+  if (typeof D !== 'undefined') window._mffSeedHeadshots(D);
+})();
 
 // === HEADSHOT NORMALIZER — square "floating heads" + tight 2026 crops ===
 // ESPN headshots are transparent PNG cutouts, but two newer templates render
@@ -27427,6 +27634,9 @@ function _epAppendRetiredToD() {
     if (!_existingNames.has(p.name) && !_dHasPlayerName(p.name)) {
       const seasons = p.last - p.debut + 1;
       D.push({n:p.name,a:999,p:0,s:p.pos,r:p.pos+"\u2014",t:"Retired",p25:null,p24:null,p23:null,age:null,cyr:null,out:null,sal:null,dr:null,exp:seasons,role:null,inj:null,s25:null,career:p.career||[],da:999,sa:999,idx:D.length,myRank:D.length+1,round:99,notes:"",_retired:true,_debut:p.debut,_last:p.last});
+      // Unified resolver (2026-12-16): rescued / StatMuse / cutout headshot when one exists.
+      const _epHs = window._mffHeadshotUrl && window._mffHeadshotUrl(p.name, { size: 'lg', team: (p.career && p.career.length) ? p.career[p.career.length - 1].tm : '' });
+      if (_epHs) D[D.length - 1]._slImg = _epHs;
       _existingNames.add(p.name);
       window._RETIRED_NAMES.add(p.name);
     }
@@ -27442,8 +27652,11 @@ document.addEventListener('mff:epretired', _epAppendRetiredToD);
 // games code is a lazy chunk now, and _slImg can still change after this point (async
 // roster headshot fixes), so capture the actives exactly as the module saw them when it
 // ran here at load — every visitor gets the same daily player as before the split.
-window._GW_ACTIVE_SNAPSHOT = D.filter(d => !d._retired && d._slImg && d.n && !d.n.includes('D/ST'))
-  .map(d => ({ n: d.n, s: d.s, t: d.t, img: d._slImg }));
+// _hsOrig = the url before the unified resolver filled/replaced it (2026-12-16):
+// the daily pool must not grow or change because of StatMuse/rescued images.
+window._gwOrigImg = d => (d && Object.prototype.hasOwnProperty.call(d, '_hsOrig')) ? d._hsOrig : (d && d._slImg);
+window._GW_ACTIVE_SNAPSHOT = D.filter(d => !d._retired && window._gwOrigImg(d) && d.n && !d.n.includes('D/ST'))
+  .map(d => ({ n: d.n, s: d.s, t: d.t, img: window._gwOrigImg(d) }));
 
 // === Daily answer pick (Elite Pull + Guess Who dailies, from 2026-10-29 ET) ===
 // The old pick was pool[hash(date) % pool.length]: the answer moved whenever the
@@ -27996,7 +28209,7 @@ window.MffArcade = (() => {
     // Actives from the load-time snapshot (core, just above this module) so a lazily
     // loaded chunk picks from the same pool; falls back to live D if it's missing.
     const snap = window._GW_ACTIVE_SNAPSHOT ||
-      D.filter(d => !d._retired && d._slImg && d.n && !d.n.includes('D/ST')).map(d => ({ n: d.n, s: d.s, t: d.t, img: d._slImg }));
+      D.filter(d => !d._retired && window._gwOrigImg(d) && d.n && !d.n.includes('D/ST')).map(d => ({ n: d.n, s: d.s, t: d.t, img: window._gwOrigImg(d) }));
     const actives = snap.filter(d => !retiredNames.has(d.n.toLowerCase()));
     actives.forEach(d => {
       const m = d.img && d.img.match(/full\/(\d+)\.png/);
@@ -28361,8 +28574,19 @@ window.MffArcade = (() => {
     // If headshot fails or returns a placeholder, remove from pool and try next
     let _epSkipAttempts = 0;
     let _epLoadTimer = null;
-    function _epTryLoadImage() {
-      const imgUrl = todayPlayer.customImg || getHeadshotUrl(todayPlayer.id);
+    // Unified resolver (2026-12-16): a known-blank ESPN photo goes straight to the
+    // player's rescued / StatMuse / cutout image; a broken one tries those before the
+    // game skips to another player. The pick itself (and so today's answer) is unchanged.
+    function _epFallbackFor(p, failedSrc) {
+      if (!p || !p.name || p.customImg || !window._mffHeadshotNext) return '';
+      p._hsTried = p._hsTried || [];
+      const next = window._mffHeadshotNext(p.name, failedSrc, p._hsTried, { team: p.team, size: 'lg' });
+      if (next) p._hsTried.push(failedSrc, next);
+      return next;
+    }
+    function _epTryLoadImage(overrideUrl) {
+      const imgUrl = overrideUrl || todayPlayer.customImg ||
+        (window._mffHeadshotUrl ? window._mffHeadshotUrl(todayPlayer.name, { current: getHeadshotUrl(todayPlayer.id), team: todayPlayer.team, size: 'lg' }) : getHeadshotUrl(todayPlayer.id));
 
       // Each attempt is guarded so a handler that fires after a later skip
       // can't apply stale state from a prior attempt.
@@ -28373,6 +28597,8 @@ window.MffArcade = (() => {
         if (!isCurrent()) return;
         if (_epLoadTimer) { clearTimeout(_epLoadTimer); _epLoadTimer = null; }
         if (epImage.naturalWidth < 50 || epImage.naturalHeight < 50) {
+          const alt = _epFallbackFor(todayPlayer, imgUrl);
+          if (alt) { _epTryLoadImage(alt); return; }
           addBadImage(todayPlayer.id);
           _epSkipToNext();
           return;
@@ -28389,6 +28615,8 @@ window.MffArcade = (() => {
       const handleError = () => {
         if (!isCurrent()) return;
         if (_epLoadTimer) { clearTimeout(_epLoadTimer); _epLoadTimer = null; }
+        const alt = _epFallbackFor(todayPlayer, imgUrl);
+        if (alt) { _epTryLoadImage(alt); return; }
         addBadImage(todayPlayer.id);
         _epSkipToNext();
       };
@@ -28584,7 +28812,9 @@ window.MffArcade = (() => {
         }
       }
     }
-    return `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${id}.png&w=350`;
+    const espnUrl = `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${id}.png&w=350`;
+    // Unified resolver (2026-12-16): known-blank ESPN photo -> rescued / StatMuse / cutout.
+    return (playerName && window._mffHeadshotUrl) ? window._mffHeadshotUrl(playerName, { current: espnUrl, size: 'lg' }) : espnUrl;
   }
 
   // allNamesU is declared and populated above in _rebuildAllNamesU (kept in sync with EP_PLAYERS_U)
@@ -28822,6 +29052,15 @@ window.MffArcade = (() => {
         epuPlaceholder.textContent = 'No image available — click to retry';
       }
     }
+    // Broken / blank photo: try this player's rescued / StatMuse / cutout image first.
+    function _epuFallback(failedSrc) {
+      const p = currentPlayerU;
+      if (!p || !p.name || !window._mffHeadshotNext) return '';
+      p._hsTried = p._hsTried || [];
+      const next = window._mffHeadshotNext(p.name, failedSrc, p._hsTried, { team: p.team, size: 'lg' });
+      if (next) p._hsTried.push(failedSrc, next);
+      return next;
+    }
     function _epuTryLoad(url) {
       if (watchdog) { clearTimeout(watchdog); watchdog = null; }
       // Attach handlers BEFORE assigning src: a browser-cached image can fire
@@ -28832,6 +29071,8 @@ window.MffArcade = (() => {
         if (myToken !== _epuLoadToken) return;
         if (watchdog) { clearTimeout(watchdog); watchdog = null; }
         if (epuImage.naturalWidth < 50 || epuImage.naturalHeight < 50) {
+          const alt = _epuFallback(url);
+          if (alt) { _epuTryLoad(alt); return; }
           if (currentPlayerU && currentPlayerU.id) addBadImage(currentPlayerU.id);
           _epuRetryWithNew();
           return;
@@ -28843,6 +29084,8 @@ window.MffArcade = (() => {
       epuImage.onerror = () => {
         if (myToken !== _epuLoadToken) return;
         if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+        const alt = _epuFallback(url);
+        if (alt) { _epuTryLoad(alt); return; }
         if (currentPlayerU && currentPlayerU.id) addBadImage(currentPlayerU.id);
         _epuRetryWithNew();
       };
@@ -29440,7 +29683,7 @@ window.MffArcade = (() => {
           cyr: null, out: null, sal: null, dr: null, exp: career.length || null, role: null, inj: null,
           s25: null, career: career, da: 999, sa: 999, idx: D.length, myRank: D.length + 1,
           round: 99, notes: '', _retired: true, _debut: debut, _last: last,
-          _slImg: null
+          _slImg: (window._mffHeadshotUrl && window._mffHeadshotUrl(p.name, { size: 'lg', team: p.team })) || null
         });
       });
     }
@@ -32787,8 +33030,18 @@ window.MffArcade = (() => {
       // so such an id cannot belong to a player whose last season was 2014 or earlier
       // (RETIRED_ESPN_IDS["Joe Horn"] is Joe Horn Jr., debut 2019).
       const rid = window.RETIRED_ESPN_IDS && window.RETIRED_ESPN_IDS[r.name];
-      if (rid && !(+rid >= 4000000 && r.last && r.last <= 2014)) return { url: espnUrl(rid) };
+      const ridBad = window._mffEspnKnownBad && window._mffEspnKnownBad(r.name);
+      if (rid && !ridBad && !(+rid >= 4000000 && r.last && r.last <= 2014)) return { url: espnUrl(rid) };
     }
+    // Unified resolver (2026-12-16): rescued ESPN/GSIS url, then the StatMuse portrait,
+    // ahead of the era cutouts below.
+    if (!(lh && lh.preferCommons)) {
+      const resc = window.RESCUED_NFL_HEADSHOTS && window.RESCUED_NFL_HEADSHOTS[r.name];
+      if (resc) return { url: fixUrl(resc) };
+    }
+    const smChain = window._mffHeadshotChain ? window._mffHeadshotChain(r.name, { team: r.tm, size: 'lg' }) : [];
+    const sm = smChain.find(u => u.indexOf('headshots/') === 0);
+    if (sm) return { url: sm };
     const c = cutoutFor(r, false);
     if (c) return c;
     if (!active) { const c2 = cutoutFor(r, true); if (c2) return c2; }
@@ -32796,6 +33049,9 @@ window.MffArcade = (() => {
       const b = lh.byTeam[canonTm(r.tm)] || Object.values(lh.byTeam).find(x => x && x.url);
       if (b && b.url) return { url: b.url, credit: b.credit || lh.credit || '' };
     }
+    // Any img/cutouts portrait from the shared CUTOUT_TEAMS index (matching team first).
+    const anyCut = smChain.find(u => u.indexOf('img/cutouts/') === 0);
+    if (anyCut) return { url: anyCut, cutout: true };
     return null;
   }
   function paintPhoto(el, r) {
@@ -32810,6 +33066,9 @@ window.MffArcade = (() => {
     if (!info || !info.url) { box.insertBefore(fallback(), mark); return; }
     const img = document.createElement('img');
     img.alt = ''; img.decoding = 'async';
+    // Lets the global headshot fallback walk rescued -> StatMuse -> cutout before onerror.
+    img.setAttribute('data-hs-name', r.name);
+    if (r.tm) img.setAttribute('data-hs-team', r.tm);
     if (info.cutout) img.className = 'hl-cutout';
     if (info.credit) img.title = 'Photo: ' + info.credit + ' (via Wikimedia Commons)';
     img.onerror = () => { if (img.parentNode) img.replaceWith(fallback()); };
@@ -33879,7 +34138,7 @@ function _enrichFromAllPlayers() {
     const _rid = window.RETIRED_ESPN_IDS && window.RETIRED_ESPN_IDS[p.name];
     const imgUrl = (_rid && window._espnIdFits(p.name, _rid))
       ? 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/' + _rid + '.png&w=350'
-      : null;
+      : (window._mffHeadshotUrl ? (window._mffHeadshotUrl(p.name, { size: 'lg', team: (p.career && p.career.length) ? p.career[p.career.length - 1].tm : '' }) || null) : null);
     // Get last team from career data or team history
     const lastTeam = (p.career && p.career.length && p.career[p.career.length-1].tm)
       ? p.career[p.career.length-1].tm : 'Retired';
@@ -34061,7 +34320,8 @@ if (typeof LEGEND_CAREERS !== 'undefined') HP.forEach(p => {
     p25: null, p24: null, p23: null, age: null,
     cyr: null, out: null, sal: null, dr: null, exp: career.length || null, role: null, inj: null,
     s25: null, career: career, da: 999, sa: 999, idx: D.length, myRank: D.length + 1,
-    round: 99, notes: '', _retired: true, _debut: debut, _last: last, _slImg: null
+    round: 99, notes: '', _retired: true, _debut: debut, _last: last,
+    _slImg: (window._mffHeadshotUrl && window._mffHeadshotUrl(p.n, { size: 'lg', team: primaryTeam })) || null
   });
 });
 
@@ -34109,7 +34369,8 @@ function _applyLegendCareerBindings() {
         p25: null, p24: null, p23: null, age: null,
         cyr: null, out: null, sal: null, dr: null, exp: career.length || null, role: null, inj: null,
         s25: null, career: career, da: 999, sa: 999, idx: D.length, myRank: D.length + 1,
-        round: 99, notes: '', _retired: true, _debut: debut, _last: last, _slImg: null
+        round: 99, notes: '', _retired: true, _debut: debut, _last: last,
+        _slImg: (window._mffHeadshotUrl && window._mffHeadshotUrl(p.n, { size: 'lg', team: primaryTeam })) || null
       });
     });
   }
@@ -61730,10 +61991,19 @@ window.fmtHeight = fmtHeight;
         // ...and it must fit the board's own player too: "Marvin Harrison" must not pick up the id
         // filed under "Marvin Harrison Jr."
         if (window.RETIRED_ESPN_IDS[v] && window._espnIdFits(v, window.RETIRED_ESPN_IDS[v]) && window._espnIdFits(name, window.RETIRED_ESPN_IDS[v]) &&
-            window._espnIdFitsYear(window.RETIRED_ESPN_IDS[v], _yrEarly)) {
+            window._espnIdFitsYear(window.RETIRED_ESPN_IDS[v], _yrEarly) && !(window._mffEspnKnownBad && window._mffEspnKnownBad(v))) {
           return { url: _fix(`https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${window.RETIRED_ESPN_IDS[v]}.png&w=350`), credit: '', page: '' };
         }
       }
+    }
+
+    // 2a. Unified resolver (2026-12-16): rescued ESPN/GSIS url, then the StatMuse
+    // portrait — exact name only (no suffix variants), so a son never gets his father's.
+    if (window._mffHeadshotChain && !(window._mffIsCollegeOnly && window._mffIsCollegeOnly(name))) {
+      const _resc = window.RESCUED_NFL_HEADSHOTS && window.RESCUED_NFL_HEADSHOTS[name];
+      if (_resc) return { url: _fix(_resc), credit: '', page: '' };
+      const _sm = window._mffHeadshotChain(name, { team: _tUp, size: 'lg' }).find(u => u.indexOf('headshots/') === 0);
+      if (_sm) return { url: _sm, credit: '', page: '' };
     }
 
     // 2b. Cutout in another jersey, nearest the board's era (retired players with no ESPN
@@ -61758,6 +62028,12 @@ window.fmtHeight = fmtHeight;
       const d = _dMatch();
       const did = d && d._slImg && (d._slImg.match(/players\/full\/(\d+)\.png/) || [])[1];
       if (d && d._slImg && (!did || (window._espnIdFits(d.n, did) && window._espnIdFits(name, did)))) return { url: _fix(d._slImg), credit: '', page: '' };
+    }
+
+    // 4b. Any img/cutouts portrait from the shared CUTOUT_TEAMS index (exact name).
+    if (window._mffHeadshotChain) {
+      const _anyCut = window._mffHeadshotChain(name, { team: _tUp }).find(u => u.indexOf('img/cutouts/') === 0);
+      if (_anyCut) return { url: _anyCut, credit: '', page: '', cutout: true };
     }
 
     // 5. Return empty — shows clean initials (better than wrong photo)

@@ -96,7 +96,7 @@
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-hub1" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-hub2" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -108,7 +108,7 @@
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-16-ros1">
-<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-hub1">
+<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-hub2">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -961,8 +961,10 @@ body.mff-embed .season-strip{display:none!important}
     <div><div class="wh-kicker" id="whWeek">My Fantasy Football</div><h1 id="whHeading">Rankings</h1></div>
     <div class="wh-actions">
       <select id="whSelect" aria-label="Active league" hidden></select>
+      <div class="wh" id="whTools">
       <button type="button" id="whScores" data-hub="scores" aria-expanded="false" aria-controls="whPanel">Game day</button>
       <button type="button" id="whRecent" data-hub="recent" aria-expanded="false" aria-controls="whPanel">Recent</button>
+      </div>
     </div>
   </div>
   <div id="whSummary"></div>
@@ -2216,7 +2218,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="auth-anchor" id="authAnchorCompare"></div>
 <div style="max-width:1600px;margin:0 auto;width:100%;padding:1.5rem;flex:1;overflow-y:auto">
 <div class="compare-header" style="margin-bottom:1rem">
-<span class="compare-title">PLAYER COMPARISON</span>
+<span class="compare-title">Compare players</span>
 </div>
 <div class="lg-controls" style="margin-bottom:.6rem">
 <div class="lg-search-wrap">
@@ -2238,10 +2240,10 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="auth-anchor" id="authAnchorStartSit"></div>
 <div style="max-width:1600px;margin:0 auto;width:100%;padding:1.5rem;flex:1;overflow-y:auto">
 <div class="compare-header" style="margin-bottom:.35rem;flex-wrap:wrap;gap:.5rem">
-<span class="compare-title">START / SIT <span id="sstWeekLbl" class="sst-week"></span></span>
+<span class="compare-title">Start / Sit <span id="sstWeekLbl" class="sst-week"></span></span>
 <div class="career-log-toggle" id="sstFmt" title="Scoring format for the projection"><button data-fmt="ppr" class="active">PPR</button><button data-fmt="half">Half</button><button data-fmt="std">Std</button></div>
 </div>
-<div class="sst-sub">Compare weekly projections and matchups. The highest projection gets the START call.</div>
+<div class="sst-sub">Pick up to eight players to see who projects highest this week.</div>
 <div id="sstLockHint" role="note" style="display:none;margin:0 0 .6rem;padding:.5rem .7rem;background:var(--surface2);border-left:3px solid var(--accent);border-radius:4px;font-size:.78rem;line-height:1.4;color:var(--text)"></div>
 <div class="lg-controls" style="margin-bottom:.6rem">
 <div class="lg-search-wrap">
@@ -3466,7 +3468,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
      view is open. _mtSwitchSource toggles .active on the two buttons. -->
 <div class="mt-page-head">
 <div>
-<div class="mt-page-title">MY TEAMS</div>
+<div class="mt-page-title">My Teams</div>
 <div class="mt-page-sub">Import your fantasy teams, analyze rosters, and track your portfolio</div>
 </div>
 <div style="display:flex;align-items:center;gap:10px">
@@ -4521,7 +4523,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <div class="auth-anchor" id="authAnchorTrade"></div>
 <div class="trade-wrapper">
 <div class="trade-header">
-<div class="trade-title">TRADE CALCULATOR</div>
+<div class="trade-title">Trade calculator</div>
 <div class="trade-subtitle" id="tradeSubtitle">Add players and draft picks to each side to evaluate trades</div>
 </div>
 <div class="trade-mode-tabs">
@@ -5314,7 +5316,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <script src="data/d.js?v=2026-12-16-stats2" defer></script>
 <script src="data/injury_updates.js?v=2026-12-16-11" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
-<script src="data/practice_days_2026.js?v=2026-12-16-1103" defer></script>
+<script src="data/practice_days_2026.js?v=2026-12-16-1119" defer></script>
 <script src="data/weekly_projections.js?v=2026-12-16" defer></script>
 <script src="data/weather_2026.js?v=2026-12-16-11" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
@@ -5384,7 +5386,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <!-- defer: window.BETTING_2026 feeds the on-demand player-card LINES tab (post-DCL) and
      a TEAM TOTAL rankings column that is hidden by default + currently stubbed. Every
      reader is window-guarded, so it degrades to '—' until parsed. No PROJ PPG dependency. -->
-<script src="data/betting_lines_2026.js?v=2026-12-16i:" defer></script>
+<script src="data/betting_lines_2026.js?v=2026-12-16j:" defer></script>
 <script src="data/future_totals_2026.js?v=2026-12-16-1106" defer></script>
 <script src="data/fpa_prior_2025.js?v=2026-10-05" defer></script>
 <script src="data/headshot_espn_ids.js?v=2026-11-29-1633" defer></script>
@@ -6239,8 +6241,8 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
-<script defer src="app.js?v=2026-12-16-hub1"></script>
-<script defer src="week-hub.js?v=2026-12-16-hub1"></script>
+<script defer src="app.js?v=2026-12-16-hub2"></script>
+<script defer src="week-hub.js?v=2026-12-16-hub2"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

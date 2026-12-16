@@ -383,61 +383,185 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 }
 .wh .wh-sync{display:block;margin:7px 0 0;font-size:.73rem;font-weight:500;line-height:1.35;color:var(--text2)}
 
-/* Home owns league activity and game day. Rankings keeps the selected league and filters. */
+/* Home shares one scroll surface. The feature strip scrolls horizontally on phones. */
 #pageHome{overflow:auto}
-.home-inner{width:min(100%,1080px);margin:0 auto;padding:20px clamp(14px,3vw,40px) 56px}
-.home-top,.home-title,.home-match,#homeKick,.home-links>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.home-brand{font-size:1rem;font-weight:750;letter-spacing:-.03em}
-.home-top{padding:0 0 16px;border-bottom:1px solid var(--border)}
-.home-title{margin:36px 0 20px}
-.home-title h1{margin:4px 0 0;font:750 clamp(1.7rem,3.2vw,2.6rem)/1.15 'DM Sans',sans-serif;letter-spacing:-.055em;color:var(--text);background:none;-webkit-text-fill-color:currentColor}
-.home-title>div{min-width:0}
-#homeSelect{width:auto;max-width:min(47%,300px);flex:none;color:var(--text);font-family:'DM Sans',sans-serif;letter-spacing:normal}
-#pageHome #homeSelect,#homeSelect option{-webkit-text-fill-color:currentColor}
-#whSummary .wh-cta{white-space:nowrap;flex:none;max-width:none}
-.home-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-#pageHome .home-primary button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;padding:20px 23px 14px;min-height:140px;background:linear-gradient(130deg,var(--surface2),var(--surface));border-radius:16px}
-#pageHome .home-primary button:first-child{background:linear-gradient(120deg,var(--wh-tint),var(--surface));border-color:var(--wh-gold)}
-.home-primary span{min-width:0}
-.home-primary small,#homeKick small{display:block;letter-spacing:.07em;text-transform:uppercase;color:var(--text2);font-weight:700}
-.home-primary strong{display:block;margin-top:3px;font-size:clamp(1.35rem,2.2vw,1.7rem);letter-spacing:-.045em}
-.home-card-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;padding-bottom:12px}
-.home-card-heading>span+span{font-size:1.4rem;color:var(--accent)}
-.home-card-heading small,.preview-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.home-preview{display:flex;flex:1;flex-direction:column;border-top:1px solid var(--border);font-size:.86rem;letter-spacing:0;color:var(--text)}
-.preview-player,.preview-starter{display:flex;align-items:center;min-height:34px;gap:9px;min-width:0}
-.preview-player+.preview-player,.preview-starter:nth-child(n+3){border-top:1px solid color-mix(in srgb,var(--border) 65%,transparent)}
-.preview-player img{border-radius:50%;object-fit:cover;background:var(--surface2);flex:none}
-.preview-rank{color:var(--accent);font-variant-numeric:tabular-nums;min-width:1.25rem}
-.preview-meta,.preview-slot{font-size:.73rem;color:var(--text2);white-space:nowrap}
-.preview-meta{margin-left:auto}
-.preview-lineup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
-.preview-slot{flex:none;min-width:34px;color:var(--accent);font-size:.68rem;text-transform:uppercase}
-.preview-starter{gap:5px}
-.preview-starter.empty .preview-name{color:var(--accent)}
-.preview-note{margin:auto 0;max-width:32ch;color:var(--text2);font-size:.95rem;line-height:1.5;font-weight:500;padding-block:14px}
-@media(max-width:760px){
-  .home-primary{grid-template-columns:minmax(0,1fr);gap:10px}
-  #pageHome .home-primary button{padding:14px 16px 9px;border-radius:12px;min-height:0}
-  .home-card-heading{padding-bottom:8px}
-  .home-primary strong{font-size:1.24rem}
-  .home-preview{font-size:.82rem}
-  .preview-player,.preview-starter{min-height:31px}
-  .preview-player img{width:22px;height:22px}
-  .preview-lineup{column-gap:8px}
-  .preview-slot{min-width:27px;font-size:.6rem}
-  .preview-starter .preview-name{white-space:normal;overflow-wrap:anywhere;line-height:1.2;padding-block:5px}
-  .preview-note{padding-block:10px;max-width:none;font-size:.84rem}
+.home-inner{position:relative;width:min(100%,1640px);margin:0 auto;padding:18px clamp(16px,3vw,48px) 60px}
+.home-inner :is(button,select){font-family:'DM Sans',sans-serif;letter-spacing:normal;text-transform:none}
+.home-top,.home-week-head,.home-line,#whTools,.home-modes,#homePositions,.home-more,.home-tabs,.home-dots{display:flex;align-items:center}
+.home-top,.home-line{justify-content:space-between;gap:8px}
+.home-top{position:static;min-height:0;background:none;padding:0 48px 10px 0;border-bottom:1px solid var(--border);margin-bottom:10px}
+.home-brand{color:var(--accent);font-size:20px;font-weight:800}
+.home-week-head{gap:14px;margin-bottom:18px}
+#homeTitle{font-family:'DM Sans',sans-serif;letter-spacing:-.045em;font-weight:800;font-size:clamp(24px,2.3vw,36px);white-space:nowrap}
+#homeWeek:not(:empty){padding-left:15px;border-left:1px solid var(--border);font-weight:600;color:var(--text2)}
+#whTools{margin-left:auto;gap:8px;min-width:0}
+#whTools button{flex:none}
+#whRecent{padding-inline:9px}
+#homeSelect{width:auto;max-width:min(30vw,270px);text-overflow:ellipsis;color:var(--text);-webkit-text-fill-color:currentColor}
+#homeSelect option,#homeGame option{background:var(--surface);color:var(--text)}
+#whPanel:not([hidden]){margin-bottom:18px}
+#homeContinue:empty{display:none}
+#homeContinue{margin-top:20px}
+.home-tabs,.home-dots{display:none}
+.home-features,#homeBoards{--home-gap:clamp(12px,1.2vw,20px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--home-gap);align-items:start}
+.home-features{margin-bottom:22px;position:relative}
+.home-features>div{container-type:inline-size;min-width:0}
+#pageHome .home-poster{position:relative;isolation:isolate;overflow:hidden;width:100%;height:49cqw;min-height:0;display:flex;align-items:flex-start;flex-direction:column;justify-content:center;gap:0;text-align:left;border:0;border-radius:15px;padding:0 5.5%;background:linear-gradient(125deg,#092e7b,#1554bc 58%,#428afb);color:#fff;box-shadow:inset 0 0 0 1px #ffffff18}
+#pageHome .home-poster:hover{box-shadow:inset 0 0 0 2px #ffffff91}
+#pageHome .home-poster:focus-visible{outline-color:white;outline-offset:-4px}
+#pageHome .home-poster.purple{background:linear-gradient(120deg,#381971 3%,#7039c6 58%,#9459f1)}
+#pageHome .home-poster.green{background:linear-gradient(120deg,#044741,#0a907d 80%)}
+#pageHome .home-poster.game{background:linear-gradient(103deg,#a40928,#720e27 27%,#361929 46%,#10213b 55%,#084879 75%,#008eda);text-align:center;align-items:center}
+.home-poster::before,.home-poster::after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none}
+.home-poster::before{background:radial-gradient(#fff6 .8px,transparent 1.2px) 0 0/5px 5px;mask-image:linear-gradient(130deg,transparent 25%,#000 65%)}
+.home-poster::after{background:linear-gradient(120deg,transparent 0 58%,#ffffff18 58% 59%,transparent 59% 62%,#ffffff28 62% 71%,transparent 71% 95%,#ffffff24 95%)}
+.home-poster img{position:absolute;pointer-events:none;z-index:-1;bottom:0;right:-10%;height:98%;width:auto;max-width:none;filter:drop-shadow(-3px 4px 12px #05072733)}
+.home-poster .away,.home-poster .home{height:83%;transform:translateX(-50%);right:auto;left:15%}
+.home-poster .home{left:85%}
+.home-poster strong{font:400 var(--poster-size,10cqw)/1.09 Anton,'Bebas Neue',Impact,sans-serif;letter-spacing:.005em;text-transform:uppercase;white-space:nowrap;text-shadow:0 2px 8px #13224726}
+.home-poster strong em{font-size:.58em;font-style:normal;text-transform:none;vertical-align:middle;color:#fee393}
+.home-poster small{font-weight:800;font-size:clamp(10px,3cqw,14px);text-transform:uppercase;letter-spacing:.12em;color:white;margin-bottom:3cqw}
+.home-poster:not(.game) small::before{content:"↔";color:#ffe262;margin-right:1.5cqw}
+#whSummary small::before{content:"ϟ";font-size:1.2em}
+.home-poster.game small{color:#ffea97}
+.home-poster>span{font-size:clamp(11px,3.4cqw,16px);margin-top:3.5cqw;text-shadow:0 1px 5px #0006;max-width:61%;line-height:1.2}
+.home-poster i{position:absolute;right:3%;top:6%;display:grid;place-items:center;font:600 3.5cqw/1 'DM Sans',sans-serif;background:#090b16a6;border:1px solid #fff3;width:7cqw;aspect-ratio:1;border-radius:50%}
+.home-board{min-width:0;border:1px solid var(--border);border-radius:15px;background:var(--surface);container-type:inline-size;overflow:clip;--in:clamp(12px,4cqw,22px)}
+.home-board-top{padding:10px var(--in) 9px}
+.home-board .home-line{height:51px;min-width:0}
+.home-board h2,.home-board h2 button{font-size:clamp(17px,5.4cqw,24px);letter-spacing:-.04em;white-space:nowrap;font-weight:750}
+.home-board h2 button,.home-board .home-more button,.home-tabs button,.home-dots button{border:none;background:none;padding:0}
+.home-board h2 button .open-full{display:none}
+.home-board h2 button span[aria-hidden]{color:var(--accent);font-size:.75em;margin-left:6px}
+.home-board h2 button:hover,.home-board .home-more button:hover{background:none;text-decoration:underline}
+.home-line>:is(#homeGameTime,#homeTeamDate){font-size:clamp(11px,3.1cqw,13px);color:var(--text2);font-weight:600}
+.home-modes{background:var(--bg);border-radius:8px;padding:3px}
+#pageHome :is(.home-modes,:where(#homePositions)) button{padding:0 2cqw;font-size:clamp(11px,3.1cqw,14px);border-radius:6px;min-height:34px;white-space:nowrap;color:var(--text2);font-weight:700}
+#pageHome .home-modes button{background:transparent;border:0}
+#pageHome .home-board .home-modes button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+#homePositions{gap:1.1cqw;width:100%}
+#pageHome #homePositions button{flex:1;padding:0;min-height:36px}
+#pageHome #homePositions button:is([aria-pressed=true],:hover){border-color:var(--text);color:var(--text)}
+#pageHome #homeGame{width:100%;font-size:14px;font-weight:700}
+.home-total{text-align:right;flex:none}
+#pageHome .home-sync,.mt-check-now{font:600 12px 'DM Sans',sans-serif;min-height:36px;color:var(--accent);padding:0 2px;background:none;border:0;cursor:pointer}
+.mt-check-now{margin-left:8px}
+#homeSyncNotice:not(:empty){padding:6px var(--in) 10px;color:var(--accent);font-size:12px}
+#pageHome .home-sync:disabled,.mt-check-now:disabled{color:var(--text2);cursor:wait}
+#homeTeamLabel strong{display:block;font-size:clamp(15px,4.2cqw,19px);font-weight:750;letter-spacing:-.02em}
+.home-club{min-width:0}
+.home-club :is(strong,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.home-club small,.home-total small{font-size:clamp(11px,3cqw,13px)}
+#pageHome .home-player{box-sizing:border-box;display:grid;grid-template-columns:4% minmax(0,1fr) 10% 14% 11%;align-items:center;gap:1.7cqw;padding:5px var(--in);width:100%;min-height:clamp(48px,12.3cqw,56px);text-align:left;background:none;color:var(--text);border:0;border-top:1px solid var(--border);border-radius:0;font-size:clamp(12px,3.5cqw,15px);font-weight:600;font-variant-numeric:tabular-nums}
+#pageHome #homeRanks.home-ros .home-player{grid-template-columns:4% minmax(0,1fr) 11% 13%}
+#pageHome #homeTeam .home-player{grid-template-columns:10% minmax(0,1fr) 15% 12%}
+#pageHome #homeMatch .home-player{grid-template-columns:6% minmax(0,1fr) 13%}
+#pageHome #homeMatch.home-playing .home-player{grid-template-columns:6% minmax(0,1fr) 14% 13%}
+#pageHome button.home-player:hover{background:var(--surface2)}
+#pageHome .home-cols{font-size:clamp(10px,2.7cqw,12px);text-transform:uppercase;letter-spacing:.025em;color:var(--text2);white-space:nowrap;min-height:30px}
+.home-player>:last-child{text-align:right}
+.home-player>:nth-child(n+3):not(:last-child){text-align:center}
+.home-player strong,.home-actual{font-weight:750;color:var(--text2)}
+.home-points{color:var(--points);font-variant-numeric:tabular-nums}
+#pageHome .home-player .home-points{display:block;padding:4px 0;text-align:center;color:var(--points);background:color-mix(in srgb,var(--points) 13%,transparent);border-radius:4px}
+#pageHome .home-cols>:last-child{text-align:center}
+#pageHome .home-player .home-points[style*="#b91c1c"]{color:#ff7979}
+html[data-theme=light] #pageHome .home-points{color:color-mix(in srgb,var(--points) 56%,#050817)!important}
+.home-total .projected{color:var(--green)}
+.home-poster .home-gain{color:#ffed70}
+.home-player .preview-slot,.home-opp,.home-player .home-pos,.preview-rank{font-size:clamp(10px,2.95cqw,13px);color:var(--text2);white-space:nowrap}
+.home-person{display:flex;gap:1.7cqw;align-items:center;line-height:1.18;min-width:0}
+.home-person img{flex:none;width:clamp(24px,7.6cqw,32px);aspect-ratio:1;object-fit:cover;border-radius:50%;background:var(--surface2)}
+.home-person small{display:block;margin-top:2px;line-height:1.1;font-size:clamp(10px,2.8cqw,12px)}
+.preview-name{letter-spacing:-.025em;font-weight:700}
+.preview-starter.empty{color:var(--accent)}
+.home-more:not(:empty){gap:18px;justify-content:center;border-top:1px solid var(--border)}
+#pageHome .home-more button{color:var(--accent);min-height:48px;font-weight:700}
+.home-empty,.home-note,.home-footnote{display:block;text-align:center;padding:20px var(--in)}
+.home-empty{padding:36px 10%;border-top:1px solid var(--border)}
+.home-empty strong{font-size:1.05rem}
+.home-empty p{margin-top:10px}
+.home-draft .home-modes{display:none}
+#homeBoards.home-draft{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pageHome [hidden]{display:none!important}
+@container(max-width:350px){
+ .home-board h2 button span{display:none}
+ #pageHome .home-modes button{font-size:11px;padding-inline:5px}
 }
-.home-match{padding:18px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
-#homeKick{justify-content:flex-start;flex-wrap:wrap}
-#homeKick>span{font-size:.85rem;color:var(--text2)}
-#homeKick strong{font-size:1.05rem}
+@media(min-width:960px){
+ body:has(#pageHome.active) #globalSearchBtn{width:clamp(160px,calc(48vw - 310px),440px);min-width:0;min-height:38px;border-radius:9px}
+ body:has(#pageHome.active) #globalSearchBtn .gsb-lbl::after{content:" players or teams"}
+}
+@media(min-width:960px) and (max-width:1100px){
+ body:has(#pageHome.active) #globalSearchBtn{width:auto;min-width:40px;padding-inline:10px}
+ body:has(#pageHome.active) #globalSearchBtn :is(.gsb-lbl,.gsb-kbd){display:none}
+}
+@media(min-width:601px) and (max-width:959px){
+ #pageHome .home-brand{display:none}
+ #pageHome .home-top{justify-content:flex-end}
+}
+@media(max-width:959px){
+ #whTools #whRecent{position:absolute;right:clamp(16px,3vw,48px);top:18px}
+}
+@media(max-width:1050px){
+ #homeBoards,#homeBoards.home-draft{display:block}
+ #homeBoards[data-view=rank]>:not(#homeRanks),#homeBoards[data-view=team]>:not(#homeTeam),#homeBoards[data-view=game]>:not(#homeMatch){display:none}
+ .home-tabs{display:flex;gap:clamp(16px,5vw,34px);border-bottom:1px solid var(--border);margin-bottom:8px}
+ #pageHome .home-tabs button{font-size:clamp(15px,4.6vw,19px);border-radius:0;color:var(--text2);font-weight:750;letter-spacing:-.035em;min-height:46px}
+ #pageHome .home-tabs [aria-pressed=true]{color:var(--text);box-shadow:inset 0 -3px var(--accent)}
+ #homeRanks h2{order:1;margin-left:auto}
+ #homeRanks h2 button{color:var(--accent);font-size:13px;letter-spacing:-.02em}
+ #homeRanks h2 button .open-full{display:inline;margin-right:.2em}
+ .home-board{--in:16px}
+ #homeRanks .home-line:first-child{justify-content:flex-start}
+ .home-draft #homeRanks h2{margin-left:0}
+}
+@media(max-width:800px){
+ .home-inner{padding:10px 16px 46px}
+ .home-week-head{gap:8px;margin-bottom:12px}
+ #homeWeek{display:none}
+ #whTools{gap:6px}
+ #whTools button,#homeSelect{padding-inline:9px;font-size:12px;min-height:40px}
+ #whTools #whRecent{right:16px;top:10px;width:39px}
+ #pageHome #homeSelect{max-width:43vw;flex:0 1 auto;font-size:13px}
+ #pageHome #globalPremiumBtn{display:none!important}
+ #pageHome #globalAuthBar{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%}
+ #authAnchorHome{flex:1;min-width:0}
+ #pageHome #globalSearchBtn{flex:1;justify-content:flex-start;color:var(--text2)}
+ #pageHome #globalSearchBtn .gsb-lbl{display:block;white-space:nowrap}
+ #pageHome #globalSearchBtn .gsb-lbl::after{content:" players"}
+ #pageHome #globalSigninBtn{color:var(--accent-ink);background:var(--accent);font-size:12px;white-space:nowrap}
+ #pageHome #globalSearchBtn{min-height:38px;gap:6px;font-size:12px;padding-inline:8px}
+ #pageHome #globalSearchBtn .gsb-kbd{display:none}
+ .home-features{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-padding-inline:16px;margin:0 -16px;padding:0 16px;gap:10px}
+ .home-features>div{scroll-snap-align:start;flex:0 0 min(94%,450px)}
+ .home-features::after{content:"";flex:none;width:max(0px,100% - 460px)}
+ #whSummary{order:-2}
+ #homeKick{order:-1}
+ .home-dots{display:flex;justify-content:center;gap:1px}
+ #pageHome .home-dots button{min-height:30px;min-width:25px;justify-content:center}
+ .home-dots button::before{content:"";width:8px;height:5px;border-radius:6px;background:var(--text2);opacity:.45}
+ .home-dots [aria-pressed=true]::before{width:21px;opacity:1;background:var(--accent)}
+ .home-board{--in:0px;background:transparent;border:none;overflow:visible}
+ .home-board-top{padding-block:0 6px}
+ .home-board .home-line{height:47px}
+ #pageHome #homePositions button{min-height:39px}
+ #pageHome .home-modes button{min-height:36px}
+ #pageHome #homeGame{font-size:16px;min-height:40px}
+}
+@media(max-width:389px){
+ .home-inner{padding-inline:12px}
+ #pageHome #globalSearchBtn .gsb-lbl::after{content:""}
+ .home-features{margin-inline:-12px;padding-inline:12px;scroll-padding-inline:12px}
+ #homeTitle{font-size:21px}
+ #whTools #whRecent{right:12px}
+ #pageHome #homeSelect{font-size:12px;max-width:42vw}
+ #whTools button,#homeSelect{padding-inline:6px}
+ #whTools{gap:4px}
+ #whRecent svg{width:16px}
+ .home-tabs{gap:15px}
+}
 
-#pageHome .home-links button:hover,#pageHome .home-primary button:hover{border-color:var(--accent)}
-#pageHome #seasonStrip{display:none!important}
-#pageHome #tickerRow{width:100%;margin-top:24px}
-#pageHome #tickerRow:has(#adpMoversBar[style*="display:none"]):has(#lineMoversBar[style*="display:none"]){display:none!important}
 #weekHome{padding:20px 18px 8px}
 #whWeek:before{display:none}
 #pageRankings #whMine{min-width:90px;color:var(--accent);background:transparent;border-color:var(--wh-gold)}
@@ -458,28 +582,6 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 
 }
 @media(max-width:600px){
- .home-inner{padding:12px 14px 38px}
- .home-brand{font-size:.9rem}
- .home-top{gap:4px;padding-bottom:10px}
- #pageHome #globalSearchBtn,.home-top #globalPremiumBtn{display:none!important}
- .home-title{margin:20px 0 16px}
- .home-primary small{font-size:.63rem}
- #homeKick{gap:8px}
- #homeKick small{width:100%}
- .home-match{align-items:flex-start;gap:14px}
- #whTools{gap:8px;width:100%}
- #whTools button{flex:1}
-
-#pageHome #globalAuthBar button{font:inherit;font-weight:600;font-size:.78rem;letter-spacing:0}
-#pageHome #globalAuthBar .global-signin-btn{background:var(--accent);color:var(--accent-ink)}
-
-.home-movers summary{display:inline-flex;align-items:center;color:var(--text2);cursor:pointer;font-size:.91rem;font-weight:600;margin:8px 0}
-.home-movers summary::after{content:"  +";padding-left:10px;color:var(--accent)}
-.home-movers[open] summary::after{content:"  −"}
-.home-movers{border-top:1px solid var(--border);padding:10px 0 0}
-#pageHome .home-movers:not(:has(#adpMoversBar:not([style*="display:none"]),#lineMoversBar:not([style*="display:none"]))){display:none}
-#pageHome #homeWeek{font:700 .77rem 'DM Sans',sans-serif;letter-spacing:.08em;color:var(--text2)}
-
   #pageRankings :is(.controls,.table-wrap,#weekHome){padding-inline:clamp(12px,1.7vw,32px)}
   body.rnk-desk-ctl-closed #pageRankings .controls .toolbar :is(#btnColumnToggle,#btnMoreMenu){display:none!important}
   body.rnk-desk-ctl-closed #pageRankings .controls .search-box{flex:1 1 290px;max-width:520px}
@@ -513,7 +615,7 @@ body .mff-top :is(#toolLinks,#gameLinks) [data-page=mockdraft]{border-top:1px so
 body #pageRankings :is(.controls,#weekHome,.table-wrap,#statsRow,.rnk-scoring-row){width:100%;max-width:1660px;margin-inline:auto;box-sizing:border-box}
 @media(min-width:960px){
  #pageHome .home-top{display:none}
- .home-title{margin-top:16px}
+
 }
 @media(max-width:959px){
  :is(#toolLinks,#gameLinks):not([hidden]){left:auto;right:0}
@@ -543,15 +645,6 @@ body .sidebar.mff-top>.nav-btn[data-page],body .sidebar.mff-top :is(#navMoreBtn,
  #pageRankings :is(.controls,.table-wrap,#weekHome,#statsRow,.rnk-scoring-row){padding-inline:clamp(16px,2.4vw,44px)!important}
  #pageRankings #tbody tr[data-idx]:not(.drag-indicator)>td:is(.spread-cell,.teamtotal-cell,.opp-ppg-cell){background-color:transparent!important}
 }
-#homeKick{gap:16px}
-#pageHome .home-match{margin-top:24px;padding:20px 24px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
-#homeKick strong{font-size:1.3rem;letter-spacing:-.03em}
-#homeContinue{margin:20px 0}
-@media(max-width:600px){
- #pageHome .home-match{margin-top:14px;padding:16px}
- #homeKick{gap:10px}
-}
-
 /* Reuse the Save control for personal sync status, with a stable width. */
 #weekHome #btnSave{min-width:82px;gap:6px;font-size:.82rem;white-space:nowrap}
 #weekHome #btnSave.has-changes{background:var(--accent);color:var(--accent-ink)}

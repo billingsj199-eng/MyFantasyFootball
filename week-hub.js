@@ -287,6 +287,7 @@
     _rnkLgShow = scope;
     _rnkLgSet(lg?.leagueId || '');
     write('mff_home_league:' + uid, lg ? String(lg.leagueId) : '');
+    if (lg) window._mtCheckRoster?.(lg);
     refresh();
   }
   function leagues() {
@@ -325,49 +326,12 @@
     return '';
   }
   function lineup(lg) {
-    if (!mine(lg) || draft() || !week() || !Array.isArray(mine(lg).starters)) return null;
+    const year=new Date();
+    if (lg?.season && +lg.season !== year.getFullYear()-(year.getMonth()===0?1:0)) return null;
+    if (!mine(lg) || lg.format?.bestBall || draft() || !week() || !Array.isArray(mine(lg).starters)) return null;
     const result = window._mtHomeLineup?.(lg);
     return result?.l?.week === week() ? result : null;
   }
-  function summary(lg, status) {
-    const active = mine(lg);
-    const matchup = opponent(lg);
-    const l = status?.l;
-    let title, text, action, label;
-    if (draft()) {
-      title = 'Build your draft plan';
-      text = 'Try your draft slot or explore the value of each round.';
-      action = 'mockdraft'; label = 'Mock draft →';
-    } else if (!lg) {
-      title = list().length ? 'Choose a league' : 'Bring in your roster';
-      text = list().length ? 'Select a league to check starters and available players.' : 'Get lineup alerts and find free agents in your league.';
-      action = 'myteams'; label = 'My Teams →';
-    } else if (!active || !l) {
-      title = active ? 'Check your starters' : 'Choose your team';
-      text = active ? 'No current starting lineup to check. Review your synced roster.' : 'Mark your team in My Teams to get lineup advice.';
-      action = 'myteams'; label = 'View league →';
-    } else if (l.empty || l.flagged.length) {
-      title = l.empty ? l.empty + (l.empty===1?' empty starting spot':' empty starting spots') : l.flagged.length + (l.flagged.length===1?' starter needs attention':' starters need attention');
-      text = l.flagged.join(', ') || 'Check your lineup.';
-      const move = l.moves.find(m => m.start);
-      if (move) text += ' Consider ' + move.start.name + '.';
-      action = 'lineup'; label = 'Review lineup →';
-    } else if (l.delta >= .5 && l.moves.length) {
-      title = 'Potential gain of ' + l.delta + ' pts';
-      const move = l.moves[0];
-      text = 'Consider ' + move.start.name + (move.sit ? ' over '+move.sit.name : '') + '.';
-      action = 'lineup'; label = 'Review lineup →';
-    } else {
-      title = 'No flagged starters';
-      text = 'Check your lineup or look for available players.';
-      action = 'lineup'; label = 'View lineup →';
-    }
-    const saved = lg?.savedAt ? new Date(lg.savedAt) : null;
-    const note = [matchup, saved && !isNaN(saved) ? 'Roster as of ' + saved.toLocaleDateString([], {month:'short',day:'numeric'}) : ''].filter(Boolean).join(' · ');
-    return `<div class="wh-alert ${l && status.key !== 'ok'?'attention':''}"><div>${note ? '<small>'+esc(note)+'</small>' : ''}<h2>${esc(title)}</h2><p>${esc(text)}</p></div>${btn(action,label,'wh-cta')}</div>`;
-  }
-
-
   const playable = d => d.n && d.t && !d._retired && !d.rm && !d.devy && /^(QB|RB|WR|TE|K|DST)$/.test(d.s);
   function projection(d) {
     const base = adjProjPpg(d);
@@ -393,7 +357,7 @@
       return {d, num, label: Number.isFinite(score) ? 'pts' : Number.isFinite(projected) ? 'proj' : '', game};
     }).sort((a,b) => (b.num ?? -999) - (a.num ?? -999));
     return rows.slice(0,limit).map(({d,num,label,game}) =>
-      `<button type="button" class="wh-player" data-hub="player:${esc(d.n)}"><span>${esc(d.n)} <small>${esc([d.s,teamAbbr(d.t),game?.tag].filter(Boolean).join(' · '))}</small></span><strong>${Number.isFinite(num)?num.toFixed(1)+' '+label:'—'}</strong></button>`
+      `<button type="button" class="wh-player" data-hub="player:${esc(d.n)}"><span>${esc(d.n)} <small>${esc([d.s,teamAbbr(d.t),game?.tag].filter(Boolean).join(' · '))}</small></span><strong>${Number.isFinite(num)?pointLabel(num,d)+' '+label:'—'}</strong></button>`
     ).join('') || '<p>No matching players on this board.</p>';
   }
   function gameDay(lg) {
@@ -458,78 +422,270 @@
     return suggestions.length?'<div class="wh-line"><h3>Quick comparisons</h3></div><div class="wh-pairs">'+buttons.join('')+'</div>':'';
   }
   const modeNames = {weekly:'Weekly',redraft:'Redraft',dynasty:'Dynasty',dynastysf:'Dynasty SF',bestball:'Best ball',rookie:'Rookie',superflex:'Superflex'};
-  function rankingPreview() {
-    // Use the rendered order, including real ranks for filtered views. Never
-    // expose locked players, or sort the full player pool again on Home.
-    const rows = [];
-    for (const row of $('tbody').rows) {
-      if (row.classList.contains('premium-blur')) break;
-      const d = row.dataset.devyIdx != null ? window._devyList?.[+row.dataset.devyIdx] : D[+row.dataset.idx];
-      if (!d?.n || row.classList.contains('bye-row')) continue;
-      const rank = row.querySelector('.myrank-num')?.textContent.trim() || rows.length+1;
-      const team = d.t && teamAbbr(d.t);
-      const img = row.querySelector('.player-headshot-sm')?.getAttribute('src');
-      const photo = img ? '<img alt="" width="25" height="25" loading="lazy" src="'+esc(img)+'" onerror="this.hidden=true">' : '';
-      rows.push('<span class="preview-player"><span class="preview-rank">'+esc(rank)+'</span>'+photo+
-        '<span class="preview-name">'+esc(d.n)+'</span><span class="preview-meta">'+esc([d.s,team].filter(Boolean).join(' · '))+'</span></span>');
-      if (rows.length === 5) break;
-    }
-    const view = [modeNames[currentMode],filter !== 'ALL' ? filter : '',currentVersion==='mine'?'My ranks':''].filter(Boolean);
-    show('homeRankLabel',esc(view.join(' · ') || 'Players'));
-    show('homeRankPreview',rows.join('') || '<span class="preview-note">Open rankings to view players and filters.</span>');
+  const positions = ['FLEX','QB','RB','WR','TE','K','DST'];
+  const previewSize = 9;
+  let period = 'weekly', position = 'FLEX', view = 'rank', rankCount = previewSize;
+  let selectedGame = '', showAll = false, gameWeek = 0, comparison = [];
+  const isFlex = d => ['RB','WR','TE'].includes(d.s);
+  const number = n => Number.isFinite(n) ? n.toFixed(1) : '—';
+  const abbr = d => d?.t ? teamAbbr(d.t) : '';
+  const schedule = d => window.getNflScheduleForTeam?.(abbr(d))?.[week()];
+  const lastName = n => String(n).replace(/ (?:Jr\.?|Sr\.?|II|III|IV|V)$/i,'').split(' ').pop();
+  const opp = d => {
+    const g = schedule(d);
+    return g?.bye ? 'BYE' : g?.opp ? (g.home ? 'vs ' : '@') + g.opp : '—';
+  };
+  function photo(d, side='') {
+    if (!d) return '';
+    const url = [d._slImg,d._hsOrig].find(u=>u && u.includes('espncdn.com/')) || d._slImg;
+    if (!url) return '';
+    return `<img class="home-photo ${side}" src="${esc(url)}" alt="" decoding="async" ${side?'':'loading="lazy"'} onerror="this.hidden=true">`;
+  }
+  function pointLabel(value,d,flex=false) {
+    if (!Number.isFinite(value)) return '—';
+    const color = flex && isFlex(d) ? flexFptsColor(value) : posFptsColor(value,d.s);
+    return '<span class="home-points" style="--points:'+color+'">'+number(value)+'</span>';
+  }
+  function row(d, {rank, slot, name=d?.n, pts, game, score, empty=false, ros=false}) {
+    const pos = d?.s, team = abbr(d);
+    const title = name || 'Empty slot';
+    const tag = d ? 'button' : 'div';
+    const text = pos==='DST' ? _shortName(name) : name;
+    const secondary = game ? [pos,team].filter(Boolean).join(' · ') : team;
+    return `<${tag} class="home-player ${slot?'preview-starter':'preview-player'}${empty?' empty':''}" ${d?'type="button" data-hub="player:'+esc(d.n)+'"':''} title="${esc(title)}">
+      <span class="${slot?'preview-slot':'preview-rank'}">${esc(slot || rank)}</span>
+      <span class="home-person">${photo(d)}<span><span class="preview-name">${esc(text || title)}</span>${secondary?'<small>'+esc(secondary)+'</small>':''}</span></span>
+      ${!slot && !game?'<span class="home-pos">'+esc(pos)+'</span>':''}
+      ${!game && !ros?'<span class="home-opp">'+esc(d?opp(d):'—')+'</span>':''}
+      ${game && score!==undefined?'<span class="home-actual">'+pointLabel(score,d)+'</span>':''}
+      <strong>${pointLabel(pts,d,!game && !slot && position==='FLEX')}</strong>
+    </${tag}>`;
+  }
+  function columns(...titles) {
+    return '<div class="home-player home-cols">'+titles.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>';
+  }
+  function pressed(group, action) {
+    for (const b of group.querySelectorAll('button[data-hub]')) b.setAttribute('aria-pressed',b.dataset.hub===action);
+  }
+  function rankingPreview(board, pre) {
+    const ros = period==='redraft' || pre;
+    const players = board.filter(d=>position==='FLEX'?isFlex(d):d.s===position);
+    const shown = players.slice(0,rankCount);
+    const heading = $('homeRanks');
+    heading.classList.toggle('home-ros',ros);
+    pressed(heading.querySelector('.home-modes'),'period:'+(ros?'redraft':'weekly'));
+    show('homePositions',positions.map(p=>btn('position:'+p,p==='DST'?'D/ST':p)).join(''));
+    pressed($('homePositions'),'position:'+position);
+    const header = columns('#','Consensus · '+fmt(),'Pos',...ros?['PPG']:['Opp','Proj']);
+    const rows = shown.map((d,i)=>row(d,{rank:i+1,ros,pts:ros?adjProjPpg(d):projection(d)}));
+    show('homeRankPreview',header+(rows.join('') || '<p class="home-note">No rankings available for this position.</p>'));
+    show('homeRankMore',(players.length>rankCount ? btn('more','Show '+Math.min(15,players.length-rankCount)+' more ↓') : '')+
+      (rankCount>previewSize ? btn('less','Show fewer ↑') : ''));
   }
   function teamPreview(lg,status) {
-    const starters = status?.l && mine(lg)?.starters;
-    if (!starters?.length) {
-      const text = !lg ? 'Connect a league to see your starting lineup.' :
-        !mine(lg) ? 'Choose your team to see your starting lineup.' :
-        draft() ? 'Open your roster and prepare for the draft.' : 'Open your roster to check your starters.';
-      show('homeTeamPreview','<span class="preview-note">'+esc(text)+'</span>');
+    const t = mine(lg), l = status?.l;
+    const saved = lg?.savedAt && new Date(lg.savedAt);
+    const updated = saved && !isNaN(saved) ? 'Synced '+saved.toLocaleDateString([],{month:'short',day:'numeric'}) : '';
+    const sync = lg && window._mtRosterStatus?.(lg);
+    const labelTime=sync?.busy?'Checking…':sync?.age || updated;
+    show('homeTeamDate',sync?.enabled ? '<button class="home-sync" type="button" data-hub="syncTeam" title="'+esc('Refresh roster · '+sync.stamp)+'" aria-label="'+esc('Refresh roster · '+labelTime)+'" '+(sync.busy?'disabled':'')+'>'+esc(labelTime)+' ↻</button>' : esc(labelTime));
+    const note = sync?.issue || (sync?.stale && !draft() ? 'Saved roster may be out of date' : '');
+    show('homeSyncNotice',note && !sync.busy ? esc(note+(sync.issue?' · Showing saved roster':'')):'');
+    const league = t?.owner || lg?.name || 'Starting lineup';
+    const scoring = lg?.format?.ppr;
+    const label = scoring===0 ? 'Standard' : scoring===1 ? 'PPR' : 'Half PPR';
+    const info = [opponent(lg), l && label].filter(Boolean).join(' · ');
+    show('homeTeamLabel',lg ? `<span class="home-club"><strong>${esc(league)}</strong><small>${esc(info)}</small></span>`+
+      (l ? `<span class="home-total"><strong class="projected">${number(l.actualPts)}</strong><small>${l.locked?'Lineup pts*':'Projected'}</small></span>` : '') : 'Your starting lineup');
+    if (!l?.starters?.length) {
+      const text = !lg ? (list().length ? 'Choose a league above to see your starters.' : 'Connect a league to see your starting lineup.') :
+        !t ? 'Choose your team in My Teams to see your starting lineup.' :
+        draft() ? 'Open your roster and prepare for the draft.' : 'No current starting lineup. Review your synced roster in My Teams.';
+      show('homeTeamPreview','<div class="home-empty"><strong>'+esc(text)+'</strong><p>Get weekly start/sit advice and see your projected points here.</p></div>');
+      show('homeReview',btn('myteams',lg?'View league →':'Open My Teams →'));
       return;
     }
-    const positions=(lg.format?.rosterPositions || []).filter(p=>!['BN','BE','BENCH','IR','TAXI','RESERVE'].includes(p));
-    const labels={SUPER_FLEX:'SF',REC_FLEX:'Flex',WRRB_FLEX:'Flex',FLEX:'Flex',DEF:'DST'};
-    const slots=starters.map((name,i)=>{
-      const slot=positions[i] || (name && find(name)?.s) || '—';
-      return '<span class="preview-starter'+(name?'':' empty')+'" title="'+esc(name || 'Empty slot')+'">'+
-        '<span class="preview-slot">'+esc(labels[slot] || slot)+'</span><span class="preview-name">'+
-        esc(name ? _shortName(name) : 'Empty slot')+'</span></span>';
+    // ESPN and Yahoo preserve roster order. Only Sleeper has ordered slots.
+    const slots = /^\d+$/.test(lg.leagueId) ? (lg.format?.rosterPositions || []).filter(p=>!['BN','BE','BENCH','IR','TAXI','RESERVE'].includes(p)) : [];
+    const labels = {SUPER_FLEX:'SF',REC_FLEX:'Flex',WRRB_FLEX:'Flex',FLEX:'Flex',DEF:'DST'};
+    const rows = l.starters.map(({name,player,pts},i)=>{
+      const d = player && find(player);
+      const slot = slots[i] || d?.s || '—';
+      return row(d,{slot:labels[slot] || slot,name,pts,empty:!name});
     });
-    show('homeTeamPreview','<span class="preview-lineup" aria-label="Starting lineup">'+slots.join('')+'</span>');
+    show('homeTeamPreview',columns('Slot','Starter','Opp',l.locked?'Pts*':'Proj')+rows.join('')+
+      (l.locked?'<small class="home-footnote">* Final scores where available, projections otherwise.</small>':''));
+    show('homeReview',btn('lineup','Review lineup →'));
+  }
+
+  // Use the same score feed as Game day. Never pair this week's projections
+  // with a game from a previous scoreboard, even while the new feed loads.
+  function matchups(pool) {
+    const state = window._liveWeekState;
+    const games = state?.sbWeek===week() ? state.games : {};
+    const pairs = new Map(Object.entries(games || {}).filter(([,g])=>g.home && g.opp));
+    if (!pairs.size) {
+      // The bundled ESPN venue feed provides kickoff order before live data arrives.
+      const slate = window.WEATHER_2026?.weeks?.[week()] || {};
+      for (const team of new Set(pool.map(abbr))) {
+        const g = window.getNflScheduleForTeam?.(team)?.[week()];
+        if (!g?.home || !g.opp || g.bye) continue;
+        const kick = slate[team]?.away===g.opp ? slate[team].kick : null;
+        const kickLbl = kick && Number.isFinite(Date.parse(kick)) ? new Date(kick).toLocaleString('en-US',{
+          weekday:'short',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'
+        }).replace(',','') : '';
+        pairs.set(team,{opp:g.opp,st:'pre',kick,kickLbl});
+      }
+    }
+    const order = {in:0,pre:1,post:2};
+    return [...pairs].sort(([,a],[,b])=>order[a.st]-order[b.st] ||
+      (a.st==='post'?-1:1)*(a.kick||'~').localeCompare(b.kick||'~'));
+  }
+  function gamePreview(pool,pairs) {
+    if (gameWeek!==week()) { selectedGame=''; gameWeek=week(); showAll=false; }
+    const select = $('homeGame');
+    const pair = pairs.find(([home])=>home===selectedGame) || pairs[0];
+    $('homeMatch').hidden = draft();
+    select.hidden = !pair;
+    if (!pair) {
+      show('homeGameTime','');
+      show('homeGamePreview','<p class="home-note">No games posted for this week.</p>');
+      show('homeGameMore','');
+      return null;
+    }
+    const [home,g] = pair, away = g.opp, played = g.st!=='pre';
+    const stale = g.st==='in' && Date.now()-window._liveWeekState.at>120000;
+    const time = played ? (stale?'Last known · ':'')+(g.tag || '') : g.kickLbl ? g.kickLbl+' ET' : 'Week '+week();
+    show('homeGameTime',esc(time));
+    show('homeGame',pairs.map(([team,m])=>{
+      const score = m.st==='pre'?'':' · '+(m.oppPts??'—')+' – '+(m.pts??'—');
+      return '<option value="'+esc(team)+'">'+esc(m.opp+' @ '+team+score)+'</option>';
+    }).join(''));
+    select.value = home;
+    // Include the full active fantasy pool (also K and D/ST), independently
+    // of the Rankings position, search text and roster filters.
+    const players = pool.filter(d=>[home,away].includes(abbr(d))).map(d=>({d,pts:projection(d)}))
+      .sort((a,b)=>(b.pts??-Infinity)-(a.pts??-Infinity) || a.d.n.localeCompare(b.d.n));
+    const rows = players.slice(0,showAll?players.length:previewSize).map(({d,pts},i)=>
+      row(d,{rank:i+1,game:true,pts,score:played?(window._liveActualFor?.(d,rankingScoringFmt)??null):undefined}));
+    $('homeMatch').classList.toggle('home-playing',played);
+    show('homeGamePreview',columns('#','Player · '+fmt(),...played?['Pts','Proj']:['Proj'])+
+      (rows.join('') || '<p class="home-note">Player data unavailable.</p>'));
+    show('homeGameMore',players.length>previewSize ? btn('gameMore',showAll?'Show fewer ↑':'Show all '+players.length+' players ↓') : '');
+    const lead = team=>players.find(p=>abbr(p.d)===team && p.d.s==='QB' && p.pts>0)?.d ||
+      players.find(p=>abbr(p.d)===team && p.d.s!=='DST')?.d;
+    const day = g.kick && new Date(g.kick);
+    const heading = played ? time : day && !isNaN(day) ? day.toLocaleDateString('en-US',{weekday:'long',timeZone:'America/New_York'}) : 'Game day';
+    return {home,away,heading,detail:played?(g.oppPts??'—')+' – '+(g.pts??'—'):time.replace(/^[A-Za-z]{3} /,''),left:lead(away),right:lead(home)};
+  }
+
+  function poster(action,kind,label,lines,detail,player) {
+    const longest = Math.max(...lines.map(s=>s.length));
+    const size = Math.min(10.7, 113/longest, lines.length>=3 ? 8.4 : 11);
+    return `<button class="home-poster ${kind}" type="button" data-hub="${esc(action)}">
+      ${photo(player,'portrait')}<small>${esc(label)}</small>
+      <strong style="--poster-size:${size.toFixed(1)}cqw">${lines.map(esc).join('<br>')}</strong>
+      <span class="${detail.startsWith('+')?'home-gain':''}">${esc(detail)}</span><i aria-hidden="true">↗</i></button>`;
+  }
+  function features(lg,status,board,game) {
+    const l = status?.l, roster = mine(lg);
+    const top = pos=>board.filter(d=>d.s===pos);
+    const wr = top('WR'), qb = top('QB');
+    const owned = new Set((roster?.players || []).map(_rnkLgNorm));
+    const myReceivers = wr.filter(d=>owned.has(_rnkLgNorm(d.n)));
+    const pair = (myReceivers.length>=2 ? myReceivers : wr).slice(0,2);
+    comparison = pair.map(d=>d.n);
+    show('homeCompare',comparison.length===2 ?
+      poster('comparePair','purple','Compare',[lastName(pair[0].n),'vs '+lastName(pair[1].n)],myReceivers.length>=2?'Your receivers':'WR matchup',pair[0]) :
+      poster('compare','purple','Compare',['Compare','players'],'See the matchup',wr[0]));
+    const move = l?.moves.filter(m=>m.start && m.gain>0 && owned.has(_rnkLgNorm(m.start.name))).sort((a,b)=>b.gain-a.gain)[0];
+    const leader = l?.starters?.map(p=>p.player && find(p.player)).find(d=>d && d.s!=='DST');
+    let advice;
+    const sync=lg && window._mtRosterStatus?.(lg);
+    if (draft()) {
+      advice = poster('mockdraft','blue','Draft room',['Mock','draft'],'Practice your picks',wr[1]);
+    } else if (sync?.stale && sync.enabled) {
+      advice=poster(sync.issue==='Sync via extension'?'myteams':'syncTeam','blue','My Teams',['Check','roster'],sync.busy?'Checking…':sync.issue || 'Refresh your lineup',leader);
+    } else if (move && (l.empty || l.flagged.length || l.delta>=0.5)) {
+      const n = move.start.name, first = n.split(' ')[0], rest = n.slice(first.length).trim();
+      const title = rest ? ['Start '+first, rest] : ['Start',first];
+      const detail = l.empty ? l.empty+(l.empty===1?' empty starting spot':' empty starting spots') : '+'+number(move.gain)+' pts'+(move.sit?' over '+lastName(move.sit.name):' projected');
+      advice = poster('lineup','blue','Start / Sit',title,detail,find(move.start.player || n));
+    } else if (l?.empty || l?.flagged.length) {
+      const detail = l.empty ? l.empty+(l.empty===1?' empty starting spot':' empty starting spots') : l.flagged.length+' flagged';
+      advice = poster('lineup','blue','My Teams',['Check','starters'],detail,leader);
+    } else if (l?.starters?.length && l.actualPts>0 && l.delta<.5 && l.starters.every(s=>s.player)) {
+      advice = poster('lineup','green','My Teams',['Lineup','looks good'],'Review your starters',leader);
+    } else if (lg) {
+      advice = poster('myteams','blue','My Teams',roster?['Check your','lineup']:['Choose','your team'],'Review your roster',leader || qb[0]);
+    } else {
+      advice = poster('quarterbacks','blue','Weekly leaders',['Top QBs','this week'],'See projected points',qb[0]);
+    }
+    show('whSummary',advice);
+    show('homeKick',game ? `<button type="button" class="home-poster game" data-hub="match" aria-label="${esc(game.away+' at '+game.home+' '+game.detail+' · View player projections')}">
+      ${photo(game.left,'away')}${photo(game.right,'home')}
+      <small>${esc(game.heading)}</small><strong>${esc(game.away)} <em>at</em> ${esc(game.home)}</strong>
+      <span>${esc(game.detail)}</span></button>` :
+      draft()?poster('draftstrategy','green','Draft prep',['Draft','strategy'],'Plan your picks',qb[0]):
+      poster('scores','green','NFL',['Game','day'],'View the schedule',qb[0]));
+  }
+  const tabs = document.querySelector('.home-tabs');
+  const slides = document.querySelector('.home-features');
+  function setView(key,scroll=false) {
+    view = key;
+    $('homeBoards').dataset.view = key;
+    pressed(tabs,'view:'+key);
+    if (scroll) {
+      const target = tabs.offsetWidth ? tabs : $('homeBoards');
+      target.scrollIntoView({block:'start'});
+    }
   }
   function front(lg,lgs) {
-    const wk=week(), preseason=draft();
-    show('homeWeek',preseason?'Draft season':'NFL · '+(wk?'Week '+wk:'Schedule'));
-    show('homeTitle',preseason?'Draft room':'This week');
+    const wk=week(), pre=draft();
+    $('homeBoards').classList.toggle('home-draft',pre);
+    tabs.querySelector('[data-hub="view:game"]').hidden=pre;
+    if (view==='game' && pre) setView('rank');
     const select=$('homeSelect');
     show('homeSelect','<option value="">No league</option>'+lgs.map(l=>'<option value="'+indexOf(l)+'">'+esc(l.name||'League')+'</option>').join(''));
     select.hidden=!lgs.length;
     select.value=lg ? String(indexOf(lg)) : '';
     const status=lineup(lg);
-    show('homeTeamLabel',lg?esc(lg.name || 'My league')+(status?.l?' · Starters':''):'Leagues');
-    rankingPreview();
+    const pool=D.filter(playable);
+    const pairs=pre?[]:matchups(pool);
+    const dates=pairs.map(([,g])=>Date.parse(g.kick)).filter(Number.isFinite);
+    const dateLabel=ms=>new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/New_York'});
+    const datesText=dates.length ? [...new Set([dateLabel(Math.min(...dates)),dateLabel(Math.max(...dates))])].join(' – ') : '';
+    show('homeWeek',esc(datesText));
+    show('homeTitle',pre?'Draft room':wk?'Week '+wk:'This week');
+    // The Home controls only read the public consensus lists. Leave the
+    // selected rankings version, personal order, filters and edits alone.
+    const consensus=versionBoards.consensus;
+    const weekly=(!pre && consensus.weekly?.length?consensus.weekly:consensus.redraft).map(i=>D[i]).filter(d=>d && playable(d) && (pre || !schedule(d)?.bye));
+    const ros=period==='redraft' || pre;
+    rankingPreview(ros ? consensus.redraft.map(i=>D[i]).filter(d=>d && playable(d)) : weekly,pre);
     teamPreview(lg,status);
-    show('whSummary',lg?summary(lg,status):'');
-    const state=window._liveWeekState;
-    const games=Object.entries(state?.games||{}).filter(([,g])=>g.home);
-    const next=games.filter(([,g])=>g.st!=='post').sort(([,a],[,b])=>Number(b.st==='in')-Number(a.st==='in') || Date.parse(a.kick)-Date.parse(b.kick))[0];
-    let info='';
-    if (!preseason && next) {
-      const [tm,g]=next;
-      const live=g.st==='in';
-      const stale=live && Date.now()-state.at>120000;
-      const label=live?(stale?'Last known score':'Live'):'Next kickoff';
-      const score=live?g.opp+' '+g.oppPts+' @ '+tm+' '+g.pts:g.opp+' @ '+tm;
-      info='<small>'+label+'</small><strong>'+esc(score)+'</strong><span>'+esc(live?g.tag:(g.kickLbl||'')+' ET')+'</span>';
-    }
-    show('homeKick',info || '<strong>'+(preseason?'Draft prep':'Game center')+'</strong>');
-    $('whScores').hidden=preseason;
-    if(panel==='scores' && preseason) panel='';
+    const game=gamePreview(pool,pairs);
+    features(lg,status,weekly,game);
+    $('whScores').hidden=pre;
+    if(panel==='scores' && pre) panel='';
     for(const id of ['whScores','whRecent']) $(id).setAttribute('aria-expanded',panel===$(id).dataset.hub);
     $('whPanel').hidden=!panel;
     show('whPanel',panel==='scores'?gameDay(lg):panel==='recent'?history(10):'');
     show('homeContinue',!panel && recent.length?history(3):'');
   }
+  $('homeGame').addEventListener('change',e=>{
+    selectedGame=e.target.value;
+    showAll=false;
+    refresh();
+  });
+  slides.addEventListener('scroll',()=>{
+    const center=slides.getBoundingClientRect().left+slides.clientWidth/2;
+    const active=[...slides.children].find(el=>{
+      const r=el.getBoundingClientRect();
+      return center>=r.left && center<=r.right;
+    });
+    if (active) pressed(document.querySelector('.home-dots'),'poster:'+active.id);
+  },{passive:true});
   function paint() {
     frame = 0;
     const lgs = list(), lg = picked();
@@ -568,6 +724,19 @@
     const [action,...rest] = b.dataset.hub.split(':'), param = rest.join(':');
     const lg = picked();
     switch(action) {
+      case 'syncTeam': if(lg) window._mtCheckRoster?.(lg,true); break;
+      case 'view': setView(param); return;
+      case 'poster':
+        slides.scrollLeft = $(param).offsetLeft - $('whSummary').offsetLeft;
+        return;
+      case 'comparePair': if(comparison.length===2) window._cmpResume(comparison); break;
+      case 'quarterbacks': period='weekly'; position='QB'; rankCount=previewSize; setView('rank',true); break;
+      case 'match': setView('game',true); break;
+      case 'gameMore': showAll=!showAll; if(!showAll) setView('game',true); break;
+      case 'more': rankCount+=15; break;
+      case 'less': rankCount=previewSize; setView('rank',true); break;
+      case 'period': period=param; rankCount=previewSize; break;
+      case 'position': position=param; rankCount=previewSize; break;
       case 'scores': case 'recent':
         panel = panel===action?'':action;
         if (panel==='scores') window._liveWeekPoke?.(true);
@@ -609,7 +778,11 @@
       if(save) remember('startsit',names,scoring);
       refresh();
     },
-    navigate(page) { refresh(); if(page==='home') window._liveWeekPoke?.(); },
+    navigate(page) {
+      refresh();
+      if(page==='home') window._liveWeekPoke?.();
+      if(page==='home' || page==='myteams') window._mtCheckVisible?.();
+    },
     scoresOpen:()=>$('pageHome').classList.contains('active') && panel==='scores'
   };
   restore();
@@ -619,6 +792,8 @@
       const next = user?.uid || '';
       if(uid===next) return;
       uid=next;
+      setView('rank');
+      rankCount=previewSize;
       opponents.clear();
       panel='';
       restore();

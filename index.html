@@ -91,12 +91,12 @@
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-16-board2" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-16-homeA" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-board2" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-homeA" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -106,9 +106,9 @@
 <link rel="preload" href="data/ep_retired.js?v=2026-12-16-stats2" as="script" data-split-lazy="ep">
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-16-speed" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-16-stats2" as="script">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-16-board2">
-<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-board2">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-16-homeA">
+<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-homeA">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -926,32 +926,70 @@ PREMIUM ACTIVE
 <!-- RANKINGS PAGE (existing content) -->
 <div class="page" id="pageHome">
  <div class="home-inner wh">
-   <header class="home-top"><div class="home-brand">My Fantasy Football</div><div class="auth-anchor" id="authAnchorHome"></div></header>
-   <div class="home-title"><div><div id="homeWeek" class="wh-kicker"></div><h1 id="homeTitle">This week</h1></div>
-     <select id="homeSelect" aria-label="Active league on Home" hidden></select></div>
-   <div id="homeFirst">
-     <div class="home-primary">
-       <button type="button" data-tool="rankings">
-         <span class="home-card-heading"><span><small id="homeRankLabel">Players</small><strong>Rankings</strong></span><span aria-hidden="true">↗</span></span>
-         <span id="homeRankPreview" class="home-preview"></span>
-       </button>
-       <button type="button" data-hub="myteams">
-         <span class="home-card-heading"><span><small id="homeTeamLabel">Leagues</small><strong>My Teams</strong></span><span aria-hidden="true">↗</span></span>
-         <span id="homeTeamPreview" class="home-preview"></span>
-       </button>
-     </div>
-     <div id="whSummary"></div>
-   </div>
-   <section class="home-match">
-     <div id="homeKick"></div>
-     <div class="wh" id="whTools">
+   <header class="home-top"><div class="home-brand">MFF</div><div class="auth-anchor" id="authAnchorHome"></div></header>
+   <div class="home-week-head">
+     <h1 id="homeTitle">This week</h1><span id="homeWeek"></span>
+     <div id="whTools">
+       <button type="button" id="whRecent" data-hub="recent" aria-expanded="false" aria-controls="whPanel" aria-label="Recent activity" title="Recent activity"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2-5L3 9m0-5v5h5M12 7v5l3 2"/></svg></button>
        <button type="button" id="whScores" data-hub="scores" aria-expanded="false" aria-controls="whPanel">Game day</button>
-       <button type="button" id="whRecent" data-hub="recent" aria-expanded="false" aria-controls="whPanel">Recent</button>
+       <select id="homeSelect" aria-label="Active league on Home" hidden></select>
      </div>
-   </section>
+   </div>
    <section id="whPanel" hidden></section>
+   <section class="home-features" aria-label="This week's highlights">
+     <div id="homeCompare"></div>
+     <div id="whSummary"></div>
+     <div id="homeKick"></div>
+   </section>
+   <div class="home-dots" role="group" aria-label="Highlights">
+     <button data-hub="poster:whSummary" aria-label="Lineup highlight" aria-pressed="true"></button>
+     <button data-hub="poster:homeKick" aria-label="Featured game" aria-pressed="false"></button>
+     <button data-hub="poster:homeCompare" aria-label="Player comparison" aria-pressed="false"></button>
+   </div>
+   <div class="home-tabs" role="group" aria-label="Home view">
+     <button data-hub="view:rank" aria-controls="homeRanks" aria-pressed="true">Rankings</button>
+     <button data-hub="view:team" aria-controls="homeTeam" aria-pressed="false">My Teams</button>
+     <button data-hub="view:game" aria-controls="homeMatch" aria-pressed="false">Matchup</button>
+   </div>
+   <div id="homeBoards" data-view="rank">
+     <section id="homeRanks" class="home-board" aria-label="Rankings">
+       <div class="home-board-top">
+         <div class="home-line">
+           <h2><button data-tool="rankings"><span class="open-full">Full </span>Rankings <span aria-hidden="true">↗</span></button></h2>
+           <div class="home-modes" role="group" aria-label="Rankings period">
+             <button data-hub="period:weekly" aria-pressed="true">Weekly</button>
+             <button data-hub="period:redraft" aria-pressed="false">Rest of season</button>
+           </div>
+         </div>
+         <div class="home-line"><div id="homePositions" role="group" aria-label="Rankings position"></div></div>
+       </div>
+       <div id="homeRankPreview"></div>
+       <div id="homeRankMore" class="home-more"></div>
+     </section>
+     <section id="homeTeam" class="home-board" aria-label="My Teams">
+       <div class="home-board-top">
+         <div class="home-line"><h2><button data-hub="myteams">My Teams <span aria-hidden="true">↗</span></button></h2><span id="homeTeamDate"></span></div>
+         <div id="homeTeamLabel" class="home-line"></div>
+       </div>
+       <div id="homeSyncNotice" role="status"></div>
+       <div id="homeTeamPreview"></div>
+       <div id="homeReview" class="home-more"></div>
+     </section>
+     <section id="homeMatch" class="home-board" aria-label="Matchup projections">
+       <div class="home-board-top">
+         <div class="home-line"><h2>Matchup</h2><span id="homeGameTime"></span></div>
+         <div class="home-line"><select id="homeGame" aria-label="Choose a matchup"></select></div>
+       </div>
+       <div id="homeGamePreview"></div>
+       <div id="homeGameMore" class="home-more"></div>
+     </section>
+   </div>
    <div id="homeContinue"></div>
-<details class="home-movers"><summary>Rankings and line movers</summary><div class="ticker-row" id="tickerRow">
+ </div>
+</div>
+<!-- Retain the season calendar and legacy ticker hooks outside Home. -->
+<div hidden>
+<div class="ticker-row" id="tickerRow">
 <div class="live-ticker" id="adpMoversBar" style="display:none">
 <div class="amb-fixed">
 <span class="amb-icon" style="font-size:1.05rem;line-height:1">📈</span>
@@ -995,8 +1033,7 @@ PREMIUM ACTIVE
 <span class="ss-count" id="ssCount" style="display:none"></span>
 <button class="ss-btn" id="ssWeeklyBtn" style="display:none" title="Jump to the weekly rankings board">WEEKLY<span class="ss-btn-long"> RANKINGS</span> →</button>
 </div>
-</div><!-- /tickerRow --></details>
- </div>
+</div><!-- /tickerRow -->
 </div>
 <div class="page active" id="pageRankings">
 <!-- IN-SEASON STRIP — current week + kickoff countdown + WEEKLY jump.
@@ -6274,8 +6311,8 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-16-board2"></script>
-<script defer src="week-hub.js?v=2026-12-16-redo1"></script>
+<script defer src="app.js?v=2026-12-16-homeA"></script>
+<script defer src="week-hub.js?v=2026-12-16-homeA"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

@@ -30,17 +30,33 @@ async function savedLeagues(page) {
   });
 }
 
+test('home uses actual player positions for imports and slot order for Sleeper', async ({page})=>{
+  await home(page,320);
+  await savedLeagues(page);
+  const positions=page.locator('#homeTeamPreview .preview-slot');
+  await expect(positions).toHaveText(['QB','RB','WR','TE']);
+  for (const platform of ['espn','yahoo']) {
+    await page.evaluate(platform=>{
+      const lg=window._mtSavedLeagues[0];
+      lg.leagueId=platform+'_12345';
+      lg.teams[0].starters=["Ja'Marr Chase",'Jahmyr Gibbs','Josh Allen','Brock Bowers'];
+      window.MffHome.leagues();
+    },platform);
+    await expect(positions).toHaveText(['WR','RB','QB','TE']);
+  }
+});
+
 test('roster filter, opponent, ownership and lineup link use the active league', async ({page})=>{
   // Use the full Redraft roster. The in-season Weekly default can exclude QBs.
   await page.addInitScript(()=>localStorage.setItem('mff_board_mode','redraft'));
   await home(page,320);
-  await expect(page.locator('#homeRankPreview .preview-player')).toHaveCount(5);
+  await expect(page.locator('#homeRankPreview .preview-player')).toHaveCount(9);
   await expect(page.locator('#homeTeamPreview')).toContainText('Connect a league');
   await savedLeagues(page);
   await expect(page.locator('#homeSelect')).toHaveValue('0');
-  await expect(page.locator('#homeTeamPreview .preview-name')).toHaveText(['J. Allen','Empty slot','J. Chase','B. Bowers']);
+  await expect(page.locator('#homeTeamPreview .preview-name')).toHaveText(['Josh Allen','Empty slot',"Ja'Marr Chase",'Brock Bowers']);
   await expect(page.locator('#whSummary')).toContainText('1 empty starting spot');
-  await expect(page.locator('#whSummary')).toContainText('vs Road team');
+  await expect(page.locator('#homeTeamLabel')).toContainText('vs Road team');
   await page.click('#pageHome [data-tool=rankings]');
   await expect(page.locator('#whSelect')).toBeVisible();
   expect((await page.locator('#whSelect').boundingBox()).width).toBeGreaterThan(150);
@@ -58,7 +74,7 @@ test('roster filter, opponent, ownership and lineup link use the active league',
   await page.click('#cardLeagues [data-hub="league:1"]');
   await expect(page.locator('#whSelect')).toHaveValue('1');
   await page.click('.sidebar [data-page=home]');
-  await expect(page.locator('#whSummary')).toContainText('No current starting lineup');
+  await expect(page.locator('#homeTeamPreview')).toContainText('No current starting lineup');
   await expect(page.locator('#homeTeamPreview .preview-starter')).toHaveCount(0);
   await page.setViewportSize({width:1600,height:900});
   await page.selectOption('#homeSelect','0');
@@ -114,6 +130,7 @@ test('game day pairs teams once, preserves zero points and handles a stale week'
   });
   await page.click('#whScores');
   await expect(page.locator('.wh-game')).toHaveCount(1);
+  await expect(page.locator('#homeGamePreview [data-hub="player:Jahmyr Gibbs"] .home-actual .home-points')).toHaveText('0.0');
   await expect(page.locator('.wh-game')).toContainText('CHI 7 @ DET 14');
   await page.click('#whPanel [data-hub="game:DET"]');
   await expect(page.locator('#whPanel [data-hub="player:Jahmyr Gibbs"]')).toContainText('0.0 pts');
@@ -166,4 +183,140 @@ test('Game day refreshes scores and points automatically on the same page', asyn
   await expect(page.locator('#whPanel')).toContainText('CHI 3 @ DET 14');
   await expect(page.locator('#whPanel [data-hub="player:Jahmyr Gibbs"]')).toContainText('14.0 pts');
   expect(calls).toBe(2);
+});
+
+test('matchup lists both rosters by projection across ranking filters and phone tabs', async ({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('mff_board_mode','redraft'));
+  await page.route('**/liveNfl',r=>r.abort());
+  await home(page,390);
+  await page.evaluate(()=>{
+    window._weeklyActiveWeek=15;
+    window.MffHome.refresh();
+  });
+  await expect(page.locator('#homeGame')).toHaveValue('LAC');
+  await expect(page.locator('#homeKick')).toContainText('SF');
+  const order = await page.evaluate(()=>JSON.stringify([currentMode,currentVersion,filter]));
+  await page.click('[data-hub="period:redraft"]');
+  await page.click('[data-hub="position:QB"]');
+  await expect(page.locator('#homeRankPreview .home-cols')).toContainText('PPG');
+  await page.click('[data-hub=more]');
+  await expect(page.locator('#homeRankPreview .preview-player')).toHaveCount(24);
+  expect(await page.evaluate(()=>JSON.stringify([currentMode,currentVersion,filter]))).toBe(order);
+  await page.click('[data-hub="poster:homeKick"]');
+  await page.click('#homeKick button');
+  await expect(page.locator('#homeMatch')).toBeVisible();
+  await page.click('[data-hub=gameMore]');
+  const rows=page.locator('#homeGamePreview button');
+  await expect(rows.nth(10)).toBeVisible();
+  const expected=await page.evaluate(()=>D.filter(d=>d.n && d.t && !d._retired && !d.rm && !d.devy &&
+    ['SF','LAC'].includes(teamAbbr(d.t)) && ['QB','TE','WR','RB','K','DST'].includes(d.s)).length);
+  await expect(rows).toHaveCount(expected);
+  const values=await rows.locator('strong').allTextContents();
+  const nums=values.map(v=>v==='—'?-Infinity:Number(v));
+  expect(nums).toEqual([...nums].sort((a,b)=>b-a));
+  expect(await rows.locator('.home-points').evaluateAll(els=>new Set(els.map(el=>el.style.getPropertyValue('--points'))).size)).toBeGreaterThan(2);
+  await expect(page.locator('#homeGamePreview')).toContainText('DST');
+  await page.selectOption('#homeGame',{index:1});
+  await expect(rows).toHaveCount(9);
+  await expect(page.locator('#homeKick')).not.toContainText('SF at LAC');
+  await page.click('[data-hub="view:rank"]');
+  await expect(page.locator('#homeRanks .preview-player')).toHaveCount(24);
+  await page.click('[data-hub=less]');
+  await page.click('[data-hub="period:weekly"]');
+  await expect(page.locator('#homeRankPreview .home-cols')).toContainText('Proj');
+  await page.setViewportSize({width:1400,height:900});
+  for(const id of ['homeRanks','homeTeam','homeMatch']) await expect(page.locator('#'+id)).toBeVisible();
+});
+
+// Real lineup optimizer, saved-league listener and refresh logic. Only the
+// network and Firebase boundaries are replaced with isolated test data.
+test('selected rosters recheck without redundant writes, follow account updates and keep the last good lineup',async({page})=>{
+  await page.route('https://**/*',r=>r.request().url().includes('/firebasejs/') ?
+    r.fulfill({contentType:'application/javascript',body:''}):r.abort());
+  let requests=0, starter='Samaje Perine', failure=0;
+  await page.route('https://lm-api-reads.fantasy.espn.com/**',r=>{
+    if (!r.request().url().includes('view=mRoster')) return r.abort();
+    requests++;
+    if (failure) return r.fulfill({status:failure,json:{}});
+    return r.fulfill({json:{leagueId:7123456,name:'First',pprValue:1,rosterPositions:['RB','BN'],
+      teams:[{teamId:1,owner:'One',roster:['Samaje Perine','Blake Corum'].map(name=>({name,slot:name===starter?'RB':'BN'}))}]}});
+  });
+  await page.addInitScript(()=>{
+    localStorage.setItem('mff_seen_intro','1');
+    const user={uid:'roster-test',email:'test@example.invalid'};
+    const listeners=[];
+    const auth={currentUser:user,onAuthStateChanged(cb){listeners.push(cb);queueMicrotask(()=>cb(user));return ()=>{};}};
+    const league={leagueId:'espn_7123456',name:'First',savedAt:new Date(Date.now()-86400000).toISOString(),
+      format:{type:'redraft',rosterPositions:['RB','BN'],starters:1,ppr:1},
+      teams:[{id:1,isMyTeam:true,owner:'One',players:['Samaje Perine','Blake Corum'],starters:['Samaje Perine']}]};
+    let saved={savedLeagues:{[league.leagueId]:league}};
+    const snap=()=>({exists:true,data:()=>structuredClone(saved)});
+    window.rosterWrites=0;
+    window.MFF_ESPN={normalizeEspnLeague:raw=>raw};
+    const ref=path=>({
+      path,doc:id=>ref(path+'/'+id),collection:id=>ref(path+'/'+id),where:()=>ref(path),orderBy:()=>ref(path),limit:()=>ref(path),
+      get:async()=>({exists:false,data:()=>undefined,forEach(){},docs:[]}),set:async()=>{},settings(){},enablePersistence:async()=>{},
+      onSnapshot(cb){
+        if(path==='/user_game_data/roster-test'){
+          window.deliverRoster=()=>cb(snap());
+          queueMicrotask(window.deliverRoster);
+        }
+        return ()=>{};
+      }
+    });
+    const db=ref('');
+    db.runTransaction=async fn=>fn({get:async()=>snap(),set:(target,data)=>{
+      if (target.path!=='/user_game_data/roster-test') return;
+      window.rosterWrites++;
+      saved=data;
+      queueMicrotask(window.deliverRoster);
+    }});
+    window.firebase={apps:[{}],app:()=>({}),auth:()=>auth,firestore:()=>db};
+    window.otherDevice=()=>{
+      saved.savedLeagues[league.leagueId]={...league,savedAt:new Date(Date.now()-2000).toISOString()};
+      window.deliverRoster();
+    };
+    window.logoutFixture=()=>{auth.currentUser=null;listeners.forEach(f=>f(null));};
+  });
+  await page.goto('/');
+  await page.evaluate(async()=>{
+    await window._mtEnsureLoaded?.('roster test');
+    document.documentElement.classList.remove('nav-draft-phase');
+    window._weeklyActiveWeek=15;
+    window.MffHome.refresh();
+  });
+  const roster=page.locator('#homeTeamPreview');
+  await expect(page.locator('#homeTeamDate')).toContainText('Checked');
+  await expect(page.locator('#whSummary')).toContainText('Corum');
+  await page.evaluate(()=>{window._mtCheckVisible(); window.dispatchEvent(new Event('focus'));});
+  expect(requests).toBe(1);
+  expect(await page.evaluate(()=>window.rosterWrites)).toBe(0);
+  // The foreground refresh catches a starter-only swap without a manual save.
+  starter='Blake Corum';
+  await page.evaluate(()=>{
+    const now=Date.now;
+    Date.now=()=>now()+301000;
+    window._mtCheckVisible();
+  });
+  await expect(roster).toContainText('Blake Corum');
+  await expect(page.locator('#whSummary')).toContainText('looks good');
+  expect(await page.evaluate(()=>window.rosterWrites)).toBe(1);
+  await page.evaluate(()=>window.otherDevice());
+  await expect(roster).toContainText('Samaje Perine');
+  await expect(page.locator('#whSummary')).toContainText('Corum');
+  failure=403;
+  await page.click('#homeTeamDate button');
+  await expect(page.locator('#homeSyncNotice')).toContainText('extension');
+  await expect(roster).toContainText('Samaje Perine');
+  expect(await page.evaluate(()=>window.rosterWrites)).toBe(1);
+  await page.evaluate(()=>{
+    const now=Date.now;
+    Date.now=()=>now()+7*3600000;
+    window.MffHome.refresh();
+  });
+  await expect(page.locator('#whSummary')).not.toContainText('Corum');
+  await expect(roster).toContainText('Samaje Perine');
+  await page.evaluate(()=>window.logoutFixture());
+  await expect(roster).toContainText('Connect a league');
+  await expect(page.locator('#whSummary')).not.toContainText('Corum');
 });

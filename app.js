@@ -15913,6 +15913,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
   // projection; Doubtful and a confirmed Out are 0 (bench them).
   window._weeklyAdjustPpg = function(d, basePpg, out) {
     const _mt = !!(out && out.mt);
+    const scoringFmt = out?.scoringFmt || rankingScoringFmt;
     const _tag = s => { if (out) out.src = s; };
     _tag('base');
     if (!d || !d.t) return basePpg;
@@ -15952,7 +15953,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     // FROZEN WEEK (window._weeklyOutHeldIn): not on Jack's list = playing — his if-active sim row, not the zeroed one
     if (_held && typeof window._simHeldInRow === 'function') {
       const _hr = window._simHeldInRow(d, wk);
-      const _hv = _hr && _hr[rankingScoringFmt === 'ppr' ? 1 : rankingScoringFmt === 'std' ? 2 : 0];
+      const _hv = _hr && _hr[scoringFmt === 'ppr' ? 1 : scoringFmt === 'std' ? 2 : 0];
       if (typeof _hv === 'number' && isFinite(_hv) && _hv > 0) { _tag('sim'); return _hv; }
     }
     // SIM-FIRST (Jack 2026-08-26): the Sim Lab weekly export is THE weekly
@@ -15964,7 +15965,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     if (typeof _simProjRow === 'function') {
       const _sr = _simProjRow(d, wk, _mt ? window._qsInjFlip(d.n, wk) : undefined);
       if (_sr) {
-        const _sv = _sr[rankingScoringFmt === 'ppr' ? 1 : rankingScoringFmt === 'std' ? 2 : 0];
+        const _sv = _sr[scoringFmt === 'ppr' ? 1 : scoringFmt === 'std' ? 2 : 0];
         if (typeof _sv === 'number' && isFinite(_sv)) { _tag('sim'); return _sv; }
       }
     }
@@ -16025,7 +16026,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       const gm = cp.gm || 17;
       const clayPg = f => (cp[f] || 0) / gm;
       const pick = k => (s[k] != null) ? s[k] : clayPg(k);
-      const recMult = rankingScoringFmt === 'ppr' ? 1.0 : rankingScoringFmt === 'std' ? 0 : 0.5;
+      const recMult = scoringFmt === 'ppr' ? 1.0 : scoringFmt === 'std' ? 0 : 0.5;
       // Expected rush+rec TDs, best signal first:
       //   1. DK anytime-TD odds: implied probability, ~10% vig strip, Poisson
       //      lambda = -ln(1-p) for multi-TD games (-165 => ~0.82, +250 => ~0.30).
@@ -16066,7 +16067,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
         row = idx[_campNewsNorm(d.n)];
       }
       if (row) {
-        const v = rankingScoringFmt === 'ppr' ? row.p : rankingScoringFmt === 'std' ? row.s : row.h;
+        const v = scoringFmt === 'ppr' ? row.p : scoringFmt === 'std' ? row.s : row.h;
         if (typeof v === 'number' && isFinite(v)) {
           _tag('consensus');
           return Math.round(v * injMult * 10) / 10;
@@ -69983,7 +69984,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           // the raw ids ride the refresh signature so a lineup change alone
           // re-syncs the snapshot.
           starters: (r.starters || []).map(id => (id && String(id) !== '0') ? (sleeperNameMap[String(id)] || '') : ''),
-          slStarters: (r.starters || []).filter(id => id && String(id) !== '0').map(String).sort(),
+          slStarters: (r.starters || []).map(id=>String(id || '0')),
           draftPicks: [],
           wins: r.settings ? r.settings.wins : 0,
           losses: r.settings ? r.settings.losses : 0,
@@ -70362,7 +70363,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       owner: t.name || t.owner || ('Team ' + t.teamId),
       ownerId: t.owner || '',
       logo: t.logo || '',
-      isMyTeam: anyMine ? !!t.isMine : !!(savedMine && t.teamId === savedMine.id),
+      isMyTeam: anyMine ? !!t.isMine : !!(savedMine && String(t.teamId) === String(savedMine.id)),
       players: (t.roster || []).map(r => {
         const res = _mtResolveEspnName(r && r.name);
         return res ? res.name : null;
@@ -73113,7 +73114,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         // Weekly sources price standard scoring — adjust the base, then
         // re-add the league's TE-premium / pass-TD delta.
         const sDelta = _mtScoringDelta(d);
-        const adj = window._weeklyAdjustPpg(d, Math.max(0, ppg - sDelta), { mt: true });
+        const adj = window._weeklyAdjustPpg(d, Math.max(0, ppg - sDelta), { mt: true, scoringFmt: pprVal === 1 ? 'ppr' : pprVal === 0 ? 'std' : 'half' });
         // Adjusted 0 with a real season projection = the injury gate fired
         // (IR/PUP/Out in-season) — bench them like a bye.
         if (!adj && !out) out = 'OUT';
@@ -73726,24 +73727,26 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // extension auto-commit fired one save per fresh league in parallel).
   // All saves now run one at a time through this queue.
   let _mtSaveQueue = Promise.resolve();
-  function _mtSaveLeagueToCloud(leagueId, league, teams, fmtOverride) {
+  function _mtSaveLeagueToCloud(leagueId, league, teams, fmtOverride, expected) {
     const db = (typeof firebase !== 'undefined' && firebase.firestore) ? firebase.firestore() : null;
     const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
     if (!db || !user) return;
     // Snapshot the format NOW: a queued save runs later, when the _mtFormat
     // global may already belong to another league.
     const fmtSnap = { ...(fmtOverride || _mtFormat) };
-    const p = _mtSaveQueue.then(() => _mtSaveLeagueNow(db, user, leagueId, league, teams, fmtSnap));
+    const p = _mtSaveQueue.then(() => _mtSaveLeagueNow(db, user, leagueId, league, teams, fmtSnap, expected));
     _mtSaveQueue = p.catch(() => {});
     return p;
   }
 
-  function _mtSaveLeagueNow(db, user, leagueId, league, teams, fmtSnap) {
+  function _mtSaveLeagueNow(db, user, leagueId, league, teams, fmtSnap, expected) {
     // Load existing saved leagues first, then add/update this one.
     // Returns the promise so the background refresh can await each save.
     const docRef = db.collection('user_game_data').doc(user.uid);
-    return docRef.get().then(doc => {
+    function save(doc, tx) {
+      if (firebase.auth().currentUser?.uid !== user.uid) return false;
       const existing = doc.exists && doc.data().savedLeagues ? doc.data().savedLeagues : {};
+      if (expected && (!existing[leagueId] || existing[leagueId].savedAt!==expected.savedAt)) return false;
 
       // Activity feed: diff the outgoing snapshot against the one being
       // replaced (adds / drops / trades / standings) and append an entry.
@@ -73802,38 +73805,65 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         changeLog: changeLog
       };
 
-      return docRef.set({ savedLeagues: existing }, { merge: true });
-    })
-    .then(() => { console.log('[MyTeams] Saved league to cloud'); _mtLoadSavedLeagues(); })
-    .catch(e => { console.warn('[MyTeams] Save error:', e); });
+      const patch = {savedLeagues:{[leagueId]:existing[leagueId]}};
+      if (tx) { tx.set(docRef,patch,{merge:true}); return true; }
+      return docRef.set(patch,{merge:true}).then(()=>true);
+    }
+    const write = expected ? db.runTransaction(async tx=>save(await tx.get(docRef),tx)) : docRef.get().then(doc=>save(doc));
+    return write.then(ok=>{ if(ok) _mtLoadSavedLeagues(); return ok; })
+      .catch(e=>{ console.warn('[MyTeams] Save error:',e); return false; });
   }
 
+  // Receive league updates made on a second device or by the extension.
+  // Ignore unrelated XP, history and game changes in the same account doc.
+  let _mtRosterOff=null, _mtRosterVersion=null;
+  function _mtStopWatching() {
+    _mtRosterOff?.();
+    _mtRosterOff=null;
+    _mtRosterVersion=null;
+    _mtChecks.clear();
+  }
   function _mtLoadSavedLeagues() {
     const db = (typeof firebase !== 'undefined' && firebase.firestore) ? firebase.firestore() : null;
     const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
     if (!db || !user) return;
 
-    db.collection('user_game_data').doc(user.uid).get().then(doc => {
+    if (_mtRosterOff) return;
+    _mtRosterOff=db.collection('user_game_data').doc(user.uid).onSnapshot(doc => {
       if (firebase.auth().currentUser?.uid !== user.uid) return;
+      const data=doc.data() || {};
+      const version=JSON.stringify([data.savedLeagueOrder,Object.entries(data.savedLeagues || {}).map(([id,l])=>[id,l?.savedAt])]);
+      if (_mtRosterVersion===version) return;
+      _mtRosterVersion=version;
+      const key=_mtActiveLeagueKey();
+      const before=window._mtSavedLeagues?.find(l=>String(l.leagueId)===key);
       window._mtSavedOwner = user.uid;
-      if (!doc.exists || !doc.data().savedLeagues) {
+      if (!doc.exists || !data.savedLeagues) {
         window._mtSavedLeagues = [];
+        if (before) _mtOpenFirstPending=true;
         _mtRenderSavedTeams([]);
         window.MffHome?.leagues();
         return;
       }
-      const saved = doc.data().savedLeagues;
+      const saved = data.savedLeagues;
       let leagues = Object.values(saved);
-      leagues.sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
+      leagues.sort((a,b)=>(new Date(b.savedAt || 0)-new Date(a.savedAt || 0)));
       // User's manual order wins (cloud savedLeagueOrder, localStorage mirror);
       // leagues not in the order list fall to the end, newest first.
-      leagues = _mtApplyLeagueOrder(leagues, doc.data().savedLeagueOrder);
+      leagues = _mtApplyLeagueOrder(leagues, data.savedLeagueOrder);
       window._mtSavedLeagues = leagues;
       // Activity "seen" stamps from the cloud (merged with localStorage per read).
-      if (doc.data().leagueSeenAt && typeof doc.data().leagueSeenAt === 'object') {
-        window._mtLeagueSeenAt = Object.assign({}, window._mtLeagueSeenAt || {}, doc.data().leagueSeenAt);
+      if (data.leagueSeenAt && typeof data.leagueSeenAt === 'object') {
+        window._mtLeagueSeenAt = Object.assign({}, window._mtLeagueSeenAt || {}, data.leagueSeenAt);
       }
+      const idx=_mtActiveSavedIdx();
+      if (before && idx<0) _mtOpenFirstPending=true;
       _mtRenderSavedTeams(leagues);
+      if (before && idx>=0 && before.savedAt!==leagues[idx].savedAt) {
+        const wasOpen=_mtLineupCheckOpen;
+        window._mtLoadSavedLeague(idx);
+        if (wasOpen && !_mtLineupCheckOpen) window._mtToggleLineupCheck();
+      }
       window.MffHome?.leagues();
       // Notify Trade Calc pickers so they re-populate with the fresh league list
       if (typeof window._calcRefreshLeagues === 'function') window._calcRefreshLeagues();
@@ -73844,7 +73874,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       _mtAutoCommitEspnLeagues();
       // Silently freshen every snapshot in the background (probe-guarded).
       _mtBgRefreshSavedLeagues(leagues);
-    }).catch(e => { console.warn('[MyTeams] Load error:', e); });
+    },e=>{
+      if (firebase.auth().currentUser?.uid!==user.uid) return;
+      _mtRosterOff=null;
+      console.warn('[MyTeams] Load error:',e);
+    });
   }
 
   function _mtRelTime(iso) {
@@ -73935,8 +73969,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const idx = _mtActiveSavedIdx();
     const lg = idx >= 0 ? leagues[idx] : null;
     if (syncEl) {
-      const rel = lg ? _mtRelTime(lg.savedAt) : '';
-      syncEl.innerHTML = lg ? (rel ? '· <span title="' + _esc(new Date(lg.savedAt).toLocaleString()) + '" style="cursor:help">synced ' + rel + '</span>' : '') : (window._mtLeague ? '· <span style="color:var(--accent)">not saved</span>' : '');
+      if (lg) _mtPaintCheck();
+      else syncEl.textContent = window._mtLeague ? 'Not saved' : '';
     }
     if (!leagues.length) { wrap.style.display = 'none'; if (nameEl) nameEl.style.display = ''; return; }
     const name = lg ? (lg.name || 'League') : ((window._mtLeague && window._mtLeague.name) || 'Choose a league');
@@ -74175,7 +74209,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (!(lg.teams || []).some(t => t && t.isMyTeam)) return null;
       // Live signature: a kickoff / final flips lineup locks, so the memo
       // must not outlive the scoreboard state it was computed under.
-      const key = String(lg.leagueId || lg.name) + '|' + (lg.savedAt || '') + '|' + _mtValueSrc + '|wk' + _mtLineupWeek() + '|' + ((window._liveWeekState && window._liveWeekState.sig) || '');
+      const meKey = lg.teams.find(t => t && t.isMyTeam);
+      const key = JSON.stringify([lg.leagueId || lg.name, lg.savedAt, meKey.id, meKey.players, meKey.starters, lg.format, _mtValueSrc]) + '|wk' + _mtLineupWeek() + '|' + ((window._liveWeekState && window._liveWeekState.sig) || '');
       const hit = _mtSavedTierCache.get(key);
       if (hit && Date.now() - hit.ts < 10 * 60 * 1000) return hit.info;
       const prevFormat = _mtFormat;
@@ -74205,9 +74240,15 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
               let a = null;
               try { a = _mtLineupAnalysis(me); } catch (_) { a = null; }
               if (!a) return { hasStarters: true, ok: false };
-              const slim = p => p ? { name: p.name, pos: p.pos, ppg: p.ppg, out: p.out || null } : null;
+              const slim = p => p ? { name: p.name, player: p.d?.n, pos: p.pos, ppg: p.ppg, out: p.out || null } : null;
               return {
                 hasStarters: true, ok: true, basis: a.basis, week: a.week,
+                // Keep Home in sync with the lineup check, including platform
+                // name aliases, slot vacancies, league scoring and game locks.
+                starters: a.actual.map(name => {
+                  const p = name && a.entry(name);
+                  return { name, player: p?.d?.n, pts: p?.d ? p.ppg : null };
+                }),
                 delta: a.delta, actualPts: a.actualPts, optimalPts: a.optimalPts, empty: a.empty,
                 flagged: a.flagged.map(p => p.name + (p.out ? ' (' + p.out + ')' : '')),
                 locked: (a.locked || []).length,
@@ -74319,111 +74360,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       status.textContent = `Loaded "${lg.name}" from saved data (${lg.savedAt ? new Date(lg.savedAt).toLocaleDateString() : ''})`;
       status.style.color = 'var(--green)';
     }
-    // Kick off the background roster-freshness check. Sleeper + public ESPN
-    // probe on every load; Yahoo's per-team page scrape is throttled to 6h.
-    // Private ESPN / non-viewable Yahoo leagues fail their probes silently.
-    if (lg.leagueId && !isEspn && !isYahoo) _mtAutoRefreshSleeper(lg);
-    else if (isEspn) _mtAutoRefreshEspn(lg);
-    else if (isYahoo) _mtAutoRefreshYahoo(lg);
+    window._mtCheckRoster(lg);
   };
-
-  // ── Sleeper auto-refresh ─────────────────────────────────────────────
-  // Loading a saved Sleeper league silently checks the live rosters: if any
-  // team's player-id set changed since the snapshot (adds / drops / trades),
-  // the full importer re-runs and re-saves — so transactions show up on the
-  // next page visit without a manual IMPORT click. Snapshots saved before
-  // slIds existed refresh once to acquire them. Any fetch error leaves the
-  // snapshot untouched.
-  async function _mtAutoRefreshSleeper(lg) {
-    const leagueId = String(lg.leagueId || '');
-    if (!leagueId) return;
-    const status = document.getElementById('mtSleeperStatus');
-    try {
-      const resp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/rosters`);
-      if (!resp.ok) return;
-      const rosters = await resp.json();
-      if (!Array.isArray(rosters) || !rosters.length) return;
-      // Bail if the user loaded a different league while we were fetching.
-      const curId = document.getElementById('mtSleeperLeagueId');
-      if (!curId || curId.value.trim() !== leagueId) return;
-      const liveSig = _mtSleeperLiveSig(rosters);
-      const savedSig = _mtSleeperSavedSig(lg);
-      if (savedSig !== null && savedSig === liveSig) {
-        if (status) {
-          status.textContent = `Loaded "${lg.name}" — rosters up to date`;
-          status.style.color = 'var(--green)';
-        }
-        return;
-      }
-      if (status) {
-        status.textContent = 'League transactions detected — refreshing rosters…';
-        status.style.color = '';
-      }
-      window._mtImportSleeper();
-    } catch (_) { /* offline / API hiccup — the snapshot stays */ }
-  }
-
-  // ── ESPN auto-refresh ────────────────────────────────────────────────
-  // Same contract as the Sleeper check: loading a saved ESPN league probes
-  // the public read API once, diffs the resolved-name roster sets against
-  // the snapshot, and re-runs the importer only when transactions landed.
-  // Private leagues 401 here (extension-synced snapshots) — every error
-  // path bails silently and the snapshot stays.
-  async function _mtAutoRefreshEspn(lg) {
-    const id = String(lg.leagueId || '').replace(/^espn_/, '');
-    if (!id) return;
-    const status = document.getElementById('mtSleeperStatus');
-    try {
-      await _mtLoadEspnNormalizer();
-      const resp = await fetch('https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/' + _mtEspnSeason() +
-        '/segments/0/leagues/' + id + '?view=mTeam&view=mRoster&view=mSettings');
-      if (!resp.ok) return;
-      const rawLg = await resp.json();
-      const norm = window.MFF_ESPN.normalizeEspnLeague(Array.isArray(rawLg) ? rawLg[0] : rawLg, null);
-      if (!norm) return;
-      // Bail if the user loaded a different league while we were fetching.
-      if (_mtActiveSource !== 'espn' || String(_mtActiveEspnId) !== String(norm.leagueId)) return;
-      const liveSig = _mtEspnLiveSig(norm);
-      const savedSig = _mtEspnSavedSig(lg);
-      if (liveSig === savedSig) {
-        if (status) {
-          status.textContent = `Loaded "${lg.name}" — rosters up to date`;
-          status.style.color = 'var(--green)';
-        }
-        return;
-      }
-      if (status) {
-        status.textContent = 'League transactions detected — refreshing rosters…';
-        status.style.color = '';
-      }
-      // Carry my-team over from the snapshot (saved team.id = ESPN teamId),
-      // then stash + re-import, which also re-saves the cloud snapshot.
-      const savedMine = (lg.teams || []).find(t => t.isMyTeam);
-      if (savedMine) norm.teams.forEach(t => { t.isMine = String(t.teamId) === String(savedMine.id); });
-      norm.syncedAt = Date.now();
-      norm.direct = true;
-      if (!_mtEspnLeagues) _mtEspnLeagues = {};
-      _mtEspnLeagues[String(norm.leagueId)] = norm;
-      _mtRenderEspnCard();
-      window._mtImportEspn(norm.leagueId);
-    } catch (_) { /* offline / API hiccup — the snapshot stays */ }
-  }
-
-  // ── Yahoo auto-refresh ───────────────────────────────────────────────
-  // Yahoo rosters live only in server-rendered team pages (one proxied
-  // fetch per team) — there's no cheap probe like Sleeper/ESPN, so the
-  // full silent re-sync is throttled to snapshots older than 6 hours.
-  // Non-link-viewable leagues 403 at the proxy; the silent flag keeps
-  // that (and any other error) off the status line.
-  function _mtAutoRefreshYahoo(lg) {
-    const id = String(lg.leagueId || '').replace(/^yahoo_/, '');
-    if (!id) return;
-    const age = Date.now() - new Date(lg.savedAt || 0).getTime();
-    if (isFinite(age) && age < 6 * 3600 * 1000) return;
-    const input = document.getElementById('mtYahooLeagueId');
-    if (input) input.value = id;
-    window._mtImportYahooById(true);
-  }
 
   // ── Roster+record signatures ─────────────────────────────────────────
   // Player-id/name sets AND win-loss-points, so a week's results freshen
@@ -74436,7 +74374,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     return rosters.map(r => {
       const s = r.settings || {};
       const fp = (s.fpts || 0) + (s.fpts_decimal || 0) / 100;
-      const st = (r.starters || []).filter(id => id && String(id) !== '0').map(String).sort().join(',');
+      const st = (r.starters || []).map(id=>String(id || '0')).join(',');
       return (r.players || []).map(String).sort().join(',') + '#' + (s.wins || 0) + '-' + (s.losses || 0) + '-' + fp.toFixed(2) + '#' + st;
     }).sort().join('|');
   }
@@ -74467,107 +74405,163 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     return (lg.teams || []).map(t => (t.players || []).slice().sort().join(',') + '#' + (t.wins || 0) + '-' + (t.losses || 0) + '-' + (Number(t.fpts) || 0).toFixed(2) + '#' + (Array.isArray(t.starters) ? t.starters.filter(Boolean).slice().sort().join(',') : '')).sort().join('|');
   }
 
-  // ── Background refresh of ALL saved leagues ──────────────────────────
-  // Loading the site used to freshen only the league you clicked LOAD on;
-  // every other snapshot (and the Trade Calc / trade finder / Ask Jack
-  // pickers that read them) stayed frozen at its last manual import. This
-  // sweep runs after the saved list loads and silently re-syncs each
-  // league's cloud snapshot — rosters, records, points, picks:
-  //   · Sleeper + public ESPN: one cheap probe per league; the full
-  //     rebuild+save runs only when the roster/record signature moved.
-  //   · Yahoo: no cheap probe exists (rosters are server-rendered pages,
-  //     one proxied fetch per team) — re-syncs only snapshots >6h old.
-  //   · The ACTIVE league is skipped — the on-LOAD refresh owns it, and a
-  //     background save under it would fight the render.
-  // Leagues run sequentially and each save is awaited: parallel
-  // _mtSaveLeagueToCloud calls read-modify-write the same Firestore doc
-  // and would drop each other's leagues. The 10-minute per-league probe
-  // guard stops the save → _mtLoadSavedLeagues → sweep chain looping.
-  const _mtBgProbedAt = {};
-  let _mtBgSweepRunning = false;
-  let _mtBgWaitingForD = false;
-  async function _mtBgRefreshSavedLeagues(leagues) {
-    if (_mtBgSweepRunning) return;
-    if (!Array.isArray(leagues) || !leagues.length) return;
-    if (typeof D === 'undefined' || !D.length) { // ESPN/Yahoo name resolution needs the board
-      if (!_mtBgWaitingForD) {
-        _mtBgWaitingForD = true;
-        setTimeout(() => { _mtBgWaitingForD = false; _mtBgRefreshSavedLeagues(window._mtSavedLeagues || []); }, 3000);
+  // One check per account/league. Only the visible league is polled.
+  // Unchanged rosters advance the local check time without a cloud write.
+  const _mtChecks = new Map();
+  const _mtCheckKey = lg => String(lg?.leagueId || '');
+  function _mtCanCheck(lg) {
+    return lg && window._mtSavedOwner && window._mtSavedOwner === window.firebase?.auth?.().currentUser?.uid &&
+      (window._mtSavedLeagues || []).includes(lg) && /^(?:(?:espn|yahoo)_)?\d+$/.test(_mtCheckKey(lg));
+  }
+  function _mtRefreshInterval(lg) {
+    if (_mtCheckKey(lg).startsWith('yahoo_')) return 6*3600000;
+    const slate = window.WEATHER_2026?.weeks?.[_mtLineupWeek()] || {};
+    const times = [...Object.values(window._liveWeekState?.games || {}), ...Object.values(slate)];
+    const now = Date.now();
+    return times.some(g=>g.kick && Math.abs(Date.parse(g.kick)-now)<3600000) ? 60000 : 300000;
+  }
+  function _mtAgeLabel(t) {
+    const minutes = Math.floor((Date.now()-t)/60000);
+    if (minutes<1) return 'just now';
+    if (minutes<60) return minutes+'m ago';
+    if (minutes<1440) return Math.floor(minutes/60)+'h ago';
+    return new Date(t).toLocaleDateString([],{month:'short',day:'numeric'});
+  }
+  window._mtRosterStatus = function(lg) {
+    const item = _mtChecks.get(_mtCheckKey(lg));
+    const saved = new Date(lg.savedAt || 0).getTime() || 0;
+    const checked = item?.checked || 0;
+    const last = Math.max(saved,checked);
+    const issue = item?.error && item.at>=saved ? item.error : '';
+    const stale = !last || Date.now()-last>6*3600000;
+    const age = last ? (checked>=saved?'Checked ':'Saved ')+_mtAgeLabel(last) : 'No sync time';
+    return {busy:!!item?.busy, stale, issue, age, enabled:!!_mtCanCheck(lg),
+      stamp:last ? new Date(last).toLocaleString() : ''};
+  };
+  function _mtPaintCheck() {
+    const lg = window._mtSavedLeagues?.[_mtActiveSavedIdx()];
+    const el = document.getElementById('mtLeagueSynced');
+    if (lg && el) {
+      const state = window._mtRosterStatus(lg);
+      el.textContent = (state.busy?'Checking… · ':state.issue?state.issue+' · ':'')+state.age;
+      el.title = state.stamp;
+      if (state.enabled) {
+        const b = document.createElement('button');
+        b.type='button';
+        b.className='mt-check-now';
+        b.textContent='Refresh';
+        b.disabled=state.busy;
+        b.onclick=()=>window._mtCheckRoster(lg,true);
+        el.appendChild(b);
       }
+    }
+    window.MffHome?.refresh();
+  }
+  async function _mtProbeRoster(lg,force) {
+    const key = _mtCheckKey(lg);
+    const savedMine = lg.teams?.find(t=>t.isMyTeam);
+    const id = key.split('_').pop();
+    const read = async url=>{
+      const response = await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+      if (!response.ok) throw new Error(response.status===401 || response.status===403 ? 'private' : 'unavailable');
+      return response.json();
+    };
+    let league, teams, format;
+    if (key.startsWith('espn_') || key.startsWith('yahoo_')) {
+      let norm;
+      if (key.startsWith('espn_')) {
+        await _mtLoadEspnNormalizer();
+        const raw = await read('https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/'+_mtEspnSeason()+
+          '/segments/0/leagues/'+id+'?view=mTeam&view=mRoster&view=mSettings');
+        norm = window.MFF_ESPN.normalizeEspnLeague(Array.isArray(raw)?raw[0]:raw,null);
+      } else {
+        norm = await _mtFetchYahooLeague(id,{myTeamId:savedMine?.id ?? null});
+      }
+      if (!norm || String(norm.leagueId)!==id || !norm.teams?.length) throw new Error('incomplete');
+      if (_mtEspnLiveSig(norm)===_mtEspnSavedSig(lg)) return;
+      league = _mtNormalizedLeagueMeta(norm);
+      teams = _mtNormalizedSaveTeams(norm,savedMine);
+      format = _mtNormalizedFormat(norm);
+    } else {
+      const rosters = await read('https://api.sleeper.app/v1/league/'+key+'/rosters');
+      if (!Array.isArray(rosters) || !rosters.length) throw new Error('incomplete');
+      if (_mtSleeperSavedSig(lg)===_mtSleeperLiveSig(rosters)) {
+        // Keep the one-time schedule migration for older snapshots.
+        if (lg.schedule?.length || !force && _mtChecks.get(key)?.checked) return;
+        const m1 = await read('https://api.sleeper.app/v1/league/'+key+'/matchups/1');
+        if (!Array.isArray(m1) || !m1.length) return;
+      }
+      const built = await _mtFetchSleeperLeague(key,{myUid:savedMine?.ownerId});
+      league=built.league; teams=built.teams; format=built.fmt;
+    }
+    // Never persist a partial scrape, or overwrite a newer snapshot after
+    // switching accounts, re-importing or deleting a league mid-request.
+    if (!_mtCanCheck(lg)) return;
+    if (!teams?.length || teams.length!==lg.teams.length || !format ||
+        (savedMine && !teams.some(t=>t.isMyTeam)) ||
+        lg.teams.some(old=>{
+          const t=teams.find(t=>String(t.id)===String(old.id));
+          return !t || (old.players?.length && !t.players?.length) ||
+            (Array.isArray(old.starters) && !Array.isArray(t.starters));
+        })) throw new Error('incomplete');
+    if (!await _mtSaveLeagueToCloud(key,league,teams,format,lg)) throw new Error('not saved');
+  }
+  window._mtCheckRoster = async function(lg,force=false) {
+    if (!_mtCanCheck(lg) || document.hidden || typeof D==='undefined' || !D.length) return;
+    const key=_mtCheckKey(lg), item=_mtChecks.get(key)||{}, now=Date.now();
+    const interval=_mtRefreshInterval(lg);
+    const year=new Date();
+    if (lg.season && +lg.season!==year.getFullYear()-(year.getMonth()===0?1:0)) return;
+    if (item.busy || !force && (now-item.at<interval ||
+        key.startsWith('yahoo_') && now-new Date(lg.savedAt || 0).getTime()<interval)) return;
+    item.at=now;
+    item.busy=true;
+    _mtChecks.set(key,item);
+    _mtPaintCheck();
+    try {
+      await _mtProbeRoster(lg,force);
+      item.checked=Date.now();
+      item.error='';
+    } catch(e) {
+      item.error=e.message==='private' ? 'Sync via extension' : 'Refresh failed';
+    } finally {
+      item.busy=false;
+      if (_mtChecks.get(key)===item) _mtPaintCheck();
+    }
+  };
+  function _mtCheckVisible() {
+    if (document.hidden || !window._mtSavedOwner) return;
+    const onHome=document.getElementById('pageHome')?.classList.contains('active');
+    const onTeams=document.getElementById('pageMyTeams')?.classList.contains('active');
+    if (!onHome && !onTeams) return;
+    const lg=onHome ? window._mtSavedLeagues?.find(l=>String(l.leagueId)===_rnkLgId) :
+      window._mtSavedLeagues?.[_mtActiveSavedIdx()];
+    if (lg) {
+      if (!_mtChecks.get(_mtCheckKey(lg))?.busy) _mtPaintCheck();
+      window._mtCheckRoster(lg);
+    }
+  }
+  window._mtCheckVisible = _mtCheckVisible;
+  document.addEventListener('visibilitychange',_mtCheckVisible);
+  window.addEventListener('online',_mtCheckVisible);
+  window.addEventListener('focus',_mtCheckVisible);
+  setInterval(_mtCheckVisible,60000);
+
+  // Keep the initial all-league sweep sequential. Further checks target
+  // only the selected team, including the league already open on screen.
+  let _mtBgSweepRunning=false;
+  async function _mtBgRefreshSavedLeagues(leagues) {
+    if (_mtBgSweepRunning || !leagues.length) return;
+    if (typeof D==='undefined' || !D.length) {
+      setTimeout(()=>_mtBgRefreshSavedLeagues(window._mtSavedLeagues || []),3000);
       return;
     }
-    _mtBgSweepRunning = true;
+    _mtBgSweepRunning=true;
     try {
-      for (const lg of leagues) {
-        const key = String((lg && lg.leagueId) || '');
-        if (!key) continue;
-        if (_mtBgProbedAt[key] && Date.now() - _mtBgProbedAt[key] < 10 * 60 * 1000) continue;
-        _mtBgProbedAt[key] = Date.now();
-        try {
-          if (key.indexOf('espn_') === 0) await _mtBgRefreshEspn(lg);
-          else if (key.indexOf('yahoo_') === 0) await _mtBgRefreshYahoo(lg);
-          else await _mtBgRefreshSleeper(lg);
-        } catch (e) { console.warn('[MyTeams] bg refresh failed:', key, e); }
-      }
-    } finally { _mtBgSweepRunning = false; }
+      for (const lg of leagues) await window._mtCheckRoster(lg);
+    } finally { _mtBgSweepRunning=false; }
   }
 
-  async function _mtBgRefreshSleeper(lg) {
-    const leagueId = String(lg.leagueId || '');
-    if (_mtActiveSource === 'sleeper' && String(_mtActiveSleeperId) === leagueId) return;
-    const resp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/rosters`);
-    if (!resp.ok) return;
-    const rosters = await resp.json();
-    if (!Array.isArray(rosters) || !rosters.length) return;
-    if (_mtSleeperSavedSig(lg) === _mtSleeperLiveSig(rosters)) {
-      // Rosters unchanged — still refresh once to acquire the schedule when
-      // the snapshot predates schedule persistence and Sleeper has one posted.
-      if (lg.schedule && lg.schedule.length) return;
-      const m1 = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/1`)
-        .then(r => r.ok ? r.json() : []).catch(() => []);
-      if (!Array.isArray(m1) || !m1.length) return;
-    }
-    const savedMine = (lg.teams || []).find(t => t && t.isMyTeam);
-    const built = await _mtFetchSleeperLeague(leagueId, { myUid: savedMine && savedMine.ownerId });
-    await _mtSaveLeagueToCloud(leagueId, built.league, built.teams, built.fmt);
-    console.log('[MyTeams] Background-refreshed Sleeper league:', (built.league && built.league.name) || leagueId);
-  }
-
-  async function _mtBgRefreshEspn(lg) {
-    const id = String(lg.leagueId || '').replace(/^espn_/, '');
-    if (!id) return;
-    if (_mtActiveSource === 'espn' && String(_mtActiveEspnId) === id) return;
-    await _mtLoadEspnNormalizer();
-    const resp = await fetch('https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/' + _mtEspnSeason() +
-      '/segments/0/leagues/' + id + '?view=mTeam&view=mRoster&view=mSettings');
-    if (!resp.ok) return; // private leagues 401 — the extension auto-commit path covers those
-    const rawLg = await resp.json();
-    const norm = window.MFF_ESPN.normalizeEspnLeague(Array.isArray(rawLg) ? rawLg[0] : rawLg, null);
-    if (!norm) return;
-    if (_mtEspnLiveSig(norm) === _mtEspnSavedSig(lg)) return;
-    const savedMine = (lg.teams || []).find(t => t && t.isMyTeam);
-    const teams = _mtNormalizedSaveTeams(norm, savedMine);
-    await _mtSaveLeagueToCloud('espn_' + norm.leagueId, _mtNormalizedLeagueMeta(norm),
-      teams, _mtNormalizedFormat(norm));
-    console.log('[MyTeams] Background-refreshed ESPN league:', norm.name || id);
-  }
-
-  async function _mtBgRefreshYahoo(lg) {
-    const id = String(lg.leagueId || '').replace(/^yahoo_/, '');
-    if (!id) return;
-    if (_mtActiveSource === 'yahoo' && String(_mtActiveYahooId) === id) return;
-    // No cheap probe — the full per-team-page re-scrape only runs on
-    // snapshots that have aged out (same 6h throttle as the on-LOAD path).
-    const age = Date.now() - new Date(lg.savedAt || 0).getTime();
-    if (isFinite(age) && age < 6 * 3600 * 1000) return;
-    const savedMine = (lg.teams || []).find(t => t && t.isMyTeam);
-    const norm = await _mtFetchYahooLeague(id, { myTeamId: savedMine ? savedMine.id : null });
-    if (!norm) return; // non-viewable leagues throw at the proxy → caught by the sweep
-    const teams = _mtNormalizedSaveTeams(norm, savedMine);
-    await _mtSaveLeagueToCloud('yahoo_' + norm.leagueId, _mtNormalizedLeagueMeta(norm),
-      teams, _mtNormalizedFormat(norm));
-    console.log('[MyTeams] Background-refreshed Yahoo league:', norm.name || id);
-  }
 
   // ── ACTIVITY FEED ("what changed since your last visit", Jack 2026-09-02) ──
   // Every cloud save diffs the outgoing snapshot against the one it replaces
@@ -76275,7 +76269,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     docRef.update(_fp, firebase.firestore.FieldValue.delete())
     .then(() => {
       console.log('[MyTeams] Deleted league:', leagueId);
-      if (_mtActiveLeagueKey() === String(leagueId)) _mtOpenFirstPending = true;
+      if (_mtActiveLeagueKey() === String(leagueId)) {
+        _mtOpenFirstPending = true;
+        _mtRenderSavedTeams(window._mtSavedLeagues || []);
+      }
       _mtLoadSavedLeagues();
     })
     .catch(e => { console.warn('[MyTeams] Delete error:', e); });
@@ -76286,6 +76283,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (typeof firebase !== 'undefined' && firebase.auth) {
       try {
         firebase.auth().onAuthStateChanged(function(user) {
+          _mtStopWatching();
           if (window._mtSavedOwner && window._mtSavedOwner !== user?.uid) {
             window._mtSavedLeagues = [];
             window._mtSavedOwner = null;

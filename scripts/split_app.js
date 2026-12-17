@@ -215,12 +215,39 @@ function split(src, chunks) {
   return { core: manifest + '\n' + keep.join('\n'), chunks: out };
 }
 
+// Prospect scores use historical college games only to fill missing season GP.
+// Produce counts from the same logs and validation rule as player cards. Devy
+// patches still load in the browser, before these three archives take precedence.
+function collegeGameCounts(outDir, src) {
+  const vm = require('node:vm');
+  const rule = src.match(/^function _isValidCollegeWeek\(w\) \{[\s\S]*?^\}/m);
+  if (!rule) throw new Error('Missing college game validation rule');
+  const valid = vm.runInNewContext('(' + rule[0] + ')');
+  const context = vm.createContext({});
+  for (const num of [1, 2, 3]) {
+    const file = path.join(outDir, 'data', 'college_weekly_' + num + '.js');
+    vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
+  }
+  const counts = Object.create(null);
+  for (const [name, seasons] of Object.entries(context.COLLEGE_WEEKLY)) {
+    counts[name] = Object.fromEntries(Object.entries(seasons).map(([yr, weeks]) => [yr, weeks.filter(valid).length]));
+  }
+  const body = 'window._collegeGamesPlayed=' + JSON.stringify(counts) + ';\n';
+  const version = require('node:crypto').createHash('sha256').update(body).digest('hex').slice(0, 12);
+  const file = 'data/college_games_played.js';
+  fs.writeFileSync(path.join(outDir, file), body);
+  return file + '?v=' + version;
+}
+
 // index.html: <script>/<link rel=preload> tags carrying data-split-lazy="<key>" are eager in the
 // source (local dev = today's behaviour) but lazy in the split build: drop them and expose
 // their URLs as window._SPLIT_LAZY_DATA[<key>] (read by loaders like window._loadEpRetired).
-function transformIndex(file) {
+function transformIndex(file, src) {
   let html = fs.readFileSync(file, 'utf8');
   const map = {};
+  // Partial checkouts or a changed archive format fall back to the original logs.
+  try { map.collegeGP = collegeGameCounts(path.dirname(file), src); }
+  catch (err) { console.warn('split_app: using full college logs:', err.message); }
   html = html.replace(/<(script|link)\b([^>]*\bdata-split-lazy="([a-z0-9-]+)"[^>]*)>(<\/script>)?\r?\n?/g, (m, tag, attrs, key) => {
     const url = /\b(?:src|href)="([^"]+)"/.exec(attrs);
     if (!url) throw new Error('data-split-lazy tag without src/href: ' + m.slice(0, 120));
@@ -273,7 +300,7 @@ function main() {
   for (const [name, code] of Object.entries(parts)) {
     fs.writeFileSync(path.join(outDir, `app-chunk-${name}.js`), `// app-chunk-${name}.js — generated from app.js by scripts/split_app.js; edit app.js, not this file.\n` + code + '\n');
   }
-  const lazyData = transformIndex(path.join(outDir, 'index.html'));
+  const lazyData = transformIndex(path.join(outDir, 'index.html'), src);
   const kb = s => Math.round(Buffer.byteLength(s) / 1024);
   console.log(`split_app: core ${kb(core)} KB` + Object.entries(parts).map(([n, c]) => `, ${n} ${kb(c)} KB`).join('') + ` → ${outDir}`);
   if (Object.keys(lazyData).length) console.log('split_app: index.html lazy data → ' + JSON.stringify(lazyData));

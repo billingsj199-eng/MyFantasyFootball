@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-17-prospects1" as="script">
+<link rel="preload" href="app.js?v=2026-12-17-prospects2" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -5653,8 +5653,8 @@ window._ensureCollegeStatsData = (function() {
       const s = document.createElement('script');
       s.src = src;
       s.async = false;
-      s.onload  = function() { resolve(); };
-      s.onerror = function() { console.warn('[CollegeStats] load failed', src); resolve(); };
+      s.onload  = function() { resolve(true); };
+      s.onerror = function() { console.warn('[CollegeStats] load failed', src); resolve(false); };
       document.head.appendChild(s);
     });
   }
@@ -5687,9 +5687,10 @@ window._ensureCollegeStatsData = (function() {
       _loadScript('data/college_weekly_1.js?v=2026-06-17'),
       _loadScript('data/college_weekly_2.js?v=2026-06-17'),
       _loadScript('data/college_weekly_3.js?v=2026-06-17')
-    ]).then(function() {
+    ]).then(function(results) {
       window._collegeWeeklyReady = true;
-      window._collegeGamesPlayed = null;
+      // Preserve the counts if a card could only download part of its history.
+      if (results.slice(1).every(Boolean)) window._collegeGamesPlayed = null;
       document.dispatchEvent(new Event('mff:collegeweekly'));
     });
     return weekly;
@@ -6332,7 +6333,7 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-17-prospects1"></script>
+<script defer src="app.js?v=2026-12-17-prospects2"></script>
 <script defer src="week-hub.js?v=2026-12-16-load3"></script>
 <script defer src="home-daily.js?v=2026-12-16-daily1"></script>
 

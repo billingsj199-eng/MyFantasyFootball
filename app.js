@@ -7797,7 +7797,7 @@ window._prospectCardEntry = function (name) {
     n: name, s: cb.pos || (pmP ? pmP.pos : (apDb ? apDb.pos : 'WR')),
     t: isDevy ? (cb.school || '—') : (apDb && apDb.career && apDb.career.length ? apDb.career[apDb.career.length-1].tm || '—' : cb.school || '—'),
     age: pmP ? pmP.age : (apDb ? apDb.age : null),
-    _retired: false, _college: cb.school,
+    _retired: false, _college: cb.school, _prospectEntry: true,
     _isDevy: isDevy,
     dr: pmP ? pmP.dr : (cb.draft != null ? (cb.draft === 'U' ? 'U' : parseInt(cb.draft) || null) : cb.draftProj != null ? (cb.draftProj === 'U' ? 'U' : parseInt(cb.draftProj) || null) : null),
     r: '—',
@@ -24983,6 +24983,14 @@ function openPlayerCard(d, ctxMode) {
   if (typeof window._ensurePffData === 'function') window._ensurePffData();
   if (typeof window._ensureProspectStats === 'function') window._ensureProspectStats();
   if (typeof window._ensureCollegeStatsData === 'function') window._ensureCollegeStatsData();
+  // A prospect list can now be ready before its game-by-game logs. Refresh
+  // the current card only, preserving the active tab and rebuilding synthetic seasons.
+  if (window._collegeGamesPlayed && !window._collegeWeeklyReady) {
+    onCardData('mff:collegeweekly', () => {
+      const player = d._prospectEntry ? window._prospectCardEntry(d.n) : d;
+      _reopenCardInPlace(player || d, ctxMode);
+    });
+  }
   // BACKTEST_OUTCOMES + HISTORICAL_DRAFT_PICKS feed JM sub-signals inside
   // buildProspectData (TE factory bonus, situation grade, nflTeam/room-crowding) —
   // same lifecycle as the prospect stats above.
@@ -26688,9 +26696,9 @@ function _cmpWireSplits(root) {
 }
 
 // These memoized inputs supply JM scores and the model's historical signals.
-function loadProspectInputs() {
+function loadProspectInputs(modelOnly = false) {
   window._ensurePffData?.();
-  window._ensureCollegeStatsData?.();
+  window._ensureCollegeStatsData?.({modelOnly});
   window._ensureProspectStats?.();
   window._ensureBacktestOutcomes?.();
   window._ensureDraftPicksData?.();
@@ -27438,7 +27446,7 @@ function _pageEnterHooks(page) {
   }
   if (page==='games' && location.hash==='#games' && !new URLSearchParams(location.search).has('draftday')) window._gamesShowTab?.('hub',{keepHash:true});
   if (page==='mockdraft') window._mdRefreshSetup?.();
-  if (['prospect','backtest'].includes(page)) loadProspectInputs();
+  if (['prospect','backtest'].includes(page)) loadProspectInputs(page === 'prospect');
   // season_leaders.js (~744 KB) — only the admin Trivia generator reads SEASON_LEADERS.
   // Fire the load on trivia-page open so it's ready by the time a board is generated.
   if (page === 'trivia' && typeof window._ensureSeasonLeaders === 'function') window._ensureSeasonLeaders();
@@ -29983,8 +29991,8 @@ window.MffArcade.watch();
     gwPool2000s = allPool.filter(p => p.bestSzn !== null && p._hasWeekly && p.bestSznYear >= 2000 && p.bestSznYear <= 2009).map(_eraRemap);
     gwPool2010s = allPool.filter(p => p.bestSzn !== null && p._hasWeekly && p.bestSznYear >= 2010 && p.bestSznYear <= 2019).map(_eraRemap);
 
-    // Build college pool from COLLEGE_STATS + COLLEGE_WEEKLY
-    if (typeof COLLEGE_STATS !== 'undefined') {
+    // Season totals alone cannot supply best-week clues. Wait for the full logs.
+    if (window._collegeWeeklyReady && typeof COLLEGE_STATS !== 'undefined') {
       const _gwGetPos = (name) => {
         if (typeof COMBINE_DATA !== 'undefined' && COMBINE_DATA[name] && COMBINE_DATA[name].pos) return COMBINE_DATA[name].pos;
         const dp = D.find(p => p.n === name); if (dp && dp.s) return dp.s;
@@ -30042,7 +30050,7 @@ window.MffArcade.watch();
     // _gwEnsureCollege rebuilds the pools and fires _gwDailyReinit on arrival,
     // so a daily college game that inited against an empty pool self-heals.
     window._gwGetPoolCollege = function() {
-      if (typeof COLLEGE_STATS === 'undefined' && !window.__gwCollegeKick) {
+      if (!gwPoolCollege && !window.__gwCollegeKick) {
         window.__gwCollegeKick = 1;
         _gwEnsureCollege(function(){});
       }
@@ -30447,7 +30455,7 @@ window.MffArcade.watch();
   // (see window._ensureCollegeStatsData). The Games page never triggers that load
   // on its own, so without this the college pool is null and the round crashes.
   function _gwEnsureCollege(cb) {
-    if (typeof COLLEGE_STATS !== 'undefined') { cb(); return; }
+    if (window._collegeWeeklyReady && gwPoolCollege) { cb(); return; }
     if (typeof window._ensureCollegeStatsData !== 'function') { cb(); return; }
     window._ensureCollegeStatsData().then(function() {
       _gwPoolBuildSig = ''; // force initGwPool to rebuild now that college data exists
@@ -30469,10 +30477,8 @@ window.MffArcade.watch();
   }
 
   function gwStartRound() {
-    // Defer the college round until its lazy-loaded data has arrived. Gate on
-    // COLLEGE_STATS being defined (not on pool size) so a genuinely empty pool
-    // can't spin here forever.
-    if (gwMode === 'college' && typeof COLLEGE_STATS === 'undefined') {
+    // Prospects can populate season totals without the college game logs.
+    if (gwMode === 'college' && !window._collegeWeeklyReady && window._ensureCollegeStatsData) {
       _gwShowLoadingCollege();
       _gwEnsureCollege(function() { if (gwMode === 'college') gwStartRound(); });
       return;
@@ -32154,7 +32160,7 @@ window.MffArcade.watch();
     if (league === 'college' && fgEra !== 'all' && +fgEra < 2000) { fgEra = 'all'; _fgPaintEra(); _fgSyncType(); }
     if (fgDraftEmptyText) fgDraftEmptyText.textContent = league === 'college' ? 'Press START to get a random college conference' : 'Press START to get a random NFL team';
     // First COLLEGE pick: fetch the lazy college stats, then build the pool.
-    if (league === 'college' && !CFG_POOL.length && typeof window._ensureCollegeStatsData === 'function') {
+    if (league === 'college' && (!CFG_POOL.length || !window._collegeWeeklyReady) && typeof window._ensureCollegeStatsData === 'function') {
       if (fgDraftEmptyText) fgDraftEmptyText.textContent = 'Loading college data…';
       startBtn.disabled = true;
       window._ensureCollegeStatsData().then(() => {
@@ -50533,9 +50539,10 @@ function gameDocFields(doc,keys) {
       }
     }
     if (!data || !data.length) return false;
+    const players = firstPlayersByName(D, 'n');
     data.forEach(function(p) {
       if (p.jm == null && p.landingSpot == null) return;
-      var match = D.find(function(d) { return d.n === p.name; });
+      const match = players.get(p.name);
       if (match) {
         if (p.jm != null) match._pmJm = p.jm;
         if (p.landingSpot != null) {
@@ -53678,8 +53685,7 @@ function gameDocFields(doc,keys) {
   }
 
   // Determine draft year for a player
-  function getDraftYear(name) {
-    const d = D.find(p => p.n === name);
+  function getDraftYear(name, d) {
     let cb = (typeof COMBINE_DATA !== 'undefined') ? COMBINE_DATA[name] : null;
     const cs = (typeof COLLEGE_STATS !== 'undefined') ? COLLEGE_STATS[name] : null;
 
@@ -53724,7 +53730,7 @@ function gameDocFields(doc,keys) {
     if (careerFirst) return careerFirst;
 
     // Validate remaining sources against birthday
-    const birth = getBirth(name);
+    const birth = getBirth(name, d);
     const bYear = birth ? (typeof birth === 'string' ? parseInt(birth) : birth) : null;
     function validAge(yr) {
       if (!bYear) return true;
@@ -53753,7 +53759,7 @@ function gameDocFields(doc,keys) {
   }
 
   // Get birth info — prefer exact date strings over integer approximations
-  function getBirth(name) {
+  function getBirth(name, d) {
     if (typeof LEGEND_BIRTH_YEARS !== 'undefined') {
       let lb = LEGEND_BIRTH_YEARS[name];
       // Suffix alias fallback
@@ -53766,7 +53772,6 @@ function gameDocFields(doc,keys) {
       }
       if (lb) return lb;
     }
-    const d = D.find(p => p.n === name);
     if (!d) return null;
     if (d.birthYear) return d.birthYear;
     if (d.age != null && !isNaN(d.age) && d.age > 0 && d.age < 100) return 2026 - d.age;
@@ -53804,6 +53809,21 @@ function gameDocFields(doc,keys) {
 
   let _pmBuildCache = null;
   let _pmBuildCacheKey = null;
+  // A card or dynasty board may have scored a smaller player pool first.
+  // The Prospects page waits for this enrichment before reusing a model.
+  document.addEventListener('mff:retireddata', () => {
+    if (_pmBuildCache) window._jmClearCache();
+  }, {once:true});
+
+  // Match the first exact name just as D.find does, including name collisions.
+  // Keep this local to each pass, since a later load can append retired players.
+  function firstPlayersByName(rows, key) {
+    const players = new Map();
+    for (const row of rows) {
+      if (row && !players.has(row[key])) players.set(row[key], row);
+    }
+    return players;
+  }
   // Expose for offline optimization tooling (Weight optimizer in /preview_eval).
   // No-op in production; just a window reference.
   setTimeout(() => { try { window.buildProspectData = buildProspectData; } catch(e) {} }, 0);
@@ -53826,7 +53846,10 @@ function gameDocFields(doc,keys) {
       }
     });
 
-    // Pre-build D array lookup map for O(1) access (avoids 11K * 500 = 5.7M comparisons)
+    // Keep the first exact match separate from the last-match, aliased model lookup.
+    const exactPlayers = firstPlayersByName(D, 'n');
+    const nflPlayers = typeof ALL_PLAYERS_DB !== 'undefined' && Array.isArray(ALL_PLAYERS_DB)
+      ? firstPlayersByName(ALL_PLAYERS_DB, 'name') : null;
     const _dMap = {};
     D.forEach(d => { if (d.n) _dMap[d.n] = d; });
     // Add alias entries so "Michael Penix Jr." finds D["Michael Penix"], etc.
@@ -54194,9 +54217,7 @@ function gameDocFields(doc,keys) {
       // COMBINE_DATA entry lacks `pos`. This prevents TEs from being defaulted
       // to WR by the receiving-stats branch below.
       if (!pos && typeof ALL_PLAYERS_DB !== 'undefined') {
-        const _ap = Array.isArray(ALL_PLAYERS_DB)
-          ? ALL_PLAYERS_DB.find(p => p && p.name === name)
-          : ALL_PLAYERS_DB[name];
+        const _ap = nflPlayers ? nflPlayers.get(name) : ALL_PLAYERS_DB[name];
         if (_ap && _ap.pos && ['QB','RB','WR','TE'].includes(_ap.pos)) pos = _ap.pos;
       }
       // Infer position from college stats for players not in COMBINE_DATA, D array,
@@ -54218,7 +54239,7 @@ function gameDocFields(doc,keys) {
       }
       if (!pos || !['QB','RB','WR','TE'].includes(pos)) return;
 
-      const draftYr = getDraftYear(name);
+      const draftYr = getDraftYear(name, exactPlayers.get(name));
       // Skip pre-2010 draft classes — college stats data doesn't cover them reliably,
       // producing low-confidence scores that clutter the model
       if (draftYr != null && draftYr < 2017) return;
@@ -54376,15 +54397,23 @@ function gameDocFields(doc,keys) {
         }
       }
 
-      // College weekly data for GP
-      let weeklyData = (typeof COLLEGE_WEEKLY !== 'undefined') ? COLLEGE_WEEKLY[name] : null;
-      // Weekly data alias fallback — try Jr./Sr. suffix variations
-      if (!weeklyData && typeof COLLEGE_WEEKLY !== 'undefined') {
+      // Resolve the same name in the compact historical index or the full logs.
+      // Archived players take precedence over earlier devy patches, as on a card.
+      const counts = window._collegeGamesPlayed;
+      const logs = typeof COLLEGE_WEEKLY !== 'undefined' ? COLLEGE_WEEKLY : null;
+      const weeklyFor = key => counts?.[key] || logs?.[key];
+      let weeklyData = weeklyFor(name);
+      if (!weeklyData && (counts || logs)) {
         const noSuffix = name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, '').trim();
-        if (noSuffix !== name) weeklyData = COLLEGE_WEEKLY[noSuffix] || null;
+        if (noSuffix !== name) weeklyData = weeklyFor(noSuffix);
         if (!weeklyData && !/\s+(Jr|Sr|II|III|IV|V)\.?$/i.test(name)) {
-          weeklyData = COLLEGE_WEEKLY[name + ' Jr.'] || COLLEGE_WEEKLY[name + ' Jr'] || null;
+          weeklyData = weeklyFor(name + ' Jr.') || weeklyFor(name + ' Jr');
         }
+      }
+      function gamesPlayed(s) {
+        if (s.gp) return s.gp;
+        const weeks = weeklyData?.[s.yr];
+        return Array.isArray(weeks) ? _filterCollegeWeeks(weeks).length : weeks ?? null;
       }
 
       // Calculate season-level stats
@@ -54418,8 +54447,7 @@ function gameDocFields(doc,keys) {
       if (cs && cs.length) {
         cs.forEach(s => {
           const fp = cfpts(s);
-          let gp = s.gp || null;
-          if (!gp && weeklyData && weeklyData[s.yr]) gp = _filterCollegeWeeks(weeklyData[s.yr]).length;
+          const gp = gamesPlayed(s);
           if (gp) totalGp += gp;
           totFpts += fp;
           if (fp > bestFpts) bestFpts = fp;
@@ -54429,7 +54457,7 @@ function gameDocFields(doc,keys) {
             // team-season in data/sp_def_z.js; scripts/jm_sos_analysis.py: RB rho .43 -> .46).
             // Season factor = sum(game pts x f(z)) / sum(game pts), f(z) = 1/(1 + 0.19 z), so the
             // scoring formula cancels; unrated (FCS) opponents count as soft (z = +1.5).
-            if (window._JM_EXP && window._JM_EXP.rbSos && pos === 'RB' && weeklyData && weeklyData[s.yr]
+            if (window._JM_EXP && window._JM_EXP.rbSos && pos === 'RB' && Array.isArray(weeklyData?.[s.yr])
                 && typeof window.SP_DEF_Z !== 'undefined' && window.SP_DEF_Z[s.yr]) {
               const _zmap = window.SP_DEF_Z[s.yr];
               const _zOf = (opp) => {
@@ -54592,6 +54620,13 @@ function gameDocFields(doc,keys) {
         }
       }
 
+      // Reject incomplete records before computing teammate grades and caching JM
+      // components. The full class still participates in the teammate index above.
+      const _cbEntry = (typeof COMBINE_DATA !== 'undefined') ? COMBINE_DATA[name] : null;
+      const _isDevy = _cbEntry && _cbEntry.devy;
+      const isCollege = _isDevy || (!dPlayer && !_cbEntry && cs && cs.length > 0 && cs.some(s => s.yr >= 2024));
+      if (!isCollege && (!cs?.length || (draftYr !== 2026 && dr == null))) return;
+
       // Breakout age: age at April 28 of the year AFTER breakout season (draft time reference)
       // This matches draft age's reference point so the two are directly comparable
       let breakoutAge = null;
@@ -54750,8 +54785,7 @@ function gameDocFields(doc,keys) {
         const ppgArr = [];
         cs.forEach(s => {
           const fp = cfpts(s);
-          let gp = s.gp || null;
-          if (!gp && weeklyData && weeklyData[s.yr]) gp = _filterCollegeWeeks(weeklyData[s.yr]).length;
+          let gp = gamesPlayed(s);
           if (!gp || gp < 3) { gp = null; } // need minimum games for reliable PPG
           if (gp && gp > 0) {
             ppgArr.push({ yr: s.yr, ppg: fp / gp });
@@ -54921,16 +54955,6 @@ function gameDocFields(doc,keys) {
         if (bestQbDr < 999) qbDrVal = bestQbDr;
       }
 
-      // Detect college-only players: in COLLEGE_STATS but not drafted/in NFL
-      // Must have recent stats (last 2 years) to filter out old college players who never made it
-      const _dPlayer = _dMap[name];
-      const _inD = !!_dPlayer;
-      const _inCB = !!(typeof COMBINE_DATA !== 'undefined' && COMBINE_DATA[name]);
-      const _lastCollegeYr = (cs && cs.length) ? Math.max(...cs.map(s => s.yr)) : 0;
-      const _cbEntry = (typeof COMBINE_DATA !== 'undefined') ? COMBINE_DATA[name] : null;
-      const _isDevy = _cbEntry && _cbEntry.devy;
-      const isCollege = _isDevy || (!_inD && !_inCB && cs && cs.length > 0 && _lastCollegeYr >= 2024);
-
       const prospectRecord = {
         name, pos, draftYr, age, lastCollege, lastConf, ras, rasProjected, tmCompShare, gp: totalGp || null,
         dr, breakoutAge, breakoutPpg, boThresh, tm: tmScore, preBreakoutTm, ht: htInches, wt: wt,
@@ -54985,20 +55009,6 @@ function gameDocFields(doc,keys) {
         prospectRecord.sleeperAdj = 0;
         prospectRecord.dataCoverage = 0;
         prospectRecord.lowConfidence = true;
-      }
-
-      // Skip incomplete players: missing draft capital OR college stats
-      // Both are core inputs to the JM model — without either, the score is unreliable.
-      // Exceptions: devy players, college-only prospects.
-      // 2026 class: DC not yet assigned, so only require college stats + birthday.
-      if (!isCollege && !_isDevy) {
-        const hasDC = (dr != null);
-        const hasCS = (cs && cs.length > 0);
-        if (draftYr === 2026) {
-          if (!hasCS) return; // 2026: need college stats (birthday optional)
-        } else {
-          if (!hasDC || !hasCS) return; // All others: need BOTH
-        }
       }
 
       results.push(prospectRecord);
@@ -58561,42 +58571,16 @@ function gameDocFields(doc,keys) {
       pmTbody.closest('table').parentElement.appendChild(btn);
     }
 
-    // Compare-toggle buttons (one per row)
-    pmTbody.querySelectorAll('.pm-cmp-btn[data-pmcmp]').forEach(btn => {
-      const nm = btn.dataset.pmcmp;
-      if (window._pmCompareSet && window._pmCompareSet.indexOf(nm) >= 0) {
+    // Restore comparison highlights only when there are selections.
+    if (window._pmCompareSet.length) {
+      pmTbody.querySelectorAll('.pm-cmp-btn[data-pmcmp]').forEach(btn => {
+        if (!window._pmCompareSet.includes(btn.dataset.pmcmp)) return;
         btn.textContent = '✓';
         btn.classList.add('selected');
         const tr = btn.closest('tr');
         if (tr) tr.classList.add('pm-cmp-selected');
-      }
-      btn.addEventListener('click', function(ev) {
-        ev.stopPropagation();
-        window._pmToggleCompare(nm, btn);
       });
-    });
-
-    // Click on player name to open card
-    pmTbody.querySelectorAll('.pm-name[data-pmplayer]').forEach(el => {
-      el.addEventListener('click', function() {
-        const name = this.dataset.pmplayer;
-        // Skip D[] lookup if this name belongs to a devy player (avoid old NFL name collisions)
-        const _isDevyPlayer = typeof COMBINE_DATA !== 'undefined' && COMBINE_DATA[name] && COMBINE_DATA[name].devy;
-        let d = _isDevyPlayer ? null : D.find(p => p.n === name);
-        // Try alias names if not found (e.g., "Brian Thomas Jr." -> "Brian Thomas")
-        if (!d && _PROSPECT_ALIASES) {
-          const altName = Object.keys(_PROSPECT_ALIASES).find(k => _PROSPECT_ALIASES[k] === name && k !== name);
-          if (altName) d = D.find(p => p.n === altName);
-          // Also try reverse: if name itself is an alias key
-          if (!d && _PROSPECT_ALIASES[name]) d = D.find(p => p.n === _PROSPECT_ALIASES[name]);
-        }
-        // For devy/college players OR NFL players not in D array, build a synthetic entry
-        if (!d) d = window._prospectCardEntry(name);
-        if (d && typeof openPlayerCard === 'function') {
-          openPlayerCard(d);
-        }
-      });
-    });
+    }
 
     // Draft capital inline edit (admin only, 2026 only)
     if (_dcIsAdmin()) {
@@ -58704,21 +58688,32 @@ function gameDocFields(doc,keys) {
     }
   }
 
+  // One listener survives filtering and Show all, even for a thousand rows.
+  pmTbody.addEventListener('click', function(ev) {
+    const btn = ev.target.closest('.pm-cmp-btn[data-pmcmp]');
+    if (btn) {
+      ev.stopPropagation();
+      window._pmToggleCompare(btn.dataset.pmcmp, btn);
+      return;
+    }
+    const link = ev.target.closest('.pm-name[data-pmplayer]');
+    if (!link) return;
+    const name = link.dataset.pmplayer;
+    // A college player can share a retired player's name.
+    const devy = typeof COMBINE_DATA !== 'undefined' && COMBINE_DATA[name]?.devy;
+    let d = devy ? null : D.find(p => p.n === name);
+    if (!d && _PROSPECT_ALIASES) {
+      const altName = Object.keys(_PROSPECT_ALIASES).find(k => _PROSPECT_ALIASES[k] === name && k !== name);
+      if (altName) d = D.find(p => p.n === altName);
+      if (!d && _PROSPECT_ALIASES[name]) d = D.find(p => p.n === _PROSPECT_ALIASES[name]);
+    }
+    if (!d) d = window._prospectCardEntry(name);
+    if (d && typeof openPlayerCard === 'function') openPlayerCard(d);
+  });
+
   function rebuildAndRender() {
     // Show loading state immediately so page is interactive
     pmTbody.innerHTML = '<tr><td colspan="20" style="text-align:center;padding:20px;color:var(--text2)">Loading prospects...</td></tr>';
-    
-    function _doBuild() {
-      pmBuiltData = buildProspectData();
-      // Attach JM scores to D entries for dynasty rankings column
-      window._jmScoresAttached = false; // Reset so render() re-attaches
-      pmBuiltData.forEach(function(p) {
-        if (p.jm == null) return;
-        var match = D.find(function(d) { return d.n === p.name; });
-        if (match) match._pmJm = p.jm;
-      });
-      renderTable();
-    }
     
     try {
       // Gate the build on the async data loaders too — COLLEGE_STATS + PFF
@@ -58727,19 +58722,19 @@ function gameDocFields(doc,keys) {
       // survive). The 1QB/SF rankings rookies filter showed `—` for JM/LAND
       // until this gate landed.
       const _pffP = (typeof window._ensurePffData === 'function') ? window._ensurePffData() : Promise.resolve();
-      const _csP = (typeof window._ensureCollegeStatsData === 'function') ? window._ensureCollegeStatsData() : Promise.resolve();
+      const _csP = window._ensureCollegeStatsData?.({modelOnly:true});
       const _psP = (typeof window._ensureProspectStats === 'function') ? window._ensureProspectStats() : Promise.resolve();
       const _btP = (typeof window._ensureBacktestOutcomes === 'function') ? window._ensureBacktestOutcomes() : Promise.resolve();
       const _hdP = (typeof window._ensureDraftPicksData === 'function') ? window._ensureDraftPicksData() : Promise.resolve();
-      Promise.all([_dcLoad(), _bioLoad(), _roLoad(), _pffP, _csP, _psP, _btP, _hdP]).then(function() {
+      Promise.all([_dcLoad(), _bioLoad(), _roLoad(), _pffP, _csP, _psP, _btP, _hdP, window._retiredDataPromise]).then(function() {
         _pmDiagnostic(pmBuiltData);
         // Defer heavy computation so browser can paint and handle events
-        setTimeout(_doBuild, 50);
+        setTimeout(_pmRebuildSync, 50);
       }).catch(function() {
-        setTimeout(_doBuild, 50);
+        setTimeout(_pmRebuildSync, 50);
       });
     } catch(e) {
-      setTimeout(_doBuild, 50);
+      setTimeout(_pmRebuildSync, 50);
     }
   }
 
@@ -58750,9 +58745,10 @@ function gameDocFields(doc,keys) {
   function _pmRebuildSync() {
     pmBuiltData = buildProspectData();
     window._jmScoresAttached = false; // Rankings page re-attaches on next render
+    const players = firstPlayersByName(D, 'n');
     pmBuiltData.forEach(function(p) {
       if (p.jm == null) return;
-      var match = D.find(function(d) { return d.n === p.name; });
+      const match = players.get(p.name);
       if (match) match._pmJm = p.jm;
     });
     renderTable();
@@ -68421,7 +68417,7 @@ Rules:
     return pool;
   }
 
-  window._cfgStartGame = function() {
+  window._cfgStartGame = async function() {
     const settings = {
       statType: document.getElementById('cfgStatType').value,
       era: document.getElementById('cfgEra').value,
@@ -68444,6 +68440,12 @@ Rules:
     const totalPicks = roster.QB + roster.RB + roster.WR + roster.TE + roster.FLEX + roster.SF;
     if (totalPicks < 1) { mffAlert('Set at least 1 roster slot.'); return; }
 
+    if (settings.era === 'college' && !window._collegeWeeklyReady && window._ensureCollegeStatsData) {
+      const start = document.getElementById('cfgStartBtn');
+      start.disabled = true;
+      try { await window._ensureCollegeStatsData(); }
+      finally { start.disabled = false; }
+    }
     const pool = _cfgBuildPool(settings);
     if (pool.length < totalPicks * 2) {
       document.getElementById('cfgGameArea').innerHTML = `<div style="text-align:center;color:var(--red);padding:20px;font-size:.9rem">Not enough players found (${pool.length}). Try different settings or a wider filter.</div>`;

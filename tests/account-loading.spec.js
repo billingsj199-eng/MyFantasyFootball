@@ -41,9 +41,12 @@ test('a slow week response never paints Redraft over a saved Weekly preference',
   await page.waitForFunction(()=>window._weekUsingSnapshot);
   expect(await page.locator('#tbody tr[data-idx]').count()).toBe(0);
   await expect(page.locator('#whHeading')).toHaveText('Rankings');
+  await expect(page.locator('#rnkMobCtlSummary')).toBeHidden();
   await expect(page.getByRole('button',{name:'Open Redraft'})).toBeVisible();
   await page.evaluate(()=>window.resolveWeek());
   await expect(page.locator('#whHeading')).toHaveText('Weekly rankings');
+  await expect(page.locator('#rnkMobCtlSummary')).toBeVisible();
+  await expect(page.locator('#rnkMobCtlSummary')).toContainText('WEEKLY');
   await expect(page.locator('#tbody tr[data-idx]').first()).toBeVisible();
 });
 

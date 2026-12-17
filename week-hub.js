@@ -725,7 +725,9 @@
     if (!$('pageRankings').classList.contains('active')) return;
     const wk = week();
     show('whWeek', [!draft() && wk && (window._weeklyPublishedWeek || window._weeklyScheduleWeek?.() || currentMode==='weekly') ? 'Week '+wk : '',fmt()].filter(Boolean).join(' · '));
-    show('whHeading', window._weekPending && !window._renderSeq ? 'Rankings' : (modeNames[currentMode] ? modeNames[currentMode]+' rankings' : 'Player rankings'));
+    const waitingForWeek = !!window._weekPending && !window._renderSeq;
+    $('rnkMobCtlSummary').hidden = waitingForWeek;
+    show('whHeading', waitingForWeek ? 'Rankings' : (modeNames[currentMode] ? modeNames[currentMode]+' rankings' : 'Player rankings'));
     show('whSelect','<option value="">No league</option>'+lgs.map(l=>`<option value="${indexOf(l)}">${esc(l.name||'League')}</option>`).join(''));
     $('whSelect').hidden = !lgs.length;
     $('whMine').textContent=currentVersion==='mine'?'Consensus':'My ranks';

@@ -5089,7 +5089,9 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   #pageRankings .controls .search-box{flex:1 1 100px;min-width:100px}
   #pageRankings .controls .toolbar{gap:4px}
   #pageRankings #globalAuthBar{gap:6px}
-  #pageRankings #tbody tr[data-idx]{min-height:50px;gap:5px;padding:7px 9px;contain-intrinsic-size:auto 50px}
+  /* min-height already reserves the whole card. A 50px content estimate
+     added the padding and border again, shifting 15px per unseen player. */
+  #pageRankings #tbody tr[data-idx]{min-height:50px;gap:5px;padding:7px 9px;contain-intrinsic-height:auto 0px}
   #pageRankings #tbody tr[data-idx] td:nth-child(3){padding:0!important}
   #pageRankings #tbody .watch-star{flex:none;display:grid;place-items:center;width:26px;height:32px;margin:0 0 0 auto;padding:0;font-size:1rem}
   #pageRankings #tbody .watch-star::after{inset:0}

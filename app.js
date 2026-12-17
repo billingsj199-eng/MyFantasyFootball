@@ -14228,6 +14228,10 @@ document.getElementById('search').addEventListener('input', e => {
 
 document.querySelectorAll('.pos-btn[data-pos]').forEach(btn => {
   btn.addEventListener('click', () => {
+    // A deep scroll offset on the previous position otherwise triggers the
+    // next board's pager immediately, even if the user only needs its leaders.
+    // Keep the offset on edits, sync refreshes and repeat taps.
+    if (filter!==btn.dataset.pos && rankWindow) document.getElementById('pageRankings').scrollTop=0;
     document.querySelectorAll('.pos-btn[data-pos]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     filter = btn.dataset.pos;
@@ -27377,7 +27381,11 @@ function switchPage(page) {
 // typeof-guarded and repeat-safe, so switchPage runs it again once a lazy app
 // chunk for the page lands.
 function _pageEnterHooks(page) {
-  if (page==='myteams') window._udShowPendingDashboard?.();
+  if (page==='myteams') {
+    window._udEnsurePortfolio?.();
+    window._udShowPendingDashboard?.();
+    window._renderJacksTeams?.();
+  }
   if (page==='games' && location.hash==='#games' && !new URLSearchParams(location.search).has('draftday')) window._gamesShowTab?.('hub',{keepHash:true});
   // Lazy-load PFF grades on first access of any page that consumes them.
   // pff_grades.js is ~121 KB; only buildProspectData reads it, so the rankings
@@ -39308,7 +39316,7 @@ window.fmtHeight = fmtHeight;
     }
 
     // Load the list on admin panel init
-    loadPremiumCodes();
+    if (adminPanel?.classList.contains('active')) loadPremiumCodes();
 
     // ===== Ask Jack Q&A Inbox =====
     // Premium member questions from qa_questions (see the Ask Jack module for
@@ -40628,6 +40636,16 @@ window.fmtHeight = fmtHeight;
   window._checkFounderStatus = checkFounderStatus;
 })();
 
+// Leagues, draft history and game progress share a document. Reading just
+// the fields each consumer needs avoids decoding every roster on each save.
+function gameDocFields(doc,keys) {
+  if (!doc.exists) return {};
+  if (typeof doc.get!=='function') return doc.data() || {};
+  const fields={};
+  for (const key of keys) fields[key]=doc.get(key);
+  return fields;
+}
+
 // === CLOUD SYNC — Game data across devices ===
 (function(){
   const SYNC_KEYS_MAX = ['ep_streak','ep_longest_streak','epu_played','epu_correct','epu_streak','epu_best_streak','fg_games_played','fg_highscore','fg_highscore_week','fg_highscore_college_week','fg_highscore_college_season','md_games_played','gw_daily_streak','gw_daily_00s_streak','gw_daily_10s_streak','gw_daily_00s150_streak','gw_daily_10s150_streak','gw_games','gw_wins','gw_col_games','gw_col_wins','gw_00s_games','gw_00s_wins','gw_10s_games','gw_10s_wins','gw_at_games','gw_at_wins','lastSavedAt'];
@@ -40656,6 +40674,7 @@ window.fmtHeight = fmtHeight;
     };
   }
 
+  let lastGameWrite=null;
   function saveGameDataToCloud() {
     const db = (typeof firebase !== 'undefined' && firebase.firestore) ? firebase.firestore() : null;
     const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
@@ -40699,17 +40718,28 @@ window.fmtHeight = fmtHeight;
     if (gw00s150State && _saveVerifyTarget(gw00s150State, () => _pool150Sync(window._gwGetPool2000s), 31502)) { dailyStates.gw00s150 = gw00s150State; dailyStates.gw00s150Date = keys.dateStr; }
     if (gw10s150State && _saveVerifyTarget(gw10s150State, () => _pool150Sync(window._gwGetPool2010s), 31503)) { dailyStates.gw10s150 = gw10s150State; dailyStates.gw10s150Date = keys.dateStr; }
     if (dailyStates.ep || dailyStates.gwC || dailyStates.gw00s || dailyStates.gw10s || dailyStates.gw00s150 || dailyStates.gw10s150) data.dailyStates = dailyStates;
+    // Don't wake all the user's other tabs with a timestamp-only write.
+    // The timer still catches local changes and retries a failed write.
+    if (!Object.keys(data).length) return;
+    const signature=JSON.stringify(data);
+    if (lastGameWrite?.uid===user.uid && lastGameWrite.signature===signature) return;
+    const write=lastGameWrite={uid:user.uid,signature};
     data.syncedAt = new Date().toISOString();
-    db.collection('user_game_data').doc(user.uid).set(data, { merge: true }).catch(e => console.warn('[Sync] save error:', e));
+    db.collection('user_game_data').doc(user.uid).set(data, { merge: true }).catch(e=>{
+      if (lastGameWrite===write) lastGameWrite=null;
+      console.warn('[Sync] save error:', e);
+    });
   }
 
   function loadGameDataFromCloud() {
     const db = (typeof firebase !== 'undefined' && firebase.firestore) ? firebase.firestore() : null;
     const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
     if (!db || !user) return;
+    lastGameWrite=null;
     db.collection('user_game_data').doc(user.uid).get().then(doc => {
       if (!doc.exists) return;
-      const cloud = doc.data();
+      if (firebase.auth().currentUser?.uid!==user.uid) return;
+      const cloud=gameDocFields(doc,[...SYNC_KEYS_MAX,...SYNC_KEYS_STR,...SYNC_KEYS_JSON,...SYNC_KEYS_OBJARR.map(s=>s.key),'dailyStates']);
       // For numeric keys, take the higher value between local and cloud
       SYNC_KEYS_MAX.forEach(k => {
         if (cloud[k] !== undefined) {
@@ -74013,7 +74043,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (_mtRosterOff) return;
     _mtRosterOff=db.collection('user_game_data').doc(user.uid).onSnapshot(doc => {
       if (firebase.auth().currentUser?.uid !== user.uid) return;
-      const data=doc.data() || {};
+      const data=gameDocFields(doc,['savedLeagueOrder','savedLeagues','leagueSeenAt']);
       const version=JSON.stringify([data.savedLeagueOrder,Object.entries(data.savedLeagues || {}).map(([id,l])=>[id,l?.savedAt])]);
       if (_mtRosterVersion===version) return;
       _mtRosterVersion=version;
@@ -76929,6 +76959,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       } catch (e) { console.warn('[MFF/site] cloud save error:', e); }
     } else {
       window._udExtensionAwaitingCloudSave = true;
+      // A new extension dispatch must still merge with the cloud even if
+      // the user never opens My Teams on this visit.
+      window._udEnsurePortfolio();
       console.log('[MFF/site] _mffSetPortfolio: deferring cloud save — cloud not loaded yet, applyParsed will merge');
     }
     console.log('[MFF/site] _mffSetPortfolio applied: now',
@@ -77046,7 +77079,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (!db || !user) return;
       db.collection('user_game_data').doc(user.uid).get().then(doc => {
         if (!doc.exists) return;
-        const hist = doc.data().adpHistory;
+        const {adpHistory:hist}=gameDocFields(doc,['adpHistory']);
         if (!Array.isArray(hist) || !hist.length) return;
         const latest = hist[hist.length - 1];
         if (!latest || !latest.adps) return;
@@ -77409,7 +77442,18 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     return parsed;
   }
 
-  // Load portfolio from Firestore on page load.
+  // The weekly board uses the independent ADP snapshot, not the portfolio.
+  // Keep the eight opponent documents out of Rankings, unless an extension
+  // update needs to merge drafts. The visible My Teams tab also needs the
+  // user's portfolio ready for uploads and source changes.
+  let udLoading=null;
+  window._udEnsurePortfolio=function() {
+    if (!window._udExtensionAwaitingCloudSave &&
+        (window._udPortfolio || !document.getElementById('pageMyTeams')?.classList.contains('active'))) return;
+    _udLoadFromCloud();
+  };
+
+  // Load portfolio from Firestore on demand.
   // - Admin (Jack): reads his own from user_game_data/<uid>
   // - Premium non-admin: defaults to their OWN portfolio (user_game_data/<uid>);
   //     can toggle to Jack's via the source picker (shared/jacks_portfolio).
@@ -77421,6 +77465,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
 
     const isAdminNow = (typeof window.isAdmin === 'function') && window.isAdmin();
     const isPremNow = (typeof window.hasPremium === 'function') && window.hasPremium();
+    const current=request=>udLoading===request && firebase.auth().currentUser?.uid===user.uid;
+    const finish=request=>{ if (udLoading===request) udLoading=null; };
 
     function applyParsed(parsed, srcLabel, savedAt) {
       // v0.9.38: race-condition guard. The Underdog extension may have
@@ -77470,11 +77516,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     window._udApplyParsed = applyParsed;
 
     function loadOwn() {
+      if (udLoading?.uid===user.uid && udLoading.source==='mine') return;
+      const request=udLoading={uid:user.uid,source:'mine'};
       window._udReadOnly = false;
       _udClearReadOnlyUI();
       // Opponent rosters load alongside the portfolio doc (never rejects).
       const fieldP = _udFieldFetch(db, 'own', user.uid);
       Promise.all([db.collection('user_game_data').doc(user.uid).get(), fieldP]).then(([doc]) => {
+        if (!current(request)) return;
         // Runs after this handler: any extension sync that arrived while the
         // field was loading saves its opponents now.
         Promise.resolve().then(_udFieldFlushPending);
@@ -77501,15 +77550,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           }
           return;
         }
-        const cloud = doc.data().underdogPortfolio;
+        const cloud = gameDocFields(doc,['underdogPortfolio']).underdogPortfolio;
         const parsed = _udHydrateCloudPayload(cloud);
         if (parsed) {
           _udFieldAttach(parsed);
           applyParsed(parsed, 'your account', cloud && cloud.savedAt);
-          // Admin-only: backfill the shared mirror so premium users can read
-          // it without requiring Jack to re-upload. Idempotent — safe to
-          // write each load.
-          if (isAdminNow) {
+          // A pending extension merge has already mirrored the new portfolio.
+          // Never overwrite that newer copy with the original cloud snapshot.
+          if (isAdminNow && window._udPortfolio===parsed) {
             db.collection('shared').doc('jacks_portfolio').set(cloud, { merge: false })
               .then(() => { console.log('[Portfolio] Backfilled shared/jacks_portfolio on load'); })
               .catch(e => { console.warn('[Portfolio] Shared backfill error:', e); });
@@ -77531,13 +77579,16 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           if (dash) { dash.style.display = 'none'; dash.innerHTML = ''; }
           window._udPortfolio = null;
         }
-      }).catch(e => { console.warn('[Portfolio] Load error:', e); });
+      }).catch(e => { console.warn('[Portfolio] Load error:', e); }).finally(()=>finish(request));
     }
     window._udLoadOwn = loadOwn;
 
     function loadJacks() {
+      if (udLoading?.uid===user.uid && udLoading.source==='jacks') return;
+      const request=udLoading={uid:user.uid,source:'jacks'};
       const fieldP = _udFieldFetch(db, 'jacks', null);
       Promise.all([db.collection('shared').doc('jacks_portfolio').get(), fieldP]).then(([doc]) => {
+        if (!current(request)) return;
         if (!doc.exists) {
           const status = document.getElementById('mtUnderdogStatus');
           if (status) {
@@ -77554,7 +77605,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           _udApplyReadOnlyUI();
           applyParsed(parsed, "Jack's portfolio", cloud && cloud.savedAt);
         }
-      }).catch(e => { console.warn('[Portfolio] Shared load error:', e); });
+      }).catch(e => { console.warn('[Portfolio] Shared load error:', e); }).finally(()=>finish(request));
     }
     window._udLoadJacks = loadJacks;
 
@@ -77744,6 +77795,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  let sharedCountRequest=null;
   window._renderJacksTeams = function() {
     const sect = document.getElementById('mtJacksTeams');
     if (!sect) return;
@@ -77752,6 +77804,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const user = (typeof firebase !== 'undefined' && firebase.auth && firebase.apps && firebase.apps.length)
       ? firebase.auth().currentUser : null;
     if (!user) { sect.style.display = 'none'; return; }
+    if (!document.getElementById('pageMyTeams')?.classList.contains('active')) return;
     const isPremNow = (typeof window.hasPremium === 'function') && window.hasPremium();
 
     if (!isPremNow) {
@@ -77774,12 +77827,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       return;
     }
 
-    const render = (payload) => {
-      const drafts = (payload && payload.drafts) ? payload.drafts.slice() : [];
-      if (!drafts.length) { sect.style.display = 'none'; return; }
+    const render = (total) => {
+      if (!total) { sect.style.display = 'none'; return; }
       // Individual draft cards removed 2026-08-10 (Jack's request) — the
       // panel is just the portfolio link now.
-      const total = payload.numDrafts || drafts.length;
       grid.innerHTML = '<div class="jt-card jt-card-empty" onclick="window._jtOpenJacksPortfolio()" style="display:flex;flex-direction:column;justify-content:center;text-align:center;grid-column:1/-1">' +
         '<div class="jt-card-label" style="margin-bottom:2px">VIEW FULL PORTFOLIO</div>' +
         '<div class="jt-card-meta">' + total + ' drafts &rarr;</div></div>';
@@ -77789,16 +77840,20 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // ~5 min cache so re-renders (auth churn, premium re-checks) don't
     // re-hit Firestore every time.
     const cached = window._jtSharedCache;
-    if (cached && (Date.now() - cached.at) < 300000) { render(cached.payload); return; }
+    if (cached && cached.uid===user.uid && (Date.now()-cached.at)<300000) { render(cached.count); return; }
+    if (sharedCountRequest?.uid===user.uid) return;
     const db = (typeof firebase !== 'undefined' && firebase.firestore && firebase.apps && firebase.apps.length)
       ? firebase.firestore() : null;
     if (!db) return;
+    // The link only displays a count. Don't retain a second complete portfolio.
+    const request=sharedCountRequest={uid:user.uid};
     db.collection('shared').doc('jacks_portfolio').get().then(doc => {
-      if (!doc.exists) { sect.style.display = 'none'; return; }
-      const payload = doc.data();
-      window._jtSharedCache = { at: Date.now(), payload: payload };
-      render(payload);
-    }).catch(e => { console.warn('[JacksTeams] load error:', e); sect.style.display = 'none'; });
+      if (request!==sharedCountRequest || firebase.auth().currentUser?.uid!==user.uid || !window.hasPremium?.()) return;
+      const count=Number(gameDocFields(doc,['numDrafts']).numDrafts ?? gameDocFields(doc,['drafts']).drafts?.length) || 0;
+      window._jtSharedCache={uid:user.uid,at:Date.now(),count};
+      render(count);
+    }).catch(e => { console.warn('[JacksTeams] load error:', e); if (request===sharedCountRequest) sect.style.display = 'none'; })
+      .finally(()=>{ if (request===sharedCountRequest) sharedCountRequest=null; });
   };
 
   // Hide Upload/Clear and show a banner when viewing Jack's read-only portfolio
@@ -77861,7 +77916,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       .catch(e => { console.warn('[Portfolio] Clear error:', e); });
   };
 
-  // Auto-load on auth state change.
+  // Recheck pending sync and visible My Teams on auth state change.
   // hasPremium() reads from localStorage, which is populated async by
   // loadStripePremium after a Firestore round-trip. We poll for up to ~10s so
   // premium users actually get Jack's shared portfolio loaded.
@@ -77869,7 +77924,25 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   _whenFirebaseReady(function(){
    if (typeof firebase !== 'undefined' && firebase.auth) {
     try {
+      let owner;
       firebase.auth().onAuthStateChanged(function(user) {
+        if (owner && owner!==user?.uid) {
+          // Never reuse a previous account's deferred portfolio or pending responses.
+          udLoading=sharedCountRequest=null;
+          udDashboardPending=false;
+          _udFieldTok++;
+          _udFieldStore={}; _udFieldSig=[]; _udFieldOwner=null;
+          _udFieldState='idle'; _udFieldSavePending=false;
+          window._udPortfolio=window._udData=window._udPlayerList=window._jtSharedCache=null;
+          window._udLoadOwn=window._udLoadJacks=window._udApplyParsed=null;
+          window._udReadOnly=window._udExtensionAwaitingCloudSave=false;
+          window._udPortfolioSource='mine';
+          window._udExtensionAppliedAt=0;
+          window._udRoundGroups={};
+          document.getElementById('mtUnderdogDashboard')?.replaceChildren();
+          document.querySelector('#mtJacksTeams .jt-grid')?.replaceChildren();
+        }
+        owner=user?.uid;
         if (!user) return;
         // Premium non-admins now manage their OWN portfolio by default and
         // can opt into Jack's read-only mirror via the source toggle. Don't
@@ -77914,7 +77987,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           const isAdminNow = (typeof window.isAdmin === 'function') && window.isAdmin();
           const isPremNow = (typeof window.hasPremium === 'function') && window.hasPremium();
           if (isAdminNow || isPremNow) {
-            _udLoadFromCloud();
+            window._udEnsurePortfolio();
             // One additional retry in case the doc is missing right at the moment
             // (e.g. Jack just hasn't uploaded since rules were added)
             return;
@@ -77937,9 +78010,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const _orig = window.checkPremiumStatus;
       window.checkPremiumStatus = function() {
         const r = _orig.apply(this, arguments);
-        if (!window._udPortfolio) {
+        if (!window._udPortfolio || window._udExtensionAwaitingCloudSave) {
           // hasPremium() may have just flipped true — try the load
-          setTimeout(_udLoadFromCloud, 100);
+          setTimeout(window._udEnsurePortfolio, 100);
         }
         // Re-render Jack's Teams so the locked teaser upgrades to real cards
         // (or hides on sign-out) whenever premium state settles.
@@ -78755,10 +78828,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   window._qaRenderPanel = function() {
     const sect = document.getElementById('mtAskJack');
     if (!sect) return;
-    _qaAdminSync();
     const fbReady = typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length;
     const user = (fbReady && firebase.auth) ? firebase.auth().currentUser : null;
     _qaSkipReturn(user);
+    if (!document.getElementById('pageAskJack')?.classList.contains('active')) return;
+    _qaAdminSync();
     if (!user) {
       // Own tab (2026-11-04): a blank page reads as broken, so signed-out
       // visitors get a sign-in prompt instead of a hidden panel.

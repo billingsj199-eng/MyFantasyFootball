@@ -28,22 +28,28 @@
       generation++;
     }
     const data=arc.profile(), results=data.featured, result=results[day];
-    if (running && !result) return;
     const signature=JSON.stringify([day,results]);
-    if (!running && rendered===signature) return;
+    if (rendered===signature) return;
     rendered=signature;
+    let streak=0;
+    for(let d=result?day:previous(day);results[d];d=previous(d)) streak++;
+    const streakText=streak ? ' · '+streak+' day streak' : '';
+    const heading='Daily challenge'+(result?' · Complete':'')+streakText;
+    // A signed-in account can arrive after the first question. Update just
+    // the streak so the player's current question and selection stay put.
+    if (running && !result) {
+      card.querySelector('.hd-info small').textContent=heading;
+      return;
+    }
     const restoreFocus=running && card.contains(document.activeElement);
     const review=running && result && card.querySelector('#hdGame .arc-result') ? card.querySelector('#hdGame') : null;
     running=false;
-    let streak=0;
-    for(let d=result?day:previous(day);results[d];d=previous(d)) streak++;
     card.hidden=false;
     card.dataset.game=id;
     const stat=result ? (id==='draftbattle' ? result.score+' pts · ' : '')+result.detail+' · +'+result.xp+' XP' : description;
-    const streakText=streak ? ' · '+streak+' day streak' : '';
     shareText=title+' · '+day+'\n'+stat+streakText+'\nhttps://www.myfantasyfootball.co/#home';
     card.innerHTML=`<div class="hd-strip">${graphic}
-      <div class="hd-info"><small>Daily challenge${result?' · Complete':''}${streakText}</small>
+      <div class="hd-info"><small>${heading}</small>
       <h2>${title}</h2><p role="status"></p></div>
       <div class="hd-actions">${result?'<button type="button" data-do="board">Leaderboard</button><button type="button" data-do="share">Share score</button>':''}</div></div>`;
     card.querySelector('p').textContent=stat;

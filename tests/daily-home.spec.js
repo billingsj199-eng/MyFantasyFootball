@@ -126,7 +126,10 @@ test('account challenge result reaches another device and cannot award XP twice'
       const ref=id=>({id,collection:n=>ref(id+'/'+n),doc:n=>ref(id+'/'+n),
         settings(){},enablePersistence:async()=>{},get:async()=>({exists:false,data:()=>undefined}),set:async()=>{},
         onSnapshot(options,cb){
-          if(id===path) queueMicrotask(()=>cb(snap()));
+          if(id===path) {
+            window.receiveRound=data=>{saved=data;cb(snap());};
+            queueMicrotask(()=>cb(snap()));
+          }
           if(id==='/settings/active_week') queueMicrotask(()=>cb({exists:true,data:()=>({week:15,publishedWeek:15})}));
           return ()=>{};
         }});
@@ -142,14 +145,35 @@ test('account challenge result reaches another device and cannot award XP twice'
     return page;
   };
   const desktop=await create(1440);
+  const phone=await create(390);
   await expect(desktop.locator('#hdGame [data-slot]').first()).toBeVisible();
-  for(let i=0;i<5;i++) await desktop.locator('#hdGame [data-slot]').first().click();
-  await expect.poll(()=>profile?.xp||0).toBeGreaterThan(0);
+  await desktop.locator('#hdGame [data-slot]').first().click();
+  await expect(desktop.locator('#hdGame [data-slot]')).toHaveCount(4);
+  // Yesterday's result can reach Home after today's first pick.
+  const previous={xp:75,last:'2026-12-15',rev:1,featured:{
+    '2026-12-15':{id:'careerpath',score:4,xp:20,detail:'4/5 correct'}
+  }};
+  for(const page of [desktop,phone]){
+    await page.evaluate(data=>window.receiveRound(data),previous);
+    await expect(page.locator('#homeDaily small').first()).toContainText('1 day streak');
+    await expect(page.locator('#arcXp')).toHaveText('75 XP');
+  }
+  await expect(desktop.locator('#hdGame [data-slot]')).toHaveCount(4);
+  for(let i=0;i<4;i++) await desktop.locator('#hdGame [data-slot]').first().click();
+  await expect.poll(()=>profile?.xp||0).toBeGreaterThan(previous.xp);
   const xp=profile.xp;
+  await phone.evaluate(data=>window.receiveRound(data),profile);
+  for(const page of [desktop,phone]){
+    await expect(page.locator('#homeDaily')).toContainText('2 day streak');
+    await expect(page.locator('#arcXp')).toHaveText(xp+' XP');
+    await expect(page.locator('#homeDaily [data-do=share]')).toBeVisible();
+  }
+  await phone.close();
   await desktop.close();
   const mobile=await create(390);
   await expect(mobile.locator('#homeDaily [data-do=share]')).toBeVisible();
-  await expect(mobile.locator('#homeDaily')).toContainText('+'+xp+' XP');
+  await expect(mobile.locator('#homeDaily')).toContainText('+'+(xp-previous.xp)+' XP');
+  await expect(mobile.locator('#homeDaily')).toContainText('2 day streak');
   await mobile.evaluate(()=>{
     const root=document.createElement('div');
     root.dataset.challengeDay='2026-12-16';

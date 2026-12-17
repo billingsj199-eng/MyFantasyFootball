@@ -80518,10 +80518,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       }
     } catch (e) { console.warn('[Portfolio] live refresh failed:', e); }
   };
-  document.addEventListener('mff:weeklydata', function () {
+  function refreshPortfolioStandings() {
     window._udWeeklyStamp = Date.now();
     setTimeout(function () { try { window._udLiveRefresh(); } catch (_) {} }, 0);
-  });
+  }
+  document.addEventListener('mff:weeklydata', refreshPortfolioStandings);
 
   function _udScoreTeam(playerNames) {
     const players = playerNames.map(name => {
@@ -81835,9 +81836,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     try { if (typeof window._bbClearCaches === 'function') window._bbClearCaches(); } catch (_) {}
     // v0.9.65: refresh VOR (lazy — only D-traversal + per-pos sort, ~5ms).
     try { _computeVOR(); } catch (_) {}
-    // Live standings need the 2026 weekly rows (lazy bundle) and the
-    // live-week scoreboard/actuals poller (only runs while My Teams shows).
-    try { if (typeof window._loadWeeklyData === 'function') window._loadWeeklyData(); } catch (_) {}
+    // The current-season slice supplies all 2026 rows. Recalculate once
+    // when it and the full-field advance rates arrive, even on a cold visit.
+    if (window._loadBestBallWeekly) {
+      if (!window._bestBallWeeklyPromise) window._loadBestBallWeekly().then(refreshPortfolioStandings);
+    } else window._loadWeeklyData?.();
     try { if (typeof window._liveWeekPoke === 'function') window._liveWeekPoke(); } catch (_) {}
 
     // Apply phase filter first, then contest filter (composes nicely)

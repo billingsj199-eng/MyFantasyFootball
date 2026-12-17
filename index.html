@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-16-mem3" as="script">
+<link rel="preload" href="app.js?v=2026-12-16-mem4" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -6112,13 +6112,22 @@ window._loadWeeklyCore = function(opts) {
   return window._weeklyCorePromise;
 };
 
+// The portfolio uses current scores and contest advance rates. Keep the
+// player-card and retired-player archives out of this route.
+window._loadBestBallWeekly = function() {
+  if (!window._bestBallWeeklyPromise) {
+    window._bestBallWeeklyPromise = Promise.all([
+      window._loadWeeklyCore(),
+      _injectScripts(['data/bbm_field_adv.js?v=2026-12-15-0914'], 'BestBallField')
+    ]);
+  }
+  return window._bestBallWeeklyPromise;
+};
+
 window._loadWeeklyData = function(opts) {
   if (window._weeklyDataPromise) return window._weeklyDataPromise;
   var files = [
     // (weekly_stats_active + fpa_2026 load first via _loadWeeklyCore above)
-    // Full-field Best Ball Mania VII advance rate by player (scripts/bbm_field_adv.py, Tue) —
-    // My Teams > Underdog > DRAFT BOARD "OVERALL ADV RATE".
-    'data/bbm_field_adv.js?v=2026-12-15-0914',
     'data/weekly_stats_retired_1.js?v=2026-12-16-stats2',
     'data/weekly_stats_retired_2.js?v=2026-12-16-stats2',
     'data/weekly_stats_retired_3.js?v=2026-12-16-stats2',
@@ -6309,7 +6318,7 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-16-mem3"></script>
+<script defer src="app.js?v=2026-12-16-mem4"></script>
 <script defer src="week-hub.js?v=2026-12-16-load3"></script>
 <script defer src="home-daily.js?v=2026-12-16-daily1"></script>
 

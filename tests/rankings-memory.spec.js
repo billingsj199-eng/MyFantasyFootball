@@ -88,10 +88,18 @@ test('Rankings defers portfolio and Ask Jack until navigation, even after premiu
   expect(await page.evaluate(()=>window._jtSharedCache)).not.toHaveProperty('payload');
   await page.click('#mtSrcUnderdog');
   await expect(page.locator('#mtUnderdogDashboard')).toBeVisible();
+  await page.waitForFunction(()=>window._udWeeklyStamp && window.BBM_FIELD_ADV?.teams &&
+    WEEKLY_STATS['Josh Allen']?.seasons?.['2026']?.length);
+  const archive=page.locator('script[src*="weekly_stats_retired_"],script[src*="all_players_weekly_"]');
+  await expect(archive).toHaveCount(0);
   await page.evaluate(()=>switchPage('askjack'));
   await expect(panel.locator('.aj-card').first()).toBeAttached();
   await page.evaluate(()=>{switchPage('rankings');switchPage('myteams');});
   expect(await reads(page)).toHaveLength(9);
+  await expect(page.locator('script[src*="bbm_field_adv.js"]')).toHaveCount(1);
+  await page.evaluate(()=>switchPage('compare'));
+  await page.waitForFunction(()=>typeof WEEKLY_STATS_RETIRED!=='undefined' && typeof ALL_PLAYERS_WEEKLY!=='undefined');
+  await expect(archive).toHaveCount(8);
 });
 
 test('extension updates on Rankings merge with existing drafts before mirroring',async({page})=>{

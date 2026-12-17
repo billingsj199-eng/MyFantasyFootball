@@ -11,7 +11,9 @@ async function boot(page, path = '/') {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(path);
-  await expect(page.locator('#tbody tr[data-idx]').first()).toBeAttached({ timeout: 60_000 });
+  // Only the Rankings route mounts player rows. Wait for the requested
+  // page's shell instead of requiring a hidden table on every page.
+  await page.waitForFunction(()=>typeof window.switchPage==='function' && document.querySelector('.page.active'));
   return errors;
 }
 const chunkRequests = page => page.evaluate(() =>
@@ -130,7 +132,9 @@ test.describe('lazy app chunks', () => {
   });
 
   test('rankings rows (incl. SOS) render without the my teams chunk', async ({ page }) => {
-    const errors = await boot(page);
+    await page.addInitScript(()=>localStorage.setItem('mff_board_mode','redraft'));
+    const errors = await boot(page, '/#rankings');
+    await expect(page.locator('#tbody tr[data-idx]').first()).toBeAttached();
     await page.waitForTimeout(2500);
     const sos = await page.evaluate(() => [...document.querySelectorAll('#tbody tr[data-idx] .psos-cell')].slice(0, 40).map(td => td.textContent.trim()));
     expect(sos.filter(s => /^\d+$/.test(s)).length).toBeGreaterThan(30);

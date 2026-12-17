@@ -98,6 +98,8 @@ test('Rankings defers portfolio and Ask Jack until navigation, even after premiu
   expect(await reads(page)).toHaveLength(9);
   await expect(page.locator('script[src*="bbm_field_adv.js"]')).toHaveCount(1);
   await page.evaluate(()=>switchPage('compare'));
+  await expect(archive).toHaveCount(0);
+  await page.locator('#compareGrid .cmp-suggest-btn').first().click();
   await page.waitForFunction(()=>typeof WEEKLY_STATS_RETIRED!=='undefined' && typeof ALL_PLAYERS_WEEKLY!=='undefined');
   await expect(archive).toHaveCount(8);
 });
@@ -111,6 +113,24 @@ test('extension updates on Rankings merge with existing drafts before mirroring'
   await expect.poll(()=>page.evaluate(()=>audit.uploaded)).toEqual(['new','old']);
   expect(await page.evaluate(()=>audit.mirrors)).toEqual([2]);
   await expect(page.locator('#mtUnderdogDashboard *')).toHaveCount(0);
+});
+
+test('Ask Jack releases suggestions on exit without losing an unsent question',async({page})=>{
+  await page.setViewportSize({width:390,height:840});
+  await page.evaluate(()=>{
+    window._qaMineCache={uid:'memory-test',at:Date.now(),list:[]};
+    window._qaPicked='startsit';
+    switchPage('askjack');
+  });
+  const input=page.locator('#qaOpt-startsit-0');
+  const options=page.locator('#qaPlayerList option');
+  await expect(options.first()).toBeAttached();
+  await input.fill('Josh Allen');
+  await page.evaluate(()=>switchPage('home'));
+  await expect(page.locator('datalist[data-qa-options]')).toHaveCount(0);
+  await page.evaluate(()=>switchPage('askjack'));
+  await expect(input).toHaveValue('Josh Allen');
+  await expect(options.first()).toBeAttached();
 });
 
 test('roster updates read only league fields and unchanged game saves stay quiet',async({page})=>{

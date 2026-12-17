@@ -17922,6 +17922,20 @@ document.getElementById('btnClear').addEventListener('click', () => {
 // Player Card Modal
 const modal = document.getElementById('modal');
 const cardEl = document.getElementById('playerCard');
+// A bundle may have already fired its one-time event before a player is
+// opened. Limit callbacks holding card elements to this render's lifetime.
+let cardDataController=null;
+function onCardData(type, repaint) {
+  if (cardDataController) document.addEventListener(type, repaint, {once:true, signal:cardDataController.signal});
+}
+function detachCardListeners() {
+  cardDataController?.abort();
+  cardDataController=null;
+  window._snapObserver?.disconnect();
+  window._snapObserver=null;
+  clearTimeout(window._snapObserverT);
+  modal.querySelector(':scope > .card-close-float')?.remove();
+}
 
 function fmt(v, dec=1) { return v != null ? (typeof v === 'number' ? v.toFixed(dec) : v) : '—'; }
 function fmtInt(v) { return v != null ? Math.round(v) : '—'; }
@@ -22975,8 +22989,7 @@ function _wireTeamCardView(d) {
       if (p && p !== d && typeof openPlayerCard === 'function') openPlayerCard(p);
     }
   });
-  document.addEventListener('mff:weeklydata', function _tmRepaint() {
-    document.removeEventListener('mff:weeklydata', _tmRepaint);
+  onCardData('mff:weeklydata', () => {
     if (host.dataset.ready === '1') paint();
   });
 }
@@ -23155,8 +23168,7 @@ function _wireMatchupCardView(d) {
     const p = _teamDByName()[a.dataset.mzplayer];
     if (p && p !== d && typeof openPlayerCard === 'function') openPlayerCard(p);
   });
-  document.addEventListener('mff:weeklydata', function _mzRepaint() {
-    document.removeEventListener('mff:weeklydata', _mzRepaint);
+  onCardData('mff:weeklydata', () => {
     if (host.dataset.ready === '1') paint();
   });
 }
@@ -24789,8 +24801,7 @@ function _ageCompsHtml(d) {
   if (typeof ALL_PLAYERS_DB === 'undefined') {
     // Career DB is lazy — repaint this view once when it lands.
     window._ageCompsPendingD = d;
-    document.addEventListener('mff:retireddata', function _acRepaint() {
-      document.removeEventListener('mff:retireddata', _acRepaint);
+    onCardData('mff:retireddata', () => {
       const v = document.getElementById('cardCompsView');
       const pd = window._ageCompsPendingD;
       if (v && pd) { const wrap = v.querySelector('#ageCompsWrap'); if (wrap) wrap.outerHTML = _ageCompsHtml(pd); }
@@ -24958,6 +24969,8 @@ function _reopenCardInPlace(d, ctxMode) {
 }
 
 function openPlayerCard(d, ctxMode) {
+  detachCardListeners();
+  cardDataController=new AbortController();
   // Compare-strip cycling (← →) needs to know which player is on screen
   window._cardOpenName = d && d.n ? d.n : null;
   window._cardOpenCtx = ctxMode;
@@ -25624,7 +25637,6 @@ function openPlayerCard(d, ctxMode) {
   // there — it scrolled away with the header. Float it on the overlay instead
   // (main.css .card-close-float); the previous card's copy goes first.
   if (window.matchMedia && window.matchMedia('(max-width:600px)').matches) {
-    modal.querySelectorAll(':scope > .card-close-float').forEach(b => b.remove());
     const _cb = document.getElementById('cardClose');
     if (_cb) { _cb.classList.add('card-close-float'); modal.appendChild(_cb); }
   }
@@ -25863,14 +25875,12 @@ function openPlayerCard(d, ctxMode) {
   // RNK + CMP/ATT/TGT come from the lazy ALL_PLAYERS_DB bundle — repaint once
   // it lands if this card's career table is still the one in the DOM.
   if (clContent) {
-    document.addEventListener('mff:retireddata', function _clRetiredRepaint() {
-      document.removeEventListener('mff:retireddata', _clRetiredRepaint);
+    onCardData('mff:retireddata', () => {
       if (document.getElementById('careerLogContent') === clContent) _clRefresh();
     });
     // SNP% (snap_counts.js) and the 2026 season-to-date row ship with the lazy
     // weekly bundle — repaint then too, and reveal a rookie's CAREER tab.
-    document.addEventListener('mff:weeklydata', function _clSnapRepaint() {
-      document.removeEventListener('mff:weeklydata', _clSnapRepaint);
+    onCardData('mff:weeklydata', () => {
       if (document.getElementById('careerLogContent') !== clContent) return;
       _clRefresh();
       const clTabBtn = document.getElementById('cardCareerTabBtn');
@@ -25885,8 +25895,7 @@ function openPlayerCard(d, ctxMode) {
   // sees merged rows.
   const _l4Num = cardEl.querySelector('.card-l4-num');
   if (_l4Num) {
-    document.addEventListener('mff:weeklydata', function _l4Backfill() {
-      document.removeEventListener('mff:weeklydata', _l4Backfill);
+    onCardData('mff:weeklydata', () => {
       if (!_l4Num.isConnected) return;
       for (const k in _cardPosRankCache) delete _cardPosRankCache[k];   // ranks computed before the bundle are stale
       const c = l4PpgCellHtml(last4Ppg(d), adjSeasonPpg(d).v, d.s);
@@ -25944,8 +25953,7 @@ function openPlayerCard(d, ctxMode) {
   // opens before the lazy weekly bundle has merged (e.g. ?player= deep links) —
   // reveal + populate once data lands.
   if (glContent) {
-    document.addEventListener('mff:weeklydata', function _glWeeklyReveal() {
-      document.removeEventListener('mff:weeklydata', _glWeeklyReveal);
+    onCardData('mff:weeklydata', () => {
       if (document.getElementById('gameLogContent') !== glContent) return;
       if (!hasWeeklyData(d)) {
         // Bundle landed but this player has no weekly rows — swap the loading
@@ -25977,8 +25985,16 @@ function openPlayerCard(d, ctxMode) {
   }
 }
 
-function closeCard() {
+function releasePlayerCard() {
+  if (!modal.classList.contains('open')) return;
+  detachCardListeners();
   modal.classList.remove('open');
+  cardEl.replaceChildren();
+  window._cardOpenName=window._cardOpenD=window._cardOpenCtx=null;
+  window._ageCompsPendingD=window._weeklyCardD=null;
+}
+function closeCard() {
+  releasePlayerCard();
   // Clear the ?player= param if present so the URL doesn't lie about what's open
   try {
     const params = new URLSearchParams(window.location.search);
@@ -25990,9 +26006,7 @@ function closeCard() {
 }
 modal.addEventListener('click', e => { if (e.target === modal) closeCard(); });
 // Browser back button while a card is open should close it instead of leaving the site
-window.addEventListener('popstate', () => {
-  if (modal.classList.contains('open')) modal.classList.remove('open');
-});
+window.addEventListener('popstate',releasePlayerCard);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeCard(); }
 });
@@ -26673,6 +26687,14 @@ function _cmpWireSplits(root) {
   _cmpWireStatsToggles(root);
 }
 
+// These memoized inputs supply JM scores and the model's historical signals.
+function loadProspectInputs() {
+  window._ensurePffData?.();
+  window._ensureCollegeStatsData?.();
+  window._ensureProspectStats?.();
+  window._ensureBacktestOutcomes?.();
+  window._ensureDraftPicksData?.();
+}
 function renderCompareGrid() {
   const checkPlayers = [...compareSet].map(idx => D[idx]);
   const allPlayers = [...checkPlayers, ...searchAdded.map(p => p._src)];
@@ -26745,6 +26767,12 @@ function renderCompareGrid() {
   // sections on the cards carry the comparison now. The #compareSummary
   // container hosts the admin snapshot bar instead (see below).
   const _cmpSummaryEl = document.getElementById('compareSummary');
+  // Suggestions and search need no game logs or scouting model. Request
+  // them for an actual comparison, including one restored from a deep link.
+  if (document.getElementById('pageCompare').classList.contains('active')) {
+    window._loadWeeklyData?.();
+    loadProspectInputs();
+  }
   if (_cmpSummaryEl) _cmpSummaryEl.innerHTML = '';
   compareGrid.innerHTML = allPlayers.map((d, i) => {
     const isSearch = i >= checkPlayers.length;
@@ -27293,6 +27321,25 @@ function switchPage(page) {
     const admin = typeof window.isAdmin === 'function' && window.isAdmin();
     if (!admin) { page = 'home'; }
   }
+  // These views rebuild on entry. Keep the selection, filters and scroll
+  // offsets, but don't retain thousands of offscreen cells and listeners.
+  if (page!=='prospect' && document.getElementById('pageProspect').classList.contains('active')) {
+    const body=document.getElementById('pmTbody');
+    const wrap=body.closest('.pm-table-wrap');
+    const pane=document.getElementById('pageProspect');
+    if (wrap) pane._tableScroll={x:wrap.scrollLeft,y:wrap.scrollTop,top:pane.scrollTop};
+    body.replaceChildren();
+    document.getElementById('pmShowMore')?.remove();
+  }
+  if (page!=='draftstrategy' && document.getElementById('pageDraftStrategy').classList.contains('active')) {
+    const pane=document.getElementById('pageDraftStrategy');
+    pane._articleScroll=pane.scrollTop;
+    document.getElementById('dsBody').replaceChildren();
+  }
+  if (page!=='askjack' && document.getElementById('pageAskJack').classList.contains('active')) {
+    // Keep the unsent form. Its suggestion lists can be rebuilt from the roster.
+    document.querySelectorAll('datalist[data-qa-options]').forEach(list=>list.remove());
+  }
   // Leave account listeners and ranking data intact. Hidden rows, headshots,
   // move targets and their markup can be rebuilt when this tab is revisited.
   const rankPane=document.getElementById('pageRankings');
@@ -27387,24 +27434,7 @@ function _pageEnterHooks(page) {
     window._renderJacksTeams?.();
   }
   if (page==='games' && location.hash==='#games' && !new URLSearchParams(location.search).has('draftday')) window._gamesShowTab?.('hub',{keepHash:true});
-  // Lazy-load PFF grades on first access of any page that consumes them.
-  // pff_grades.js is ~121 KB; only buildProspectData reads it, so the rankings
-  // page never pays for it.
-  if (typeof window._ensurePffData === 'function') {
-    const _pffPages = ['prospect', 'compare', 'backtest', 'mockdraft'];
-    if (_pffPages.includes(page)) {
-      window._ensurePffData();
-      if (typeof window._ensureCollegeStatsData === 'function') window._ensureCollegeStatsData();
-      // PFF advanced-stat files (~1.24 MB) — same prospect-scoring lifecycle as PFF/
-      // college_stats. Fire the prefetch on page open so they're ready by build time.
-      if (typeof window._ensureProspectStats === 'function') window._ensureProspectStats();
-      // BACKTEST_OUTCOMES + HISTORICAL_DRAFT_PICKS (lazy since 2026-08-04) feed JM
-      // sub-signals inside buildProspectData plus the Backtest/Weight Lab pages —
-      // same prefetch lifecycle.
-      if (typeof window._ensureBacktestOutcomes === 'function') window._ensureBacktestOutcomes();
-      if (typeof window._ensureDraftPicksData === 'function') window._ensureDraftPicksData();
-    }
-  }
+  if (['prospect','backtest'].includes(page)) loadProspectInputs();
   // season_leaders.js (~744 KB) — only the admin Trivia generator reads SEASON_LEADERS.
   // Fire the load on trivia-page open so it's ready by the time a board is generated.
   if (page === 'trivia' && typeof window._ensureSeasonLeaders === 'function') window._ensureSeasonLeaders();
@@ -27414,19 +27444,14 @@ function _pageEnterHooks(page) {
   if (page === 'trivia' && typeof window._loadLegendHeadshots === 'function') window._loadLegendHeadshots();
   // Pre-built board library (the daily's pool) — chunk-guarded like the headshots.
   if (page === 'trivia' && typeof window._triviaEnsureLibrary === 'function') window._triviaEnsureLibrary();
-  // Retired weekly game-log bundles (~22.5 MB, lazy) — Games (Elite Pull era pools) and
-  // Compare (legend weekly rows) read them. Force the load on open so they're ready; the
-  // idle preload after `load` usually beats this, but this covers a fast navigator.
-  if ((page === 'games' || page === 'compare') && typeof window._loadWeeklyData === 'function') window._loadWeeklyData();
-  // Retired-player enrichment (all_players.js + legend_careers.js, lazy) is read by every
-  // non-rankings surface (Compare, Trivia, Prospect, Mock, Games, retired cards), so fire it
-  // on any non-rankings navigation as a catch-all. Idempotent + idle-preloaded, so it's a net.
-  if (page !== 'rankings' && page !== 'home' && typeof window._loadRetiredData === 'function') window._loadRetiredData();
+  // Keep the career lookup available for retired search, games and prospect
+  // models. Current-lineup tools and account pages don't read those files.
+  if (['compare','games','trivia','prospect','backtest','research'].includes(page)) window._loadRetiredData?.();
   // Draft Strategy reads DRAFT_HISTORY, which is lazy — render once the file lands.
   // _ensureDraftHistory memoizes, so repeat visits resolve immediately and just re-render.
   if (page === 'draftstrategy' && typeof window._ensureDraftHistory === 'function') {
     window._ensureDraftHistory().then(function() {
-      if (typeof window._renderDraftStrategy === 'function') {
+      if (typeof window._renderDraftStrategy === 'function' && document.getElementById('pageDraftStrategy').classList.contains('active')) {
         try { window._renderDraftStrategy(); } catch (e) { console.warn('[DraftStrategy]', e); }
       }
     });
@@ -46969,11 +46994,19 @@ function gameDocFields(doc,keys) {
     _refreshFormatHint();
   }
 
+  // The default redraft board uses the ADP pool. Load model inputs only
+  // for formats with dynasty or rookie data, including saved drafts.
+  function loadDraftInputs() {
+    if (!['rookie','dynasty','dynastysf'].includes(mdMode)) return;
+    window._loadRetiredData?.();
+    loadProspectInputs();
+  }
   const modeTabs = document.querySelectorAll('#mdModeTabs .md-mode-tab');
   modeTabs.forEach(t => t.addEventListener('click', () => {
     modeTabs.forEach(b => b.classList.remove('active'));
     t.classList.add('active');
     mdMode = t.dataset.mdmode;
+    loadDraftInputs();
     updateMdAdpForMode();
     updateMdSflexVisibility();
     applyLineupPreset();
@@ -48521,6 +48554,7 @@ function gameDocFields(doc,keys) {
     if (!snap) return;
     // Restore settings
     mdMode = snap.mode;
+    loadDraftInputs();
     mdTeams = snap.teams;
     mdUserPick = snap.userPick;
     mdCpuStyle = snap.cpuStyle || 'mixed';
@@ -50132,6 +50166,9 @@ function gameDocFields(doc,keys) {
   window._gamesShowTab = function(key, opts) {
     const tab = document.querySelector('.games-tab[data-games-tab="' + key + '"]');
     if (!tab && key!=='hub') return false;
+    // Era pools and weekly fantasy challenges need historic game logs.
+    // Browsing the arcade or playing the other games does not.
+    if (['daily','guesswho','fantasygame','elitepull'].includes(key)) window._loadWeeklyData?.();
     document.querySelectorAll('.games-tab').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.games-subpage').forEach(p => p.classList.remove('active'));
     if (tab) tab.classList.add('active');
@@ -57975,6 +58012,7 @@ function gameDocFields(doc,keys) {
   }
 
   function renderTable() {
+    if (!document.getElementById('pageProspect').classList.contains('active')) return;
     // Lock non-premium users to ALL position filter. Season/draft-class filter stays open for them.
     const _pmIsPremiumEarly = typeof hasPremium === 'function' && hasPremium();
     if (!_pmIsPremiumEarly && pmPos !== 'ALL') {
@@ -60116,6 +60154,14 @@ function gameDocFields(doc,keys) {
       } else {
         // Re-render on revisit to pick up auth changes (admin pencil icons)
         renderTable();
+        const saved=prospectPage._tableScroll;
+        if (saved) {
+          const wrap=pmTbody.closest('.pm-table-wrap');
+          wrap.scrollLeft=saved.x;
+          wrap.scrollTop=saved.y;
+          prospectPage.scrollTop=saved.top;
+          delete prospectPage._tableScroll;
+        }
       }
     }
   }
@@ -78327,12 +78373,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
 
   // Shared datalist of NFL player names for the option inputs (built from the
   // rankings D array; harmless free text if a name isn't in it).
-  function _qaDatalist() {
-    if (typeof D === 'undefined' || !Array.isArray(D)) return '<datalist id="qaPlayerList"></datalist>';
-    return '<datalist id="qaPlayerList">' +
-      D.map(p => '<option value="' + _jtEsc(p.n) + '">').join('') + '</datalist>';
-  }
-
   function _qaLeagueFmt(lg, withTeams) {
     const fmtParts = [];
     if (lg && lg.format) {
@@ -78441,6 +78481,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (!dl) {
       dl = document.createElement('datalist');
       dl.id = id;
+      dl.dataset.qaOptions='';
       document.body.appendChild(dl); // body: survives #mtAskJack re-renders
     }
     // Idempotent: mutating an open datalist closes its dropdown instantly
@@ -78452,6 +78493,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     dl.innerHTML = names.map(n => '<option value="' + _jtEsc(n) + '">').join('');
   }
   function _qaApplyLists() {
+    if (!document.getElementById('pageAskJack').classList.contains('active')) return;
     const lg = _qaSelLeague();
     const teams = lg && Array.isArray(lg.teams) ? lg.teams : [];
     const myNames = _qaMyPlayers(lg).sort();
@@ -78461,8 +78503,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       _qaTeamPlayers(t).forEach(n => otherNames.push(n));
     });
     otherNames.sort();
-    if (myNames.length) _qaEnsureDatalist('qaRosterMine', myNames);
-    if (otherNames.length) _qaEnsureDatalist('qaRosterOthers', otherNames);
     // setAttribute is guarded (mutating the list attr of a focused input
     // closes its open suggestion dropdown, so only touch it on real change).
     const _setList = (el, listId) => { if (el.getAttribute('list') !== listId) el.setAttribute('list', listId); };
@@ -78481,13 +78521,20 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         const key = s => String(s).toLowerCase().replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, '').replace(/[.'’\-]/g, '').replace(/\s+/g, ' ').trim();
         const taken = new Set(myNames.concat(otherNames).map(key));
         free = D.filter(p => p && p.n && p.t && !p._retired && !p._isFuturePick && !taken.has(key(p.n))).map(p => p.n);
-        _qaEnsureDatalist('qaRosterFree', free);
       }
       for (let i = 0; i < 4; i++) {
         const el = document.getElementById('qaOpt-waiver-' + i);
         if (el) _setList(el, free ? 'qaRosterFree' : 'qaPlayerList');
       }
+      if (free) _qaEnsureDatalist('qaRosterFree', free);
     }
+    // Most forms only need one roster. Build the much larger full-player
+    // list only for inputs using it, outside the cached form markup.
+    const used=new Set(Array.from(document.querySelectorAll('#mtAskJack input[list]'),el=>el.getAttribute('list')));
+    document.querySelectorAll('datalist[data-qa-options]').forEach(dl=>{ if (!used.has(dl.id)) dl.remove(); });
+    if (used.has('qaRosterMine')) _qaEnsureDatalist('qaRosterMine',myNames);
+    if (used.has('qaRosterOthers')) _qaEnsureDatalist('qaRosterOthers',otherNames);
+    if (used.has('qaPlayerList')) _qaEnsureDatalist('qaPlayerList',D.map(p=>p.n));
   }
 
   // Admin view (2026-11-04, Jack): MEMBER VIEW / INBOX toggle on the Ask Jack
@@ -79037,15 +79084,16 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       _qaTypePickerHtml(sel, mineBySlot, credits.length && mode !== 'admin' ? 'credit' : lblMode) +
       pane +
       (mode === 'free' && used ? _qaPassCardHtml('askjack-after-free', true) : '') +
-      pastHtml + _qaDatalist() +
+      pastHtml +
       '</div>';
     // Idempotent render: if nothing changed (questions, leagues, picked type,
-    // reset label, player pool), leave the live DOM completely alone. Any
+    // reset label), leave the live inputs alone. Any
     // innerHTML swap kills an open suggestion dropdown and steals focus
     // mid-typing, and this panel gets re-invoked by premium re-checks / auth
     // churn constantly.
     if (sect._qaLastHtml === _newHtml) {
       sect.style.display = 'block';
+      _qaApplyLists();
       return;
     }
     sect._qaLastHtml = _newHtml;
@@ -84413,6 +84461,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     };
     nav.appendChild(jump);
     host.insertBefore(nav, host.firstChild);
+    const pane=document.getElementById('pageDraftStrategy');
+    if (pane._articleScroll!=null) {
+      pane.scrollTop=pane._articleScroll;
+      delete pane._articleScroll;
+    }
   };
 
 })();

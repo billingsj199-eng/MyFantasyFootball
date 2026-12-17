@@ -26,10 +26,12 @@ async function flush(list) {
 }
 
 test.beforeEach(async ({page}) => {
+  // Keep late Firebase script loads from replacing a test account.
+  await page.route('https://**/firebasejs/**',r=>r.fulfill({body:'',contentType:'application/javascript'}));
   await page.setViewportSize({width:320,height:812});
   await page.addInitScript(() => localStorage.setItem('mff_seen_intro','1'));
   await page.goto('/');
-  await expect(page.locator('#tbody tr[data-idx]').first()).toBeAttached();
+  await expect(page.locator('#pageHome')).toHaveClass(/active/);
 });
 
 test('Start/Sit and Compare keep full names clear of controls', async ({page}) => {

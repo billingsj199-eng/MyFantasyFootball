@@ -44,6 +44,32 @@ const move = page => page.evaluate(()=>movePlayer(board[0],2));
 const writes = page => page.evaluate(()=>window.boardWrites);
 const saved = page => expect(page.locator('#btnSave')).toHaveText(/Saved/);
 
+test('saved portfolios sync on Rankings without building a hidden dashboard or loading the archive',async({page})=>{
+  const sync=id=>page.evaluate(id=>{
+    const picks=['Josh Allen','Bijan Robinson','Justin Jefferson','Brock Bowers'].map((name,i)=>({name,pick:i+1}));
+    window._mffSetPortfolio({drafts:[{id,tournament:'Test',phase:'nfl',picks}]});
+  },id);
+  await page.evaluate(()=>window._mtEnsureLoaded?.('test'));
+  const dash=page.locator('#mtUnderdogDashboard');
+  await sync('first');
+  await page.evaluate(()=>new Promise(resolve=>requestIdleCallback(()=>resolve(),{timeout:1000})));
+  expect(await page.evaluate(()=>window._udPortfolio.numDrafts)).toBe(1);
+  await expect(dash.locator('*')).toHaveCount(0);
+  expect(await page.evaluate(()=>!!window._weeklyDataPromise)).toBe(false);
+  await page.evaluate(()=>switchPage('myteams'));
+  await expect(dash.locator('*')).toHaveCount(0);
+  await page.click('#mtSrcUnderdog');
+  await expect(dash).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>window._udData?.numDrafts)).toBe(1);
+  await page.evaluate(()=>switchPage('rankings'));
+  await sync('second');
+  expect(await page.evaluate(()=>window._udPortfolio.numDrafts)).toBe(2);
+  expect(await page.evaluate(()=>window._udData.numDrafts)).toBe(1);
+  await page.evaluate(()=>switchPage('myteams'));
+  await expect.poll(()=>page.evaluate(()=>window._udData?.numDrafts)).toBe(2);
+  await expect(dash).toBeVisible();
+});
+
 test('phone pickup adds destinations as needed, saves a move across batches and restores position', async ({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>{window._rankBlurPolicy=()=>({blur:false});render();});

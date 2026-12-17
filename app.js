@@ -27377,6 +27377,7 @@ function switchPage(page) {
 // typeof-guarded and repeat-safe, so switchPage runs it again once a lazy app
 // chunk for the page lands.
 function _pageEnterHooks(page) {
+  if (page==='myteams') window._udShowPendingDashboard?.();
   if (page==='games' && location.hash==='#games' && !new URLSearchParams(location.search).has('draftday')) window._gamesShowTab?.('hub',{keepHash:true});
   // Lazy-load PFF grades on first access of any page that consumes them.
   // pff_grades.js is ~121 KB; only buildProspectData reads it, so the rankings
@@ -69503,6 +69504,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (underdog) underdog.style.display = '';
       if (btnS) btnS.classList.remove('active');
       if (btnU) btnU.classList.add('active');
+      window._udShowPendingDashboard?.();
     } else {
       if (sleeper) sleeper.style.display = '';
       if (underdog) underdog.style.display = 'none';
@@ -76602,74 +76604,21 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     return currentPhase || 'pre';
   }
 
-  // v0.9.64: deferred dashboard render. Page-load measurements showed
-  // domComplete = 24.5s on a 49-draft portfolio because _udRenderDashboard
-  // (with the BB engine) ran on the critical path during _udLoadFromCloud.
-  // Most users aren't on MyTeams at page-load, so defer the heavy compute
-  // until either:
-  //   (a) the user is currently on the MyTeams section, OR
-  //   (b) browser idle time becomes available, OR
-  //   (c) the user clicks the MyTeams nav button (handled by maybeJumpToMyTeams)
-  // This drops domComplete from 24s → ~2s while the dashboard render still
-  // happens within ~50ms once the user actually navigates there.
-  function _udMyTeamsVisible() {
-    try {
-      const sec = document.getElementById('mtSectionUnderdog') ||
-                  document.getElementById('mtSection') ||
-                  document.querySelector('[data-section="myteams"]');
-      if (sec && sec.offsetParent !== null) return true;
-      // Also check active nav state — different sites mark visibility differently
-      const navBtn = document.getElementById('navMyTeamsBtn');
-      if (navBtn && (navBtn.classList.contains('active') ||
-                     navBtn.getAttribute('aria-current') === 'page')) return true;
-    } catch (_) {}
-    return false;
+  // Cloud and extension sync still merge immediately. Wait to score drafts,
+  // create their DOM and load the archive until the portfolio is on screen.
+  // Keep only a flag so clearing or switching accounts can't revive old data.
+  let udDashboardPending=false;
+  function udDashboardVisible() {
+    return document.getElementById('pageMyTeams')?.classList.contains('active') &&
+      document.getElementById('mtSrcUnderdog')?.classList.contains('active');
   }
+  window._udShowPendingDashboard=()=>{
+    if (!udDashboardPending || !udDashboardVisible() || !window._udPortfolio) return;
+    _udRenderDashboardDeferred(window._udPortfolio);
+  };
   function _udRenderDashboardDeferred(data) {
-    if (typeof _udRenderDashboard !== 'function') return;
-    // BBM tournament tables live in the lazy _bundle_bbm.js since 2026-08-04 —
-    // prefetch here (portfolio-load time) so they're usually in before the
-    // deferred render runs. Users without a portfolio never reach this.
-    if (typeof window._ensureBbmData === 'function') window._ensureBbmData();
-    if (_udMyTeamsVisible()) {
-      // User is looking at MyTeams now — render immediately
-      try { _udRenderDashboard(data); } catch (e) { console.warn('[MFF/site] render error:', e); }
-      return;
-    }
-    // Otherwise defer. Run on the FIRST of these triggers:
-    //  - User clicks navMyTeamsBtn (instant render, since they need to see data)
-    //  - Browser idle time (requestIdleCallback with 4s budget timeout)
-    //  - 2s timeout fallback for browsers without idle callback
-    window._udPendingRender = data;
-    let fired = false;
-    const run = (reason) => {
-      if (fired) return;
-      fired = true;
-      if (window._udPendingRender !== data) return;
-      window._udPendingRender = null;
-      try { _udRenderDashboard(data); } catch (e) { console.warn('[MFF/site] deferred render error (' + reason + '):', e); }
-    };
-    // Hook nav button click — only attach once globally
-    if (!window._udNavHookInstalled) {
-      window._udNavHookInstalled = true;
-      const nav = document.getElementById('navMyTeamsBtn');
-      if (nav) {
-        nav.addEventListener('click', function () {
-          if (window._udPendingRender) {
-            // Yield once so the click navigation can render its base UI first
-            setTimeout(() => {
-              const pending = window._udPendingRender;
-              if (pending) { window._udPendingRender = null; try { _udRenderDashboard(pending); } catch (_) {} }
-            }, 30);
-          }
-        }, { capture: true });
-      }
-    }
-    if (typeof window.requestIdleCallback === 'function') {
-      requestIdleCallback(() => run('idle'), { timeout: 4000 });
-    } else {
-      setTimeout(() => run('timeout'), 2000);
-    }
+    try { _udRenderDashboard(data); }
+    catch (e) { console.warn('[MFF/site] dashboard render error:', e); }
   }
 
   // Recompute per-player aggregates from a drafts dict.
@@ -81784,6 +81733,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   }
 
   function _udRenderDashboard(originalData) {
+    if (!udDashboardVisible()) {
+      udDashboardPending=true;
+      return;
+    }
+    udDashboardPending=false;
     const dash = document.getElementById('mtUnderdogDashboard');
     dash.style.display = '';
 
@@ -81795,10 +81749,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // _bbmRerenderArmed keeps a failed load (or repeat renders) from looping.
     if (typeof window._ensureBbmData === 'function' && !window.BBM_DATA && !window._bbmRerenderArmed) {
       window._bbmRerenderArmed = true;
-      const _bbmData0 = originalData;
       window._ensureBbmData().then(function() {
-        if (!window.BBM_DATA) return; // load failed — keep fallback scoring
-        try { _udRenderDashboard(window._udPortfolio || _bbmData0); } catch (e) {}
+        if (!window.BBM_DATA || !window._udPortfolio) return;
+        _udRenderDashboardDeferred(window._udPortfolio);
       });
     }
 

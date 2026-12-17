@@ -12,7 +12,7 @@ html[data-theme=light] #homeDaily :is(.hd-field,.hd-info small,.hd-prompt){color
 #homeDaily .hd-actions,#homeDaily .hd-picks{display:flex;align-items:center;gap:10px}
 #homeDaily button{cursor:pointer}
 #homeDaily .hd-actions button,#homeDaily [data-answer]{border-radius:9px;padding:10px 16px;min-height:44px;border:1px solid var(--border);background:var(--surface2);font-size:14px;color:var(--text);font-weight:750}
-#homeDaily .hd-actions :is([data-do=play],[data-do=share]),#homeDaily .hd-feedback button{color:var(--accent-ink);background:var(--accent);border-color:transparent}
+#homeDaily .hd-actions :is([data-do=retry],[data-do=share]),#homeDaily .hd-feedback button{color:var(--accent-ink);background:var(--accent);border-color:transparent}
 #homeDaily .hd-actions button:hover,#homeDaily [data-answer]:hover{border-color:var(--accent);filter:brightness(1.1)}
 #homeDaily .archive-game{width:min(100%,570px);margin:0 auto;padding:16px 20px 24px;box-sizing:border-box;outline:none}
 #hdGame .br-title h2{display:none}
@@ -25,6 +25,35 @@ html[data-theme=light] #homeDaily :is(.hd-field,.hd-info small,.hd-prompt){color
 #hdGame h3 .hl-photo,#hdGame>.hl-photo{width:84px;height:84px;margin:0 auto 12px}
 #hdGame .hd-feedback{text-align:center}
 #hdGame .hd-feedback strong{display:block;margin:0 0 15px}
+#homeDaily .hd-actions:empty{display:none}
+#homeDaily .hd-actions [data-do=fold]{color:var(--text2);background:transparent;font-size:13px;padding-inline:12px}
+#homeDaily.hd-open{display:grid;grid-template-columns:minmax(232px,34%) minmax(0,1fr);align-items:stretch}
+#homeDaily.hd-open .hd-strip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;padding:20px clamp(18px,2.5vw,36px);background:linear-gradient(116deg,#14685c44,transparent);border-right:1px solid var(--border)}
+#homeDaily.hd-open .hd-info{flex:none}
+#homeDaily.hd-open .hd-field{width:46px;height:44px}
+#homeDaily.hd-open .archive-game{min-width:0;align-self:center;padding:22px 24px;width:min(100%,620px)}
+#hdGame .hd-prompt{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#hdGame .hd-prompt span+span{color:var(--text2)}
+#homeDaily[data-game=trivia] #hdGame .hd-picks [data-answer]:has(span){display:flex;text-align:left;align-items:center;justify-content:flex-start;gap:10px;padding:10px;line-height:1.3}
+#homeDaily[data-game=trivia].hd-open #hdGame{width:min(100%,730px)}
+#homeDaily[data-game=trivia].hd-open{min-height:230px}
+#hdGame [data-answer]>span{display:grid;place-items:center;min-width:26px;height:26px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--text2);font-size:12px}
+#hdGame [data-answer]:is(:hover,:focus-visible)>span{background:var(--accent);color:var(--accent-ink)}
+#homeDaily button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:800px){
+  #homeDaily.hd-open{display:block}
+  #homeDaily.hd-open .hd-strip,#homeDaily:has([data-do=fold]) .hd-strip{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:14px 16px;gap:8px;border-right:0;border-bottom:1px solid var(--border)}
+  #homeDaily:has([data-do=fold]) .hd-field,#homeDaily[data-game=trivia].hd-open .hd-info p{display:none}
+  #homeDaily:has([data-do=fold]) .hd-actions{grid-column:2;grid-row:1}
+  #homeDaily.hd-open .archive-game{padding:16px}
+  #hdGame .hd-prompt{font-size:10px;letter-spacing:.06em}
+  #hdGame h3{margin:8px 0 14px}
+}
+@media(max-width:520px){
+  #homeDaily[data-game=trivia].hd-open{min-height:390px}
+  #homeDaily[data-game=trivia] .hd-picks{grid-template-columns:minmax(0,1fr);gap:7px}
+  #homeDaily[data-game=trivia] #hdGame .hd-picks [data-answer]:has(span){padding:8px 10px}
+}
 @media (max-width:700px){
   #homeDaily .hd-strip{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;padding:16px}
   #homeDaily .hd-field{width:42px;height:48px}

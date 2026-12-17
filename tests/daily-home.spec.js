@@ -11,8 +11,8 @@ async function open(page,i,width) {
   const card=page.locator('#homeDaily');
   await expect(card).toHaveAttribute('data-game',games[i]);
   await expect(page.locator('#homeBoards + #homeDaily')).toBeAttached();
-  expect(await page.evaluate(()=>window._chunkLoaded('games'))).toBeFalsy();
-  await card.locator('[data-do=play]').click();
+  await expect(card.locator('[data-do=play]')).toHaveCount(0);
+  await card.scrollIntoViewIfNeeded();
   await expect(card.locator('#hdGame button').first()).toBeVisible({timeout:15000});
   return card;
 }
@@ -53,6 +53,43 @@ for (const [i,game] of games.entries()) test('Home round · '+game,async({page})
   expect(await page.evaluate(()=>MffArcade.profile().xp)).toBe(xp);
   expect(errors).toEqual([]);
 });
+test('Inline trivia stays on Home without loading Games and survives navigation', async({page})=>{
+  test.skip(process.env.MFF_SPLIT!=='1','Unsplit sites use the archive directly');
+  const card=await open(page,3,390);
+  const picks=card.locator('[data-answer]');
+  await expect(picks).toHaveCount(4);
+  expect(await page.evaluate(()=>window._chunkLoaded('games'))).toBe(false);
+  await expect(page.locator('script[src*="all_players.js"]')).toHaveCount(0);
+  await expect(page.locator('#hdGame:focus')).toHaveCount(0);
+  await picks.first().press('Enter');
+  await expect(picks.first()).toBeFocused();
+  await picks.first().press('Enter');
+  await expect(card.locator('.hd-prompt')).toContainText('2 of 5');
+  await page.evaluate(()=>switchPage('rankings'));
+  await page.evaluate(()=>switchPage('home'));
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator('.hd-prompt')).toContainText('2 of 5');
+  await expect(page.locator('#hdGame')).toHaveCount(1);
+  expect(await page.evaluate(()=>MffArcade.profile().xp)).toBe(0);
+  await page.clock.setFixedTime(new Date('2026-12-18T05:01:00Z'));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(card).toHaveAttribute('data-game','connections');
+  await expect(card.locator('[data-tile]')).toHaveCount(16);
+});
+
+test('Unavailable quiz file falls back to the same daily question and options', async({page})=>{
+  test.skip(process.env.MFF_SPLIT!=='1','Unsplit sites use the archive directly');
+  const card=await open(page,3,390);
+  const prompt=card.locator('#hdGame');
+  const original=await prompt.innerText();
+  await page.route('**/data/home_quiz.json*',r=>r.abort());
+  await page.reload();
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator('[data-answer]')).toHaveCount(4);
+  expect(await prompt.innerText()).toBe(original);
+  expect(await page.evaluate(()=>window._chunkLoaded('games'))).toBe(true);
+});
+
 test('Home waits for the route and skips the archive and hidden player table', async({page})=>{
   await page.route('https://**/*',r=>r.abort());
   await page.clock.setFixedTime(new Date('2026-12-16T18:00:00Z'));
@@ -105,7 +142,7 @@ test('account challenge result reaches another device and cannot award XP twice'
     return page;
   };
   const desktop=await create(1440);
-  await desktop.locator('#homeDaily [data-do=play]').click();
+  await expect(desktop.locator('#hdGame [data-slot]').first()).toBeVisible();
   for(let i=0;i<5;i++) await desktop.locator('#hdGame [data-slot]').first().click();
   await expect.poll(()=>profile?.xp||0).toBeGreaterThan(0);
   const xp=profile.xp;

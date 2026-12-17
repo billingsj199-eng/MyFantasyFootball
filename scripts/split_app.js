@@ -239,6 +239,37 @@ function collegeGameCounts(outDir, src) {
   return file + '?v=' + version;
 }
 
+// The short Home rounds need only the top 18 per position in finished seasons.
+// Match buildPool's insertion order and ties so seeded questions are identical
+// if the site falls back to the regular Games archive.
+function homeQuiz(outDir) {
+  const source = fs.readFileSync(path.join(outDir, 'data/all_players.js'), 'utf8');
+  const players = require('node:vm').runInNewContext(source + '\nALL_PLAYERS_DB');
+  const years = {};
+  for (const p of players) {
+    if (!p.name || !['QB','RB','WR','TE'].includes(p.pos)) continue;
+    for (const s of p.career || []) {
+      if (s.yr < 2010 || s.yr > 2025 || !(s.gp >= 4)) continue;
+      const pts = Math.round(((s.fpts || 0) + .5 * (s.rc || 0)) * 10) / 10;
+      if (pts < 60) continue;
+      const groups = years[s.yr] ||= {};
+      (groups[p.pos] ||= []).push({name:p.name,pos:p.pos,tm:s.tm,pts,
+        yards:(s.ry||0)+(s.rcy||0),rec:s.rc||0,pass:s.py||0});
+    }
+  }
+  for (let yr=2010; yr<=2025; yr++) {
+    const rows = Object.values(years[yr]).flatMap(group =>
+      group.sort((a,b)=>b.pts-a.pts).slice(0,18).map((p,i)=>({...p,rank:i+1})));
+    if (rows.length !== 72) throw new Error('Incomplete season ' + yr);
+    years[yr] = rows;
+  }
+  const body = JSON.stringify(years);
+  const version = require('node:crypto').createHash('sha256').update(body).digest('hex').slice(0, 12);
+  const file = 'data/home_quiz.json';
+  fs.writeFileSync(path.join(outDir, file), body);
+  return file + '?v=' + version;
+}
+
 // index.html: <script>/<link rel=preload> tags carrying data-split-lazy="<key>" are eager in the
 // source (local dev = today's behaviour) but lazy in the split build: drop them and expose
 // their URLs as window._SPLIT_LAZY_DATA[<key>] (read by loaders like window._loadEpRetired).
@@ -248,6 +279,8 @@ function transformIndex(file, src) {
   // Partial checkouts or a changed archive format fall back to the original logs.
   try { map.collegeGP = collegeGameCounts(path.dirname(file), src); }
   catch (err) { console.warn('split_app: using full college logs:', err.message); }
+  try { map.homeQuiz = homeQuiz(path.dirname(file)); }
+  catch (err) { console.warn('split_app: using full game archive:', err.message); }
   html = html.replace(/<(script|link)\b([^>]*\bdata-split-lazy="([a-z0-9-]+)"[^>]*)>(<\/script>)?\r?\n?/g, (m, tag, attrs, key) => {
     const url = /\b(?:src|href)="([^"]+)"/.exec(attrs);
     if (!url) throw new Error('data-split-lazy tag without src/href: ' + m.slice(0, 120));

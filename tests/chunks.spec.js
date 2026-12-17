@@ -148,7 +148,13 @@ test.describe('lazy app chunks', () => {
     await expect(page.locator('#pageMyTeams')).toHaveClass(/active/);
     await expect.poll(() => page.evaluate(() => window._chunkLoaded('myteams') && window._chunkLoaded('trade')), { timeout: 30_000 }).toBe(true);
     await expect.poll(() => page.evaluate(() => typeof window._mtImportSleeper)).toBe('function');
+    await expect(page.locator('#mtQuickInput')).toBeVisible();
+    await expect(page.locator('#mtImportGrid')).toBeHidden();
+    await page.locator('#mtImportMore').click();
+    await expect(page.locator('#mtImportMore')).toHaveAttribute('aria-expanded','true');
     await expect(page.locator('#mtSleeperImportBtn')).toBeVisible();
+    await expect(page.locator('#mtEspnImportBtn')).toBeVisible();
+    await expect(page.locator('#mtYahooImportBtn')).toBeVisible();
     if (SPLIT) { const c = await chunkRequests(page); expect(c.indexOf('app-chunk-trade.js')).toBeLessThan(c.indexOf('app-chunk-myteams.js')); }
     expect(errors).toEqual([]);
   });

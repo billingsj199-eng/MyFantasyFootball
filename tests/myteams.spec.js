@@ -28,6 +28,63 @@ test.beforeEach(async({page})=>{
 
 const sizes=[1440,1024,768,600,390,320];
 
+test('League and Roster share one navigation row and keep team expansion separate',async({page})=>{
+  const tab=k=>page.locator('[data-league-tab='+k+']');
+  const own=page.locator('.mt-pr-own');
+  await own.press('Enter');
+  await expect(own).toHaveAttribute('aria-expanded','true');
+  const sort=page.getByLabel('Sort power rankings');
+  await sort.selectOption('ppg');
+  await expect(own).toHaveAttribute('aria-expanded','true');
+  await tab('roster').click();
+  await expect(tab('roster')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.mt-roster-focus .mt-roster-name').first()).toBeVisible();
+  await expect(page.locator('.mt-pr-row')).toHaveCount(0);
+  for (const width of [...sizes,801,1041]){
+    await page.setViewportSize({width,height:780});
+    await fits(page);
+    const tops=await page.locator('.mt-nav-item:visible').evaluateAll(bs=>bs.map(b=>b.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
+  }
+  await page.locator('.mt-roster-breakdown summary').click();
+  await expect(page.locator('.mt-strengths')).toBeVisible();
+  await page.locator('.mt-roster-focus [data-mtview=lineup]').click();
+  await expect(page.locator('.mt-starters')).toBeVisible();
+  await tab('lineup').click();
+  await expect(page.locator('.mt-check-overview')).toContainText('Potential gain');
+  await expect(page.locator('#mtPowerRankings')).toBeHidden();
+  await tab('league').click();
+  await expect(own).toHaveAttribute('aria-expanded','true');
+  await expect(sort).toHaveValue('ppg');
+  await expect(page.locator('#mtLineupCheck')).toBeHidden();
+});
+
+test('mobile menu, player lookup and sticky navigation switch between views',async({page})=>{
+  await page.setViewportSize({width:390,height:740});
+  const more=page.locator('#mtToolMoreWrap>button');
+  await more.click();
+  await expect(page.locator('#mtToolMore button:has-text("Trades")')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute('aria-expanded','false');
+  await more.click();
+  await page.locator('#mtToolMore button:has-text("Activity")').click();
+  await expect(page.locator('#mtActivity')).toBeVisible();
+  await expect(page.locator('#mtPowerRankings')).toBeHidden();
+  await page.locator('#mtOwnerSearch').fill('Lamar');
+  await page.locator('#mtOwnerSearchResults').getByText('Lamar Jackson').click();
+  await expect(page.locator('#mtActivity')).toBeHidden();
+  await expect(page.locator('#mtTeamDetailInline-1')).toBeVisible();
+  await page.locator('[data-league-tab=waivers]').click();
+  await page.locator('#pageMyTeams').evaluate(el=>el.scrollTop=800);
+  await expect(page.locator('#mtToolbar')).toBeInViewport();
+  await page.locator('[data-league-tab=league]').click();
+  await expect(page.locator('#mtLeagueSwitch')).toBeInViewport();
+  await more.click();
+  await page.locator('#mtToolMore button:has-text("Add a league")').click();
+  await expect(page.locator('#mtQuickInput')).toBeVisible();
+});
+
 test('league switch updates the toolbar from the selected format',async({page})=>{
   await page.evaluate(()=>{
     const other=window._mtSavedLeagues[1];

@@ -72550,6 +72550,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
 
   function _mtRenderLeague(league, teams) {
     const view = document.getElementById('mtLeagueView');
+    const key = _mtActiveLeagueKey() || league.name;
+    if (view.dataset.leagueKey !== key) {
+      _mtOpenTeams.clear();
+      view.dataset.leagueKey = key;
+    }
     view.style.display = '';
     document.getElementById('mtLeagueName').textContent = league.name || 'LEAGUE';
 
@@ -72981,8 +72986,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   }
 
   // ── League tool registry (toolbar tabs + MORE menu) ─────────────────
-  // k → open flag, toggle, eligibility. main = shown as a tab; the rest
-  // live under MORE ▾. Order here = order on screen.
+  // Keep tool availability, actions and badges together across both layouts.
   function _mtToolList(teams) {
     const hasId = (_mtActiveSource === 'sleeper' && _mtActiveSleeperId) || (_mtActiveSource === 'espn' && _mtActiveEspnId) || (_mtActiveSource === 'yahoo' && _mtActiveYahooId);
     const isDyn = _mtFormat.type === 'dynasty' || _mtFormat.type === 'keeper';
@@ -72994,42 +72998,143 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const lcBad = lc && (lc.delta >= 1 || lc.empty || lc.flagged.length);
     const acNew = saved && !_mtActivityOpen ? _mtUnseenChanges(saved).length : 0;
     const T = [
-      { k: 'lineup', label: 'LINEUP', main: true, open: _mtLineupCheckOpen, color: '#22d3ee', toggle: window._mtToggleLineupCheck, show: true, alert: !!lcBad, badge: lcBad ? (lc.delta >= 1 ? '+' + lc.delta : '!') : '', title: 'Your set lineup vs the best lineup for your roster' },
-      { k: 'matchups', label: 'MATCHUPS', main: true, open: _mtMatchupsOpen, color: '#f472b6', toggle: window._mtToggleMatchups, show: !!wk && (_mtActiveSource === 'sleeper' || _mtActiveSource === 'espn'), title: 'This week head-to-head with win odds' },
-      { k: 'waivers', label: 'WAIVERS', main: true, open: _mtWaiversOpen, color: '#4ade80', toggle: window._mtToggleWaivers, show: true, title: 'Best available free agents' },
-      { k: 'trades', label: 'TRADES', main: true, open: _mtTradesOpen, color: '#a855f7', toggle: window._mtToggleTradeFinder, show: true, title: 'Trade ideas with every team in the league' },
-      { k: 'activity', label: 'ACTIVITY', main: true, open: _mtActivityOpen, color: '#fbbf24', toggle: window._mtToggleActivity, show: !!saved, alert: acNew > 0, badge: acNew ? acNew + ' NEW' : '', title: 'Roster moves and standings changes since your last visit' },
-      { k: 'season', label: 'SEASON', open: _mtSeasonOpen, color: '#fb923c', toggle: window._mtToggleSeason, show: !!wk && (_mtActiveSource === 'sleeper' || _mtActiveSource === 'espn'), title: 'Projected records + playoff odds' },
-      { k: 'playoffs', label: 'PLAYOFFS', open: _mtPlayoffsOpen, color: '#f97316', toggle: window._mtTogglePlayoffs, show: typeof window._mtGetPlayoffSosWeekly === 'function', title: 'Week 15-17 lineups with matchups priced in' },
-      { k: 'luck', label: 'LUCK', main: true, open: _mtLuckOpen, color: '#34d399', toggle: window._mtToggleLuck, show: _mtLuckAvailable(), title: 'All-play record, expected wins and luck for every team' },
-      { k: 'results', label: 'RESULTS', open: _mtResultsOpen, color: '#c084fc', toggle: window._mtToggleResults, show: _mtResultsAvailable(), title: 'Week-by-week scores, all-play record, luck' },
-      { k: 'byes', label: 'BYES', open: _mtByesOpen, color: '#facc15', toggle: window._mtToggleByes, show: typeof window.getNflScheduleForTeam === 'function', title: 'Projected starters on bye, every week' },
-      { k: 'tradelog', label: 'TRADE LOG', open: _mtTradeLogOpen, color: '#38bdf8', toggle: window._mtToggleTradeLog, show: !!hasId, title: 'Completed league trades, priced' },
-      { k: 'history', label: 'HISTORY', open: _mtHistoryOpen, color: '#2dd4bf', toggle: window._mtToggleHistory, show: !!saved, title: 'Team strength, PPG and rank over time' },
-      { k: 'picks', label: 'PICKS', open: _mtDraftCapitalOpen, color: '#a855f7', toggle: window._mtToggleDraftCapital, show: isDyn && teams.some(t => (t.draftPicks || []).length), title: 'Every future pick by team, year, round' },
-      { k: 'draftboard', label: 'DRAFT BOARD', open: _mtDraftBoardOpen, color: '#22d3ee', toggle: window._mtToggleDraftBoard, show: _mtFormat.type === 'redraft' && !!hasId, title: 'Your league draft, graded' },
-      { k: 'share', label: 'SHARE', open: _mtShareOpen, color: '#f59e0b', toggle: window._mtToggleShare, show: true, title: 'Power rankings image for the group chat' }
+      { k: 'lineup', label: 'LINEUP', open: _mtLineupCheckOpen, toggle: window._mtToggleLineupCheck, show: true, badge: lcBad ? (lc.delta >= 1 ? '+' + lc.delta : '!') : '', title: 'Your set lineup vs the best lineup for your roster' },
+      { k: 'matchups', label: 'MATCHUPS', open: _mtMatchupsOpen, toggle: window._mtToggleMatchups, show: !!wk && (_mtActiveSource === 'sleeper' || _mtActiveSource === 'espn'), title: 'This week head-to-head with win odds' },
+      { k: 'waivers', label: 'WAIVERS', open: _mtWaiversOpen, toggle: window._mtToggleWaivers, show: true, title: 'Best available free agents' },
+      { k: 'trades', label: 'TRADES', open: _mtTradesOpen, toggle: window._mtToggleTradeFinder, show: true, title: 'Trade ideas with every team in the league' },
+      { k: 'activity', label: 'ACTIVITY', open: _mtActivityOpen, toggle: window._mtToggleActivity, show: !!saved, badge: acNew ? acNew + ' NEW' : '', title: 'Roster moves and standings changes since your last visit' },
+      { k: 'season', label: 'SEASON', open: _mtSeasonOpen, toggle: window._mtToggleSeason, show: !!wk && (_mtActiveSource === 'sleeper' || _mtActiveSource === 'espn'), title: 'Projected records + playoff odds' },
+      { k: 'playoffs', label: 'PLAYOFFS', open: _mtPlayoffsOpen, toggle: window._mtTogglePlayoffs, show: typeof window._mtGetPlayoffSosWeekly === 'function', title: 'Week 15-17 lineups with matchups priced in' },
+      { k: 'luck', label: 'LUCK', open: _mtLuckOpen, toggle: window._mtToggleLuck, show: _mtLuckAvailable(), title: 'All-play record, expected wins and luck for every team' },
+      { k: 'results', label: 'RESULTS', open: _mtResultsOpen, toggle: window._mtToggleResults, show: _mtResultsAvailable(), title: 'Week-by-week scores, all-play record, luck' },
+      { k: 'byes', label: 'BYES', open: _mtByesOpen, toggle: window._mtToggleByes, show: typeof window.getNflScheduleForTeam === 'function', title: 'Projected starters on bye, every week' },
+      { k: 'tradelog', label: 'TRADE LOG', open: _mtTradeLogOpen, toggle: window._mtToggleTradeLog, show: !!hasId, title: 'Completed league trades, priced' },
+      { k: 'history', label: 'HISTORY', open: _mtHistoryOpen, toggle: window._mtToggleHistory, show: !!saved, title: 'Team strength, PPG and rank over time' },
+      { k: 'picks', label: 'PICKS', open: _mtDraftCapitalOpen, toggle: window._mtToggleDraftCapital, show: isDyn && teams.some(t => (t.draftPicks || []).length), title: 'Every future pick by team, year, round' },
+      { k: 'draftboard', label: 'DRAFT BOARD', open: _mtDraftBoardOpen, toggle: window._mtToggleDraftBoard, show: _mtFormat.type === 'redraft' && !!hasId, title: 'Your league draft, graded' },
+      { k: 'share', label: 'SHARE', open: _mtShareOpen, toggle: window._mtToggleShare, show: true, title: 'Power rankings image for the group chat' }
     ];
     return T.filter(t => t.show);
   }
-  window._mtOpenTool = function (k) {
-    const tools = _mtToolList(window._mtTeams || []);
-    const t = tools.find(x => x.k === k);
-    if (!t || typeof t.toggle !== 'function') return;
-    // Close every other open panel first (their close branch is sync).
-    tools.forEach(x => { if (x !== t && x.open && typeof x.toggle === 'function') { try { x.toggle(); } catch (_) {} } });
-    t.toggle();
+  // Keep the active tool separate from the team's inline expansion state.
+  let _mtRosterOnly = false;
+  const _mtNavIcons = {
+    league:'M3 20h18M5 16v-5h3v5m3 0V4h3v12m3 0V8h3v8',
+    roster:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM16 4a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v2',
+    lineup:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 14l3 3 5-6',
+    matchups:'M3 6h17l-4-4m5 16H4l4 4M8 10 4 6m12 8 4 4',
+    waivers:'M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 6a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM19 8v6m-3-3h6',
+    trades:'M4 8h16l-4-4m4 12H4l4 4',
+    more:'M4 12h.5m7.25 0h.5m7.25 0h.5'
   };
-  window._mtToggleToolMore = function (ev) {
-    if (ev) ev.stopPropagation();
-    const m = document.getElementById('mtToolMore');
-    if (m) m.style.display = m.style.display === 'none' ? '' : 'none';
+  function _mtSetMore(open) {
+    const menu = document.getElementById('mtToolMore');
+    if (!menu) return;
+    menu.hidden = !open;
+    menu.previousElementSibling.setAttribute('aria-expanded', String(open));
+  }
+  window._mtToggleToolMore = function () {
+    window._mtCloseLeagueMenu();
+    _mtSetMore(document.getElementById('mtToolMore').hidden);
   };
   document.addEventListener('click', e => {
-    const w = document.getElementById('mtToolMoreWrap');
-    const m = document.getElementById('mtToolMore');
-    if (m && w && !w.contains(e.target)) m.style.display = 'none';
+    if (!e.target.closest('#mtToolMoreWrap')) _mtSetMore(false);
   });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.querySelector('#mtToolMore:not([hidden])')) {
+      _mtSetMore(false);
+      document.querySelector('#mtToolMoreWrap>button')?.focus();
+    }
+  });
+  window._mtOpenTool = function (k) {
+    const teams = window._mtTeams || [];
+    const tools = _mtToolList(teams);
+    const target = tools.find(x => x.k === k);
+    if (!target && k !== 'league' && k !== 'roster') return;
+    _mtLineupOpenPending = null;
+    _mtRosterOnly = k === 'roster' && teams.some(t => t.isMyTeam);
+    _mtSetMore(false);
+    // The close branches are synchronous, including those for remote tools.
+    const closing = tools.filter(tool => tool.open && tool !== target);
+    closing.forEach(tool => tool.toggle());
+    if (target && !target.open) target.toggle();
+    if (!target && !closing.length) _mtRenderTeamList(teams);
+    const page = document.getElementById('pageMyTeams');
+    page.scrollTop = 0;
+    const toolbar = document.getElementById('mtToolbar');
+    const tab = toolbar.querySelector(`:scope > [data-league-tab="${k}"]`);
+    (tab?.offsetWidth ? tab : toolbar.querySelector('#mtToolMoreWrap>button'))?.focus({preventScroll:true});
+  };
+
+  function _mtRenderLeagueNav(teams, tools, active) {
+    const header = document.getElementById('mtLeagueHeader');
+    const search = document.getElementById('mtOwnerSearchWrap');
+    if (!document.getElementById('mtTeamPicker')) {
+      search.insertAdjacentHTML('beforebegin', `<label id="mtTeamPicker"><span>My team</span>
+        <select id="mtMyTeamSelect" aria-label="My team" onchange="window._mtSelectMyTeam(this.value)"></select></label>`);
+      const input = document.getElementById('mtOwnerSearch');
+      input.placeholder = 'Find a player';
+      input.setAttribute('aria-label','Find who owns a player');
+      header.classList.add('mt-context');
+    }
+    const picker = document.getElementById('mtMyTeamSelect');
+    picker.innerHTML = '<option value="">Choose team</option>' + teams.map((t,i) =>
+      `<option value="${i}" ${t.isMyTeam ? 'selected' : ''}>${_esc(t.owner)}</option>`).join('');
+    const icon = k => `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k === 'more' ? 3.6 : 1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${_mtNavIcons[k]}"/></svg>`;
+    const byKey = new Map(tools.map(t => [t.k,t]));
+    const names = {league:'League',roster:'Roster',lineup:'Lineup',matchups:'Matchups',waivers:'Waivers',trades:'Trades',
+      activity:'Activity',season:'Season outlook',playoffs:'Playoffs',luck:'Luck',results:'Results',byes:'Bye weeks',
+      tradelog:'Trade log',history:'Value history',picks:'Draft picks',draftboard:'Draft board',share:'Share rankings'};
+    const wide = k => k === 'matchups' || k === 'trades';
+    const primary = ['league','roster','lineup','matchups','waivers','trades'].filter(k =>
+      k === 'league' || (k === 'roster' && teams.some(t => t.isMyTeam)) || byKey.has(k));
+    const tab = k => {
+      const t = byKey.get(k);
+      const alert = t?.badge ? `<span class="mt-tab-badge">${_esc(t.badge)}</span>` : '';
+      return `<button type="button" class="mt-nav-item${wide(k)?' mt-wide':''}" data-league-tab="${k}"
+        aria-pressed="${active === k}" aria-label="${_esc(t?.label || names[k])}${t?.badge ? ' '+_esc(t.badge) : ''}"
+        title="${_esc(t?.title || names[k])}" onclick="window._mtOpenTool('${k}')">${icon(k)}${names[k]}${alert}</button>`;
+    };
+    const groups = [
+      ['This week',['matchups','trades','activity','byes']],
+      ['Season',['season','playoffs','results','luck']],
+      ['League history',['tradelog','history','picks','draftboard']]
+    ];
+    const item = k => {
+      const t = byKey.get(k);
+      if (!t) return '';
+      return `<button type="button" class="${wide(k)?'mt-compact':''}" aria-pressed="${active===k}"
+        onclick="window._mtOpenTool('${k}')" title="${_esc(t.title)}">${names[k]}${t.badge?' · '+_esc(t.badge):''}</button>`;
+    };
+    const menu = groups.map(([label,keys]) => {
+      const entries=keys.map(item).join('');
+      return entries ? `<section><h4>${label}</h4>${entries}</section>` : '';
+    }).join('');
+    const more = !primary.includes(active);
+    const rankModes = { redraft:'Redraft', superflex:'Superflex', dynasty:'Dynasty 1QB', dynastysf:'Dynasty SF' };
+    const formatNote = [_mtFormat.starters && _mtFormat.starters + ' starters', rankModes[_mtGetRankingMode()] + ' rankings'].filter(Boolean).join(' · ');
+    document.getElementById('mtToolbarSlot').innerHTML = `<nav id="mtToolbar" aria-label="League views">
+      ${primary.map(tab).join('')}
+      <div id="mtToolMoreWrap" class="${more?'mt-secondary-active':wide(active)?'mt-compact-active':''}">
+        <button type="button" class="mt-nav-item" aria-controls="mtToolMore" aria-expanded="false" onclick="window._mtToggleToolMore()">
+          ${icon('more')}<span>More</span>${more?`<span class="mt-more-current"> · ${names[active]}</span>`:''}
+        </button>
+        <div id="mtToolMore" hidden>${menu}
+          <section><h4>League options</h4>${item('share')}
+            <button type="button" onclick="window._mtOpenAddLeague()">Add a league</button>
+            <button type="button" onclick="window._mtJumpValues()">Value source</button>
+            <button type="button" onclick="window._mtToggleToolMore();window.switchPage('askjack')">Ask Jack</button>
+          </section>
+          <div id="mtFormatDisplay">${_esc(formatNote)}</div>
+        </div>
+      </div></nav>`;
+  }
+  window._mtJumpValues = function () {
+    _mtSetMore(false);
+    const panel = document.getElementById('mtValueSrcPanel');
+    if (panel.style.display === 'none') window._mtToggleValueSrc();
+    document.getElementById('mtValueSrcBar').scrollIntoView({block:'start'});
+  };
 
   function _mtRenderTeamList(teams) {
     // Rebuild positional-rank maps on every list render — cheap, and keeps
@@ -73038,43 +73143,23 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     _mtBoardPosCache = new Map();
     _mtComputePosRanks(teams);
     const pr = document.getElementById('mtPowerRankings');
-    let html = '<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.1rem;letter-spacing:1.5px;color:var(--accent);margin-bottom:8px">POWER RANKINGS</div>';
-
-    // Toolbar (2026-10-06 declutter, Jack: "a lot going on"): "My Team"
-    // picker + five primary tool tabs + a MORE ▾ menu for the rest. One
-    // panel open at a time (window._mtOpenTool closes the others).
-    const _tools = _mtToolList(teams);
-    const _tbStart = html.length;
-    html += `<div id="mtToolbar" style="display:flex;align-items:center;gap:6px;margin-bottom:10px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;flex-wrap:wrap">`;
-    html += `<select id="mtMyTeamSelect" onchange="window._mtSelectMyTeam(this.value)" title="Which team is yours" style="padding:4px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.72rem">`;
-    html += `<option value="">— Pick your team —</option>`;
-    teams.forEach((t, i) => {
-      html += `<option value="${i}" ${t.isMyTeam ? 'selected' : ''}>${t.isMyTeam ? '⭐ ' : ''}${_esc(t.owner)}</option>`;
-    });
-    html += `</select><span style="width:1px;align-self:stretch;background:var(--border);margin:0 2px"></span>`;
-    const _tabBtn = (t, label) => `<button onclick="window._mtOpenTool('${t.k}')" title="${_esc(t.title || '')}" style="padding:4px 10px;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.72rem;letter-spacing:.04em;border-radius:4px;cursor:pointer;white-space:nowrap;border:1px solid ${t.open ? t.color : t.alert ? '#f59e0b' : 'var(--border)'};background:${t.open ? t.color : 'var(--surface)'};color:${t.open ? '#000' : t.alert ? '#f59e0b' : 'var(--text2)'}">${label}</button>`;
-    _tools.filter(t => t.main).forEach(t => { html += _tabBtn(t, t.label + (t.badge ? ' · ' + t.badge : '')); });
-    const _more = _tools.filter(t => !t.main);
-    if (_more.length) {
-      const openMore = _more.find(t => t.open);
-      html += `<div style="position:relative" id="mtToolMoreWrap">`;
-      html += `<button onclick="window._mtToggleToolMore(event)" style="padding:4px 10px;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.72rem;letter-spacing:.04em;border-radius:4px;cursor:pointer;white-space:nowrap;border:1px solid ${openMore ? openMore.color : 'var(--border)'};background:${openMore ? openMore.color : 'var(--surface)'};color:${openMore ? '#000' : 'var(--text2)'}">${openMore ? openMore.label : 'MORE'} ▾</button>`;
-      html += `<div id="mtToolMore" style="display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:55;min-width:230px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.5);padding:4px 0">`;
-      _more.forEach(t => {
-        html += `<div onclick="window._mtOpenTool('${t.k}')" style="display:flex;align-items:baseline;gap:8px;padding:7px 12px;cursor:pointer;${t.open ? 'background:rgba(245,158,11,.08);box-shadow:inset 3px 0 0 ' + t.color : ''}" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='${t.open ? 'rgba(245,158,11,.08)' : ''}'"><span style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;letter-spacing:.8px;color:${t.open ? t.color : 'var(--text)'};min-width:86px">${t.label}</span><span style="font-size:.6875rem;color:var(--text2)">${_esc(t.title || '')}</span></div>`;
-      });
-      html += `</div></div>`;
+    const tools = _mtToolList(teams);
+    const panel = tools.find(t => t.open);
+    const own = teams.findIndex(t => t.isMyTeam);
+    if (panel || own < 0) _mtRosterOnly = false;
+    const active = panel?.k || (_mtRosterOnly ? 'roster' : 'league');
+    document.getElementById('mtLeagueView').dataset.view = active;
+    _mtRenderLeagueNav(teams, tools, active);
+    // Show one workspace at a time. Keep league row expansion independent of
+    // the Roster shortcut and restore it when returning to the rankings.
+    pr.hidden = !!panel;
+    if (panel) { pr.replaceChildren(); return; }
+    if (_mtRosterOnly) {
+      pr.innerHTML = `<div class="mt-team-detail-inline mt-roster-focus" id="mtTeamDetailInline-${own}"></div>`;
+      _mtRenderTeamDetail(own);
+      return;
     }
-    const rankModes = { redraft: 'Redraft', superflex: 'Superflex', dynasty: 'Dynasty 1QB', dynastysf: 'Dynasty SF' };
-    const formatNote = [_mtFormat.starters && _mtFormat.starters + ' starters', rankModes[_mtGetRankingMode()] + ' rankings'].filter(Boolean).join(' · ');
-    html += `<span id="mtFormatDisplay" style="margin-left:auto;font-size:.6875rem;color:var(--text2)">${_esc(formatNote)}</span>`;
-    html += `</div>`;
-    // Toolbar lives in its own slot under the league header, ABOVE the tool
-    // panels — so the tabs stay put when a panel opens.
-    {
-      const slot = document.getElementById('mtToolbarSlot');
-      if (slot) { slot.innerHTML = html.slice(_tbStart); html = html.slice(0, _tbStart); }
-    }
+    let html = '';
 
     // Value vs Contender toggle (dynasty only)
     const isDynasty = _mtFormat.type === 'dynasty' || _mtFormat.type === 'keeper';
@@ -73099,32 +73184,31 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (_mtSortBy === 'week' && !wkNum) _mtSortBy = 'total';
     if (_mtSortBy === 'week') _mtEnsureWeekPpg(teams, wkNum);
 
-    // Sort buttons
-    html += `<div style="display:flex;gap:3px;margin-bottom:10px;align-items:center;flex-wrap:wrap">`;
-    html += `<span style="font-size:.6875rem;color:var(--text2);margin-right:4px">SORT BY:</span>`;
+    html += '<div class="mt-rank-head"><h2>Power rankings</h2>';
     const sortOpts = [
-      { key: 'total', label: 'TOTAL', color: 'var(--accent)' },
-      { key: 'ppg', label: 'PROJ PPG', color: '#22c55e' },
-      { key: 'QB', label: 'QB', color: '#ef4444' },
-      { key: 'RB', label: 'RB', color: '#22c55e' },
-      { key: 'WR', label: 'WR', color: '#3b82f6' },
-      { key: 'TE', label: 'TE', color: '#f59e0b' }
+      { key: 'total', label: 'Strength' },
+      { key: 'ppg', label: 'Proj. PPG' },
+      { key: 'QB', label: 'QB' },
+      { key: 'RB', label: 'RB' },
+      { key: 'WR', label: 'WR' },
+      { key: 'TE', label: 'TE' }
     ];
-    if (wkNum) sortOpts.splice(2, 0, { key: 'week', label: 'WK ' + wkNum, color: '#22d3ee' });
+    if (wkNum) sortOpts.splice(2, 0, { key: 'week', label: 'Week ' + wkNum });
     // ROS VOR: Sim Lab lineup simulation, redraft-style seasons only.
     const _vWin = _vorState().win || 0;
-    if (!isDynasty || _mtViewMode === 'contender') sortOpts.splice(wkNum ? 3 : 2, 0, { key: 'vor', label: _vWin ? 'VOR ' + _vorWinStTag(_vorState()) : 'ROS VOR', color: '#f59e0b' });
+    if (!isDynasty || _mtViewMode === 'contender') sortOpts.splice(wkNum ? 3 : 2, 0, { key: 'vor', label: _vWin ? 'VOR ' + _vorWinStTag(_vorState()) : 'ROS VOR' });
     if (_mtSortBy === 'vor') {
       const _vr = (typeof _vorTeamsROS === 'function') ? _vorTeamsROS(_mtActiveSavedLeague(), teams) : null;
       if (!_vr) _mtSortBy = 'total';
       else teams.forEach(t => { const x = _vr.res.get(t); t.vorRos = x ? Math.round(x.vt) : 0; t.vorInfo = x; });
     }
     // Add PICKS sort for dynasty/keeper leagues (only in value mode)
-    if (isDynasty && _mtViewMode === 'value') sortOpts.push({ key: 'picks', label: 'PICKS', color: '#a855f7' });
-    sortOpts.forEach(o => {
-      const active = _mtSortBy === o.key;
-      html += `<button onclick="window._mtSortTeams('${o.key}')" style="padding:3px 10px;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.6875rem;letter-spacing:.04em;border-radius:4px;cursor:pointer;border:1px solid ${active ? o.color : 'var(--border)'};background:${active ? o.color : 'var(--surface)'};color:${active ? (o.key === 'total' || o.key === 'picks' || o.key === 'week' || o.key === 'vor' ? '#000' : '#fff') : 'var(--text2)'}">${o.label}</button>`;
-    });
+    if (isDynasty && _mtViewMode === 'value') sortOpts.push({ key: 'picks', label: 'Picks' });
+    if (!sortOpts.some(o => o.key === _mtSortBy)) _mtSortBy = 'total';
+    html += `<label class="mt-sort"><span>Sort by</span>
+      <select aria-label="Sort power rankings" onchange="window._mtSortTeams(this.value)">
+        ${sortOpts.map(o => `<option value="${o.key}" ${_mtSortBy===o.key?'selected':''}>${_esc(o.label)}</option>`).join('')}
+      </select></label>`;
     // VOR sort: WINDOW picker (same setting as the rankings VOR bar and trade calc).
     if (_mtSortBy === 'vor') {
       html += `<select onchange="window._mtSetVorWin(this.value)" title="Which weeks the VOR sort adds up. Rest of season = every game left through the fantasy playoffs (playoff weeks weighted). Next N weeks = who is strongest right now. Playoffs = the fantasy-playoff weeks only. Every week in a window counts once. Same setting as WINDOW on the rankings VOR bar and the trade calculator." style="margin-left:4px;padding:2px 4px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:4px;font-size:.6875rem;cursor:pointer">`
@@ -73198,7 +73282,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const scoreLabel = isPosSort ? _mtOrdinal(posRankEntry.rank) : displayScore;
       // Find original index for click handler
       const origIdx = teams.indexOf(t);
-      html += `<div class="mt-pr-row${isMe ? ' mt-pr-own' : ''}" onclick="window._mtShowTeam(${origIdx})">`;
+      html += `<div class="mt-pr-row${isMe ? ' mt-pr-own' : ''}" role="button" tabindex="0" aria-controls="mtTeamDetailInline-${origIdx}" aria-expanded="${_mtOpenTeams.has(String(origIdx))}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="window._mtShowTeam(${origIdx})">`;
       html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:var(--text2);width:24px;text-align:center">${i + 1}</div>`;
       html += `<div ${chipTip} style="width:48px;height:48px;border-radius:10px;background:${scoreColor}15;border:2px solid ${scoreColor};display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:1.1rem;color:${scoreColor};letter-spacing:1px">${scoreLabel}</div>`;
       html += _mtTeamLogoHtml(t, 28);
@@ -73249,8 +73333,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   }
 
   window._mtSortTeams = function(key) {
+    const focused = document.activeElement?.matches('.mt-sort select');
     _mtSortBy = key;
     if (window._mtTeams) _mtRenderTeamList(window._mtTeams);
+    if (focused) document.querySelector('.mt-sort select')?.focus({preventScroll:true});
   };
   window._mtSetVorWin = function(v) {
     _vorWinSet(v);
@@ -73279,6 +73365,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   window._mtSelectMyTeam = function(idx) {
     if (!window._mtTeams) return;
     window._mtTeams.forEach((t, i) => { t.isMyTeam = (String(i) === String(idx)); });
+    // An open tool may still be showing the old owner's players.
+    if (document.getElementById('mtPowerRankings').hidden) window._mtOpenTool('league');
     // ESPN/Yahoo leagues don't live in the Sleeper input — re-render the
     // badges and persist the new selection directly instead of re-importing.
     if (_mtActiveSource === 'espn' || _mtActiveSource === 'yahoo') {
@@ -73290,8 +73378,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       }
       return;
     }
-    // Re-render just updates the badges
-    document.querySelectorAll('#mtPowerRankings [style*="MY TEAM"]').forEach(el => el.remove());
+    _mtRenderTeamList(window._mtTeams);
     // Simple: just re-import from stored data
     const leagueId = document.getElementById('mtSleeperLeagueId').value.trim();
     if (leagueId) window._mtImportSleeper();
@@ -73596,6 +73683,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   };
 
   window._mtCloseTeam = function(idx) {
+    if (_mtRosterOnly) { window._mtOpenTool('league'); return; }
+    document.querySelector('[aria-controls="mtTeamDetailInline-'+idx+'"]')?.setAttribute('aria-expanded','false');
     _mtOpenTeams.delete(String(idx));
     const box = document.getElementById('mtTeamDetailInline-' + idx);
     if (box) { box.style.display = 'none'; box.innerHTML = ''; }
@@ -73606,6 +73695,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   window._mtShowTeam = function(idx) {
     if (_mtOpenTeams.has(String(idx))) { window._mtCloseTeam(idx); return; }
     _mtOpenTeams.add(String(idx));
+    document.querySelector('[aria-controls="mtTeamDetailInline-'+idx+'"]')?.setAttribute('aria-expanded','true');
     _mtRenderTeamDetail(idx);
   };
 
@@ -73627,7 +73717,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const stVal = t.strengthTotal || 0;
     const scoreColor = stVal >= maxScore ? '#22c55e' : stVal >= avgScore ? '#4ade80' : stVal >= avgScore * 0.7 ? '#f59e0b' : '#ef4444';
 
-    let html = `<div class="mt-detail-head">`;
+    // When opening Roster directly, put the players above the fold. The
+    // league row still expands with all of its comparison stats visible.
+    let html = _mtRosterOnly ? `<details class="mt-roster-breakdown">
+      <summary><strong>${_esc(t.owner)}</strong><span>Team strength <b style="color:${scoreColor}">${stVal}</b></span></summary>` : '';
+    html += `<div class="mt-detail-head">`;
     html += `<div title="Starter-weighted team strength · roster value ${sc.total} (win-now = above replacement) · league avg ${avgScore}" style="width:56px;height:56px;border-radius:12px;background:${scoreColor}15;border:3px solid ${scoreColor};display:flex;flex-direction:column;align-items:center;justify-content:center">`;
     html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:${scoreColor};line-height:1">${stVal}</div>`;
     if (sc.pickTotal) html += `<div style="font-size:.6875rem;color:var(--text2)">+${sc.pickTotal} picks</div>`;
@@ -73646,7 +73740,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       _psosHtml = ` · <span title="Average W15-17 playoff-SOS rank of this team's projected starters (1 = easiest NFL schedule) — ${_mtOrdinal(pos)} easiest in this league" style="cursor:help">P-SOS <span style="color:${col};font-weight:700">${_myPsos}</span> <span style="color:${col}">(${_mtOrdinal(pos)} easiest)</span></span>`;
     }
     html += `<div style="font-size:.75rem;color:var(--text2)">${_mtRecordHtml(t)} · Player val: ${sc.playerTotal}${sc.pickTotal ? ' · Picks: ' + sc.pickTotal : ''}${sc.dynastyNote ? ' · ' + sc.dynastyNote : ''} · <span style="color:${stVal >= avgScore ? '#22c55e' : '#ef4444'};font-weight:700">${stVal - avgScore >= 0 ? '+' : ''}${stVal - avgScore} vs avg</span>${_psosHtml}</div></div>`;
-    html += `<button aria-label="Close team details" onclick="window._mtCloseTeam(${idx})" style="margin-left:auto;padding:6px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text2);cursor:pointer;font-size:.7rem">✕ Close</button>`;
+    if (!_mtRosterOnly) html += `<button aria-label="Close team details" onclick="window._mtCloseTeam(${idx})" style="margin-left:auto;padding:6px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text2);cursor:pointer;font-size:.7rem">✕ Close</button>`;
     html += `</div>`;
 
     // Position breakdown — starter-weighted league rank per position (raw
@@ -73671,6 +73765,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     });
     html += `</div>`;
 
+    if (_mtRosterOnly) html += '</details>';
     // View toggle — BY POSITION vs OPTIMAL LINEUP
     html += `<div class="mt-view-tabs" style="display:flex;gap:2px;margin-bottom:8px;background:var(--surface2);padding:3px;border-radius:8px;width:fit-content">`;
     html += `<button class="mt-view-tab" data-mtview="position" onclick="window._mtSwitchTeamView('position', ${idx})" style="padding:6px 16px;font-family:'Bebas Neue',sans-serif;font-size:.78rem;letter-spacing:1.2px;border:none;border-radius:5px;cursor:pointer;background:var(--accent);color:#000;transition:all .15s">BY POSITION</button>`;
@@ -73715,7 +73810,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       html += `<div class="mt-pos-header" style="border-bottom:2px solid ${posColors[pos]}40">`;
       html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:1.25rem;letter-spacing:2px;color:${posColors[pos]}">${pos}</span>`;
       html += `<span style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px">${ps.count} player${ps.count!==1?'s':''}${posPpgTotal > 0 ? ' · ' + posPpgTotal + ' PPG' : ''}${secRank ? ' · <b style="color:' + _mtPosRankColor(secRank.rank, teams.length) + '">' + _mtOrdinal(secRank.rank) + '</b> in league' : ''}</span>`;
-      html += `</div>`;
+      html += `<div class="mt-roster-stats mt-stat-head" title="Overall rank, position rank and projected points per game"><div>RK</div><div>POS</div><div>PPG</div></div></div>`;
       // Player rows
       posPlayers.forEach(p => {
         const rankColor = p.rank <= 24 ? '#22c55e' : p.rank <= 60 ? '#4ade80' : p.rank <= 120 ? '#facc15' : p.rank <= 200 ? '#f59e0b' : '#ef4444';
@@ -73793,7 +73888,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     detail.innerHTML = html;
     // 'nearest' keeps the standings list in place — the detail just unfolds
     // below its row instead of yanking the page to the top of the panel.
-    detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (!_mtRosterOnly) detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     // Wire roster name clicks → open player card with the league's mode (dynasty / superflex / etc.)
     // Whole row is clickable — opens the player card in the league's ranking
     // mode (redraft/superflex/dynasty/dynastysf) so the ADP source it surfaces
@@ -74205,8 +74300,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const key = _mtActiveLeagueKey();
     return key ? (window._mtSavedLeagues || []).findIndex(lg => String(lg.leagueId) === key) : -1;
   }
-  // Button = active league name + tier + a count of OTHER leagues whose
-  // lineup needs a look; the menu (built on open) carries the rest.
+  // The menu carries per-league tiers, lineup flags and sync times.
   function _mtPopulateLeagueSwitch() {
     const wrap = document.getElementById('mtLeagueSwitchWrap');
     const btn = document.getElementById('mtLeagueSwitch');
@@ -74222,12 +74316,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     }
     if (!leagues.length) { wrap.style.display = 'none'; if (nameEl) nameEl.style.display = ''; return; }
     const name = lg ? (lg.name || 'League') : ((window._mtLeague && window._mtLeague.name) || 'Choose a league');
-    const tier = lg ? _mtSavedLeagueMyTier(lg) : null;
-    let needs = 0;
-    leagues.forEach((x, i) => { if (i === idx) return; const st = _mtLineupState(x); if (st && st.key !== 'ok') needs++; });
-    btn.innerHTML = '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + _esc(name) + '</span>' + (tier ? _mtTeamTierChip(tier) : '') +
-      (needs ? '<span title="' + needs + ' other league' + (needs > 1 ? 's have' : ' has') + ' a lineup to fix" style="font-size:.6875rem;letter-spacing:.5px;color:#000;background:var(--accent);border-radius:9px;padding:0 7px;line-height:1.5">' + needs + ' LINEUP' + (needs > 1 ? 'S' : '') + '</span>' : '') +
-      '<span style="color:var(--text2);font-size:.8rem;margin-left:2px">▾</span>';
+    btn.title = 'Switch league · ' + name;
+    btn.setAttribute('aria-label', 'Switch league, ' + name);
+    btn.setAttribute('aria-controls','mtLeagueMenu');
+    btn.setAttribute('aria-expanded',String(document.getElementById('mtLeagueMenu').style.display !== 'none'));
+    btn.innerHTML = `<span>${_esc(name)}</span><span aria-hidden="true">▾</span>`;
     wrap.style.display = '';
     if (nameEl) nameEl.style.display = 'none';
     const menu = document.getElementById('mtLeagueMenu');
@@ -74269,15 +74362,18 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     menu.innerHTML = html;
   }
   window._mtToggleLeagueMenu = function (ev) {
+    _mtSetMore(false);
     if (ev) ev.stopPropagation();
     const menu = document.getElementById('mtLeagueMenu');
     if (!menu) return;
     if (menu.style.display === 'none') { _mtRenderLeagueMenu(); menu.style.display = ''; }
     else menu.style.display = 'none';
+    document.getElementById('mtLeagueSwitch').setAttribute('aria-expanded', String(menu.style.display !== 'none'));
   };
   window._mtCloseLeagueMenu = function () {
     const menu = document.getElementById('mtLeagueMenu');
     if (menu) menu.style.display = 'none';
+    document.getElementById('mtLeagueSwitch')?.setAttribute('aria-expanded','false');
   };
   document.addEventListener('click', e => {
     const wrap = document.getElementById('mtLeagueSwitchWrap');
@@ -74290,6 +74386,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (window._mtSavedLeagues?.[idx]) window.MffHome?.selectLeague(window._mtSavedLeagues[idx]);
   };
   window._mtOpenAddLeague = function () {
+    _mtSetMore(false);
     _mtSetupUserToggled = true;
     _mtSetSetupOpen(true);
     const el = document.getElementById('mtSetup');
@@ -74337,6 +74434,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const inp = document.getElementById('mtOwnerSearch');
     if (box) { box.style.display = 'none'; box.innerHTML = ''; }
     if (inp) inp.value = '';
+    if (document.getElementById('mtLeagueView').dataset.view !== 'league') window._mtOpenTool('league');
     if (!_mtOpenTeams.has(String(ti))) window._mtShowTeam(ti);
     const det = document.getElementById('mtTeamDetailInline-' + ti);
     if (det) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -75103,13 +75201,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b', K: '#a855f7', DST: '#94a3b8' };
     const posBadge = p => `<span style="font-size:.6875rem;font-weight:700;color:${posColors[p] || 'var(--text2)'};padding:1px 4px;border-radius:3px;background:${(posColors[p] || '#666')}20">${_esc(p || '?')}</span>`;
     const wk = _mtLineupWeek();
-    const basisLbl = wk ? 'WK ' + wk + ' PROJ' : 'SEASON PROJ';
-    let html = `<div class="mt-check-panel" style="padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px">`;
-    html += `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">`;
-    html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:.95rem;letter-spacing:1.5px;color:#22d3ee">LINEUP CHECK · ${basisLbl}</span>`;
-    html += `<span style="font-size:.6875rem;color:var(--text2)">your set lineup vs the best lineup for your roster${wk ? ' — weekly props/Vegas/sim-adjusted, byes and ruled-out players benched, players whose game has kicked off locked where they are' : ''}</span>`;
-    html += `<button onclick="window._mtToggleLineupCheck()" style="margin-left:auto;padding:3px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text2);font-size:.6875rem;cursor:pointer">✕</button>`;
-    html += `</div>`;
+    let html = `<div class="mt-check-panel">
+      <div class="mt-check-head"><h2>Lineup check</h2><span title="Weekly projections account for byes and injuries. Players who already kicked off stay locked.">${wk?'Week '+wk+' projections':'Season projections'}</span>
+        <button type="button" aria-label="Close lineup" onclick="window._mtToggleLineupCheck()">×</button>
+      </div>`;
     if (!me) {
       html += `<div style="font-size:.72rem;color:var(--text2)">Pick your team in the <b>My Team</b> dropdown first.</div>`;
     } else if (!Array.isArray(me.starters)) {
@@ -75120,11 +75215,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         html += `<div style="font-size:.72rem;color:var(--text2)">Couldn't build a lineup for this league's roster settings.</div>`;
       } else {
         const good = a.delta < 0.5 && !a.empty && !a.flagged.length;
-        const chipCol = good ? '#22c55e' : a.delta >= 5 || a.empty || a.flagged.length ? '#ef4444' : '#f59e0b';
-        const chipTxt = good ? '✓ LINEUP IS OPTIMAL' : (a.delta >= 0.5 ? '+' + a.delta + ' PPG ON YOUR BENCH' : 'CHECK YOUR LINEUP');
-        html += `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">`;
-        html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:1px;color:${chipCol};background:${chipCol}15;border:1px solid ${chipCol};border-radius:6px;padding:3px 10px">${chipTxt}</span>`;
-        html += `<span style="font-size:.72rem;color:var(--text2)">Set lineup <b style="color:var(--text)">${a.actualPts}</b> · best lineup <b style="color:var(--green)">${a.optimalPts}</b></span>`;
+        html += `<div class="mt-check-overview">
+          <div>Current<strong>${a.actualPts}</strong></div>
+          <div>Best lineup<strong>${a.optimalPts}</strong></div>
+          <div>${good?'Lineup':'Potential gain'}<strong>${good?'Optimal':(a.delta>0?'+'+a.delta:'—')}</strong></div>
+        </div><div class="mt-check-notices">`;
         if (a.locked && a.locked.length) html += `<span title="${_esc(a.locked.map(p => p.name + ' (' + (p.live && p.live.st === 'post' ? 'final' : 'live') + (p.live && p.live.actual != null ? ', ' + p.live.actual + ' pts' : '') + ')').join(', '))}" style="font-size:.6875rem;font-weight:700;color:#94a3b8;background:#94a3b818;border:1px solid #94a3b8;border-radius:3px;padding:1px 6px;cursor:help">🔒 ${a.locked.length} LOCKED${a.locked.some(p => p.live && p.live.st === 'in') ? ' · LIVE' : ''}</span>`;
         if (a.empty) html += `<span style="font-size:.6875rem;font-weight:700;color:var(--red);background:#ef444418;border:1px solid var(--red);border-radius:3px;padding:1px 6px">${a.empty} EMPTY SLOT${a.empty > 1 ? 'S' : ''}</span>`;
         if (a.flagged.length) html += `<span title="${_esc(a.flagged.map(p => p.name + ' (' + p.out + ')').join(', '))}" style="font-size:.6875rem;font-weight:700;color:var(--red);background:#ef444418;border:1px solid var(--red);border-radius:3px;padding:1px 6px;cursor:help">${a.flagged.length} STARTER${a.flagged.length > 1 ? 'S' : ''} ON BYE/OUT</span>`;

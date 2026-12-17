@@ -2,7 +2,7 @@ const {test, expect} = require('@playwright/test');
 
 // Run entirely against a disposable in-memory account. Capture transactions
 // at the Firebase boundary so these tests exercise the real board edit paths.
-test.beforeEach(async ({page}) => {
+async function setupBoard(page) {
   await page.route('https://**/*', route => route.request().url().includes('/firebasejs/')
     ? route.fulfill({contentType:'application/javascript',body:''}) : route.abort());
   await page.addInitScript(() => {
@@ -35,12 +35,82 @@ test.beforeEach(async ({page}) => {
   await page.waitForFunction(()=>window._mineMetaState==='ready' && !window._personalBoardLoading);
   await page.click('#whMine');
   await expect(page.locator('#btnSave')).toHaveText(/Autosave/);
-});
+}
+
+test.beforeEach(async ({page}) => setupBoard(page));
 
 const rows = page => page.locator('#tbody tr[data-idx]');
 const move = page => page.evaluate(()=>movePlayer(board[0],2));
 const writes = page => page.evaluate(()=>window.boardWrites);
 const saved = page => expect(page.locator('#btnSave')).toHaveText(/Saved/);
+
+test('phone pickup adds destinations as needed, saves a move across batches and restores position', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>{window._rankBlurPolicy=()=>({blur:false});render();});
+  await page.click('#rnkEditToggle');
+  const list=rows(page);
+  const first=await list.first().getAttribute('data-idx');
+  await list.first().locator('.myrank-cell').click();
+  await expect(list).toHaveCount(48);
+  await expect(page.locator('#tbody .mv-slot')).toHaveCount(47);
+  await list.last().evaluate(el=>el.scrollIntoView({block:'center'}));
+  await expect(list).toHaveCount(96);
+  await expect(page.locator('#tbody .mv-slot')).toHaveCount(95);
+  await page.getByRole('button',{name:'Move to #51',exact:true}).click();
+  await expect(list.nth(50)).toHaveAttribute('data-idx',first);
+  await saved(page);
+  const y=await page.evaluate(()=>document.getElementById('pageRankings').scrollTop);
+  expect(y).toBeGreaterThan(1000);
+  await page.evaluate(()=>switchPage('home'));
+  await expect(list).toHaveCount(0);
+  await page.evaluate(()=>switchPage('rankings'));
+  await expect(list.nth(50)).toHaveAttribute('data-idx',first);
+  await expect.poll(()=>page.evaluate(()=>document.getElementById('pageRankings').scrollTop)).toBe(y);
+  await page.click('#btnUndoMove');
+  await saved(page);
+  await expect(list.first()).toHaveAttribute('data-idx',first);
+});
+
+test('desktop and touch clients exchange complete autosaves while the table is unmounted',async({page,browser,baseURL})=>{
+  const phone=await browser.newPage({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const names=p=>p.evaluate(()=>board.map(i=>D[i].n));
+  const deliver=async (from,to)=>{
+    const doc=await from.evaluate(()=>window.savedBoard);
+    expect(JSON.parse(doc.data).mine.redraft._order).toEqual(await names(from));
+    await to.evaluate(data=>{
+      window.savedBoard=data;
+      window.receiveRankings({exists:true,id:'board-test',metadata:{fromCache:false,hasPendingWrites:false},data:()=>data});
+    },doc);
+    const expected=await names(from);
+    await expect.poll(()=>names(to)).toEqual(expected);
+  };
+  try {
+    await setupBoard(phone);
+    expect((await names(page)).length).toBeGreaterThan(400);
+    await move(page);
+    await saved(page);
+    await deliver(page,phone);
+    const desktopOrder=await names(page);
+    await page.evaluate(()=>switchPage('home'));
+    await phone.tap('#rnkEditToggle');
+    await rows(phone).nth(2).locator('.myrank-cell').tap();
+    await phone.getByRole('button',{name:'Move to #1',exact:true}).tap();
+    await saved(phone);
+    expect(await names(phone)).not.toEqual(desktopOrder);
+    await deliver(phone,page);
+    await expect(rows(page)).toHaveCount(0);
+    await page.evaluate(()=>switchPage('rankings'));
+    await expect(rows(page).first()).toHaveAttribute('data-idx',await rows(phone).first().getAttribute('data-idx'));
+    await phone.tap('#btnUndoMove');
+    await saved(phone);
+    await deliver(phone,page);
+    expect(await names(page)).toEqual(desktopOrder);
+    expect(await writes(page)).toHaveLength(1);
+    expect(await writes(phone)).toHaveLength(2);
+  } finally {
+    await phone.close();
+  }
+});
 
 test('editable rows stay flush when revealing and inserting a tier', async ({page})=>{
   const insert=page.locator('#tbody [data-add-tier="2"]');

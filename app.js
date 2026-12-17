@@ -12163,6 +12163,34 @@ window._shortName = _shortName;
 
 let resumeBoardPaint=false, boardPending=false, routeReady=false;
 let lastEditorRows=null;
+let rankPager=null, rankWindow=null, rankReturn=null;
+const rankBatchSize=48;
+function stopRankPager() {
+  rankPager?.observer.disconnect();
+  rankPager=null;
+}
+function releaseRankRows() {
+  stopRankPager();
+  lastEditorRows=null;
+  rankWindow=null;
+  window._applyCellVisibility=null;
+  document.getElementById('tbody').replaceChildren();
+}
+function loadRankScrollTarget(pane,y) {
+  while (rankPager && pane.scrollHeight<pane.clientHeight+y) rankPager.append();
+}
+// Most visits need only a few screens. Browser Find, End and print are
+// explicit requests for the complete table. The site's search, exports
+// and account saves always use the full board, independently of the DOM.
+function revealRankings() {
+  if (document.getElementById('pageRankings').classList.contains('active')) rankPager?.append(true);
+}
+document.addEventListener('keydown',event=>{
+  if (event.defaultPrevented || !rankPager) return;
+  if (((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='f') ||
+      event.key==='F3' || (event.key==='End' && !event.target.closest?.('input,textarea,select,[contenteditable]'))) revealRankings();
+});
+window.addEventListener('beforeprint',revealRankings);
 // Editors often change only two rows. Keep the rest of the table (including
 // loaded photos) in place. Compare rendered markup so tier/cut moves, ranks,
 // premium boundaries and changed stat cells always travel with the edit.
@@ -12214,7 +12242,7 @@ function render() {
         redraft.textContent='Open Redraft';
         redraft.onclick=()=>document.querySelector('.mode-tab[data-mode="redraft"]').click();
         cell.append(redraft);
-        body.replaceChildren();
+        releaseRankRows();
         body.insertRow().append(cell);
       }
       return;
@@ -12222,12 +12250,9 @@ function render() {
   }
   boardPending=false;
   if (currentVersion==='mine' && window._personalBoardLoading) {
-    window._rnkObserver?.disconnect();
     window._renderSeq=(window._renderSeq||0)+1;
-    window._rnkFlushTail=null;
-    document.getElementById('tbody').replaceChildren();
+    releaseRankRows();
     document.getElementById('statsBar').textContent='Loading your rankings…';
-    lastEditorRows=null;
     return;
   }
   if(document.getElementById('tbody')?.classList.contains('is-dragging') || (document.body.classList.contains('rnk-moving') && canEdit())){
@@ -12311,12 +12336,9 @@ function render() {
   const tbody = document.getElementById('tbody');
   const empty = document.getElementById('empty');
   const editable = canEdit();
-  // Invalidate old scroll and idle callbacks even for empty searches or
-  // tier views that return before the normal table paint.
-  const seq = window._renderSeq = (window._renderSeq || 0)+1;
-  window._rnkObserver?.disconnect();
-  window._rnkObserver=null;
-  window._rnkFlushTail=null;
+  // A queued observer callback must not append rows from a previous board.
+  window._renderSeq=(window._renderSeq||0)+1;
+  stopRankPager();
 
   // Tier-card view (2026-10-15: every viewer, not just admin): render to a
   // separate container and skip the table render. Non-premium viewers get the
@@ -12326,6 +12348,7 @@ function render() {
   const _useTierCardView = (viewMode === 'tierCard');
   const _rankingsTable = _tierCardWrap ? _tierCardWrap.parentElement.querySelector('table') : null;
   if (_useTierCardView) {
+    releaseRankRows();
     if (_rankingsTable) _rankingsTable.style.display = 'none';
     if (_tierCardWrap) _tierCardWrap.style.display = '';
     const _tcvPol = _rankBlurPolicy();
@@ -12354,7 +12377,7 @@ function render() {
     if (_tierCardWrap) { _tierCardWrap.style.display = 'none'; _tierCardWrap.innerHTML = ''; }
   }
 
-  if (!data.length) { tbody.innerHTML = ''; empty.style.display = 'block'; updateStats(data); return; }
+  if (!data.length) { releaseRankRows(); empty.style.display = 'block'; updateStats(data); return; }
   empty.style.display = 'none';
 
   // Premium blur:
@@ -12497,7 +12520,10 @@ function render() {
   // so it rides up and down with the line (after the last row when there is
   // no line). Bye players already sitting below the cut are skipped in the
   // tail so they appear once. Rows carry no data-idx: not draggable.
-  const _byeBlk = (currentMode === 'weekly' && filter !== 'DEVY' && typeof _tcvByeRowPlayers === 'function') ? _tcvByeRowPlayers(data, window._rankBelowCut || null) : null;
+  // Export and comparison tools also call getFiltered. Keep this board's
+  // cut positions stable while later batches are being drawn.
+  const belowCut=window._rankBelowCut || null;
+  const _byeBlk = (currentMode === 'weekly' && filter !== 'DEVY' && typeof _tcvByeRowPlayers === 'function') ? _tcvByeRowPlayers(data, belowCut) : null;
   let _byeBlkDone = false, _cutLineDone = false, _cutPrevRank = 0;
   const _byeBlockHtml = () => {
     _byeBlkDone = true;
@@ -12554,10 +12580,9 @@ function render() {
   // Premium wall row (sign-in / upgrade card) — goes right above the first blurred row.
   const _premiumWallHtml = () => '<tr id="premiumWallRow"><td colspan="17" style="padding:0;border:none;white-space:normal">' + _premiumWallCardHtml(_blurPol) + '</td></tr>';
   let html = '';
-  const _marks = [], batchSize = editable ? 48 : 120;
   let _devyWallDone = false; // DEVY rows: premium wall emitted once, above the first blurred row
   let _injWallDone = false;  // INJURIES view: same, above the first row ranked past the free window
-  data.forEach((d, i) => {
+  function writeRankRow(d,i) {
     // DEVY filter: custom row rendering — a full rankings row (tiers, blur,
     // card link, watch star) with the prospect columns from _devyStatCellsHtml.
     if (d._isDevy) {
@@ -12586,11 +12611,10 @@ function render() {
       if (editable && showTiers && !_dBlur && !tierMap[_dRank]) {
         html += `<tr class="add-tier-row" data-after-rank="${_dRank}"><td colspan="17">${_tierButton(_dRank)}</td></tr>`;
       }
-      if ((i+1)%batchSize===0 && i+1<data.length) _marks.push(html.length);
       return;
     }
     // Bye players the BYE block already shows (they sit below the cut) — once only
-    if (_byeBlk && _byeBlk.names.has(d.n) && window._rankBelowCut && window._rankBelowCut.has(d.n)) return;
+    if (_byeBlk && _byeBlk.names.has(d.n) && belowCut?.has(d.n)) return;
     const displayRank = useFilteredRank ? _rankOf(d, i) : d.myRank;
     // Cut line (all formats): tier-style divider at the overall cutoff rank.
     // Players below it are hidden from non-editors; the editor drags players
@@ -12618,7 +12642,7 @@ function render() {
         // Editor view: getFiltered pins below-cut players to the tail under
         // any sort, so the divider goes at the first below-cut row (the rank
         // compare alone misfires once rows are out of board order).
-        const _bcSet = window._rankBelowCut;
+        const _bcSet = belowCut;
         // First below-cut row still on screen (bye players skipped from the
         // tail may have been the first ones, so a flag, not a prev-row compare).
         const _atCut = _bcSet
@@ -12649,7 +12673,7 @@ function render() {
     }
     // Insert tier row before this player if a tier sits between previous rank and this rank
     // Below-cut tail is PROJ PPG ordered (getFiltered), so no tier banners there
-    if (showTiers && !(window._rankBelowCut && window._rankBelowCut.has(d.n))) html += _tierRowsHtml(i > 0 ? (useFilteredRank ? _rankOf(data[i-1], i - 1) : data[i-1].myRank) : 0, displayRank);
+    if (showTiers && !belowCut?.has(d.n)) html += _tierRowsHtml(i > 0 ? (useFilteredRank ? _rankOf(data[i-1], i - 1) : data[i-1].myRank) : 0, displayRank);
 
     const _cc = _consCellInfo(d);
     const _ccCmp = _consCmp(d);
@@ -13032,75 +13056,85 @@ function render() {
 
     // "Add tier" + "cut line" mini-buttons between rows (show on hover via CSS)
     // (not in the PROJ-ordered below-cut tail — rank/row slots don't line up there)
-    if (editable && showTiers && !(window._rankBelowCut && window._rankBelowCut.has(d.n))) {
+    if (editable && showTiers && !belowCut?.has(d.n)) {
       // WEEKLY QB/K/DST views place that group's own position-rank cut line
       // (i+1 = position rank there); everywhere else it's the overall cut.
       const _addCutPos = (typeof window._posCutGroupsFor === 'function' && window._posCutGroupsFor(currentMode).includes(filter)) ? filter : null;
       html += `<tr class="add-tier-row" data-after-rank="${displayRank}"><td colspan="17">${_tierButton(displayRank)}<button class="add-tier-btn" data-add-cut="${_addCutPos ? (i + 1) : d.myRank}"${_addCutPos ? ` data-cut-pos="${_addCutPos}"` : ''} style="color:var(--red);border-color:var(--red)" title="Place the cut line here — players below are hidden from viewers">Cut</button></td></tr>`;
     }
-    // Progressive-render chunk boundary: snapshot at end of an iteration so
-    // the split always lands between complete <tr>s (tier/cut rows included).
-    if ((i+1)%batchSize===0 && i+1<data.length) _marks.push(html.length);
-  });
-  // No cut line on this board → the BYE block closes the list
-  if (_byeBlk && !_byeBlkDone) html += _byeBlockHtml();
+  }
+  function writeRankFooter() {
+    // No cut line on this board → the BYE block closes the list
+    if (_byeBlk && !_byeBlkDone) html += _byeBlockHtml();
 
-  // Tiers that come after the last player — full board only; a narrowed view (search,
-  // MINE / AVAILABLE, watchlist, teams, injuries) shows just the tiers its players are in.
-  if (showTiers && !_narrowed) {
-    const lastDisplayRank = data.length > 0 ? (useFilteredRank ? data.length : data[data.length-1].myRank) : 0;
-    tiers.forEach(t => {
-      if (t.afterRank > lastDisplayRank) {
-        html += `<tr class="tier-row" data-tier-id="${t.id}">
-          <td colspan="17"><div class="tier-inner">
-            <span class="tier-badge ${tierColor(t.label)}">${t.label}</span>
-            ${editable ? `<span class="tier-name-static">${t.name}</span>
-            <div class="tier-controls">
-              <button class="tier-btn del" data-tier-del="${t.id}" title="Remove tier">✕</button>
-            </div>` : `<span style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1.5px;color:var(--text2)">${t.name}</span>`}
-          </div></td>
-        </tr>`;
-      }
-    });
+    // Tiers that come after the last player — full board only; a narrowed view (search,
+    // MINE / AVAILABLE, watchlist, teams, injuries) shows just the tiers its players are in.
+    if (showTiers && !_narrowed) {
+      const lastDisplayRank = data.length > 0 ? (useFilteredRank ? data.length : data[data.length-1].myRank) : 0;
+      tiers.forEach(t => {
+        if (t.afterRank > lastDisplayRank) {
+          html += `<tr class="tier-row" data-tier-id="${t.id}">
+            <td colspan="17"><div class="tier-inner">
+              <span class="tier-badge ${tierColor(t.label)}">${t.label}</span>
+              ${editable ? `<span class="tier-name-static">${t.name}</span>
+              <div class="tier-controls">
+                <button class="tier-btn del" data-tier-del="${t.id}" title="Remove tier">✕</button>
+              </div>` : `<span style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1.5px;color:var(--text2)">${t.name}</span>`}
+            </div></td>
+          </tr>`;
+        }
+      });
+    }
   }
 
-  // Only build the next editor rows near the scroll edge. Keep the current
-  // depth on reorder so the scrollbar never jumps back to the first batch.
+  // Build the expensive stat cells only for requested rows. Keep the same
+  // depth through an edit, including a drop across a batch boundary.
+  let cursor=0;
+  function takeRows(count) {
+    const end=Math.min(data.length,cursor+count);
+    for (;cursor<end;cursor++) writeRankRow(data[cursor],cursor);
+    if (cursor===data.length) writeRankFooter();
+    const result=html;
+    html='';
+    return result;
+  }
   const previous=lastEditorRows;
-  const chunked=!!window.IntersectionObserver;
-  const bounds=_marks.concat(html.length);
   const context=[currentVersion,currentMode,filter,query,editable].join('|');
-  const depth=chunked && window._rnkContext===context ? window._rnkDepth || 1 : 1;
-  window._rnkContext=context;
-  let batch=window._rnkDepth=chunked ? Math.min(depth,bounds.length) : bounds.length;
-  const first=html.slice(0,bounds[batch-1]);
+  const depth=rankWindow?.context===context ? rankWindow.count : 0;
+  const first=takeRows(window.IntersectionObserver ? Math.max(rankBatchSize,depth) : data.length);
+  rankWindow={context,count:cursor};
   lastEditorRows=editable ? first.match(/<tr\b[\s\S]*?<\/tr>/g) : null;
   if (!patchEditorRows(tbody,previous,lastEditorRows)) tbody.innerHTML=first;
-  if (batch<bounds.length) {
-    const observer=window._rnkObserver=new IntersectionObserver(entries=>{
-      if (entries.some(e=>e.isIntersecting)) append(false);
-    },{rootMargin:'0px 0px 860px 0px'});
-    function append(all) {
+  if (cursor<data.length) {
+    let edge;
+    const observer=new IntersectionObserver(entries=>{
+      if (entries.some(e=>e.isIntersecting && e.target===edge)) append();
+    },{root:document.getElementById('pageRankings'),rootMargin:'0px 0px 760px 0px'});
+    function watchEdge() {
+      // Move targets and tier buttons can disappear between taps. Observe
+      // the last player instead so Cancel and re-pick keep scrolling alive.
+      edge=tbody.lastElementChild;
+      while (edge?.matches('.mv-slot,.add-tier-row')) edge=edge.previousElementSibling;
+      if (edge) observer.observe(edge);
+      else append();
+    }
+    function append(all=false) {
+      if (rankPager?.observer!==observer) return;
       observer.disconnect();
-      if (window._renderSeq!==seq || batch>=bounds.length) return;
-      const start=bounds[batch-1];
-      batch=window._rnkDepth=all ? bounds.length : batch+1;
-      const next=html.slice(start,bounds[batch-1]);
+      const next=takeRows(all ? data.length : rankBatchSize);
+      rankWindow.count=cursor;
+      const moving=document.body.classList.contains('rnk-moving');
+      const oldRows=moving ? tbody.querySelectorAll('tr[data-idx]').length : 0;
       tbody.insertAdjacentHTML('beforeend',next);
-      if (lastEditorRows) lastEditorRows.push(...next.match(/<tr\b[\s\S]*?<\/tr>/g));
+      if (lastEditorRows && next) lastEditorRows.push(...next.match(/<tr\b[\s\S]*?<\/tr>/g));
       window._applyCellVisibility?.();
       window._refreshDragRows?.();
-      if (batch<bounds.length) observer.observe(tbody.lastElementChild);
-      else window._rnkFlushTail=null;
+      if (moving) window._mvAppendSlots(oldRows);
+      if (cursor<data.length) watchEdge();
+      else stopRankPager();
     }
-    window._rnkFlushTail=()=>append(true);
-    if (!editable && !matchMedia('(max-width:600px)').matches) {
-      // Readers can use browser Find on the full list after the first paint.
-      const finish=()=>{if (document.getElementById('pageRankings').classList.contains('active')) append(true);};
-      if (window.requestIdleCallback) requestIdleCallback(finish,{timeout:1200});
-      else setTimeout(finish,300);
-    }
-    observer.observe(tbody.lastElementChild);
+    rankPager={observer,append,get edge(){return edge;}};
+    watchEdge();
   }
 
   updateStats(data);
@@ -13189,6 +13223,16 @@ function render() {
     if (typeof window._applyColumnToggles === 'function') window._applyColumnToggles();
   };
   window._applyCellVisibility();
+  if (rankReturn) {
+    const saved=rankReturn;
+    rankReturn=null;
+    if (saved.context===context) {
+      const pane=document.getElementById('pageRankings');
+      loadRankScrollTarget(pane,saved.y);
+      pane.scrollTop=saved.y;
+      pane.scrollLeft=saved.x;
+    }
+  }
 }
 
 function updateStats(data) {
@@ -13741,8 +13785,9 @@ function attachTierListeners() {
     cell.appendChild(button);
     return tr;
   }
-  function _mvPaint() {
-    _mvClear();
+  function _mvPaint(start=0) {
+    if (!start) _mvClear();
+    else tbody.querySelector('.mv-slot[data-side="below"]')?.remove();
     if (_mvIdx == null) return;
     const pick = tbody.querySelector('tr[data-idx="' + _mvIdx + '"]');
     if (!pick) { _mvExit(); return; }   // a re-render took the player out of view (search / filter)
@@ -13751,11 +13796,12 @@ function attachTierListeners() {
     const rows = Array.from(tbody.querySelectorAll('tr[data-idx]'));
     rows.forEach((r, i) => {
       // No slot that would leave the player where they are, or above a locked row.
-      if (r === pick || rows[i - 1] === pick || r.classList.contains('premium-blur')) return;
+      if (i < start || r === pick || rows[i - 1] === pick || r.classList.contains('premium-blur')) return;
       r.before(_mvSlot(r, 'above', origin));
     });
     const last = rows.filter(r=>!r.classList.contains('premium-blur')).pop();
     if (last && last !== pick) last.after(_mvSlot(last, 'below', origin));
+    if (start) return;
     const nm = pick.querySelector('.player-name');
     const txt = _mvBar.querySelector('.mv-txt'), b = document.createElement('b');
     b.textContent = D[_mvIdx]?.n || nm?.firstChild?.textContent || 'Player';
@@ -13805,12 +13851,12 @@ function attachTierListeners() {
   _edSet(false);
   window.matchMedia('(max-width:600px)').addEventListener('change', () => _edSet(false));
   window.addEventListener('hashchange', () => { if (_mvIdx!=null) _mvExit(); });
+  window._mvAppendSlots = _mvPaint;
   window._mvAfterRender = () => {
     const can = canEdit();
     document.body.classList.toggle('rnk-can-edit', can);
     if (!can && document.body.classList.contains('rnk-edit')) _edSet(false);
     if (_mvIdx == null) return;
-    if (window._rnkFlushTail) window._rnkFlushTail();
     _mvPaint();
   };
   // Capture phase so it runs before the player-card click handler above.
@@ -13831,7 +13877,6 @@ function attachTierListeners() {
     if (e.target.closest('td:first-child, .myrank-cell')) {
       e.stopPropagation(); e.preventDefault();
       if (_mvIdx === idx) { _mvExit(); return; }
-      if (window._rnkFlushTail) window._rnkFlushTail();   // slots need every row
       const pane=document.getElementById('pageRankings'), anchor=row.getBoundingClientRect().top;
       _mvIdx = idx;
       document.body.classList.add('rnk-moving');
@@ -13884,6 +13929,7 @@ function attachTierListeners() {
         e.preventDefault(); drow.classList.remove('kb-grabbed'); _kbSay('Cancelled.');
       } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && drow.classList.contains('kb-grabbed')) {
         e.preventDefault();
+        if (e.key==='ArrowDown' && drow===rankPager?.edge) rankPager.append();
         // Swap with the adjacent VISIBLE row (on a class view that can be
         // several overall slots away); his slot is the post-removal target.
         const from = +drow.dataset.devyIdx;
@@ -13935,7 +13981,7 @@ function attachTierListeners() {
       const curPos = board.indexOf(idx);
       const delta = e.key === 'ArrowUp' ? -1 : 1;
       const newPos = curPos + delta;
-      if (delta>0 && tbody.querySelector('tr[data-idx]:nth-last-child(-n+3)')?.dataset.idx===String(idx)) window._rnkFlushTail?.();
+      if (delta>0 && row===rankPager?.edge) rankPager.append();
       if (newPos < 0 || newPos >= board.length) return;
       movePlayer(idx, newPos);
       render();
@@ -13950,6 +13996,11 @@ function attachTierListeners() {
     }
   });
   // Release grab if the user clicks anywhere else
+  window._cancelRankInteraction=()=>{
+    if (isDragging) abortDrag();
+    if (_mvIdx!=null) _mvExit();
+    _kbReleaseGrab();
+  };
   document.addEventListener('pointerdown', e => {
     if (_kbGrabbedIdx == null) return;
     if (!e.target.closest('.drag-handle')) _kbReleaseGrab();
@@ -27238,6 +27289,15 @@ function switchPage(page) {
     const admin = typeof window.isAdmin === 'function' && window.isAdmin();
     if (!admin) { page = 'home'; }
   }
+  // Leave account listeners and ranking data intact. Hidden rows, headshots,
+  // move targets and their markup can be rebuilt when this tab is revisited.
+  const rankPane=document.getElementById('pageRankings');
+  if (page!=='rankings' && rankPane.classList.contains('active') && rankWindow) {
+    window._cancelRankInteraction?.();
+    rankReturn={context:rankWindow?.context,x:rankPane.scrollLeft,y:rankPane.scrollTop};
+    releaseRankRows();
+    boardPending=true;
+  }
   Object.values(pageMap).forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.remove('active');
@@ -27291,12 +27351,25 @@ function switchPage(page) {
   // load them, then re-run the (guarded, repeat-safe) enter hooks if still here.
   const _needChunks = (PAGE_CHUNKS[page] || []).filter(n => !window._chunkLoaded(n));
   if (_needChunks.length) {
+    // The setup shell can appear a frame before its stepper listeners exist.
+    const setup=page==='mockdraft' && document.getElementById('mdSetup');
+    if (setup) {
+      setup.inert=true;
+      setup.setAttribute('aria-busy','true');
+      setup.style.opacity='.5';
+    }
     window._ensureChunk(_needChunks).then(() => {
       const el = document.getElementById(pageMap[page]);
       if (el && el.classList.contains('active')) _pageEnterHooks(page);
     }).catch(e => {
       console.warn('[chunks]', e && e.message);
       if (typeof toast === 'function') toast('Could not load this page — check your connection and try again.');
+    }).finally(()=>{
+      if (setup) {
+        setup.inert=false;
+        setup.removeAttribute('aria-busy');
+        setup.style.opacity='';
+      }
     });
   }
 }
@@ -50179,7 +50252,7 @@ window.fmtHeight = fmtHeight;
   const t0 = Date.now();
   (function tryRestore() {
     if (done) return;
-    if (window._rnkFlushTail && pane.classList.contains('active') && pane.scrollHeight < saved.y + pane.clientHeight) window._rnkFlushTail();
+    if (pane.classList.contains('active')) loadRankScrollTarget(pane,saved.y);
     if (pane.classList.contains('active') && pane.scrollHeight >= saved.y + pane.clientHeight) {
       pane.scrollTop = saved.y;
       return;

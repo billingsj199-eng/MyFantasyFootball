@@ -17,29 +17,22 @@ async function bootRankings(page) {
   if(page.viewportSize().width > 600 && await page.locator('#rnkMobCtlToggle').getAttribute('aria-expanded')==='false') {
     await page.click('#rnkMobCtlToggle');
   }
-  // Progressive render appends the tail on idle — settle it. Phones (<=600px,
-  // 2026-10-17) never append on idle: the tail waits for the reader to scroll
-  // near it, so there the first ~120-row chunk IS the settled state (the
-  // scroll-in is pinned by its own test in the mobile block).
-  await page.waitForFunction(() => {
-    const phone = window.matchMedia('(max-width:600px)').matches;
-    return document.querySelectorAll('#tbody tr[data-idx]').length > (phone ? 100 : 200);
-  });
+  await expect.poll(() => page.locator('#tbody tr[data-idx]').count()).toBeGreaterThan(35);
 }
 
 test.describe('rankings page', () => {
-  test('boot: skeleton is replaced by the full progressive render', async ({ page }) => {
+  test('boot: first batch replaces skeleton, browser Find requests the full list', async ({ page }) => {
     // Skeleton rows are baked into the served HTML (loading state)…
     const html = await (await page.request.get('/')).text();
     expect(html.split('skel-row').length - 1).toBeGreaterThan(5);
     // …and the first render replaces them wholesale with real rows.
-    await page.goto('/#rankings');
-    await page.waitForFunction(() => document.querySelectorAll('#tbody tr[data-idx]').length > 400);
+    await bootRankings(page);
     expect(await page.locator('#tbody .skel-row').count()).toBe(0);
-    // Roster churn moves the exact count — assert the ballpark, not 502. Polled: a
-    // re-render as data lands repaints the first ~120 rows and appends the tail on
-    // idle (≤1.2s) or scroll-near (2026-10-13), so the count can dip briefly.
-    await expect.poll(() => page.locator('#tbody tr[data-idx]').count(), { timeout: 15_000 }).toBeGreaterThan(400);
+    await page.waitForTimeout(2000);
+    const players = page.locator('#tbody tr[data-idx]');
+    expect(await players.count()).toBeLessThanOrEqual(48);
+    await page.keyboard.press('Control+f');
+    await expect.poll(() => players.count()).toBeGreaterThan(400);
   });
 
   test('position filter + TOP-N cap the visible pool', async ({ page }) => {
@@ -69,7 +62,7 @@ test.describe('rankings page', () => {
     expect(JSON.parse(stored)).toEqual([name]);
     await page.click('#watchFilterBtn'); // off again
     await page.waitForFunction(() =>
-      document.querySelectorAll('#tbody tr[data-idx]').length > 200);
+      document.querySelectorAll('#tbody tr[data-idx]').length > 35);
   });
 
   test('saved view preset round-trips the control state', async ({ page }) => {
@@ -170,7 +163,9 @@ test.describe('rankings page', () => {
           await step();
           const filtersEnd = Math.max(...['.controls','.stats-row','.rnk-scoring-row']
             .map(s=>box(pane.querySelector(s)).bottom - top));
-          const first = box(player).top - (col ? box(col).bottom : top);
+          // A late weekly snapshot can replace the row between frames.
+          // Measure the current player rather than the detached element's zero rect.
+          const first = box(pane.querySelector('#tbody tr[data-idx]')).top - (col ? box(col).bottom : top);
           pane.scrollTop += 450;
           await step();
           return {filtersEnd, first, inner:table.scrollTop, pinned:col ? box(col).top - top : null};
@@ -259,15 +254,12 @@ test.describe('mobile', () => {
   test('rankings tail is held back until the reader scrolls near it', async ({ page }) => {
     await bootRankings(page);
     const count = () => page.locator('#tbody tr[data-idx]').count();
-    // No idle append on phones (2026-10-17: all ~570 rows were enough DOM for iOS
-    // Safari to discard the backgrounded tab). Desktop's idle timeout is 1.2s —
-    // well past it, the phone must still be on the first chunk.
+    // Idle time alone must not populate hundreds of rows on phones.
     await page.waitForTimeout(2500);
-    expect(await count()).toBeLessThan(200);
-    // Scrolling to the end of what's built hands out the rest, 100 rows at a time.
+    expect(await count()).toBeLessThanOrEqual(48);
     await expect.poll(async () => {
       await page.evaluate(() => document.getElementById('tbody').lastElementChild.scrollIntoView({ block: 'end' }));
       return count();
-    }, { timeout: 20_000 }).toBeGreaterThan(400);
+    }, { timeout: 20_000, intervals: [200, 350] }).toBeGreaterThan(400);
   });
 });

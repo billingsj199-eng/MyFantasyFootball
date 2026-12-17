@@ -27340,6 +27340,9 @@ function switchPage(page) {
     // Keep the unsent form. Its suggestion lists can be rebuilt from the roster.
     document.querySelectorAll('datalist[data-qa-options]').forEach(list=>list.remove());
   }
+  if (page!=='mockdraft' && document.getElementById('pageMockdraft').classList.contains('active')) {
+    document.getElementById('mdPastDrafts').replaceChildren();
+  }
   // Leave account listeners and ranking data intact. Hidden rows, headshots,
   // move targets and their markup can be rebuilt when this tab is revisited.
   const rankPane=document.getElementById('pageRankings');
@@ -27434,6 +27437,7 @@ function _pageEnterHooks(page) {
     window._renderJacksTeams?.();
   }
   if (page==='games' && location.hash==='#games' && !new URLSearchParams(location.search).has('draftday')) window._gamesShowTab?.('hub',{keepHash:true});
+  if (page==='mockdraft') window._mdRefreshSetup?.();
   if (['prospect','backtest'].includes(page)) loadProspectInputs();
   // season_leaders.js (~744 KB) — only the admin Trivia generator reads SEASON_LEADERS.
   // Fire the load on trivia-page open so it's ready by the time a board is generated.
@@ -42903,6 +42907,21 @@ function gameDocFields(doc,keys) {
     return null;
   };
 
+  // Keep the team tier available without crowding either league picker.
+  function _fillTradeLeagues(sel, leagues) {
+    sel.replaceChildren(...leagues.map((lg, i) => {
+      const label = (lg.name || 'League ' + (i + 1)) + (lg.season ? ' · ' + lg.season : '');
+      const tier = window._mtSavedLeagueTier?.(lg);
+      const option = new Option(label, String(i));
+      option.title = tier?.label ? label + ' · ' + tier.label : label;
+      option.setAttribute('aria-label', option.title);
+      return option;
+    }));
+    if (_finderState.leagueIdx >= leagues.length) _finderState.leagueIdx = 0;
+    sel.value = String(_finderState.leagueIdx);
+    sel.title = sel.selectedOptions[0]?.title || '';
+  }
+
   window._finderPopulateLeagueDropdown = _finderPopulateLeagueDropdown;
   function _finderPopulateLeagueDropdown() {
     const sel = document.getElementById('finderLeague');
@@ -42910,17 +42929,12 @@ function gameDocFields(doc,keys) {
     const leagues = window._mtSavedLeagues || [];
     if (!leagues.length) {
       sel.innerHTML = '<option value="">No synced leagues</option>';
+      sel.removeAttribute('title');
       sel.disabled = true;
       return;
     }
     sel.disabled = false;
-    sel.innerHTML = leagues.map((lg, i) => {
-      const tier = (typeof window._mtSavedLeagueTier === 'function') ? window._mtSavedLeagueTier(lg) : null;
-      const label = (lg.name || 'League ' + (i + 1)) + (lg.season ? ' · ' + lg.season : '') + (tier ? ' · ' + tier.label : '');
-      return '<option value="' + i + '">' + _esc(label) + '</option>';
-    }).join('');
-    if (_finderState.leagueIdx >= leagues.length) _finderState.leagueIdx = 0;
-    sel.value = String(_finderState.leagueIdx);
+    _fillTradeLeagues(sel, leagues);
   }
 
   function _finderRenderEmpty(msg) {
@@ -43741,28 +43755,20 @@ function gameDocFields(doc,keys) {
       return;
     }
     if (_calcPicker) _calcPicker.style.display = '';
-    if (_calcLeagueSel) {
-      _calcLeagueSel.innerHTML = leagues.map((lg, i) => {
-        // My team's tier in that league (Jack 2026-09-02) — native <option>
-        // can't hold a chip, so it rides the label text.
-        const tier = (typeof window._mtSavedLeagueTier === 'function') ? window._mtSavedLeagueTier(lg) : null;
-        const label = (lg.name || 'League ' + (i + 1)) + (lg.season ? ' · ' + lg.season : '') + (tier ? ' · ' + tier.label : '');
-        return '<option value="' + i + '">' + _esc(label) + '</option>';
-      }).join('');
-      if (_finderState.leagueIdx >= leagues.length) _finderState.leagueIdx = 0;
-      _calcLeagueSel.value = String(_finderState.leagueIdx);
-    }
+    if (_calcLeagueSel) _fillTradeLeagues(_calcLeagueSel, leagues);
     _calcPopulateTeams();
   }
 
   if (_calcLeagueSel) {
     _calcLeagueSel.addEventListener('change', () => {
       _finderState.leagueIdx = parseInt(_calcLeagueSel.value) || 0;
+      _calcLeagueSel.title = _calcLeagueSel.selectedOptions[0]?.title || '';
       _tradeApplyLeagueMode((window._mtSavedLeagues || [])[_finderState.leagueIdx]);
       // Sync FIND TRADE tab
       const flSel = document.getElementById('finderLeague');
       if (flSel && flSel.value !== _calcLeagueSel.value) {
         flSel.value = _calcLeagueSel.value;
+        flSel.title = _calcLeagueSel.title;
         // Reset finder target since league changed
         _finderState.targetDIdx = null;
         const ti = document.getElementById('finderTargetSearch');
@@ -43778,8 +43784,10 @@ function gameDocFields(doc,keys) {
   const _flSelInit = document.getElementById('finderLeague');
   if (_flSelInit) {
     _flSelInit.addEventListener('change', () => {
+      _flSelInit.title = _flSelInit.selectedOptions[0]?.title || '';
       if (_calcLeagueSel && _calcLeagueSel.value !== _flSelInit.value) {
         _calcLeagueSel.value = _flSelInit.value;
+        _calcLeagueSel.title = _flSelInit.title;
         _calcPopulateTeams();
       }
       _tradeApplyLeagueMode((window._mtSavedLeagues || [])[parseInt(_flSelInit.value) || 0]);
@@ -49208,7 +49216,7 @@ function gameDocFields(doc,keys) {
 
     document.getElementById('mdAnalytics').innerHTML = analyticsHtml;
 
-    // === SAVE THIS DRAFT TO LOCALSTORAGE (last 5) ===
+    // === SAVE THIS DRAFT TO LOCALSTORAGE (last 10) ===
     try {
       const draftSummary = {
         ts: Date.now(),
@@ -49268,6 +49276,7 @@ function gameDocFields(doc,keys) {
     if (!container) return;
     let history = [];
     try { history = JSON.parse(localStorage.getItem('md_draft_history') || '[]'); } catch(e) {}
+    history = Array.isArray(history) ? history.filter(d => d && Array.isArray(d.roster)).slice(0, 10) : [];
     if (!history.length) { container.style.display = 'none'; container.innerHTML = ''; return; }
     container.style.display = '';
     const modeLabel = { redraft:'Redraft', superflex:'Superflex', dynasty:'Dynasty 1QB', dynastysf:'Dynasty SF', rookie:'Rookie' };
@@ -49285,115 +49294,91 @@ function gameDocFields(doc,keys) {
       if (s < 86400) return Math.floor(s/3600) + 'h ago';
       return Math.floor(s/86400) + 'd ago';
     }
-    let html = '<div style="margin-bottom:1rem;padding:.85rem 1rem;background:var(--surface);border:1px solid var(--border);border-radius:10px">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">' +
-        '<div style="font-family:\'Bebas Neue\',sans-serif;font-size:.85rem;letter-spacing:1px;color:var(--accent)">📜 PAST DRAFTS</div>' +
-        '<button id="mdClearHistoryBtn" style="background:none;border:none;color:var(--text2);font-size:.6875rem;cursor:pointer;text-decoration:underline">Clear</button>' +
-      '</div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">';
-    history.forEach((d, i) => {
-      const col = _grColor(d.score);
-      const top3 = (d.roster || []).slice(0, 3).map(p => p.n.split(' ').pop()).join(' · ');
-      html += '<div class="md-past-draft" data-pdidx="'+i+'" style="flex:1;min-width:140px;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;cursor:pointer;transition:all .12s">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">' +
-          '<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.4rem;color:'+col+';line-height:1">'+d.grade+'</div>' +
-          '<div style="text-align:right;font-size:.6875rem;color:var(--text2)">' +
-            '<div>'+(modeLabel[d.mode] || d.mode)+'</div>' +
-            '<div>P'+d.userPick+' · '+d.teams+'tm</div>' +
-          '</div>' +
-        '</div>' +
-        '<div style="font-size:.6875rem;color:var(--text2);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escapeHTML(top3)+'</div>' +
-        '<div style="font-size:.6875rem;color:var(--text2);margin-top:2px;opacity:.7">'+_ago(d.ts)+(d.userRank ? ' · #'+d.userRank+' in league' : '')+'</div>' +
-      '</div>';
+    const esc = v => escapeHTML(String(v ?? '').replace(/&/g, '&amp;'));
+    const format = d => esc(modeLabel[d.mode] || d.mode);
+    function preview(d, i) {
+      // Drop only the first name, keeping compound surnames and suffixes together.
+      const top3 = d.roster.slice(0, 3).map(p => {
+        const name = String(p.n || '').trim();
+        return p.pos === 'DST' ? name : name.replace(/^\S+\s+/, '');
+      }).join(' · ');
+      return `<button type="button" class="md-past-draft" data-pdidx="${i}" aria-expanded="false" aria-controls="mdPastDraftDetail">
+        <span class="md-history-heading"><strong style="color:${_grColor(d.score)}">${esc(d.grade)}</strong>
+          <span>${format(d)}<br>Pick ${esc(d.userPick)} · ${esc(d.teams)} teams</span>
+        </span>
+        <span class="md-history-names">${esc(top3)}</span>
+        <span>${_ago(d.ts)}${d.userRank ? ' · #' + esc(d.userRank) + ' in league' : ''}</span>
+      </button>`;
+    }
+
+    function rosterDetail(d) {
+      const counts = {};
+      d.roster.forEach(p => { counts[p.pos] = (counts[p.pos] || 0) + 1; });
+      const countLine = ['QB','RB','WR','TE','K','DST'].filter(pos => counts[pos]).map(pos => pos + ' ' + counts[pos]).join(' · ');
+      const rows = d.roster.map(p => {
+        const ent = typeof nameToIdx !== 'undefined' ? D[nameToIdx[p.n]] : null;
+        let jm = '—';
+        if (ent?._pmJm != null) {
+          const color = window._jmTierStyle?.(ent._pmJm, ent.s)?.color || '#94a3b8';
+          jm = '<strong style="color:' + color + '">' + Math.round(ent._pmJm) + '</strong>';
+        }
+        return `<div>R${esc(p.rd)}.${esc(String(p.pk).padStart(2, '0'))}</div>
+          <div><span class="pos-badge ${esc(p.pos)}">${esc(p.pos)}</span></div>
+          <div>${esc(p.n)}</div><div>${esc(p.team)}</div><div>${jm}</div>`;
+      }).join('');
+      return `<div class="md-history-heading">
+        <strong style="color:${_grColor(d.score)}">${esc(d.grade)}</strong>
+        <div><b>${format(d)} · ${esc(d.teams)} teams · Pick ${esc(d.userPick)}</b>
+          <div>Score ${esc(d.score)}/100${d.userRank ? ' · #' + esc(d.userRank) + ' of ' + esc(d.teams) : ''} · Saved ${_ago(d.ts)}</div>
+          <div>${countLine}</div>
+        </div>
+      </div>
+      <div class="md-history-roster">
+        <b>Pick</b><b>Pos</b><b>Player</b><b>Team</b><b>JM</b>
+        ${rows}
+      </div>`;
+    }
+
+    container.innerHTML = `<details><summary>Past drafts (${history.length})</summary>
+      <div class="md-history-grid"></div>
+      <button type="button" id="mdClearHistoryBtn">Clear history</button>
+    </details>`;
+    const disclosure = container.querySelector('details');
+    const grid = container.querySelector('.md-history-grid');
+    disclosure.addEventListener('toggle', () => {
+      if (!disclosure.open) { grid.replaceChildren(); return; }
+      grid.innerHTML = history.map(preview).join('') + '<div id="mdPastDraftDetail" hidden></div>';
     });
-    html += '</div>';
-    html += '<div id="mdPastDraftDetail" style="display:none;margin-top:10px;padding:12px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px"></div>';
-    html += '</div>';
-    container.innerHTML = html;
+    grid.addEventListener('click', event => {
+      const card = event.target.closest('.md-past-draft');
+      if (!card) return;
+      const detail = grid.querySelector('#mdPastDraftDetail');
+      const selected = grid.querySelector('[aria-expanded="true"]');
+      selected?.setAttribute('aria-expanded', 'false');
+      if (card === selected) {
+        detail.hidden = true;
+        detail.replaceChildren();
+        return;
+      }
+      card.setAttribute('aria-expanded', 'true');
+      // Keep the roster next to the chosen draft even in a long phone list.
+      card.after(detail);
+      detail.innerHTML = rosterDetail(history[card.dataset.pdidx]);
+      detail.hidden = false;
+    });
     container.querySelector('#mdClearHistoryBtn').addEventListener('click', () => {
       if (_mffConfirm('Clear draft history? This cannot be undone.')) {
         localStorage.removeItem('md_draft_history');
         _renderPastDrafts();
       }
     });
-    container.querySelectorAll('.md-past-draft').forEach(card => {
-      card.addEventListener('mouseenter', () => { if (!card.classList.contains('selected')) card.style.borderColor = 'var(--accent)'; });
-      card.addEventListener('mouseleave', () => { if (!card.classList.contains('selected')) card.style.borderColor = 'var(--border)'; });
-      card.addEventListener('click', () => {
-        const idx = parseInt(card.dataset.pdidx);
-        const d = history[idx];
-        if (!d) return;
-        const detail = document.getElementById('mdPastDraftDetail');
-        // Toggle off if clicking the already-selected card
-        if (card.classList.contains('selected')) {
-          card.classList.remove('selected');
-          card.style.borderColor = 'var(--border)';
-          card.style.background = 'var(--surface2)';
-          if (detail) { detail.style.display = 'none'; detail.innerHTML = ''; }
-          return;
-        }
-        // Clear other selections
-        container.querySelectorAll('.md-past-draft.selected').forEach(c => {
-          c.classList.remove('selected');
-          c.style.borderColor = 'var(--border)';
-          c.style.background = 'var(--surface2)';
-        });
-        card.classList.add('selected');
-        card.style.borderColor = 'var(--accent)';
-        card.style.background = 'rgba(245,158,11,.08)';
-
-        // Build detail panel
-        const col = _grColor(d.score);
-        const counts = {};
-        (d.roster || []).forEach(p => { counts[p.pos] = (counts[p.pos] || 0) + 1; });
-        const countLine = ['QB','RB','WR','TE','K','DST'].filter(pos => counts[pos]).map(pos => pos + ' ' + counts[pos]).join(' · ');
-
-        let dh = '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px">';
-        dh += '<div style="font-family:\'Bebas Neue\',sans-serif;font-size:2.2rem;color:'+col+';line-height:1">'+d.grade+'</div>';
-        dh += '<div style="flex:1;min-width:180px">';
-        dh += '<div style="font-family:\'Bebas Neue\',sans-serif;font-size:.9rem;letter-spacing:1px;color:var(--text)">'+(modeLabel[d.mode] || d.mode)+' · '+d.teams+' TEAMS · PICK '+d.userPick+'</div>';
-        dh += '<div style="font-size:.6875rem;color:var(--text2);margin-top:2px">Score '+d.score+'/100'+(d.userRank ? ' · #'+d.userRank+' of '+d.teams+' in league' : '')+' · Saved '+_ago(d.ts)+'</div>';
-        if (countLine) dh += '<div style="font-size:.6875rem;color:var(--text2);margin-top:2px">'+countLine+'</div>';
-        dh += '</div></div>';
-
-        // Round-by-round roster table with JM scores when available (rookies/dynasty)
-        dh += '<div style="display:grid;grid-template-columns:48px 36px 1fr 80px 50px;gap:4px 10px;font-size:.6875rem;align-items:center">';
-        dh += '<div style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px;font-family:\'Bebas Neue\',sans-serif">PICK</div>';
-        dh += '<div style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px;font-family:\'Bebas Neue\',sans-serif">POS</div>';
-        dh += '<div style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px;font-family:\'Bebas Neue\',sans-serif">PLAYER</div>';
-        dh += '<div style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px;font-family:\'Bebas Neue\',sans-serif">TEAM</div>';
-        dh += '<div style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px;font-family:\'Bebas Neue\',sans-serif;text-align:center">JM</div>';
-        (d.roster || []).forEach(p => {
-          let jmCell = '<span style="color:var(--text2)">—</span>';
-          if (typeof nameToIdx !== 'undefined' && nameToIdx[p.n] !== undefined) {
-            const ent = D[nameToIdx[p.n]];
-            if (ent && ent._pmJm != null) {
-              const jm = Math.round(ent._pmJm);
-              const jc = (window._jmTierStyle ? window._jmTierStyle(ent._pmJm, ent.s).color : '#94a3b8');
-              jmCell = '<span style="color:'+jc+';font-weight:700">'+jm+'</span>';
-            }
-          }
-          dh += '<div style="color:var(--text2);font-family:\'Bebas Neue\',sans-serif;letter-spacing:.5px">R'+p.rd+'.'+String(p.pk).padStart(2,'0')+'</div>';
-          dh += '<div><span class="pos-badge '+p.pos+'" style="font-size:.6875rem;padding:1px 5px">'+p.pos+'</span></div>';
-          dh += '<div style="color:var(--text)">'+escapeHTML(p.n)+'</div>';
-          dh += '<div style="color:var(--text2);font-size:.6875rem">'+(p.team ? escapeHTML(p.team) : '')+'</div>';
-          dh += '<div style="text-align:center">'+jmCell+'</div>';
-        });
-        dh += '</div>';
-
-        if (detail) { detail.style.display = ''; detail.innerHTML = dh; }
-      });
-    });
   }
 
-  // Render past drafts + resume banner when nav switches to mockdraft page
-  if (typeof window !== 'undefined') {
-    document.querySelectorAll('[data-page="mockdraft"], [data-goto="mockdraft"]').forEach(btn => {
-      btn.addEventListener('click', () => { setTimeout(() => { _renderPastDrafts(); _mdRenderResumeBanner(); }, 50); });
-    });
-    // Also render on page load if mockdraft is the current page
-    setTimeout(() => { _renderPastDrafts(); _mdRenderResumeBanner(); }, 200);
-  }
+  // Runs on direct links, back/forward and tool navigation once the mock code is ready.
+  window._mdRefreshSetup = () => {
+    _renderPastDrafts();
+    _mdRenderResumeBanner();
+  };
 
   function showDraftRoom() {
     document.getElementById('mdSetup').style.display = 'none';

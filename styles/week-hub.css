@@ -277,7 +277,7 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
   #pageTrade .trade-options{gap:6px}
   #pageTrade .trade-mode-tabs>button{padding-inline:5px}
   #pageTrade :is(.finder-row,.trade-layout){gap:8px}
-  #pageTrade .finder-select{min-width:0;max-width:100%;min-height:40px;font-size:16px}
+  #pageTrade .finder-select{min-width:0;max-width:100%;min-height:40px;font-size:16px;text-overflow:ellipsis}
 }
 @media(max-width:600px){
   #pageTrade #tradeStickyVerdict{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
@@ -287,6 +287,8 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
   #pageTrade .trade-reset-btn{padding-inline:7px;letter-spacing:.5px}
   #pageTrade .finder-label{flex-basis:100%}
   #pageTrade .finder-select{flex-basis:100%}
+  #pageTrade #calcTeamPickerRow{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+  #pageTrade #calcTeamPickerRow>span{display:none}
 }
 @media(max-width:410px){
   #pageTrade .trade-options:has(.active[data-tmode^="dynasty"]) .trade-src-tab{flex-basis:40%}
@@ -296,6 +298,28 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 }
 
 /* Draft room and roster controls must shrink inside the available width. */
+#mdPastDrafts details{margin-bottom:12px;padding-inline:12px;background:var(--surface);border:1px solid var(--border);border-radius:10px}
+#mdPastDrafts summary{padding-block:12px;font-weight:700;color:var(--accent);cursor:pointer}
+#mdPastDrafts .md-history-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));grid-auto-flow:dense;gap:8px}
+#mdPastDrafts .md-history-heading{display:flex;align-items:center;gap:8px}
+#mdPastDrafts .md-history-heading strong{font:1.65rem/1 'Bebas Neue',sans-serif}
+#mdPastDrafts .md-past-draft .md-history-heading{justify-content:space-between;text-align:right}
+#mdPastDrafts .md-history-names{display:block;margin:5px 0 2px;color:var(--text);overflow-wrap:anywhere}
+#mdPastDraftDetail{grid-column:1/-1;min-width:0;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text2);font-size:.75rem}
+#mdPastDraftDetail .md-history-heading{margin-bottom:10px;overflow-wrap:anywhere}
+#mdPastDraftDetail .md-history-roster>div:nth-child(5n+3),#mdPastDraftDetail b{color:var(--text)}
+#mdPastDraftDetail .pos-badge{font-size:.6875rem;padding:1px 5px}
+#mdPastDraftDetail .md-history-roster{display:grid;grid-template-columns:max-content max-content minmax(0,1fr) auto max-content;align-items:center;gap:6px clamp(4px,1.6vw,12px);font-size:.75rem;overflow-wrap:anywhere}
+#mdPastDraftDetail .md-history-roster>div:nth-child(5n+4){max-width:6em}
+@media(min-width:780px){
+  #mdPastDraftDetail:not([hidden]){display:grid;grid-template-columns:1fr 2fr;gap:20px;align-items:start;padding:14px}
+  #mdPastDraftDetail .md-history-heading{align-items:flex-start;line-height:1.5}
+  #mdPastDraftDetail .md-history-roster,#mdPastDraftDetail .md-history-heading{font-size:.825rem}
+}
+#mdPastDrafts .md-past-draft{min-width:0;text-align:left;color:var(--text2);padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;cursor:pointer;font:inherit;font-size:.75rem}
+#mdPastDrafts .md-past-draft:is(:hover,:focus-visible,[aria-expanded=true]){border-color:var(--accent)}
+#mdPastDrafts .md-past-draft[aria-expanded=true]{background:rgba(245,158,11,.08)}
+#mdClearHistoryBtn{display:block;margin-left:auto;min-height:40px;background:none;border:none;color:var(--text2);font-size:.78rem;cursor:pointer;text-decoration:underline}
 #pageMockdraft :is(.md-your-team,.md-pick-area){padding:10px}
 #pageMockdraft .md-draft-top{gap:6px 10px;padding:8px 10px;margin-bottom:10px;flex-wrap:wrap}
 #pageMockdraft .md-draft-info{gap:8px;flex-wrap:wrap}

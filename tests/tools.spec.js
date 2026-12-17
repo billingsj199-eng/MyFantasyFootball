@@ -101,6 +101,83 @@ test('Trade calculator keeps consecutive searches open and players flush on both
   await expect(pick).toHaveCount(0);
 });
 
+test('saved league controls fit the calculator and trade finder', async ({page}) => {
+  await openTool(page, 'trade');
+  await page.evaluate(() => {
+    window._mtSavedLeagues = [{name:'Sunday League',season:2026,format:{type:'redraft'},
+      teams:[{owner:'Sunday Morning Crew',players:['Josh Allen'],isMyTeam:true},
+             {owner:'The Longest Yard Fantasy Football Club',players:['Jahmyr Gibbs']}]}];
+    window._mtSavedLeagues.push({...window._mtSavedLeagues[0],name:'Smith & Jones "NFL" League'});
+    window._mtSavedLeagueTier = league => league.name === 'Sunday League' ? {label:'TITLE CONTENDER'} : null;
+    window._calcRefreshLeagues();
+    window._finderPopulateLeagueDropdown();
+  });
+  for (const id of ['calcLeague','finderLeague']) {
+    const option = page.locator('#' + id + ' option:checked');
+    await expect(option).toHaveText('Sunday League · 2026');
+    await expect(option).toHaveAttribute('title', /TITLE CONTENDER/);
+  }
+  await page.selectOption('#calcTeamA','0');
+  await page.selectOption('#calcTeamB','1');
+  for (const width of [320,360,600,1440]) {
+    await page.setViewportSize({width,height:800});
+    await fits(page,'#calcLeaguePicker','#calcTeamPickerRow');
+    if (width <= 600) {
+      await expect(page.locator('#calcTeamPickerRow > span')).toBeHidden();
+      const a = await page.locator('#calcTeamA').boundingBox();
+      const b = await page.locator('#calcTeamB').boundingBox();
+      expect(b.y).toBeGreaterThanOrEqual(a.y+a.height);
+      expect(b.width).toBe(a.width);
+    }
+  }
+  await page.setViewportSize({width:320,height:812});
+  await page.selectOption('#calcLeague','1');
+  await page.locator('[data-tview=finder]').click();
+  await expect(page.locator('#finderLeague option:checked')).toHaveText('Smith & Jones "NFL" League · 2026');
+  await expect(page.locator('#finderLeague')).toHaveAttribute('title','Smith & Jones "NFL" League · 2026');
+  await fits(page,'.trade-finder-controls','.finder-row');
+  await page.selectOption('#finderLeague','0');
+  await expect(page.locator('#calcLeague')).toHaveValue('0');
+  await expect(page.locator('#calcLeague')).toHaveAttribute('title',/TITLE CONTENDER/);
+});
+
+test('past drafts expand on demand and preserve player surnames', async ({page}) => {
+  await page.evaluate(() => {
+    const draft = {grade:'A',score:90,mode:'redraft',teams:12,userPick:3,ts:Date.now(),
+      roster:[{n:'Kenneth Walker III',pos:'RB',team:'KC',rd:1,pk:3},
+              {n:'Jaxon Smith-Njigba',pos:'WR',team:'SEA',rd:10,pk:12}]};
+    localStorage.setItem('md_draft_history',JSON.stringify(Array(10).fill(draft)));
+  });
+  await openTool(page, 'mockdraft');
+  const summary = page.locator('#mdPastDrafts summary');
+  await expect(summary).toHaveText('Past drafts (10)');
+  const card = page.locator('.md-past-draft').first();
+  await expect(card).toBeHidden();
+  await summary.click();
+  await expect(card).toContainText('Walker III');
+  await expect(card).toContainText('Smith-Njigba');
+  await card.press('Enter');
+  await expect(card).toHaveAttribute('aria-expanded','true');
+  await expect(page.locator('#mdPastDraftDetail')).toContainText('Kenneth Walker III');
+  for (const width of [320,390,1440]) {
+    await page.setViewportSize({width,height:812});
+    await fits(page, '#mdPastDrafts', '#mdPastDraftDetail', '.md-history-grid', '.md-history-roster');
+  }
+  await page.locator('.md-past-draft').nth(1).click();
+  await expect(card).toHaveAttribute('aria-expanded','false');
+  await expect(page.locator('.md-past-draft[aria-expanded=true]')).toHaveCount(1);
+  await summary.click();
+  await expect(card).toBeHidden();
+  await expect(page.locator('.md-past-draft')).toHaveCount(0);
+  await summary.click();
+  await expect(card).toBeVisible();
+  await openTool(page,'home');
+  await expect(page.locator('#mdPastDrafts *')).toHaveCount(0);
+  await openTool(page,'mockdraft');
+  await expect(summary).toHaveText('Past drafts (10)');
+  await expect(card).toBeHidden();
+});
+
 test('Mock draft stays in bounds and accepts a pick on a small phone', async ({page}) => {
   await openTool(page, 'mockdraft');
   await page.locator('#mdStartBtn').click();

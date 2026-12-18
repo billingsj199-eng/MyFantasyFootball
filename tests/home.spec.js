@@ -31,6 +31,36 @@ async function savedLeagues(page) {
   });
 }
 
+test('Discord stays reachable from Home and Tools alongside the active league', async ({page})=>{
+  await home(page,320);
+  const join = page.locator('#whTools').getByRole('link',{name:/Join Discord/});
+  const invite = await join.getAttribute('href');
+  expect(invite).toMatch(/^https:\/\/discord\.gg\/[\w-]+$/);
+  await expect(join.getByText('Join Discord')).toBeVisible();
+  await savedLeagues(page);
+  await page.selectOption('#homeSelect','1');
+  for (const width of [320,390,521,768,1440]) {
+    await page.setViewportSize({width,height:800});
+    const controls = page.locator('#homeTitle, #whTools .discord-link, #whScores, #homeSelect');
+    const bounds = await controls.evaluateAll(els=>els.map(e=>e.getBoundingClientRect()));
+    for (const [i,box] of bounds.entries()) {
+      expect(box.width).toBeGreaterThanOrEqual(40);
+      expect(box.x).toBeGreaterThanOrEqual(i ? bounds[i-1].right : 0);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('#navMoreBtn').press('End');
+  const tools = page.locator('#toolLinks').getByRole('link',{name:/Join Discord/});
+  await expect(tools).toBeFocused();
+  await expect(tools).toBeInViewport({ratio:1});
+  await expect(tools).toHaveAttribute('href',invite);
+  for (const link of [join,tools]) {
+    await expect(link).toHaveAttribute('target','_blank');
+    await expect(link).toHaveAttribute('rel',/noopener/);
+  }
+});
+
 test('home restores league slot order for legacy imports and preserves Sleeper slots', async ({page})=>{
   await home(page,320);
   await savedLeagues(page);

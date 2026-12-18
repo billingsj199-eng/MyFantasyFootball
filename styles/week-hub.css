@@ -420,6 +420,10 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 #homeWeek:not(:empty){padding-left:15px;border-left:1px solid var(--border);font-weight:600;color:var(--text2)}
 #whTools{margin-left:auto;gap:8px;min-width:0}
 #whTools button{flex:none}
+.discord-mark{flex:none;width:19px;height:19px;background:currentColor;mask:url(../icons/discord.svg) center/contain no-repeat}
+#whTools .discord-link{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 12px;border-radius:8px;background:#5865f2;color:#fff;font:700 .83rem/1.3 'DM Sans',sans-serif;text-decoration:none;white-space:nowrap}
+#whTools .discord-link:hover{background:#4752c4}
+#whTools .discord-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #whRecent{padding-inline:9px}
 #homeSelect{width:auto;max-width:min(30vw,270px);text-overflow:ellipsis;color:var(--text);-webkit-text-fill-color:currentColor}
 #homeSelect option,#homeGame option{background:var(--surface);color:var(--text)}
@@ -550,6 +554,7 @@ html[data-theme=light] #pageHome .home-points{color:color-mix(in srgb,var(--poin
  #homeWeek{display:none}
  #whTools{gap:6px}
  #whTools button,#homeSelect{padding-inline:9px;font-size:12px;min-height:40px}
+ #whTools .discord-link{min-height:40px;font-size:12px;padding-inline:10px;gap:6px}
  #whTools #whRecent{right:16px;top:10px;width:39px}
  #pageHome #homeSelect{max-width:43vw;flex:0 1 auto;font-size:13px}
  #pageHome #globalPremiumBtn{display:none!important}
@@ -639,7 +644,9 @@ body .mff-top :is(#navMoreBtn,#navGamesBtn) svg{display:block;width:15px;height:
 :is(#toolLinks,#gameLinks):not([hidden]){display:grid;position:absolute;z-index:90;left:0;top:calc(100% + 9px);width:250px;max-height:calc(100dvh - 80px);overflow:auto;overscroll-behavior:contain;gap:2px;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 16px 42px #0006}
 body .mff-top :is(#toolLinks,#gameLinks) .nav-btn{justify-content:flex-start;gap:12px;color:var(--text);padding:0 14px}
 body .mff-top :is(#toolLinks,#gameLinks) .nav-btn svg{width:18px;height:18px;color:var(--text2)}
-body .mff-top :is(#toolLinks,#gameLinks) [data-page=mockdraft]{border-top:1px solid var(--border);border-radius:0 0 8px 8px;margin-top:5px}
+body .mff-top #toolLinks :is([data-page=mockdraft],.discord-link){border-top:1px solid var(--border);border-radius:0 0 8px 8px;margin-top:5px}
+#toolLinks .discord-mark{color:color-mix(in srgb,#5865f2 65%,var(--text))}
+body .mff-top #toolLinks .discord-link svg{width:15px;height:15px;margin-left:auto}
 body #pageRankings :is(.controls,#weekHome,.table-wrap,#statsRow,.rnk-scoring-row){width:100%;max-width:1660px;margin-inline:auto;box-sizing:border-box}
 @media(min-width:960px){
  #pageHome .home-top{display:none}
@@ -714,6 +721,11 @@ body .mff-top .toolbox:not(:has(.active)) #navMoreBtn:not([aria-expanded=true]):
 @media(min-width:601px) and (max-width:820px){
   body .mff-top .sidebar-logo{margin-right:6px}
   body .mff-top>.nav-btn,body .mff-top :is(#navMoreBtn,#navGamesBtn){padding-inline:9px;gap:5px}
+}
+@media(max-width:520px){
+  /* Keep the league selector usable beside Game day on narrow phones. */
+  #whTools:has(#homeSelect:not([hidden])) .discord-link{width:40px;padding:0}
+  #whTools:has(#homeSelect:not([hidden])) .discord-link span:last-child{display:none}
 }
 @media(max-width:460px){
   body .sidebar.mff-top{padding-inline:4px}

@@ -124,7 +124,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/d.js?v=2026-12-17" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-18-lineups">
-<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-tools1">
+<link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-discord1">
 <link rel="stylesheet" href="styles/home-daily.css?v=2026-12-17-inline1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
@@ -480,7 +480,12 @@ Continue with Google
       <button class="nav-btn" data-nav-tier="2" data-page="account" id="navAccountBtn" title="Account" aria-label="Account" style="display:none">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
 <span class="nav-label">Account</span>
-</button></div>
+</button>
+      <a class="nav-btn discord-link" href="https://discord.gg/ypSPrNR7DF" target="_blank" rel="noopener noreferrer" aria-label="Join Discord (opens in a new tab)">
+        <span class="discord-mark" aria-hidden="true"></span><span class="nav-label">Join Discord</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
+      </a>
+    </div>
   </div>
   <div class="toolbox">
     <button class="nav-btn" id="navGamesBtn" type="button" aria-controls="gameLinks" aria-expanded="false">
@@ -947,6 +952,9 @@ PREMIUM ACTIVE
    <div class="home-week-head">
      <h1 id="homeTitle">This week</h1><span id="homeWeek"></span>
      <div id="whTools">
+       <a class="discord-link" href="https://discord.gg/ypSPrNR7DF" target="_blank" rel="noopener noreferrer" aria-label="Join Discord (opens in a new tab)" title="Join the MyFantasyFootball Discord">
+         <span class="discord-mark" aria-hidden="true"></span><span>Join Discord</span>
+       </a>
        <button type="button" id="whRecent" data-hub="recent" aria-expanded="false" aria-controls="whPanel" aria-label="Recent activity" title="Recent activity"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2-5L3 9m0-5v5h5M12 7v5l3 2"/></svg></button>
        <button type="button" id="whScores" data-hub="scores" aria-expanded="false" aria-controls="whPanel">Game day</button>
        <select id="homeSelect" aria-label="Active league on Home" hidden></select>

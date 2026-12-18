@@ -1,4 +1,4 @@
-// Local practice only. Separate from the scored daily quiz and the admin board library.
+// Keep the local library separate from shared snapshots and the scored daily quiz.
 window.mountCustomTrivia = function(root,{esc,mix,showName}){
   const key='mff_custom_trivia_v1';
   const $=selector=>root.querySelector(selector);
@@ -63,8 +63,8 @@ window.mountCustomTrivia = function(root,{esc,mix,showName}){
   const empty=()=>({prompt:'',choices:['','','',''],correct:0,note:''});
   function home(msg=''){
     library=read();
-    root.innerHTML=`<div class="tc-heading"><h2>My categories</h2><small>Practice · No XP</small></div>
-      <p>Build a quiz from NFL stats or write your own questions on any topic. Saved in this browser.</p>
+    root.innerHTML=`<div class="tc-heading"><h2>My categories</h2><button data-history>My challenges</button></div>
+      <p>Build a quiz from NFL stats or write your own. Save it here to practice or challenge friends with a link.</p>
       <div class="tc-new"><button class="ag-main" data-new="stat">Build from stats</button><button data-new="write">Write my own</button></div>
       <p role="status">${esc(msg)}</p>
       <section class="tc-legends">
@@ -73,7 +73,8 @@ window.mountCustomTrivia = function(root,{esc,mix,showName}){
       </section>
       ${library.length>1?'<button class="tc-mix">Shuffle all categories</button>':''}
       ${library.map((c,i)=>`<div class="tc-list" data-i="${i}"><div><strong>${esc(c.title)}</strong><small>${c.questions.length} question${c.questions.length===1?'':'s'}</small></div>
-        <button data-play>Play</button><button data-edit>Edit</button></div>`).join('')}
+        <button data-play>Play</button><button data-edit>Edit</button>
+        <button data-share-quiz>Challenge friends <span aria-hidden="true">↗</span></button></div>`).join('')}
       ${!library.length?`<div class="tc-example"><small>Try a category</small><h3>Red zone threats</h3><p>Compare receiving touchdowns from 2015 to 2025.</p><button data-demo>Customize example →</button></div>`:''}
       <div class="tc-transfer"><button data-import>Import quiz file</button><input hidden type="file" accept=".json,application/json">
       <small>Open a saved trivia JSON file to review, edit or play it.</small></div><p role="alert"></p>`;
@@ -105,8 +106,10 @@ window.mountCustomTrivia = function(root,{esc,mix,showName}){
       if(btn.dataset.new==='write'){draft.questions.push(empty());edit(0);}
       else setup();
     });
+    $('[data-history]').onclick=()=>friends?friends.history():friendError();
     root.querySelectorAll('.tc-list').forEach(row=>{
       const c=library[+row.dataset.i];
+      row.querySelector('[data-share-quiz]').onclick=()=>friends?friends.share(c):friendError();
       row.querySelector('[data-play]').onclick=()=>play(c.title,c.questions,()=>home());
       row.querySelector('[data-edit]').onclick=()=>{draft=copy(c);edit(0)};
     });
@@ -367,5 +370,11 @@ window.mountCustomTrivia = function(root,{esc,mix,showName}){
     }
     draw();
   }
-  home();
+  const friends=window.createQuizFriends?.(root,{esc,mix,home,face});
+  function friendError(){
+    $('[role=alert]').textContent='Challenge tools did not load. Refresh the page to retry.';
+  }
+  const challenge=new URLSearchParams(location.search).get('challenge');
+  if(challenge && friends)friends.open(challenge);
+  else {home();if(challenge)friendError();}
 };

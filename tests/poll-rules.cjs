@@ -9,6 +9,15 @@ const fs=require('node:fs');
  try{
  const a=env.authenticatedContext('a').firestore(),b=env.authenticatedContext('b').firestore(),g=env.unauthenticatedContext().firestore();
  const id=doc(collection(a,'fan_polls')).id;
+ // Challenge links are served by the callable. A client cannot inspect an
+ // answer key, enumerate members or write its own score, even when signed in.
+ for(const path of ['quiz_challenges/'+id,'quiz_challenges/'+id+'/bank/key',
+   'quiz_challenges/'+id+'/runs/a','quiz_members/a/links/'+id]){
+   await assertFails(getDoc(doc(a,path)));
+   await assertFails(getDoc(doc(g,path)));
+   await assertFails(setDoc(doc(a,path),{score:50}));
+ }
+ console.log('Direct challenge reads and score writes denied.');
  const poll=db=>doc(db,'fan_polls',id);
  const vote=(db,uid)=>doc(poll(db),'ballots',uid);
  const shape={kind:'lineup',format:'PPR',created:serverTimestamp(),options:['One','Two','Three'],counts:Object.fromEntries(Array.from({length:8},(_,i)=>[i,0]))};

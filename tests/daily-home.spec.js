@@ -12,13 +12,16 @@ async function open(page,i,width) {
   await expect(card).toHaveAttribute('data-game',games[i]);
   await expect(page.locator('#homeBoards + #homeDaily')).toBeAttached();
   await expect(card.locator('[data-do=play]')).toHaveCount(0);
+  await bringChallengeIntoView(card);
+  return card;
+}
+async function bringChallengeIntoView(card){
   // The standings above the card can finish rendering after the first scroll.
   // Keep the lazy challenge in view while it loads, as a visitor would.
   await expect(async()=>{
     await card.scrollIntoViewIfNeeded({timeout:2000});
     await expect(card.locator('#hdGame button').first()).toBeVisible({timeout:2000});
   }).toPass({timeout:15000});
-  return card;
 }
 for (const [i,game] of games.entries()) test('Home round · '+game,async({page})=>{
   const errors=[];
@@ -88,7 +91,7 @@ test('Unavailable quiz file falls back to the same daily question and options', 
   const original=await prompt.innerText();
   await page.route('**/data/home_quiz.json*',r=>r.abort());
   await page.reload();
-  await card.scrollIntoViewIfNeeded();
+  await bringChallengeIntoView(card);
   await expect(card.locator('[data-answer]')).toHaveCount(4);
   expect(await prompt.innerText()).toBe(original);
   expect(await page.evaluate(()=>window._chunkLoaded('games'))).toBe(true);

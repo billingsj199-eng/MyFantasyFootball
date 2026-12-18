@@ -34574,13 +34574,14 @@ window.MffArcade.watch();
         if(!isCustom || started) return;
         started=true;
         builder.textContent='Opening categories…';
-        window._injectScripts(['custom-trivia.js?v=2026-12-18-quiz2'],'CustomTrivia')
+        window._injectScripts(['custom-trivia.js?v=2026-12-18-friends1','quiz-friends.js?v=2026-12-18-friends1'],'CustomTrivia')
           .then(()=>window.mountCustomTrivia(builder,{esc,mix,showName,seasonRows}))
           .catch(()=>{started=false;builder.textContent='Could not load categories. Tap Custom categories to retry.';});
       }
       quick.onclick=()=>switchMode(false);
       custom.onclick=()=>switchMode(true);
-      if(new URLSearchParams(location.search).get('categories')==='1') switchMode(true);
+      const query=new URLSearchParams(location.search);
+      if(query.get('categories')==='1' || query.has('challenge')) switchMode(true);
     },
     gamesCareerpath:careerGame, gamesDraftbattle:battleGame,
     gamesConnections:connectionsGame, gamesClock:clockGame

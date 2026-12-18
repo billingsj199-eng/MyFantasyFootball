@@ -164,6 +164,7 @@
         break;
       }
       case 'board':
+        if(id==='trivia'&&window._SPLIT_LAZY_DATA?.five?.[day]&&window.MffDailyRanks)return window.MffDailyRanks.open();
         window.switchPage('games');
         window._gamesShowTab('leaderboard');
         break;
@@ -354,7 +355,7 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
   }
   function share(){
     const button=document.createElement('button');
-    button.type='button';button.className='five-share';button.textContent='Challenge friends';
+    button.type='button';button.className='five-share';button.textContent='Share score';
     button.onclick=async()=>{
       const url=new URL('?gday=trivia#games-trivia',location.href).href;
       const result='Daily Fantasy Trivia · '+daily.title+' · '+date+'\n'+answers.map(v=>v?'🟩':'⬛').join('')+
@@ -538,8 +539,12 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
         <button type="button" class="ag-main">${arc.daily('trivia')?'Practice again':'Play again'}</button>`;
       root.querySelectorAll('.tq-face').forEach((box,i)=>portrait(box,rounds[i].best));
       root.querySelector('button').onclick=begin;
-      if(daily)share();
+      if(daily){
+        share();
+        root.querySelector('.tq-summary').insertAdjacentHTML('afterend','<button type="button" class="fb-entry" data-five-board data-five-result>See today’s rankings →</button>');
+      }
     }
+    if(daily)window.MffDailyRanks?.record(date,issue[2],rounds.map(r=>r.picks.indexOf(r.selected)));
     const suffix=daily?' · '+daily.title:topic?' · '+topics[topic][0]:'';
     arc.finish(root,'trivia',count,count+'/5 correct'+suffix,count>=3,count===5);
   }

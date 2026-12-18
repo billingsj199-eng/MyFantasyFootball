@@ -28630,7 +28630,11 @@ window.MffArcade = (() => {
     if(previous && !previous.hidden) previous.focus();
     else filters.querySelector('[aria-pressed=true]').focus();
   };
-  $('arcBoard').onclick=()=>window._gamesShowTab('leaderboard');
+  $('arcBoard').onclick=()=>{
+    if(daily('trivia') && $('arcRules').dataset.game==='trivia' && !$('arcMode').hidden && window.MffDailyRanks){
+      window.MffDailyRanks.open();
+    }else window._gamesShowTab('leaderboard');
+  };
   $('arcLevel').onclick=()=>{window._gamesShowTab('hub');$('arcProfile').open=true;};
   route(document.querySelector('.games-tab.active')?.dataset.gamesTab);
   return {day,finish,route,paintMode,daily,randomFor,tone,celebrate,forget,watch,profile};

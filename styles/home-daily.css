@@ -168,3 +168,60 @@ html[data-theme=light] #homeDaily :is(.hd-field,.hd-info small,.hd-prompt){color
   #pageGames #arcMode span {flex:none}
   #pageGames #arcMode a {text-align:right}
 }
+.five-board,#gamesTrivia .fb-entry,#gamesLeaderboard .fb-entry {--mint:#70e6ca}
+[data-theme=light] :is(.five-board,#gamesTrivia .fb-entry,#gamesLeaderboard .fb-entry){--mint:#08695a}
+#gamesTrivia .fb-entry,#gamesLeaderboard .fb-entry {
+ display:flex;align-items:center;justify-content:center;gap:6px 12px;flex-wrap:wrap;width:100%;margin:10px 0;
+ background:linear-gradient(110deg,#16c69e1a,transparent),var(--surface2);cursor:pointer;
+ border:1px solid color-mix(in srgb,var(--mint) 32%,var(--border));color:var(--mint);
+ min-height:46px;border-radius:12px;padding:10px;font:750 .89rem 'DM Sans',sans-serif
+}
+#gamesLeaderboard .fb-entry {justify-content:space-between;text-align:left}
+#gamesLeaderboard .fb-entry span {color:var(--text)}
+.five-board {margin:auto;width:min(94vw,480px);max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;
+ border-radius:20px;border:1px solid var(--border-strong);padding:20px;color:var(--text);background:var(--surface);
+ font:500 .92rem/1.4 'DM Sans',sans-serif;text-align:left;box-shadow:0 24px 80px #0006}
+.five-board::backdrop {background:rgba(1,7,18,.78)}
+.five-board :is(button,select,input){min-height:42px;padding:8px 12px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:10px;font:700 .84rem 'DM Sans',sans-serif;max-width:100%}
+.five-board :is(button,select,summary){cursor:pointer}
+.five-board :is(select,input){font-size:1rem}
+.five-board button:disabled {opacity:.56;cursor:wait}
+.five-board :is(button,select):hover {border-color:var(--mint)}
+.five-board button.fb-primary {background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.five-board .fb-wide {width:100%;margin:6px 0;color:var(--mint)}
+.five-board :is(p,small,.fb-note,summary,.fb-actions span,.fb-line span) {font-size:.8rem;color:var(--text2);line-height:1.45}
+.five-board small {display:block}
+.five-board p,.five-board details,.fb-note {margin:10px 0}
+.five-board summary {padding:6px 0;font-weight:700}
+.five-board [role=status]:not(:empty) {color:var(--accent);margin:14px 0;line-height:1.45}
+.fb-head,.fb-line,.fb-actions {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.fb-actions {flex-wrap:wrap;margin-top:10px}
+.fb-actions span {margin-right:auto}
+.fb-head small,.fb-invite small {color:var(--mint);letter-spacing:.1em;font-weight:800;font-size:.7rem}
+.fb-head h2,.fb-invite h3 {font:400 2rem/1.1 'Bebas Neue',Impact,sans-serif;letter-spacing:.04em;margin:4px 0}
+.fb-head button {font-size:1.3rem;min-width:42px}
+.fb-tabs {display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);border-radius:12px;padding:4px;margin-bottom:14px}
+.fb-tabs button[aria-pressed=true] {background:var(--surface);border-color:var(--border-strong);color:var(--mint)}
+.fb-summary {display:grid;grid-template-columns:repeat(3,1fr);gap:5px;text-align:center;margin:14px 0}
+.fb-summary div,.fb-invite {padding:12px 4px;background:var(--surface2);border-radius:12px}
+.fb-summary strong {font-size:1.34rem;font-weight:800}
+.fb-summary div:first-child strong {color:var(--mint)}
+.fb-invite {padding:16px;overflow-wrap:anywhere}
+.five-board form {display:flex;align-items:end;gap:8px;flex-wrap:wrap;padding:12px 0}
+.five-board form label,.five-board .fb-select {display:block;flex:1;min-width:135px;font-size:.8rem;font-weight:750}
+.five-board form small {flex-basis:100%}
+.five-board form input,.five-board .fb-select select {display:block;width:100%;margin-top:5px}
+.fb-list {list-style:none;margin:0;padding:0;max-height:min(37dvh,360px);overflow-y:auto;scrollbar-width:thin;font-variant-numeric:tabular-nums}
+.fb-list li {display:grid;grid-template-columns:42px 1fr auto;gap:6px;align-items:center;padding:11px 9px;border-bottom:1px solid var(--border);font-weight:650;overflow-wrap:anywhere}
+.fb-list li b {color:var(--text2)}
+.fb-list li:first-child b {color:var(--accent)}
+.fb-list .fb-me {background:#11bf981a;color:var(--mint);border-radius:10px}
+.fb-list .fb-me small {display:inline;color:var(--mint)}
+@media(max-width:390px){
+ .five-board {padding:14px}
+ .fb-line {gap:4px}
+ .five-board :is(select,button) {padding:8px}
+ .five-board form button {flex-grow:1}
+ .fb-line span {font-size:.74rem;text-align:center}
+ .fb-line select {width:104px}
+}

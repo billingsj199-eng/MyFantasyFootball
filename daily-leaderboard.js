@@ -1,0 +1,265 @@
+// Daily Trivia rankings. Playing never waits for the ranking service.
+// Keep the first picks until the server acknowledges them, even after a replay.
+(() => {
+  const endpoint='https://us-central1-jackb933-website.cloudfunctions.net/dailyTrivia';
+  const $=s=>dialog.querySelector(s);
+  const esc=v=>escapeHTML(String(v));
+  const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'});
+  const today=()=>clock.format(new Date());
+  const yesterday=()=>new Date(Date.parse(today())-86400000).toISOString().slice(0,10);
+  const link=id=>{
+    const u=new URL(location.pathname,location.origin);
+    u.searchParams.set('gday','trivia');
+    if(id)u.searchParams.set('fiveGroup',id);
+    u.hash='games-trivia';
+    return u.href;
+  };
+  const invite=new URLSearchParams(location.search).get('fiveGroup');
+  const dialog=document.createElement('dialog');
+  dialog.className='five-board';
+  dialog.setAttribute('aria-labelledby','fiveBoardTitle');
+  document.body.append(dialog);
+  const pending=new Map(),syncing=new Map();
+  let user,authReady,auth,revision=0,view,day=today(),tab='overall',room='',resume=false;
+  const actions={};
+  function ready(){
+    if(!authReady)authReady=new Promise(resolve=>window._whenFirebaseReady(()=>{
+      try{
+        auth=window.firebase?.auth?.();
+        if(!auth)return resolve();
+        let first=true;
+        auth.onAuthStateChanged(u=>{
+          const before=user?.uid;
+          user=u&&!u.isAnonymous?u:null;
+          if(first){first=false;resolve();return;}
+          if(before===user?.uid)return;
+          view=null;
+          document.querySelectorAll('[data-five-result]').forEach(el=>el.textContent='See today’s rankings →');
+          if(dialog.open||resume&&user){
+            resume=false;
+            if(!dialog.open)dialog.showModal();
+            update('view');
+          }
+        },()=>resolve());
+      }catch{resolve();}
+    }));
+    return authReady;
+  }
+  async function call(action,params){
+    const uid=user?.uid,headers={'Content-Type':'application/json'};
+    if(user)headers.Authorization='Bearer '+await user.getIdToken();
+    const res=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({data:{action,...params}}),
+      signal:AbortSignal.timeout(22000)});
+    const body=await res.json();
+    if(!res.ok||!body.result||uid!==user?.uid)throw Object.assign(new Error(),{status:body.error?.status});
+    return body.result;
+  }
+  function errorText(e){
+    return ({NOT_FOUND:'That friends group is unavailable.',INVALID_ARGUMENT:'Check the date or nickname. Use up to 24 characters without email addresses.',
+      UNAUTHENTICATED:'Sign in to continue.',FAILED_PRECONDITION:'The daily board has changed. Refresh to see your result.',
+      RESOURCE_EXHAUSTED:'The group is full or you’ve joined ten groups.'})[e.status]||
+      'Couldn’t reach the leaderboard. Check your connection and try again.';
+  }
+  function storageKey(date,uid){return 'mff_five_v1_'+date+'_'+(uid||'guest');}
+  function read(k){
+    if(pending.has(k))return pending.get(k);
+    try{return JSON.parse(sessionStorage.getItem(k));}catch{return null;}
+  }
+  function store(k,v){
+    if(v)pending.set(k,v);else pending.delete(k);
+    try{if(v)sessionStorage.setItem(k,JSON.stringify(v));else sessionStorage.removeItem(k);}catch{}
+  }
+  function send(k){
+    if(syncing.has(k))return syncing.get(k);
+    const run=read(k);
+    if(!run||!user)return;
+    const p=call('submit',run).then(data=>{
+      store(k,null);report(data);return data;
+    }).finally(()=>syncing.delete(k));
+    syncing.set(k,p);
+    return p;
+  }
+  function report(data){
+    if(data.day!==today())return;
+    const mine=data.overall.mine;
+    const text=mine?'You rank #'+mine.rank+' of '+data.overall.count+' · '+mine.score+'/5 →':
+      data.pending!=null?'Rank your '+data.pending+'/5 · Choose a nickname →':'See today’s rankings →';
+    document.querySelectorAll('[data-five-result]').forEach(el=>el.textContent=text);
+  }
+  async function record(date,version,answers){
+    if(date!==today())return;
+    await ready();
+    const k=storageKey(date,user?.uid);
+    if(!read(k))store(k,{day:date,version,answers});
+    if(!user)return;
+    try{await send(k);}catch{
+      document.querySelectorAll('[data-five-result]').forEach(el=>el.textContent='Retry score sync →');
+    }
+  }
+  const b=(id,text,cls='')=>'<button type="button" class="'+cls+'" data-fb="'+id+'">'+text+'</button>';
+  const bar=()=>'<div class="fb-head"><div><small>DAILY FANTASY TRIVIA</small><h2 id="fiveBoardTitle">Leaderboard</h2></div>'+
+    '<button type="button" aria-label="Close leaderboard" data-fb="close">×</button></div>';
+  function form(id,label,placeholder,button,detail){
+    return '<form data-rank-form="'+id+'"><label>'+label+'<input name="name" maxlength="24" required autocomplete="off" placeholder="'+placeholder+'"></label>'+
+      '<button class="fb-primary">'+button+'</button><small>'+detail+'</small></form>';
+  }
+  function members(){
+    if(!user)return '<div class="fb-note">Sign in to create a group or join your friends.</div>';
+    const groups=view.groups;
+    let html=groups.length?'<label class="fb-select">Friends group<select aria-label="Friends group">'+
+      (room&&!groups.some(g=>g.id===room)?'<option value="" selected>Group invitation</option>':'')+
+      groups.map(g=>'<option value="'+esc(g.id)+'" '+(room===g.id?'selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></label>':'';
+    if(!view.group?.joined&&!groups.length)html+='<p>Start a group and share its link. Everyone plays the same five questions each day.</p>';
+    if(!groups.some(g=>g.owner)&&day===today()){
+      const create=form('create','Group name','Sunday crew','Create','Anyone with the link can join. Up to 50 players.');
+      html+=groups.length?'<details><summary>Create my own group</summary>'+create+'</details>':create;
+    }
+    return html;
+  }
+  function table(data){
+    const mine=data.mine;
+    const rows=data.rows;
+    return '<div class="fb-summary"><div><small>Your rank</small><strong>'+(mine?'#'+mine.rank:'—')+
+      '</strong></div><div><small>Your score</small><strong>'+(mine?mine.score+'/5':'—')+
+      '</strong></div><div><small>Ranked</small><strong>'+data.count+'</strong></div></div>'+
+      (rows.length?'<ol class="fb-list">'+rows.map(r=>'<li class="'+(r.me?'fb-me':'')+'"><b>#'+r.rank+'</b><span>'+esc(r.name)+
+        (r.me?' <small>You</small>':'')+'</span><strong>'+r.score+'/5</strong></li>').join('')+'</ol>':
+        '<p class="fb-empty">'+(day===today()?'No ranked scores yet. Be the first to post.':'No scores for this day.')+'</p>')+
+      '<p class="fb-foot">'+(data.count>rows.length?'Top 50 shown. ':'')+'Ties share a place. First finish counts. Resets at midnight ET.</p>';
+  }
+  function membership(){
+    if(!user)return b('signin',read(storageKey(today()))?'Sign in to rank your score':'Sign in to compete','fb-primary fb-wide');
+    if(day!==today())return '';
+    const guest=read(storageKey(today()));
+    const score=view.pending;
+    if(guest&&score==null&&!view.overall.mine)return b('claim','Use my guest result','fb-primary fb-wide')+
+      '<small>This will count as your first finish today.</small>';
+    if(!view.name&&!view.overall.mine)return form('register','Public nickname','Nickname',score!=null?'Post '+score+'/5':'Join rankings',
+      'Your nickname and score will appear on the public board and in your groups today and on future days you play.');
+    const message=score==null&&!view.overall.mine?'Play today’s five to get ranked.':'';
+    return (message?'<p>'+message+'</p>':'')+(view.name?'<details><summary>Ranking as '+esc(view.name)+'</summary><p>New daily scores post automatically. Published scores stay on the board.</p>'+b('pause','Pause future posts')+'</details>':'<small>Future posts paused.</small>');
+  }
+  function groupPanel(){
+    const g=view.group;
+    if(g&&!g.joined){
+      return '<div class="fb-invite"><small>FRIENDS INVITE</small><h3>'+esc(g.name)+'</h3><p>'+g.size+' member'+(g.size===1?'':'s')+' · Your daily score counts here too.</p>'+
+        (user&&day===today()?b('join','Join group','fb-primary fb-wide'):'')+'</div>';
+    }
+    return members()+(g?'<div class="fb-actions"><span>'+g.size+' member'+(g.size===1?'':'s')+'</span>'+
+      b('copy','Copy invite link')+(navigator.share?b('share','Share'):'')+'</div>':'');
+  }
+  function render(){
+    const global=tab==='overall',current=day===today();
+    const data=global?view.overall:view.friends;
+    const canPlay=current&&!view.overall.mine&&view.pending==null;
+    dialog.innerHTML=bar()+
+      '<div class="fb-line"><label><select aria-label="Standings date" data-date><option value="'+view.today+'">Today</option><option value="'+view.yesterday+'" '+(current?'':'selected')+'>Yesterday</option></select></label>'+
+      '<span>'+new Date(day+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})+' · ET</span>'+b('refresh','Refresh')+'</div>'+
+      '<div class="fb-tabs"><button type="button" data-fb="overall" aria-pressed="'+global+'">Everyone</button>'+
+      '<button type="button" data-fb="friends" aria-pressed="'+!global+'">Friends</button></div>'+
+      (global?'':groupPanel())+
+      '<div role="status"></div>'+
+      (global||view.group?.joined||!user?membership():'')+
+      (canPlay&&(global||view.group?.joined)?b('play','Play today’s five →','fb-wide'):'')+
+      (data?table(data):'')+
+      (!global&&view.group?.joined&&!view.group.owner&&current?'<details><summary>Group options</summary>'+b('leave','Leave group')+'</details>':'');
+    dialog.scrollTop=0;
+  }
+  const message=s=>{if($('[role=status]'))$('[role=status]').textContent=s;};
+  function showLoading(){
+    dialog.innerHTML=bar()+'<p role="status">Loading standings…</p>';
+  }
+  async function update(action='view',extra={}){
+    const token=++revision;
+    if(action==='view')showLoading();
+    else{
+      message('Saving…');
+      dialog.querySelectorAll('button:not([data-fb=close]),select').forEach(el=>el.disabled=true);
+    }
+    try{
+      await ready();
+      if(token!==revision)return;
+      if(day!==today()&&day!==yesterday())day=today();
+      if(user&&day===today()&&read(storageKey(day,user.uid)))await send(storageKey(day,user.uid));
+      if(token!==revision)return;
+      if(action==='claim'){
+        await send(storageKey(today()));
+        action='view';
+      }
+      const result=await call(action,{day,room:tab==='friends'?room:'',...extra});
+      if(token!==revision)return;
+      view=result;
+      if(tab==='friends'){
+        room=view.group?.id||'';
+        if(!room&&view.groups.length){
+          room=view.groups[0].id;
+          return update();
+        }
+      }
+      report(view);render();
+    }catch(e){
+      if(token!==revision)return;
+      if(action==='view'){
+        dialog.innerHTML=bar()+'<p role="status"></p>'+b('refresh','Try again','fb-wide')+
+          (tab==='friends'?b('overall','Everyone','fb-wide'):'');
+      }else dialog.querySelectorAll('button,select').forEach(el=>el.disabled=false);
+      message(errorText(e));
+    }
+  }
+  function open(id=''){
+    day=today();room=id;tab=id?'friends':'overall';resume=false;
+    if(!dialog.open)dialog.showModal();
+    update();
+  }
+  function close(){dialog.close();}
+  dialog.addEventListener('close',()=>{if(!dialog.open)revision++;});
+  Object.assign(actions,{
+    close,refresh:()=>update(),
+    overall:()=>{tab='overall';update();},
+    friends:()=>{tab='friends';room=room||view?.groups[0]?.id||'';update();},
+    play:()=>{
+      close();
+      if(location.hash!=='#games-trivia'||new URLSearchParams(location.search).get('gday')!=='trivia'){
+        location.href=link();
+      }else{
+        document.querySelector('#gamesTrivia .tq-modes button')?.click();
+        document.querySelector('#gamesTrivia .tq-standard')?.scrollIntoView({block:'nearest'});
+      }
+    },
+    signin:()=>{
+      if(!auth||!window.openAuthModal){message('Sign-in is unavailable. Check your connection and reload.');return;}
+      resume=true;close();window.openAuthModal();
+    },
+    join:()=>update('join'),pause:()=>update('pause'),claim:()=>update('claim'),
+    leave:()=>{if(confirm('Leave this friends group? You can rejoin using an invite link.'))update('leave');},
+    copy:async()=>{
+      try{await navigator.clipboard.writeText(link(room));message('Invite copied. Friends can use this link every day.');}
+      catch{window.prompt('Copy group invite',link(room));}
+    },
+    share:()=>navigator.share({title:'Daily Fantasy Trivia',text:'Join '+view.group.name+' for today’s five.',url:link(room)})
+      .catch(e=>{if(e.name!=='AbortError')message('Use Copy invite link to share.');})
+  });
+  dialog.onclick=e=>{
+    const btn=e.target.closest('[data-fb]');
+    if(btn)actions[btn.dataset.fb]?.();
+  };
+  dialog.onchange=e=>{
+    if(e.target.matches('[data-date]'))day=e.target.value;
+    else if(e.target.matches('.fb-select select'))room=e.target.value;
+    else return;
+    update();
+  };
+  dialog.onsubmit=e=>{
+    e.preventDefault();
+    const name=e.target.elements.namedItem('name').value.trim();
+    if(!name||/[@<>\p{Cc}\p{Cf}]/u.test(name)){message('Use a name without an email address or special formatting.');return;}
+    update(e.target.dataset.rankForm,{name});
+  };
+  document.addEventListener('click',e=>{
+    if(e.target.closest('[data-five-board]'))open();
+  });
+  window.MffDailyRanks={open,record};
+  if(invite&&location.hash==='#games-trivia'&&new URLSearchParams(location.search).get('gday')==='trivia'){
+    open(invite);
+  }
+})();

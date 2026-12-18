@@ -1,6 +1,226 @@
 {
- "updated": "2026-12-17T23:15:55Z",
+ "updated": "2026-12-18T23:15:57Z",
  "items": [
+  {
+   "player": "Jahmyr Gibbs",
+   "team": "DET",
+   "pos": "RB",
+   "date": "2026-12-18",
+   "headline": "Gibbs (ankle) fully cleared, off the injury report for Sunday night vs. Vikings",
+   "take": "No more game-time-decision risk \u2014 lock him in as Detroit's lead back.",
+   "url": "https://sports.yahoo.com/fantasy/article/nfl-injury-tracker-week-15-latest-news-fantasy-implications-as-trevor-lawrence-concussion-bucky-irving-anklepersonal-ruled-out-jahmyr-gibbs-ankle-parker-washington-shoulder-set-for-returns-164108312.html",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Parker Washington",
+   "team": "JAX",
+   "pos": "WR",
+   "date": "2026-12-18",
+   "headline": "Washington (shoulder) had no practice limitations, set to return Sunday at Houston",
+   "take": "Jaguars' leading receiver (748 yards) is back after missing since Week 11 \u2014 priority add if available.",
+   "url": "https://sports.yahoo.com/fantasy/article/nfl-injury-tracker-week-15-latest-news-fantasy-implications-as-trevor-lawrence-concussion-bucky-irving-anklepersonal-ruled-out-jahmyr-gibbs-ankle-parker-washington-shoulder-set-for-returns-164108312.html",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Trevor Lawrence",
+   "team": "JAX",
+   "pos": "QB",
+   "date": "2026-12-18",
+   "headline": "Lawrence (concussion) officially ruled Out for Sunday at Houston; Quinn Ewers to start",
+   "take": "Confirms the week's practice trend \u2014 bench Lawrence, Ewers gets the start for Jacksonville.",
+   "url": "https://sports.yahoo.com/fantasy/article/nfl-injury-tracker-week-15-latest-news-fantasy-implications-as-trevor-lawrence-concussion-bucky-irving-anklepersonal-ruled-out-jahmyr-gibbs-ankle-parker-washington-shoulder-set-for-returns-164108312.html",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Bucky Irving",
+   "team": "TB",
+   "pos": "RB",
+   "date": "2026-12-18",
+   "headline": "Irving (ankle/personal) officially ruled Out for Week 15; Sean Tucker to start",
+   "take": "Confirms the practice-absence trend \u2014 Tucker is the direct handcuff/streaming play in Tampa Bay's backfield.",
+   "url": "https://sports.yahoo.com/fantasy/article/nfl-injury-tracker-week-15-latest-news-fantasy-implications-as-trevor-lawrence-concussion-bucky-irving-anklepersonal-ruled-out-jahmyr-gibbs-ankle-parker-washington-shoulder-set-for-returns-164108312.html",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Colston Loveland",
+   "team": "CHI",
+   "pos": "TE",
+   "date": "2026-12-18",
+   "headline": "Loveland (knee) officially ruled Out for Saturday vs. Bills, a second straight missed game",
+   "take": "Upgrades Thursday's 'unlikely' read to confirmed Out \u2014 Sam Roush keeps the Bears' starting TE reps.",
+   "url": "https://www.nfl.com/injuries/",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Darren Waller",
+   "team": "CAR",
+   "pos": "TE",
+   "date": "2026-12-18",
+   "headline": "Waller (knee) listed Doubtful for Sunday vs. Bengals",
+   "take": "Trending toward a second straight missed game \u2014 Tommy Tremble is the real-world and streaming beneficiary at TE for Carolina.",
+   "url": "https://www.nfl.com/injuries/",
+   "tag": "injury",
+   "avail": {
+    "k": "doubt",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Jeremiyah Love",
+   "team": "ARI",
+   "pos": "RB",
+   "date": "2026-12-18",
+   "headline": "Love (ankle) officially Questionable for Week 15 as he nears his return from IR",
+   "take": "First official game-status designation since landing on IR \u2014 trending toward playing, but confirm inactives before starting him.",
+   "url": "https://www.nfl.com/injuries/",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Joe Burrow",
+   "team": "CIN",
+   "pos": "QB",
+   "date": "2026-12-18",
+   "headline": "Burrow (ribs, sore) expected to play Sunday vs. Panthers",
+   "take": "No real lineup concern this week \u2014 treat him as a normal start barring a late scratch.",
+   "url": "https://sports.yahoo.com/fantasy/article/nfl-injury-tracker-week-15-latest-news-fantasy-implications-as-trevor-lawrence-concussion-bucky-irving-anklepersonal-ruled-out-jahmyr-gibbs-ankle-parker-washington-shoulder-set-for-returns-164108312.html",
+   "tag": "injury",
+   "avail": {
+    "k": "play",
+    "wk": 15
+   },
+   "src_type": "report"
+  },
+  {
+   "player": "Quinshon Judkins",
+   "team": "CLE",
+   "pos": "RB",
+   "date": "2026-12-18",
+   "headline": "Judkins (concussion) officially ruled Out for Week 15, still in protocol",
+   "take": "Confirms Wednesday's trend \u2014 Dylan Sampson/Raheim Sanders again handle Cleveland's backfield work.",
+   "url": "https://www.nfl.com/injuries/",
+   "tag": "injury",
+   "avail": {
+    "k": "out",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Denzel Boston",
+   "team": "CLE",
+   "pos": "WR",
+   "date": "2026-12-18",
+   "headline": "Boston (concussion/quad) upgraded to limited practice, now Questionable for Week 15",
+   "take": "Trending better than Wednesday's full absence suggested \u2014 worth a flex look if he clears pregame.",
+   "url": "https://www.nfl.com/injuries/",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Jake Ferguson",
+   "team": "DAL",
+   "pos": "TE",
+   "date": "2026-12-18",
+   "headline": "Ferguson (knee) limited again, officially Questionable for Week 15",
+   "take": "Have a streaming TE backup ready in case Dallas' starter can't go.",
+   "url": "https://www.nfl.com/injuries/",
+   "tag": "injury",
+   "avail": {
+    "k": "gtd",
+    "wk": 15
+   },
+   "src_type": "team"
+  },
+  {
+   "player": "Carnell Tate",
+   "team": "TEN",
+   "pos": "WR",
+   "date": "2026-12-18",
+   "headline": "Tate has been fantasy's top-scoring WR since Week 11, 110+ yards in three straight games",
+   "take": "A legitimate must-start now for fantasy playoffs after a slow start and a midseason injury.",
+   "url": "https://www.footballguys.com/article/2026-risers-and-fallers-week15",
+   "tag": "riser",
+   "src_type": "report"
+  },
+  {
+   "player": "Rashee Rice",
+   "team": "KC",
+   "pos": "WR",
+   "date": "2026-12-18",
+   "headline": "Rice's target share is at a career low amid a resurgent Chiefs run game and Kelce/Downs usage",
+   "take": "Trust him less in fantasy lineups right now than the name value suggests.",
+   "url": "https://www.footballguys.com/article/2026-risers-and-fallers-week15",
+   "tag": "faller",
+   "src_type": "report"
+  },
+  {
+   "player": "Jonah Coleman",
+   "team": "DEN",
+   "pos": "RB",
+   "date": "2026-12-18",
+   "headline": "Coleman's role has shrunk in a split Denver backfield now that RJ Harvey is back",
+   "take": "Downgrade him to a touchdown-dependent low-ceiling RB2 rather than a bell-cow.",
+   "url": "https://www.footballguys.com/article/2026-risers-and-fallers-week15",
+   "tag": "faller",
+   "src_type": "report"
+  },
+  {
+   "player": "Joe Milton III",
+   "team": "PHI",
+   "pos": "QB",
+   "date": "2026-12-18",
+   "headline": "Milton followed his best game with his worst, and a tough slate (SEA, HOU, SF) looms",
+   "take": "Streamers should look elsewhere the next few weeks.",
+   "url": "https://www.footballguys.com/article/2026-risers-and-fallers-week15",
+   "tag": "faller",
+   "src_type": "report"
+  },
+  {
+   "player": "Anthony Richardson",
+   "team": "IND",
+   "pos": "QB",
+   "date": "2026-12-18",
+   "headline": "Richardson has averaged roughly QB4 production since taking over as Colts starter, favorable schedule ahead",
+   "take": "A high-floor, high-ceiling streaming option for fantasy playoffs.",
+   "url": "https://www.footballguys.com/article/2026-risers-and-fallers-week15",
+   "tag": "riser",
+   "src_type": "report"
+  },
   {
    "player": "Dallas Goedert",
    "team": "PHI",
@@ -2997,39 +3217,6 @@
    "take": "Rough outing against a strong Pittsburgh defense (Watt fumble-return TD, Ramsey pick-six); keep an eye on matchup-dependent volatility down the stretch.",
    "url": "https://www.thescore.com/nfl/event/140744",
    "tag": "faller",
-   "src_type": "report"
-  },
-  {
-   "player": "Saquon Barkley",
-   "team": "PHI",
-   "pos": "RB",
-   "date": "2026-11-26",
-   "headline": "Suffered a stinger in the 2nd quarter at Dallas, officially questionable to return",
-   "take": "Second disrupted game in three weeks for Philadelphia's RB1 -- watch for a corroborating update before trusting him in Week 13.",
-   "url": "https://sports.yahoo.com/nfl/articles/saquon-barkley-injury-eagles-rb-225651690.html",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Dallas Goedert",
-   "team": "PHI",
-   "pos": "TE",
-   "date": "2026-11-26",
-   "headline": "Exited late in the 1st quarter at Dallas with a shoulder injury, questionable to return",
-   "take": "Zach Ertz is the direct beneficiary in the passing game for however long Goedert is out.",
-   "url": "https://sports.yahoo.com/nfl/articles/dallas-goedert-exits-eagles-thanksgiving-223001633.html",
-   "tag": "injury",
-   "src_type": "report"
-  },
-  {
-   "player": "Colston Loveland",
-   "team": "CHI",
-   "pos": "TE",
-   "date": "2026-11-26",
-   "headline": "Carted off and ruled out vs. Lions with a left knee injury, severity unknown",
-   "take": "With Cole Kmet already out for the season, Chicago now has no established options left at TE.",
-   "url": "https://www.espn.com/nfl/story/_/id/50605365/bears-colston-loveland-ruled-vs-lions-knee-injury",
-   "tag": "injury",
    "src_type": "report"
   },
   {

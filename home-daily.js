@@ -27,8 +27,10 @@
       running=false;
       generation++;
     }
+    const issue=window._SPLIT_LAZY_DATA?.five?.[day];
+    if(id==='trivia'&&issue){ title='Daily Fantasy Trivia';description=issue[0]+' · Get 3 of 5 to win.'; }
     const data=arc.profile(), results=data.featured, result=results[day];
-    const signature=JSON.stringify([day,results]);
+    const signature=JSON.stringify([day,results,data.daily.trivia]);
     if (rendered===signature) return;
     rendered=signature;
     let streak=0;
@@ -52,6 +54,13 @@
       <div class="hd-info"><small>${heading}</small>
       <h2>${title}</h2><p role="status"></p></div>
       <div class="hd-actions">${result?'<button type="button" data-do="board">Leaderboard</button><button type="button" data-do="share">Share score</button>':''}</div></div>`;
+    if(issue&&id!=='trivia'){
+      const link=document.createElement('a');
+      link.href='?gday=trivia#games-trivia';link.className='five-home';
+      link.innerHTML='<span>Daily Fantasy Trivia</span><b></b><span aria-hidden="true">→</span>';
+      link.querySelector('b').textContent=(data.daily.trivia===day?'Practice · ':'')+issue[0];
+      card.prepend(link);
+    }
     card.querySelector('p').textContent=stat;
     if (result) window.MffCommunity?.score(card.querySelector('.hd-actions'),id,result.score);
     card.classList.toggle('hd-open',!result);
@@ -85,6 +94,10 @@
     card.appendChild(game);
     try {
       // Trivia, Higher or Lower and Elite Pull do not require the full arcade.
+      if(id==='trivia'&&window._SPLIT_LAZY_DATA?.five?.[day]){
+        playQuiz(game,{});
+        return;
+      }
       const quiz=window._SPLIT_LAZY_DATA?.homeQuiz;
       if (quiz && ['trivia','higherlower','guesswho'].includes(id)) {
         try {
@@ -266,11 +279,106 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
   };
   let rounds,answers,closeCalls=false,streak=0,longest=0;
   const fixed=home||arc.daily('trivia');
+  const date=root.dataset.challengeDay||arc.day;
+  const issue=fixed&&window._SPLIT_LAZY_DATA?.five?.[date];
+  const topics=window._SPLIT_LAZY_DATA?.fivePractice||{};
+  const packs=new Map(),lastDraw=new Map();
+  let daily,topic='';
+  async function changeTopic(select){
+    const choice=select.value;
+    if(Object.hasOwn(topics,choice)&&!packs.has(choice)){
+      select.disabled=true;
+      const goal=root.querySelector('.tq-goal');
+      if(goal)goal.textContent='Loading '+topics[choice][0]+'…';
+      root.querySelectorAll('.tq-card').forEach(el=>el.disabled=true);
+      try{
+        const response=await fetch('data/fantasy-five/'+choice+'.json?v='+topics[choice][1],{signal:AbortSignal.timeout(8000)});
+        if(!response.ok)throw new Error();
+        const games=await response.json();
+        if(!games.length||!games.every(g=>g.length===5))throw new Error();
+        packs.set(choice,games);
+      }catch{
+        select.disabled=false;
+        select.value=topic||(closeCalls?'close':'classic');
+        root.querySelectorAll('.tq-card').forEach(el=>el.disabled=false);
+        if(goal)goal.textContent='Couldn’t load this category. Pick it again to retry.';
+        return;
+      }
+    }
+    closeCalls=choice==='close';
+    topic=packs.has(choice)?choice:'';
+    daily=null;
+    begin();
+    root.querySelector('.tq-difficulty')?.focus({preventScroll:true});
+  }
+  async function loadIssue(){
+    root.innerHTML='<p role="status">Loading today’s five…</p>';
+    try{
+      const res=await fetch('data/fantasy-five/'+date+'.json?v='+issue[2],{signal:AbortSignal.timeout(8000)});
+      if(!res.ok)throw new Error('Missing edition');
+      const data=await res.json();
+      if(data.day!==date||data.questions?.length!==5)throw new Error('Wrong edition');
+      if(!root.isConnected)return;
+      daily=data;
+      begin();
+    }catch{
+      root.innerHTML='<p role="alert">Couldn’t load today’s questions. Your attempt is still open.</p><button type="button">Try again</button>';
+      root.querySelector('button').onclick=loadIssue;
+    }
+  }
+  function dailyRound(q){
+    const picks=q.players.map(p=>({...p}));
+    const best=q.focus?picks.find(p=>p.name===q.focus):picks.reduce((a,b)=>
+      (q.metric==='pick'?a.value<b.value:a.value>b.value)?a:b);
+    return {picks,best,unit:q.unit,metric:'value',question:q};
+  }
+  function headline(){
+    const when=new Date(date+'T12:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
+    return '<div class="five-title"><small>DAILY FANTASY TRIVIA · '+when+'</small><h2>'+esc(daily.title)+'</h2></div>';
+  }
+  function context(q,best){
+    const hint=q.focus?'<span>'+number(best.value)+' PPR points · '+esc(q.period)+'</span>':'';
+    return '<div class="five-context"><b>'+esc(q.label)+'</b><span>'+esc(q.context)+'</span></div>'+
+      '<h3>'+esc(q.prompt)+'</h3><div class="five-period">'+(hint||esc(q.period))+'</div>';
+  }
+  function solution(q,best,comparison){
+    const sub=q.metric==='pick'?'Pick No. '+best.value+' in the '+q.period: number(best.value)+' '+q.unit;
+    const gap=q.focus?q.full:q.metric==='pick'?q.explanation:
+      number(best.value-comparison.value)+' ahead of '+showName(comparison.name)+'. '+q.explanation;
+    let link='';
+    if(q.source&&/^https:\/\//i.test(q.source)){
+      const url=new URL(q.source);
+      link=' <a target="_blank" rel="noopener noreferrer" href="'+esc(url.href)+'">Read report ↗</a>';
+    }
+    return name(best)+' · '+esc(sub)+'<small>'+esc(gap)+link+'</small>';
+  }
+  function share(){
+    const button=document.createElement('button');
+    button.type='button';button.className='five-share';button.textContent='Challenge friends';
+    button.onclick=async()=>{
+      const url=new URL('?gday=trivia#games-trivia',location.href).href;
+      const result='Daily Fantasy Trivia · '+daily.title+' · '+date+'\n'+answers.map(v=>v?'🟩':'⬛').join('')+
+        ' '+score()+'/5 · Can you beat me?';
+      try{
+        if(navigator.share)await navigator.share({text:result,url});
+        else{await navigator.clipboard.writeText(result+'\n'+url);button.textContent='Score and link copied';}
+      }catch(e){if(e.name!=='AbortError')window.prompt('Copy your score and today’s link',result+'\n'+url);}
+    };
+    root.querySelector('button').after(button);
+  }
   function begin(){
     const random=arc.randomFor('trivia');
-    const years=mix(Array.from({length:16},(_,i)=>2010+i),random);
     streak=longest=0;
     answers=[];
+    if(topic){
+      const games=packs.get(topic);
+      const index=lastDraw.has(topic)?(lastDraw.get(topic)+1)%games.length:Math.floor(Math.random()*games.length);
+      lastDraw.set(topic,index);
+      rounds=mix(games[index],Math.random).map(q=>dailyRound({...q,players:mix(q.players,Math.random)}));
+      return draw();
+    }
+    if(daily){rounds=daily.questions.map(dailyRound);return draw();}
+    const years=mix(Array.from({length:16},(_,i)=>2010+i).filter(y=>seasonRows(y).length),random);
     rounds=stats.map(([metric,unit,position],turn)=>{
       const yr=years[turn], picks=[];
       const pool=seasonRows(yr).filter(p=>p.rank<=18 && p.tm && p[metric]>0 && (!position || p.pos===position));
@@ -311,6 +419,24 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
   function portrait(box,p){
     const team=eraTeam(p);
     box.style.setProperty('--club',_faceTeamColors(team,p.yr)?.p||'#31516e');
+    if(daily||topic){
+      const src=window._triviaPortrait?.(showName(p.name),p.yr);
+      // Only use verified Gemini illustrations in the new editions. Use the
+      // same team jersey on missing or failed assets, including new rookies.
+      const jersey=()=>{
+        const initials=showName(p.name).replace(/\s+(Jr|Sr|II|III|IV|V)\.?$/i,'').split(' ').map(s=>s[0]).join('').slice(0,3);
+        box.innerHTML='<svg class="five-shirt" viewBox="0 0 80 80" fill="none" aria-hidden="true">'+
+          '<path d="M30 12 16 17 5 35l13 8 4-7v32h36V36l4 7 13-8-11-18-14-5q-10 11-20 0Z" fill="var(--club)" stroke="#fff" stroke-width="2"/>'+
+          '<path d="m10 28 12 7m36 0 12-7M28 13q12 18 24 0" stroke="#fff" stroke-width="3"/>'+
+          '<text x="40" y="52" text-anchor="middle" fill="#fff" stroke="#111827" stroke-width="1.4" paint-order="stroke" font-family="Arial,sans-serif" font-weight="900" font-size="17">'+esc(initials)+'</text></svg>';
+      };
+      if(!src)return jersey();
+      const image=new Image();
+      image.alt='';image.title='Illustration made with Gemini';
+      image.onload=()=>image.classList.add('ready');
+      image.onerror=jersey;box.appendChild(image);image.src=src;
+      return;
+    }
     const img=new Image();
     img.alt='';img.decoding='async';
     img.dataset.hsName=p.name;
@@ -340,28 +466,26 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
   }
   const score=()=>answers.filter(Boolean).length;
   function draw(){
-    const turn=answers.length, {yr,unit,picks,metric,best}=rounds[turn];
+    const turn=answers.length, {yr,unit,picks,metric,best,question}=rounds[turn];
     const label=metric==='pts'?'Full PPR':'Season totals';
-    const mode=!fixed && !turn?`<select class="tq-difficulty" aria-label="Trivia difficulty"><option value="classic">Classic</option><option value="close" ${closeCalls?'selected':''}>Close calls</option></select>`:
-      '<span>'+(closeCalls?'Close calls · ':'')+label+'</span>';
-    root.innerHTML=(home?'':`<div class="br-title"><h2>NFL Trivia</h2>${mode}</div>`)+
-      `<div class="tq-game">
-        <div class="hd-prompt tq-meta"><span>${yr} season · Question ${turn+1} of 5</span><span>${score()} correct</span></div>
+    const extra=Object.entries(topics).map(([id,[text]])=>'<option value="'+esc(id)+'" '+(topic===id?'selected':'')+'>'+esc(text)+'</option>').join('');
+    const mode=!fixed && !turn?`<select class="tq-difficulty" aria-label="Trivia category"><option value="classic">Classic</option><option value="close" ${closeCalls?'selected':''}>Close calls</option>${extra}</select>`:
+      '<span>'+(topic?esc(topics[topic][0]):(closeCalls?'Close calls · ':'')+label)+'</span>';
+    root.innerHTML=(home?'':daily?headline():`<div class="br-title"><h2>NFL Trivia</h2>${mode}</div>`)+
+      `<div class="tq-game${question?' five-play':''}">
+        <div class="hd-prompt tq-meta"><span>${question?'':yr+' season · '}Question ${turn+1} of 5</span><span>${score()} correct</span></div>
         <div class="tq-track" aria-hidden="true">${rounds.map((_,i)=>`<i class="${i===turn?'current':i>turn?'':answers[i]?'right':'miss'}"></i>`).join('')}</div>
-        <h3>Who had the most ${unit}?</h3>
-        ${!home&&!turn?'<p class="tq-goal">'+(closeCalls?'Four similar totals. ':'')+'Get 3 of 5 right to win.</p>':''}
+        ${question?context(question,best):'<h3>Who had the most '+unit+'?</h3>'}
+        ${!home&&!turn?'<p class="tq-goal">'+(closeCalls?'Four similar totals. ':!fixed&&!topic&&extra?'Choose a category above. ':'')+'Get 3 of 5 right to win.</p>':''}
         <div class="tq-options">${picks.map((p,i)=>`<button type="button" data-answer="${i}" class="tq-card" style="--order:${i}">
           <span class="tq-face" aria-hidden="true"></span>
-          <span class="tq-player"><small>${esc(eraTeam(p))} · ${p.pos}</small><strong>${name(p)}</strong></span>
+          <span class="tq-player"><small>${esc(eraTeam(p))} · ${esc(p.pos)}</small><strong>${name(p)}</strong></span>
           <span class="tq-mark" aria-hidden="true">${String.fromCharCode(65+i)}</span></button>`).join('')}
         </div>
         <div class="tq-feedback" role="status"></div>
       </div>`;
     const difficulty=root.querySelector('.tq-difficulty');
-    if(difficulty)difficulty.onchange=()=>{
-      closeCalls=difficulty.value==='close';begin();
-      root.querySelector('.tq-difficulty')?.focus({preventScroll:true});
-    };
+    if(difficulty)difficulty.onchange=()=>changeTopic(difficulty);
     const cards=[...root.querySelectorAll('.tq-card')];
     cards.forEach((btn,i)=>{
       portrait(btn.querySelector('.tq-face'),picks[i]);
@@ -380,7 +504,7 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
           el.classList.add(state);
           const mark=el.querySelector('.tq-mark');
           mark.removeAttribute('aria-hidden');
-          mark.textContent=(state==='right'?'✓ ':state==='miss'?'✕ ':'')+number(picks[j][metric]);
+          mark.textContent=(state==='right'?'✓ ':state==='miss'?'✕ ':'')+(question?.metric==='pick'?'#':'')+number(picks[j][metric]);
         });
         root.querySelector('.tq-meta span:last-child').textContent=score()+' correct';
         root.querySelector('.tq-track .current').className=hit?'right':'miss';
@@ -389,7 +513,7 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
         const comparison=hit?picks.filter(p=>p!==best).sort((a,b)=>b[metric]-a[metric])[0]:picks[i];
         const difference=number(best[metric]-comparison[metric]);
         const margin=home?'':'<small>'+difference+' ahead of '+name(comparison)+'</small>';
-        feedback.innerHTML=`<div><strong class="${hit?'right':'miss'}">${hit?streak>1?streak+' in a row!':'Correct!':'Answer'}</strong> ${name(best)} · ${number(best[metric])} ${unit}${margin}</div>
+        feedback.innerHTML=`<div><strong class="${hit?'right':'miss'}">${hit?streak>1?streak+' in a row!':'Correct!':'Answer'}</strong> ${question?solution(question,best,comparison):name(best)+' · '+number(best[metric])+' '+unit+margin}</div>
           <button type="button" class="ag-main" data-answer="next">${turn===4?'Finish':'Next question →'}</button>`;
         const next=feedback.querySelector('button');
         if(!e.detail) next.focus({preventScroll:true});
@@ -406,16 +530,19 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
   function finish(){
     const count=score();
     if(!home) {
-      root.innerHTML=`<div class="br-title"><h2>NFL Trivia</h2><span>${count} / 5 correct</span></div>
+      root.innerHTML=(daily?headline():'')+`<div class="br-title"><h2>${daily?'Your five':'NFL Trivia'}</h2><span>${count} / 5 correct</span></div>
         <div class="tq-summary">${count===5?'Perfect round!':count>=3?'You win!':count===2?'One away!':'Try for 3 next round'} · Best streak ${longest}${closeCalls?' · Close calls':''}</div>
-        <div class="tq-recap">${rounds.map(({yr,best,metric,unit,selected},i)=>`<div>
-          <span class="tq-face" aria-hidden="true"></span><span><strong>${name(best)}</strong><small>${yr} · ${number(best[metric])} ${unit}</small>${answers[i]?'':'<small>Your pick · '+name(selected)+' · '+number(selected[metric])+'</small>'}</span>
+        <div class="tq-recap">${rounds.map(({yr,best,metric,unit,selected,question},i)=>`<div>
+          <span class="tq-face" aria-hidden="true"></span><span><strong>${name(best)}</strong><small>${question?esc(question.period):yr} · ${question?.metric==='pick'?'Pick #'+best.value:number(best[metric])+' '+esc(unit)}</small>${answers[i]?'':'<small>Your pick · '+name(selected)+' · '+number(selected[metric])+'</small>'}</span>
           <b class="${answers[i]?'right':'miss'}">${answers[i]?'✓':'✕'}</b></div>`).join('')}</div>
         <button type="button" class="ag-main">${arc.daily('trivia')?'Practice again':'Play again'}</button>`;
       root.querySelectorAll('.tq-face').forEach((box,i)=>portrait(box,rounds[i].best));
       root.querySelector('button').onclick=begin;
+      if(daily)share();
     }
-    arc.finish(root,'trivia',count,count+'/5 correct',count>=3,count===5);
+    const suffix=daily?' · '+daily.title:topic?' · '+topics[topic][0]:'';
+    arc.finish(root,'trivia',count,count+'/5 correct'+suffix,count>=3,count===5);
   }
+  if(issue)return loadIssue();
   begin();
 }

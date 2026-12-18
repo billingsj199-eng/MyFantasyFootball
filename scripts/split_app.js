@@ -273,9 +273,10 @@ function homeQuiz(outDir) {
 // index.html: <script>/<link rel=preload> tags carrying data-split-lazy="<key>" are eager in the
 // source (local dev = today's behaviour) but lazy in the split build: drop them and expose
 // their URLs as window._SPLIT_LAZY_DATA[<key>] (read by loaders like window._loadEpRetired).
-function transformIndex(file, src) {
+function transformIndex(file, src, five) {
   let html = fs.readFileSync(file, 'utf8');
   const map = {};
+  if(five)Object.assign(map,five);
   // Partial checkouts or a changed archive format fall back to the original logs.
   try { map.collegeGP = collegeGameCounts(path.dirname(file), src); }
   catch (err) { console.warn('split_app: using full college logs:', err.message); }
@@ -289,14 +290,14 @@ function transformIndex(file, src) {
     return '';
   });
   if (!Object.keys(map).length) return {};
-  const inject = `<script>window._SPLIT_LAZY_DATA = ${JSON.stringify(map)};</script>\n`;
+  const inject = `<script>window._SPLIT_LAZY_DATA = ${JSON.stringify(map).replace(/</g,'\\u003c')};</script>\n`;
   if (html.indexOf('</head>') < 0) throw new Error('index.html has no </head>');
   html = html.replace('</head>', inject + '</head>');
   fs.writeFileSync(file, html);
   return map;
 }
 
-function main() {
+async function main() {
   const src = readSource(SRC);
   if (mode === '--analyze') {
     const ranges = args.slice(1).map(a => { const m = /^([a-z0-9-]+):(\d+)-(\d+)$/.exec(a); if (!m) throw new Error('bad range ' + a); return { name: m[1], start: +m[2], end: +m[3] }; });
@@ -333,7 +334,13 @@ function main() {
   for (const [name, code] of Object.entries(parts)) {
     fs.writeFileSync(path.join(outDir, `app-chunk-${name}.js`), `// app-chunk-${name}.js — generated from app.js by scripts/split_app.js; edit app.js, not this file.\n` + code + '\n');
   }
-  const lazyData = transformIndex(path.join(outDir, 'index.html'), src);
+  let five;
+  try {
+    five=await require('./trivia_daily/five').publish(outDir,{live:mode==='--build'&&process.env.GITHUB_ACTIONS==='true'});
+  } catch(err) {
+    console.warn('split_app: daily trivia falling back to archive:',err.message);
+  }
+  const lazyData = transformIndex(path.join(outDir, 'index.html'), src, five);
   // Public, data-only roster for the Discord bot. Rebuilt on every deploy so
   // a trade or a new headshot needs no bot release or remote JS evaluation.
   const data = name => fs.readFileSync(path.join(ROOT, 'data', name), 'utf8');
@@ -347,7 +354,7 @@ function main() {
   fs.writeFileSync(path.join(outDir, 'data', 'discord-players.json'), JSON.stringify(roster));
   const kb = s => Math.round(Buffer.byteLength(s) / 1024);
   console.log(`split_app: core ${kb(core)} KB` + Object.entries(parts).map(([n, c]) => `, ${n} ${kb(c)} KB`).join('') + ` → ${outDir}`);
-  if (Object.keys(lazyData).length) console.log('split_app: index.html lazy data → ' + JSON.stringify(lazyData));
+  if (Object.keys(lazyData).length) console.log('split_app: index.html lazy data → ' + JSON.stringify({...lazyData,five:five&&Object.keys(five.five).length}));
 }
 
-try { main(); } catch (e) { console.error('split_app: ' + e.message); process.exit(1); }
+main().catch(e=>{console.error('split_app: ' + e.message); process.exit(1);});

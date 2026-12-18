@@ -28163,6 +28163,7 @@ window.MffArcade = (() => {
     const category=selected.dataset.category;
     for(const btn of filters.children) btn.setAttribute('aria-pressed',String(btn===selected));
     for(const tab of entries) tab.hidden=category!=='all' && tab.dataset.group!==category;
+    $('fiveSpot').hidden=!window._SPLIT_LAZY_DATA?.five?.[day]||!['all','stats'].includes(category);
   });
   const read = (key,fallback='')=>{try{return localStorage.getItem(key)||fallback;}catch(_){return fallback;}};
   const save = (key,val)=>{try{localStorage.setItem(key,val);}catch(_){}};
@@ -28396,8 +28397,22 @@ window.MffArcade = (() => {
     count.textContent=done.length+' / '+dailyGames.length;
     count.style.setProperty('--completed',(100*done.length/dailyGames.length)+'%');
     count.setAttribute('aria-label',done.length+' of '+dailyGames.length+' complete');
+    const five=window._SPLIT_LAZY_DATA?.five?.[day];
+    if(five){
+      const spot=$('fiveSpot');
+      spot.hidden=!['all','stats'].includes(filters.querySelector('[aria-pressed="true"]')?.dataset.category);
+      spot.querySelector('strong').textContent=five[0];
+      spot.querySelector('.five-deck').textContent=five[1];
+      spot.querySelector('b').textContent=done.includes('trivia')?'Practice →':'Play 5 →';
+    }
     $('arcDailyDone').textContent=checking?'':done.length+' / '+dailyGames.length+' done';
     $('arcDailyList').innerHTML=dailyGames.map(k=>`<a class="${done.includes(k)?'arc-done':''}" href="?gday=${k}#games-${k}"><span>${names[k]}<small>${done.includes(k)?'Complete · Practice':summaries[k]}</small></span><b aria-hidden="true">${done.includes(k)?'✓':'→'}</b></a>`).join('');
+    if(five){
+      const item=$('arcDailyList').querySelector('[href="?gday=trivia#games-trivia"]');
+      item.querySelector('span').firstChild.textContent='Daily Fantasy Trivia';
+      item.querySelector('small').textContent=(done.includes('trivia')?'Practice · ':'')+five[0];
+      $('arcDailyList').prepend(item);
+    }
     if (checking) {
       $('arcLevel').textContent='Level …';
       $('arcXp').textContent='… XP';
@@ -28556,6 +28571,9 @@ window.MffArcade = (() => {
       banner.innerHTML=daily(id)?
         `<span>Daily · ${done?'Practice':'First finish counts'}</span><a href="?#games-${id}">Free play →</a>`:
         `<span>Free play</span><a href="?gday=${id}#games-${id}">${done?'Daily complete · Practice':'Daily challenge'} →</a>`;
+      if(id==='trivia'&&!daily(id)&&window._SPLIT_LAZY_DATA?.five?.[day]){
+        banner.querySelector('a').textContent=(done?'Practice · ':'Daily 5 · ')+window._SPLIT_LAZY_DATA.five[day][0]+' →';
+      }
     }
   }
   $('arcSync').onclick=()=>{
@@ -28581,7 +28599,7 @@ window.MffArcade = (() => {
   $('arcBoard').onclick=()=>window._gamesShowTab('leaderboard');
   $('arcLevel').onclick=()=>{window._gamesShowTab('hub');$('arcProfile').open=true;};
   route(document.querySelector('.games-tab.active')?.dataset.gamesTab);
-  return {finish,route,paintMode,daily,randomFor,tone,celebrate,forget,watch,profile};
+  return {day,finish,route,paintMode,daily,randomFor,tone,celebrate,forget,watch,profile};
 })();
 
 //#chunk games
@@ -28590,7 +28608,8 @@ window.MffArcade.watch();
 // the play area, and only load them with the games chunk.
 (()=>{
   const tips={
-    trivia:['NFL Trivia','Choose the biggest season total from four players. Check the year and stat on each question.','Three correct answers out of five wins. Get all five for a perfect round. Close calls groups similar scores in free play.','Scrimmage yards combine rushing and receiving. Full PPR includes one point per reception.'],
+    trivia:['NFL Trivia','Use the category menu to try fantasy scoring, the draft or postseason games. Compare four players using the stat and period shown.','Three of five wins. In draft questions the earliest pick wins. Close calls groups similar season totals.','Touches are carries plus catches. Full PPR adds one point per catch, half PPR adds 0.5 and non-PPR adds none.'],
+    five:['Daily Fantasy Trivia','Five questions change at midnight Eastern. Check the year, scoring period and stat on each card.','Three correct picks win. Your first finish counts for daily XP. Replays are practice.','News clues use dated reports. Matchup questions use past stats and do not predict who will play. Full PPR adds one point per catch.'],
     custom:['Custom trivia','Build questions from NFL stats or write your own. Practice and previews never affect your daily XP.','Save a category, then choose Challenge friends. Each shared version has a separate link and leaderboard.','Sign in for one ranked attempt. You can go back before submitting. Ties share a place and answers appear after submission.'],
     startsit:['Start or Sit','Pick the higher full-PPR scorer at each of five positions. FLEX can be a running back, receiver or tight end.','Three correct calls win. The starters and bench totals show how many points your decisions earned or cost.','Each average uses the last three games played, oldest first. Compare the matchup with recent form.'],
     cap:['Cap Challenge','Pick a QB, RB, WR and TE. Tap a player again to remove them or choose a different player in that row to swap.','Spend $100 or less. The win target is 95% of the best legal lineup. Hit the maximum to earn a perfect round.','Look at how many extra points each upgrade buys. Leave enough for the cheapest remaining slots.'],
@@ -28613,6 +28632,7 @@ window.MffArcade.watch();
   button.onclick=()=>{
     let key=button.dataset.game;
     if(key==='trivia' && document.querySelector('#gamesTrivia .tq-custom:not([hidden])'))key='custom';
+    if(key==='trivia'&&window.MffArcade.daily(key)&&window._SPLIT_LAZY_DATA?.five?.[window.MffArcade.day])key='five';
     const [name,goal,score,tip]=tips[key]||tips.daily;
     dialog.innerHTML='<form method="dialog"><div><small>HOW TO PLAY</small><button aria-label="Close rules" value="close">×</button></div>'+
       '<h2 id="arcGuideName">'+name+'</h2><p>'+goal+'</p><h3>Scoring</h3><p>'+score+'</p><h3>Good to know</h3><p>'+tip+'</p>'+
@@ -34653,6 +34673,7 @@ window.MffArcade.watch();
     gamesTrivia:root=>{
       root.innerHTML='<div class="tq-modes" role="group" aria-label="Trivia mode"><button type="button" aria-pressed="true">Quick quiz</button><button type="button" aria-pressed="false">Custom categories</button></div><div class="tq-standard"></div><div class="tq-custom" hidden></div>';
       const [quick,custom]=root.querySelectorAll('.tq-modes button');
+      if(arc.daily('trivia')&&window._SPLIT_LAZY_DATA?.five?.[arc.day])quick.textContent='Daily five';
       const game=root.querySelector('.tq-standard'), builder=root.querySelector('.tq-custom');
       window.MffHomeRound(game,'trivia',arc,{seasonRows,mix,paintPhoto,showName,esc,teamLabel});
       let started=false;
@@ -34665,8 +34686,8 @@ window.MffArcade.watch();
         if(!isCustom || started) return;
         started=true;
         builder.textContent='Opening categories…';
-        window._injectScripts(['custom-trivia.js?v=2026-12-18-friends1','quiz-friends.js?v=2026-12-18-friends1'],'CustomTrivia')
-          .then(()=>window.mountCustomTrivia(builder,{esc,mix,showName,seasonRows}))
+        Promise.all([ensurePool(),window._injectScripts(['custom-trivia.js?v=2026-12-18-friends1','quiz-friends.js?v=2026-12-18-friends1'],'CustomTrivia')])
+          .then(([loaded])=>{if(!loaded)throw new Error('Season data unavailable');window.mountCustomTrivia(builder,{esc,mix,showName,seasonRows});})
           .catch(()=>{started=false;builder.textContent='Could not load categories. Tap Custom categories to retry.';});
       }
       quick.onclick=()=>switchMode(false);
@@ -34687,7 +34708,7 @@ window.MffArcade.watch();
       panel.innerHTML = '<p>Loading the archive…</p>';
       try {
         if (init===startSitGame) await window._loadWeeklyCore();
-        else if (!await ensurePool()) throw new Error('Season data unavailable');
+        else if (!(id==='gamesTrivia'&&arc.daily('trivia')&&window._SPLIT_LAZY_DATA?.five?.[arc.day])&&!await ensurePool()) throw new Error('Season data unavailable');
         init(panel);
       } catch (err) {
         console.warn('Game unavailable',id,err);

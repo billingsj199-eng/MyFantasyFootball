@@ -489,6 +489,7 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 #pageHome .home-player{box-sizing:border-box;display:grid;grid-template-columns:4% minmax(0,1fr) 10% 14% 11%;align-items:center;gap:1.7cqw;padding:5px var(--in);width:100%;min-height:clamp(48px,12.3cqw,56px);text-align:left;background:none;color:var(--text);border:0;border-top:1px solid var(--border);border-radius:0;font-size:clamp(12px,3.5cqw,15px);font-weight:600;font-variant-numeric:tabular-nums}
 #pageHome #homeRanks.home-ros .home-player{grid-template-columns:4% minmax(0,1fr) 11% 13%}
 #pageHome #homeTeam .home-player{grid-template-columns:max(30px,10%) minmax(0,1fr) 15% max(32px,12%)}
+#pageHome #homeTeamPreview.has-live .home-player{grid-template-columns:max(30px,10%) minmax(0,1fr) max(39px,13%) clamp(74px,22cqw,98px)}
 #pageHome #homeMatch .home-player{grid-template-columns:6% minmax(0,1fr) 13%}
 #pageHome #homeMatch.home-playing .home-player{grid-template-columns:6% minmax(0,1fr) 14% 13%}
 #pageHome button.home-player:hover{background:var(--surface2)}
@@ -504,6 +505,12 @@ html[data-theme=light] #pageHome .home-points{color:color-mix(in srgb,var(--poin
 .home-total .projected{color:var(--green)}
 #pageHome .home-line-score{display:grid;gap:3px;text-align:center;line-height:1.1}
 .home-line-score small{font-size:clamp(9px,2.3cqw,10px);letter-spacing:.04em;text-transform:uppercase;color:var(--text2)}
+.has-live .home-line-score:not(.home-live-score){width:clamp(36px,12cqw,55px);justify-self:center}
+.home-live-pair{display:flex;align-items:baseline;justify-content:center;gap:.24em;white-space:nowrap;background:color-mix(in srgb,var(--green) 10%,transparent);padding:4px 0;border-radius:4px}
+.home-player .home-live-pair strong{color:var(--text)}
+.home-live-proj{font-size:.9em;font-weight:550;color:var(--text2)}
+.home-live-score small{white-space:nowrap;letter-spacing:.01em;color:var(--green);font-variant-numeric:tabular-nums}
+html[data-theme=light] .home-live-score small{color:#067345}
 .home-poster .home-gain{color:#ffed70}
 .home-player .preview-slot,.home-opp,.home-player .home-pos,.preview-rank{font-size:clamp(10px,2.95cqw,13px);color:var(--text2);white-space:nowrap}
 .home-person{display:flex;gap:1.7cqw;align-items:center;line-height:1.18;min-width:0}

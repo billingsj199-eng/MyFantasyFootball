@@ -21829,16 +21829,19 @@ window._seasonStripRefresh = _seasonStrip;
       }
     } catch (_) { /* Keep last good data and its original timestamp. */ }
   }
-  // Detailed stat lines are needed to score a final before the nightly game
-  // logs arrive. Share one request across all players and leagues on the slate.
-  let detailWeek, detailFinals, detailRetry = 0, details = {}, detailRequest;
+  // Never carry a pregame zero into a live game or a live score into a final.
+  window._liveScorePhase = wk => S.sbWeek === wk ? Object.keys(S.games).sort()
+    .filter(t => S.games[t].st !== 'pre').map(t => t + ':' + S.games[t].st).join(',') : '';
+  // Share one detailed stat request across all players and leagues. Recheck
+  // during play on the scoreboard cadence, and immediately at kickoff/final.
+  let detailWeek, detailPhase, detailRetry = 0, details = {}, detailRequest;
   function statLines(wk) {
-    const finals = Object.keys(S.games).filter(t => S.games[t].st === 'post').sort().join(',');
-    if (detailWeek === wk && detailFinals === finals && Date.now() < detailRetry) return detailRequest;
-    if (detailWeek !== wk || detailFinals !== finals) details = {};
+    const phase = window._liveScorePhase(wk);
+    if (detailWeek === wk && detailPhase === phase && Date.now() < detailRetry) return detailRequest;
+    if (detailWeek !== wk || detailPhase !== phase) details = {};
     detailWeek = wk;
-    detailFinals = finals;
-    detailRetry = Date.now() + 90000;
+    detailPhase = phase;
+    detailRetry = Date.now() + (phase.includes(':in') ? 29000 : 90000);
     const request = detailRequest = readFeed(ST_URL(wk)).then(rows => {
       const map = Object.create(null);
       for (const row of rows) {
@@ -21858,8 +21861,9 @@ window._seasonStripRefresh = _seasonStrip;
     });
     return request;
   }
-  window._liveFinalLine = function(d) {
-    if (window._liveGameFor(d)?.st !== 'post') return null;
+  window._liveStatLine = function(d) {
+    const g = window._liveGameFor(d);
+    if (!g || g.st === 'pre') return null;
     statLines(activeWeek()).catch(() => {});
     const line = details[d.s === 'DST' ? 'DEF:' + abbrOf(d) : norm(d.n)];
     return line && (!line.team || (FIX[line.team] || line.team) === abbrOf(d)) ? line.stats : null;
@@ -70783,7 +70787,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         league.playoffTeams = +lgSet.playoff_teams || 6;
         league.playoffReseed = +lgSet.playoff_seed_type === 1; // 1 = re-seed each round
         const ssc = league.scoring_settings || {}, sd = {};
-        ['rec', 'pass_td', 'pass_yd', 'pass_int', 'fum_lost', 'rush_yd', 'rush_td', 'rec_yd', 'rec_td', 'bonus_rec_te'].forEach(k => {
+        ['rec', 'pass_td', 'pass_yd', 'pass_int', 'fum_lost', 'rush_yd', 'rush_td', 'rec_yd', 'rec_td', 'bonus_rec_te', 'pts_allow_0'].forEach(k => {
           if (typeof ssc[k] === 'number') sd[k] = ssc[k];
         });
         league.scoringDetail = Object.keys(sd).length ? sd : null;
@@ -71845,13 +71849,23 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // difference with a ~28-pt per-team sigma (39.6 on the diff).
   let _mtMatchupsOpen = false;
   const _mtMatchupCache = {};
-  // Sleeper includes the league-scored player totals in the same matchup
-  // response. Never reuse a pregame zero for a newly finished game.
+  // The opponent lookup and both lineup views share one matchup read per
+  // selected league. A new phase bypasses the normal polling interval.
   const _mtWeekScores = new WeakMap();
-  window._mtFinalTeams = wk => {
-    const s = window._liveWeekState;
-    return s?.sbWeek === wk ? Object.keys(s.games).filter(t => s.games[t].st === 'post').sort().join(',') : '';
-  };
+  const _mtMatchupReads = new WeakMap();
+  function _mtReadMatchup(league, week) {
+    const phase = window._liveScorePhase(week);
+    const prev = _mtMatchupReads.get(league);
+    if (prev?.week === week && prev.phase === phase && Date.now() < prev.next) return prev.request;
+    const request = _mtFetchMatchupPairs(week, league);
+    _mtMatchupReads.set(league,{week, phase, request, next:Date.now() + (phase.includes(':in') ? 29000 : 900000)});
+    return request;
+  }
+  function _mtPollLineup(league, week) {
+    if (week && /^\d+$/.test(league?.leagueId) && window._liveScorePhase(week)) {
+      _mtReadMatchup(league,week).catch(() => {}); // fall back to the shared stat feed
+    }
+  }
 
   // A saved-league lookup must not disturb the open My Teams page.
   async function _mtFetchMatchupPairs(wkNum, snapshot) {
@@ -71864,15 +71878,16 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const leagueId = snapshot ? id : _mtActiveSleeperId;
       if (!leagueId) throw new Error('no Sleeper league ID loaded');
       const league = snapshot || _mtActiveSavedLeague();
-      const finals = window._mtFinalTeams(wkNum);
-      const resp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${wkNum}`);
+      const phase = window._liveScorePhase(wkNum);
+      const resp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${wkNum}`, {cache:'no-store',signal:AbortSignal.timeout(14000)});
       if (!resp.ok) throw new Error('Sleeper returned ' + resp.status);
       const rows = (await resp.json()) || [];
-      if (league && finals && finals === window._mtFinalTeams(wkNum)) {
+      if (league && phase && phase === window._liveScorePhase(wkNum)) {
         const scores = new Map(rows.filter(r => r.players_points).map(r => [String(r.roster_id), r.players_points]));
         if (scores.size) {
-          _mtWeekScores.set(league, { week: wkNum, finals, scores, at: Date.now() });
+          _mtWeekScores.set(league, { week: wkNum, phase, scores, at: Date.now() });
           window.MffHome?.refresh();
+          if (_mtLineupCheckOpen && _mtActiveSavedLeague() === league && document.querySelector('#pageMyTeams.active')) _mtRenderLineupCheck();
         }
       }
       const groups = {};
@@ -71911,7 +71926,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
 
   window._mtHomeOpponent = async (league, week) => {
     if (!league || !week || !/^(espn_)?[0-9]+$/.test(String(league.leagueId))) return null;
-    const pairs = await _mtFetchMatchupPairs(week, league);
+    const pairs = await _mtReadMatchup(league, week);
     return pairs.find(pair => pair.some(t => t.isMyTeam))?.find(t => !t.isMyTeam) || null;
   };
 
@@ -73818,7 +73833,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   }
   // The shared totals and postgame logs use Sleeper half PPR. Adjust the
   // categories the league imports, retaining other plays (e.g. conversions).
-  function _mtFinalScore(d, lg, log, official) {
+  function _mtGameScore(d, lg, log, official) {
     if (Number.isFinite(official)) return official;
     const half = window._liveActualFor?.(d, 'half') ?? log?.fpts;
     const f = lg?.format || _mtFormat, s = lg?.scoring || {};
@@ -73827,7 +73842,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (d.s === 'K' || d.s === 'DST') {
       if (!espn) return half ?? null;
       // ESPN's standard scoring differs from the shared K and D/ST totals.
-      const st = window._liveFinalLine?.(d);
+      const st = window._liveStatLine?.(d);
       if (d.s === 'K') {
         if (st) return (st.fgm || 0)*3 + (st.fgm_40_49 || 0) + (st.fgm_50_59 || 0)*2 +
           (st.fgm_60p || 0)*3 + (st.xpm || 0) - (st.fgmiss || 0);
@@ -73850,7 +73865,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       ['rec_yd','rcy',(s.rec_yd ?? .1) - .1],
       ['fum_lost','fl',(s.fum_lost ?? -2) + 2]
     ].filter(([, , delta]) => delta !== 0);
-    const stats = !log && (changes.length || half == null) ? window._liveFinalLine?.(d) : null;
+    const stats = !log && (changes.length || half == null) ? window._liveStatLine?.(d) : null;
     if (changes.length && !log && !stats) return null;
     const base = stats?.pts_half_ppr ?? half ?? (stats?.gp ? 0 : null);
     if (!Number.isFinite(base)) return null;
@@ -73858,6 +73873,15 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     let pts = base + (rec - .5) * catches;
     for (const [key, short, delta] of changes) pts += (stats?.[key] ?? log?.[short] ?? 0) * delta;
     return Math.round(pts * 100) / 100;
+  }
+  // Project the points still to come, then add what the player has earned.
+  // D/ST starts with a shutout allowance already in the live score.
+  function _mtLiveProjection(d, league, game, actual, pregame) {
+    if (!Number.isFinite(actual) || !Number.isFinite(game.f)) return pregame;
+    const remaining = 1 - Math.max(0, Math.min(1, game.f));
+    const opening = d.s === 'DST' ? (league?.scoring?.pts_allow_0 ??
+      (String(league?.leagueId).startsWith('espn_') ? 5 : 10)) : 0;
+    return actual + (pregame - opening) * remaining;
   }
   // === BEST LINEUP OPTIMIZER ===
   // Slots players into the actual league roster positions to maximize projected PPG.
@@ -73950,8 +73974,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         if (!adj && !out) out = 'OUT';
         ppg = adj ? Math.round((adj + sDelta) * 10) / 10 : 0;
       }
-      // Game lock: kicked off → frozen in place. Final games swap the
-      // projection for the actual score so lineup totals reflect reality.
+      // Keep the slot locked from kickoff. Each player contributes exactly
+      // one full-game estimate while playing, then just his final points.
       let locked = null, live = null;
       if (lockStarters) {
         const game = window._liveGameFor(d);
@@ -73961,14 +73985,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           const si = lockStarters.indexOf(name);
           locked = si >= 0 ? 'start' : 'bench';
           const id = (si >= 0 && opts.team?.slStarters?.[si]) || d._slId || (d.s === 'DST' && teamAbbr(d.t));
-          let act = g.st === 'post' ? _mtFinalScore(d, opts.league, log, opts.scores?.[id]) : window._liveActualFor?.(d,'half') ?? null;
-          const recPts = pprVal + (d.s === 'TE' ? (_mtFormat.tep || 0) : 0);
-          if (g.st !== 'post' && recPts !== 0.5) {
-            const std=window._liveActualFor?.(d,'std'), full=window._liveActualFor?.(d,'ppr');
-            act=std==null || full==null ? null : std+recPts*(full-std);
-          }
+          const act = _mtGameScore(d, opts.league, log, opts.scores?.[id]);
           live = { st: g.st, tag: g.tag, slotIdx: si >= 0 ? si : null, actual: act };
-          if (g.st === 'post') {
+          if (g.st === 'in') {
+            ppg = _mtLiveProjection(d, opts.league, g, act, ppg);
+            live.projected = Math.round(ppg * 10) / 10; // keep full precision for the lineup sum
+          } else if (g.st === 'post') {
             ppg = act ?? 0;
             if (act != null) out = null;
           }
@@ -75039,10 +75061,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       // must not outlive the scoreboard state it was computed under.
       const meKey = lg.teams.find(t => t && t.isMyTeam);
       const key = JSON.stringify([lg.leagueId || lg.name, lg.savedAt, meKey.id, meKey.players, meKey.starters, meKey.slStarters, lg.format, lg.scoring, _mtValueSrc,
-        _mtWeekScores.get(lg)?.at, window._liveWeekState?.detailAt, typeof WEEKLY_STATS_ACTIVE !== 'undefined', window._mtFinalTeams(_mtLineupWeek()),
-        window._weeklyActivatedSig?.(), window._weeklyAssumeOutMap?.[window._weeklyActiveWeek], !!window._lateDataLoaded]) + '|wk' + _mtLineupWeek() + '|' + ((window._liveWeekState && window._liveWeekState.sig) || '');
+        window._weeklyActivatedSig?.(), window._weeklyAssumeOutMap?.[window._weeklyActiveWeek], !!window._lateDataLoaded, _mtLineupWeek()]);
+      // Keep just the latest clock tick for this roster.
+      const feed = window._liveWeekState;
+      const liveKey = [_mtWeekScores.get(lg)?.at, feed?.detailAt, typeof WEEKLY_STATS_ACTIVE !== 'undefined',
+        window._liveScorePhase(_mtLineupWeek()), feed?.sig].join('|');
       const hit = _mtSavedTierCache.get(key);
-      if (hit && Date.now() - hit.ts < hit.ttl) return hit.info;
+      if (hit && hit.liveKey === liveKey && Date.now() - hit.ts < hit.ttl) return hit.info;
       const prevFormat = _mtFormat;
       _mtFormat = { ...lg.format };
       let info = null;
@@ -75078,7 +75103,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
                 starters: a.actual.map(name => {
                   const p = name && a.entry(name);
                   const final = p?.live?.st === 'post';
-                  return { name, player: p?.d?.n, final, pts: final ? p.live.actual : p?.d ? p.ppg : null };
+                  const live = p?.live?.st === 'in';
+                  return { name, player: p?.d?.n, final, live, tag: p?.live?.tag,
+                    pts: final || live ? p.live.actual : p?.d ? p.ppg : null,
+                    projected: live ? p.live.projected : null };
                 }),
                 delta: a.delta, actualPts: a.actualPts, optimalPts: a.optimalPts, empty: a.empty,
                 flagged: a.flagged.map(p => p.name + (p.out ? ' (' + p.out + ')' : '')),
@@ -75090,7 +75118,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         }
       } finally { _mtFormat = prevFormat; }
       const pending = info?.lineup?.starters?.some(p => p.final && p.pts == null);
-      _mtSavedTierCache.set(key, { ts: Date.now(), info, ttl: pending ? 90000 : 600000 });
+      _mtSavedTierCache.set(key, { ts: Date.now(), info, liveKey, ttl: pending ? 90000 : 600000 });
       return info;
     } catch (_) { return null; }
   }
@@ -75115,7 +75143,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // LINEUP CHECK summary for a saved league (optimal / points on the bench /
   // empty slots / bye-out starters) off _mtSavedLeagueInfo's memo. null when
   // my team isn't marked or the platform sent no lineup.
-  window._mtHomeLineup = lg => _mtLineupState(lg);
+  window._mtHomeLineup = lg => {
+    _mtPollLineup(lg, _mtLineupWeek());
+    return _mtLineupState(lg);
+  };
   function _mtLineupState(lg) {
     const info = _mtSavedLeagueInfo(lg);
     const l = info && info.lineup;
@@ -75618,7 +75649,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const wk = _mtLineupWeek();
     const basis = wk ? 'weekppg' : 'ppg';
     const saved = _mtWeekScores.get(league);
-    const scores = saved?.week === wk && saved.finals === window._mtFinalTeams(wk) ? saved.scores.get(String(t.id)) : null;
+    const scores = saved?.week === wk && saved.phase === window._liveScorePhase(wk) ? saved.scores.get(String(t.id)) : null;
     const lu = _mtBestLineup(t.players || [], basis, null, { starters: t.starters, league, team: t, scores });
     if (!lu) return null;
     const info = new Map();
@@ -75688,6 +75719,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b', K: '#a855f7', DST: '#94a3b8' };
     const posBadge = p => `<span style="font-size:.6875rem;font-weight:700;color:${posColors[p] || 'var(--text2)'};padding:1px 4px;border-radius:3px;background:${(posColors[p] || '#666')}20">${_esc(p || '?')}</span>`;
     const wk = _mtLineupWeek();
+    if (document.querySelector('#pageMyTeams.active')) _mtPollLineup(_mtActiveSavedLeague(), wk);
     let html = `<div class="mt-check-panel">
       <div class="mt-check-head"><h2>Lineup check</h2><span title="Weekly projections account for byes and injuries. Players who already kicked off stay locked.">${wk?'Week '+wk+' projections':'Season projections'}</span>
         <button type="button" aria-label="Close lineup" onclick="window._mtToggleLineupCheck()">×</button>
@@ -75703,7 +75735,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       } else {
         const good = a.delta < 0.5 && !a.empty && !a.flagged.length;
         html += `<div class="mt-check-overview">
-          <div>Current<strong>${a.actualPts}</strong></div>
+          <div>${a.locked.some(p=>p.locked==='start' && p.live?.st==='in')?'Live proj.':'Current'}<strong>${a.actualPts}</strong></div>
           <div>Best lineup<strong>${a.optimalPts}</strong></div>
           <div>${good?'Lineup':'Potential gain'}<strong>${good?'Optimal':(a.delta>0?'+'+a.delta:'—')}</strong></div>
         </div><div class="mt-check-notices">`;
@@ -75732,9 +75764,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           const p = a.entry(n);
           const col = p.ppg >= 15 ? '#22c55e' : p.ppg >= 10 ? '#4ade80' : p.ppg >= 6 ? '#facc15' : p.ppg > 0 ? '#f59e0b' : 'var(--text2)';
           const final = p.live?.st === 'post';
+          const playing = p.live?.st === 'in';
+          const actual = p.live?.actual == null ? '—' : p.live.actual.toFixed(1);
           const status = final ? '<span class="wk-live wk-live-post">FINAL</span>' :
+            playing ? '<span class="wk-live wk-live-in" title="'+_esc(p.live.tag || 'In progress')+'">LIVE</span>' :
             p.d ? (window._wkStatusChipHtml?.(p.d, _mtFormat.ppr === 1 ? 'ppr' : _mtFormat.ppr === 0 ? 'std' : 'half') || '') : '';
-          const value = final ? (p.live.actual == null ? '—' : p.live.actual.toFixed(1)) : p.ppg > 0 ? p.ppg : '—';
+          const value = final ? actual : playing ? actual+' <span class="home-live-proj" title="Projected final points">('+p.live.projected.toFixed(1)+')</span>' : p.ppg > 0 ? p.ppg : '—';
           return `<div class="mt-check-row" style="${mark === 'sit' ? 'background:rgba(239,68,68,.07)' : mark === 'start' ? 'background:rgba(34,197,94,.08)' : ''}">${mark === 'sit' ? '<span style="color:var(--red);font-size:.6875rem;font-weight:700">▼</span>' : mark === 'start' ? '<span style="color:var(--green);font-size:.6875rem;font-weight:700">▲</span>' : '<span style="width:8px"></span>'}${posBadge(p.pos)}<span class="mt-check-name">${_mtNameLink(n)}</span>${p.out ? '<span style="font-size:.6875rem;font-weight:700;color:var(--red)">' + p.out + '</span>' : ''}${status}${p.locked ? '<span title="Game kicked off — locked ' + (p.locked === 'start' ? 'in your lineup' : 'on your bench') + '" style="font-size:.6875rem;cursor:help">🔒</span>' : ''}<span style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;color:${col}">${value}</span></div>`;
         };
         const sitSet = new Set(a.shouldSit.map(p => p.name));

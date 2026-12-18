@@ -159,7 +159,7 @@ test('My Teams scores finished games in the selected league and projects the res
     window._seasonStripNow=Date.UTC(2026,11,20,19);
     const s=window._liveWeekState;
     Object.assign(s,{sbWeek:15,nextAt:Date.now()+600000,actWeek:14,act:null,games:{
-      SF:{st:'post',tag:'FINAL',opp:'LAC'},DET:{st:'pre',opp:'MIN'},CIN:{st:'in',opp:'CAR'}
+      SF:{st:'post',tag:'FINAL',opp:'LAC'},DET:{st:'pre',opp:'MIN'},CIN:{st:'pre',opp:'CAR'}
     }});
     const players=['Brock Purdy','Jahmyr Gibbs',"Ja'Marr Chase",'George Kittle'];
     const lg={leagueId:'espn_12345',name:'Test PPR',schedule:[{week:15,home:1,away:2}],
@@ -191,14 +191,73 @@ test('My Teams scores finished games in the selected league and projects the res
   }
 });
 
-test('My Teams picks up official Sleeper finals, including zero and negative points, after kickoff',async({page})=>{
+test('My Teams refreshes actual points, remaining projection and total without a reload',async({page})=>{
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
+  let stage=0;
+  await page.route('**/liveNfl',async route=>{
+    const at=await page.evaluate(()=>Date.now());
+    const status={type:{state:stage===3?'post':'in'},period:stage===0?3:4,displayClock:stage===0?'15:00':stage===1?'15:00':'7:30'};
+    const competitors=[{homeAway:'home',team:{abbreviation:'MIN'},score:7},{homeAway:'away',team:{abbreviation:'DET'},score:14}];
+    const pts=[7.2,12.4,12.4,14.9][stage];
+    await route.fulfill({json:{at,year:2026,week:{number:15},pointsAt:at,
+      points:[{name:'Jahmyr Gibbs',team:'DET',ppr:pts,half:pts-1,std:pts-2}],
+      events:[{date:'2026-12-20T18:00:00Z',competitions:[{status,competitors}]}]}});
+  });
+  await home(page,1440);
+  await savedLeagues(page);
+  await page.evaluate(async()=>{
+    await window._loadWeeklyCore();
+    const lg=window._mtSavedLeagues[0];
+    const players=['Brock Purdy','Jahmyr Gibbs',"Ja'Marr Chase"];
+    lg.leagueId='test-live';
+    lg.format={...lg.format,starters:3,rosterPositions:['QB','RB','WR']};
+    lg.teams[0]={...lg.teams[0],players,starters:players};
+    const weekly=window._weeklyAdjustPpg;
+    window._weeklyAdjustPpg=(d,base,out)=>d.n==='Jahmyr Gibbs'?16.4:d.n==="Ja'Marr Chase"?20:weekly(d,base,out);
+    window._mtSavedLeagues=[lg];
+    window.MffHome.leagues();
+  });
+  const rows=page.locator('#homeTeamPreview .preview-starter');
+  const pair=rows.nth(1).locator('.home-live-pair');
+  const total=page.locator('#homeTeamLabel .home-total');
+  await expect(pair).toHaveText('7.2 (15.4)');
+  await expect(rows.locator('.home-line-score small')).toHaveText(['Final','Live · Q3 15:00','Proj']);
+  await expect(total.locator('strong')).toHaveText('59.0'); // 23.6 final + 15.4 live + 20 upcoming
+  await expect(total.locator('small')).toHaveText('Live proj.');
+  for(const width of [1440,390,320]){
+    await page.setViewportSize({width,height:844});
+    if(width===390) await page.click('[data-hub="view:team"]');
+    await expect(pair).toBeVisible();
+    expect(await rows.evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
+    expect(await pair.evaluate(el=>getComputedStyle(el.firstElementChild).color!==getComputedStyle(el.lastElementChild).color)).toBe(true);
+  }
+  stage=1;
+  await page.clock.fastForward(32000);
+  await expect(pair).toHaveText('12.4 (16.5)');
+  await expect(total.locator('strong')).toHaveText('60.1');
+  stage=2; // No new points, only less time remaining.
+  await page.clock.fastForward(32000);
+  await expect(pair).toHaveText('12.4 (14.5)');
+  await expect(total.locator('strong')).toHaveText('58.1');
+  stage=3;
+  await page.clock.fastForward(32000);
+  await expect(rows.nth(1).locator('.home-line-score small')).toHaveText('Final');
+  await expect(rows.nth(1).locator('strong')).toHaveText('14.9');
+  await expect(pair).toHaveCount(0);
+  await expect(total.locator('strong')).toHaveText('58.5');
+});
+
+test('My Teams refreshes official Sleeper scores from kickoff through final, including zero and negatives',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
   await page.route('**/liveNfl',r=>r.abort());
   await page.route('**/nfl/scoreboard*',r=>r.abort());
   await page.route('https://firestore.googleapis.com/**',r=>r.abort());
   await page.route('https://api.sleeper.com/stats/**',r=>r.fulfill({json:[]}));
-  let final=false;
+  let phase='pre', qb=7.2;
   await page.route('https://api.sleeper.app/v1/league/987654/matchups/*',r=>r.fulfill({json:[
-    {roster_id:1,matchup_id:3,players_points:final?{a:25.7,b:0,c:-1.2,d:7.8,bench:80}:{a:0,b:0,c:0,d:0}},
+    {roster_id:1,matchup_id:3,players_points:phase==='post'?{a:25.7,b:0,c:-1.2,d:7.8,bench:80}:
+      phase==='in'?{a:qb,b:0,c:-1.2,d:5.4,bench:30}:{a:0,b:0,c:0,d:0}},
     {roster_id:2,matchup_id:3}
   ]}));
   await home(page,1440);
@@ -216,7 +275,16 @@ test('My Teams picks up official Sleeper finals, including zero and negative poi
   });
   await expect(page.locator('#homeTeamLabel')).toContainText('vs Road team');
   await expect(page.locator('#homeTeamLabel')).toContainText('Projected');
-  final=true;
+  phase='in';
+  await page.evaluate(()=>{
+    Object.values(window._liveWeekState.games).forEach(g=>Object.assign(g,{st:'in',f:.5,tag:'HALF'}));
+    window.MffHome.refresh();
+  });
+  await expect(page.locator('#homeTeamPreview .home-live-pair strong')).toHaveText(['7.2','0.0','-1.2','5.4']);
+  qb=13.2;
+  await page.clock.fastForward(32000);
+  await expect(page.locator('#homeTeamPreview .home-live-pair strong')).toHaveText(['13.2','0.0','-1.2','5.4']);
+  phase='post';
   await page.evaluate(()=>{
     Object.values(window._liveWeekState.games).forEach(g=>g.st='post');
     window.MffHome.refresh();

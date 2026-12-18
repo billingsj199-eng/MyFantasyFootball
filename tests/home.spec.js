@@ -283,6 +283,14 @@ test('Matchups updates both submitted lineups, odds and finals on the shared gam
   const homeScore = page.locator('#homeTeamLabel .home-contest');
   await expect(homeScore.locator('.home-total strong')).toHaveText('7.2 (23.6)');
   await expect(homeScore.locator('.home-rival strong')).toHaveText('-1.2 (15.2)');
+  const before=await homeScore.locator('.home-odds b').first().innerText();
+  visitor=18;
+  await page.clock.fastForward(32000);
+  await expect(homeScore.locator('.home-rival strong')).toHaveText('16.8 (33.2)');
+  await expect(homeScore.locator('.home-odds b').first()).not.toHaveText(before);
+  visitor=0;
+  await page.clock.fastForward(32000);
+  await expect(homeScore.locator('.home-rival strong')).toHaveText('-1.2 (15.2)');
   const homeOdds = await homeScore.locator('.home-odds b').allTextContents();
   await homeScore.click();
   const card=page.locator('#mtMatchups .mt-duel[open]');
@@ -442,9 +450,10 @@ test('finished weeks count exactly once in ROS and weekly points keep the origin
         final:cell.querySelector('.ros-final')?.textContent,weekly:fields.querySelector('.wk-scored')?.textContent};
     };
     const all=['ppr','half','std'].map(fmt=>read(cmc,fmt));
+    const more=['Brock Purdy','George Kittle','Keenan Allen'].map(name=>read(D.find(p=>p.n===name),'ppr'));
     window._weeklyScheduleWeek=()=>16;
     const next=read(cmc,'ppr');
-    return {all,next};
+    return {all,next,more};
   });
   for(const [i,r] of result.all.entries()){
     const actual=[28.2,24.7,21.2][i];
@@ -453,6 +462,7 @@ test('finished weeks count exactly once in ROS and weekly points keep the origin
     expect(r.weeks).toHaveLength(3);
     expect(r.sum).toBeCloseTo(actual+r.weeks[1]+r.weeks[2],1);
   }
+  expect(result.more.map(r=>r.weeks[0])).toEqual([23.6,13.8,3.3]);
   expect(result.next.weeks).toEqual(result.all[0].weeks.slice(1));
   expect(result.next.sum).toBeCloseTo(result.all[0].sum-28.2,1);
 });

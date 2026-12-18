@@ -18703,7 +18703,7 @@ function _rosPtsCellHtml(d, colorFn) {
   if (R.out) return '<td class="pts-cell ppg-proj-cell" title="' + tip + '" style="cursor:help;color:#ef4444;font-weight:700">OUT<div class="ros-sub">0 in W' + R.wks[0][0] + '-' + R.wks[R.wks.length - 1][0] + '</div></td>';
   const v = R.tot[fi], pc = R.pg?.[fi], col = pc != null && colorFn ? colorFn(pc, d.s) : null;
   const wk = R.wks.map(([,value,kind]) => '<span'+(kind==='final'?' class="ros-final"':'')+'>'+(value ?? (kind==='bye'?'bye':'—'))+'</span>').join(' ');
-  return '<td class="pts-cell ppg-proj-cell ros-points" title="' + tip + '" style="cursor:help' + (col ? ';color:' + col + ';font-weight:700' : '') + '">' + (v ?? '—')
+  return '<td class="pts-cell ppg-proj-cell ros-points' + (R.wks.length<=3 ? ' ros-short' : '') + '" title="' + tip + '" style="cursor:help' + (col ? ';color:' + col + ';font-weight:700' : '') + '">' + (v ?? '—')
     + (v > 0 && d.s ? _mobPosRankTag(d, 'disp') : '') + '<div class="ros-sub">' + (pc != null ? pc + '/g · ' : '') + '<span class="ros-wks">' + wk + '</span></div></td>';
 }
 // Keep this fantasy week through its Tuesday rollover. Week 18 is excluded.

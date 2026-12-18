@@ -5303,9 +5303,18 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
 @media(max-width:800px){
  #pageRankings #tbody .wk-scored .home-live-proj{display:block;font-size:11px}
  #pageRankings #tbody td.wk-scored::after{content:attr(data-state)}
+ #pageRankings #tbody tr:has(.opp-cell .wk-live) td.wk-scored:not([data-state=Updating])::after{display:none}
  #pageRankings #tbody td.ros-points::after{content:"ROS"}
 }
 @media (max-width: 640px) { .ros-sub .ros-wks { display: none; } }
+@media (max-width:600px){
+ #pageRankings #tbody tr[data-idx] td.ros-short{width:auto}
+ #pageRankings #tbody td.ros-short::after{display:none}
+ #pageRankings #tbody td.ros-short::before{content:"ROS ";font-size:10px;color:var(--text2)}
+ #pageRankings #tbody .ros-short .mrk{display:none}
+ .ros-short .ros-sub{font-size:0}
+ .ros-short .ros-wks{display:block;font-size:10px;margin-top:3px}
+}
 
 /* My Teams: shared league context, one sticky view switcher, one panel. */
 #mtLeagueHeader.mt-context{

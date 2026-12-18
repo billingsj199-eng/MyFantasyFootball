@@ -1383,7 +1383,7 @@ CLEAR ALL
        SOS (and xFP) so the name gets the width — the numbers live on desktop
        and the player card. WEEKLY keeps OPP/PROJ but drops the season xFP/G
        (not this week's number); devy rows keep their cells. */
-    body:not(.format-weekly) #pageRankings tbody tr:not(.devy-row):not(.tier-row) td:is(.adp-cell,.ppg-proj-cell,.ppg25-cell,.xfpg-cell,.psos-cell),
+    body:not(.format-weekly) #pageRankings tbody tr:not(.devy-row):not(.tier-row) td:is(.adp-cell,.ppg-proj-cell:not(.ros-short),.ppg25-cell,.xfpg-cell,.psos-cell),
     body.format-weekly #pageRankings tbody tr:not(.tier-row) td.xfpg-cell{display:none!important}
     body:not(.format-weekly) #pageRankings tbody .pc-namecol .player-name{font-size:.95rem}
     /* Team line → abbreviation on phones (DET, not Detroit Lions); app.js _ptTeam. */

@@ -157,12 +157,21 @@ test('Trivia stats opens as a bookmark or from Games without requesting private 
 });
 async function fakeStatsAuth(page,signedIn=true){
   await page.evaluate(signedIn=>{
+    // Other lazily loaded screens can subscribe after the leaderboard.
+    // Model Firebase's observer list so sign-out always reaches every screen.
+    const listeners=new Set();
+    const person={uid:'test-person',getIdToken:async()=>'token'};
+    let current=signedIn?person:null;
+    window.authChange=user=>{
+      current=user;
+      for(const notify of listeners)queueMicrotask(()=>notify(user));
+    };
+    window.openAuthModal=()=>window.authChange(person);
     window._whenFirebaseReady=fn=>fn();
     window.firebase={auth:()=>({onAuthStateChanged:cb=>{
-      const person={uid:'test-person',getIdToken:async()=>'token'};
-      window.authChange=cb;
-      window.openAuthModal=()=>cb(person);
-      cb(signedIn?person:null);
+      listeners.add(cb);
+      cb(current);
+      return ()=>listeners.delete(cb);
     }})};
   },signedIn);
 }

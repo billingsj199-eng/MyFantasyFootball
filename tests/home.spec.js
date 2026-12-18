@@ -280,8 +280,11 @@ test('Matchups updates both submitted lineups, odds and finals on the shared gam
     window._mtSavedLeagues=[lg];
     window.MffHome.leagues();
   });
-  await page.click('#homeTeam [data-hub=lineup]');
-  await page.click('[data-league-tab=matchups]');
+  const homeScore = page.locator('#homeTeamLabel .home-contest');
+  await expect(homeScore.locator('.home-total strong')).toHaveText('7.2 (23.6)');
+  await expect(homeScore.locator('.home-rival strong')).toHaveText('-1.2 (15.2)');
+  const homeOdds = await homeScore.locator('.home-odds b').allTextContents();
+  await homeScore.click();
   const card=page.locator('#mtMatchups .mt-duel[open]');
   const totals=card.locator('.mt-duel-total');
   const odds=card.locator('.mt-duel-odds b');
@@ -291,6 +294,7 @@ test('Matchups updates both submitted lineups, odds and finals on the shared gam
   const pct=async()=>parseInt(await odds.first().innerText());
   const early=await pct();
   expect(early).toBeGreaterThan(50);
+  expect(homeOdds).toEqual([early+'% win',(100-early)+'% win']);
   await page.evaluate(()=>Object.values(window._liveWeekState.games).forEach(g=>Object.assign(g,{tag:'Q4 5:00',f:.9})));
   await page.clock.fastForward(32000);
   await expect(totals).toHaveText(['7.2 (10.5)','-1.2 (2.1)']);
@@ -305,6 +309,10 @@ test('Matchups updates both submitted lineups, odds and finals on the shared gam
   await expect(odds).toHaveText(['0%','100%']);
   await expect(card.locator('.home-live-proj')).toHaveCount(0);
   await expect(card.locator('.mt-duel-label')).toHaveText('Final');
+  await page.click('.sidebar [data-page=home]');
+  await expect(homeScore.locator('.home-odds b')).toHaveText(['0% win','100% win']);
+  await expect(homeScore.locator('.home-rival strong')).toHaveText('19.8');
+  await expect(homeScore.locator('.home-live-proj')).toHaveCount(0);
 });
 
 test('My Teams refreshes official Sleeper scores from kickoff through final, including zero and negatives',async({page})=>{
@@ -394,7 +402,7 @@ test('a missing final stays pending until the league can score the stat line',as
   await expect(page.locator('#homeTeamLabel .scored')).toHaveText('20.0');
 });
 
-test('weekly projections under ROS points match the player card without changing the weighted total',async({page})=>{
+test('ROS sums the same weekly numbers as the player card across scoring formats',async({page})=>{
   await home(page,1440);
   const result=await page.evaluate(()=>{
     const d=D.find(p=>p.n==='Jahmyr Gibbs');
@@ -405,13 +413,48 @@ test('weekly projections under ROS points match the player card without changing
       table.innerHTML='<tr>'+_rosPtsCellHtml(d)+'</tr><tr>'+r.wks.map(([w])=>_simProjCells(d,w,fmt,false)).join('')+'</tr>';
       return {ros:[...table.querySelectorAll('.ros-wks span')].map(x=>x.textContent),
         card:[...table.rows[1].cells].map(x=>x.textContent),
-        total:Number(table.rows[0].cells[0].firstChild.textContent),expected:r.tot[[1,0,2][i]]};
+        total:Number(table.rows[0].cells[0].firstChild.textContent),avg:parseFloat(table.querySelector('.ros-sub').textContent)};
     });
   });
   for(const r of result) {
     expect(r.ros).toEqual(r.card);
-    expect(r.total).toBe(r.expected);
+    const sum=r.card.reduce((a,n)=>a+Number(n),0);
+    expect(r.total).toBeCloseTo(sum,1);
+    expect(r.avg).toBe(Math.round(sum*10/r.card.length)/10);
   }
+});
+
+test('finished weeks count exactly once in ROS and weekly points keep the original projection',async({page})=>{
+  await page.route('**/liveNfl',r=>r.abort());
+  await page.route('**/nfl/scoreboard*',r=>r.abort());
+  await home(page,1440);
+  const result=await page.evaluate(async()=>{
+    await window._loadWeeklyCore();
+    window._weeklyActiveWeek=15;
+    window._weeklyScheduleWeek=()=>15;
+    const cmc=D.find(p=>p.n==='Christian McCaffrey');
+    const fields=document.createElement('table');
+    const read=(d,fmt)=>{
+      rankingScoringFmt=fmt;
+      fields.innerHTML='<tr>'+_rosPtsCellHtml(d)+_weeklyPointsCell(d,23,()=>null)+'</tr>';
+      const cell=fields.querySelector('.ros-points');
+      return {sum:Number(cell.firstChild.textContent),weeks:[...cell.querySelectorAll('.ros-wks span')].map(el=>Number(el.textContent)),
+        final:cell.querySelector('.ros-final')?.textContent,weekly:fields.querySelector('.wk-scored')?.textContent};
+    };
+    const all=['ppr','half','std'].map(fmt=>read(cmc,fmt));
+    window._weeklyScheduleWeek=()=>16;
+    const next=read(cmc,'ppr');
+    return {all,next};
+  });
+  for(const [i,r] of result.all.entries()){
+    const actual=[28.2,24.7,21.2][i];
+    expect(r.final).toBe(String(actual));
+    expect(r.weekly).toBe(actual+' (23)');
+    expect(r.weeks).toHaveLength(3);
+    expect(r.sum).toBeCloseTo(actual+r.weeks[1]+r.weeks[2],1);
+  }
+  expect(result.next.weeks).toEqual(result.all[0].weeks.slice(1));
+  expect(result.next.sum).toBeCloseTo(result.all[0].sum-28.2,1);
 });
 
 test('game day pairs teams once, preserves zero points and handles a stale week', async ({page})=>{

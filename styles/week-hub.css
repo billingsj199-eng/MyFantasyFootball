@@ -503,6 +503,30 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 #pageHome .home-player .home-points[style*="#b91c1c"]{color:#ff7979}
 html[data-theme=light] #pageHome .home-points{color:color-mix(in srgb,var(--points) 56%,#050817)!important}
 .home-total .scored{color:var(--green)}
+#homeTeam .home-board-top:has(.home-contest)>.home-line:first-child{height:39px}
+#homeTeamLabel .home-contest{
+ display:grid;grid-template-columns:minmax(0,1fr) 27% minmax(0,1fr);gap:4px 6px;
+ padding:0;width:100%;min-height:63px;border:0;background:none;color:var(--text);
+ line-height:1.22;font-variant-numeric:tabular-nums
+}
+.home-contest .home-total{text-align:left;min-width:0}
+.home-contest .home-rival{text-align:right;min-width:0}
+.home-contest .home-owner{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(12px,3.55cqw,16px);font-weight:700;letter-spacing:-.02em}
+.home-contest:hover .home-owner{text-decoration:underline;text-underline-offset:2px}
+#homeTeamLabel .home-contest strong{font-size:clamp(14px,4.6cqw,21px);white-space:nowrap}
+.home-contest .home-live-proj{font-size:.78em}
+.home-contest small{font-size:clamp(10px,2.6cqw,12px);display:grid;gap:2px;text-align:center;text-wrap:balance}
+.home-odds{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:clamp(11px,2.9cqw,13px);color:var(--accent)}
+.home-odds b:last-child{color:#60a5fa}
+.home-odds>span{height:5px;flex:1;background:#60a5fa;border-radius:5px;overflow:hidden}
+.home-odds i{display:block;background:var(--accent);height:100%;box-shadow:2px 0 var(--surface)}
+html[data-theme=light] .home-odds b:last-child{color:#1d4ed8}
+@container(max-width:350px){
+ #homeTeamLabel .home-contest{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}
+ .home-contest small{grid-column:1/-1;grid-row:1;display:flex;justify-content:space-between}
+ .home-contest small span:first-child{text-align:left}
+ .home-contest small span:last-child{white-space:nowrap}
+}
 .home-total strong,.mt-starter-total strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 .mt-starter-total{container-type:inline-size}
 .mt-check-overview .mt-starter-total strong{font-size:clamp(12px,15cqw,23px)}
@@ -512,6 +536,8 @@ html[data-theme=light] #pageHome .home-points{color:color-mix(in srgb,var(--poin
 .home-live-pair{display:flex;align-items:baseline;justify-content:center;gap:.24em;white-space:nowrap;background:color-mix(in srgb,var(--green) 10%,transparent);padding:4px 0;border-radius:4px}
 .home-player .home-live-pair strong{color:var(--text)}
 .home-live-proj{font-size:.9em;font-weight:550;color:var(--text2)}
+.home-rank-score .home-live-proj{font-size:clamp(10px,2.8cqw,12px)}
+#homeRanks:has(.home-rank-score) .home-cols>:last-child{white-space:normal;line-height:1.05}
 .home-live-score small{white-space:nowrap;letter-spacing:.01em;color:var(--green);font-variant-numeric:tabular-nums}
 html[data-theme=light] .home-live-score small{color:#067345}
 .home-poster .home-gain{color:#ffed70}

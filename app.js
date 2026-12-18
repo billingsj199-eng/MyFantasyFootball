@@ -8354,7 +8354,16 @@ function getFiltered(applyTopN) {
         case 'posRank': av = parseInt((a.myPosRank||a.r).replace(/\D/g,''))||999; bv = parseInt((b.myPosRank||b.r).replace(/\D/g,''))||999; break;
         case 'adp': { const ca = _consCmp(a), cb = _consCmp(b); av = ca ? ca.ref : 999; bv = cb ? cb.ref : 999; break; }
         case 'round': av = a.round; bv = b.round; break;
-        case 'pts': if (_sm === 'trend') { av = _trendSortVal(a, 'now'); bv = _trendSortVal(b, 'now'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'val'); bv = _dynSortVal(b, 'val'); break; } if (_sm === 'vor') { av = _vorSort(a, 'v'); bv = _vorSort(b, 'v'); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'ppg'); bv = _xfpSortVal(b, 'ppg'); break; } if (_sm === 'adp') { av = _smAdp(a,'underdog'); bv = _smAdp(b,'underdog'); break; } if (_sm === 'fantasy' && _rosPtsOn()) { const _rv = d => { const R = _simRosTotRow(d); if (!R) return -1e12; return R.out ? -1e13 : R.tot[rankingScoringFmt === 'ppr' ? 1 : rankingScoringFmt === 'std' ? 2 : 0]; }; av = _rv(a); bv = _rv(b); break; } if (_sm !== 'fantasy' && _sm !== 'sims') { const _pv = d => { if (_sm === 'lines') { if (currentMode === 'weekly') { const W = _weeklyBookPpgFor(d); return W ? W.ppg : -Infinity; } const P = _bookPpgFor(d); return P ? P.ppg[rankingScoringFmt] : -Infinity; } const C = _clayPpgFor(d); if (!C) return -Infinity; return currentMode === 'weekly' ? C.total / (C.gm || C.games) : C.ppg; }; av = _pv(a); bv = _pv(b); break; } av = _displayProjPpg(a)||0; bv = _displayProjPpg(b)||0; if(!isFinite(av))av=0; if(!isFinite(bv))bv=0; break;
+        case 'pts':
+          if (_sm === 'fantasy' && _wkStat) {
+            const wk = window._weeklyActiveWeek || window._weeklyPublishedWeek || 1;
+            const points = d => {
+              const actual = _rankWeekScore(d,wk);
+              return actual ? actual.values?.[_rankFmtIndex(rankingScoringFmt)] ?? -1e12 : _displayProjPpg(d) ?? -1e12;
+            };
+            av = points(a); bv = points(b); break;
+          }
+          if (_sm === 'trend') { av = _trendSortVal(a, 'now'); bv = _trendSortVal(b, 'now'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'val'); bv = _dynSortVal(b, 'val'); break; } if (_sm === 'vor') { av = _vorSort(a, 'v'); bv = _vorSort(b, 'v'); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'ppg'); bv = _xfpSortVal(b, 'ppg'); break; } if (_sm === 'adp') { av = _smAdp(a,'underdog'); bv = _smAdp(b,'underdog'); break; } if (_sm === 'fantasy' && _rosPtsOn()) { const _rv = d => { const R = _simRosTotRow(d); if (!R) return -1e12; return R.out ? -1e13 : R.tot[_rankFmtIndex(rankingScoringFmt)] ?? -1e12; }; av = _rv(a); bv = _rv(b); break; } if (_sm !== 'fantasy' && _sm !== 'sims') { const _pv = d => { if (_sm === 'lines') { if (currentMode === 'weekly') { const W = _weeklyBookPpgFor(d); return W ? W.ppg : -Infinity; } const P = _bookPpgFor(d); return P ? P.ppg[rankingScoringFmt] : -Infinity; } const C = _clayPpgFor(d); if (!C) return -Infinity; return currentMode === 'weekly' ? C.total / (C.gm || C.games) : C.ppg; }; av = _pv(a); bv = _pv(b); break; } av = _displayProjPpg(a)||0; bv = _displayProjPpg(b)||0; if(!isFinite(av))av=0; if(!isFinite(bv))bv=0; break;
         case 'fpts25': if (_sm === 'trend') { av = _trendSortVal(a, 'd7'); bv = _trendSortVal(b, 'd7'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'win3'); bv = _dynSortVal(b, 'win3'); break; } if (_sm === 'vor') { av = _vorSort(a, 'vor'); bv = _vorSort(b, 'vor'); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'xfpg'); bv = _xfpSortVal(b, 'xfpg'); break; } if (_sm === 'adp') { av = _smAdp(a,'sleeper'); bv = _smAdp(b,'sleeper'); break; } if (_sm === 'sims') { av = _simsBB(a, 3); bv = _simsBB(b, 3); break; } if (_sm !== 'fantasy') { const _f = _wkStat ? _smYds : _smTds; av = _f(a); bv = _f(b); break; } av = adjSeasonPpg(a).v||0; bv = adjSeasonPpg(b).v||0; break;
         case 'l4ppg': if (_sm === 'fantasy' && _isDynSimMode()) { av = _dynSortVal(a, 'val'); bv = _dynSortVal(b, 'val'); break; } if (_sm === 'trend') { av = _trendSortVal(a, 'd30'); bv = _trendSortVal(b, 'd30'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'youth'); bv = _dynSortVal(b, 'youth'); break; } if (_sm === 'vor') { const _k = _wkStat ? 'rk' : 'vt'; av = _vorSort(a, _k); bv = _vorSort(b, _k); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'fpoeg'); bv = _xfpSortVal(b, 'fpoeg'); break; } if (_sm === 'adp') { const _s3 = _adpCmpThirdSrc(); av = _smAdp(a,_s3); bv = _smAdp(b,_s3); break; } if (_sm === 'sims') { av = _simsBB(a, 4); bv = _simsBB(b, 4); break; } if (_sm !== 'fantasy') { const _f = _wkStat ? _smTds : _smTeamPpg; av = _f(a); bv = _f(b); break; } av = last4Ppg(a); bv = last4Ppg(b); av = (av==null?-Infinity:av); bv = (bv==null?-Infinity:bv); break;
         case 'p25': av = a.p25||0; bv = b.p25||0; break;
@@ -12846,6 +12855,7 @@ function render() {
         }
       }
       _statTd1 = `<td class="pts-cell ppg-proj-cell"${_cwTip}${_projColor?' style="color:'+_projColor+';font-weight:700"':''}>${_projPpg==null?'—':_projPpg+(_projPpg>0&&d.s?_mobPosRankTag(d,'disp'):'')}</td>`;
+      if (currentMode === 'weekly') _statTd1 = _weeklyPointsCell(d,_projPpg,_rowPpgColor) || _statTd1;
       if (_rosPtsOn()) { const _rc = _rosPtsCellHtml(d, _rowPpgColor); _statTd1 = _rc || '<td class="pts-cell ppg-proj-cell" title="No sim projection for the fantasy weeks left">—</td>'; }
       // DYNASTY boards (Jack 2026-10-09): VALUE (Dynasty SIM) replaces L4 PPG.
       let _l4Td = `<td class="pts-cell l4ppg-cell"${_l4Cell.color?' style="color:'+_l4Cell.color+';font-weight:700"':''}>${_l4Cell.html}</td>`;
@@ -13176,10 +13186,10 @@ function render() {
   attachRowListeners();
   attachTierListeners();
   if (typeof window._mvAfterRender === 'function') window._mvAfterRender();
-  if(currentMode==='weekly') window._weeklyBoardRendered?.();
+  if(currentMode==='weekly' || (_statMode==='fantasy' && _rosPtsOn())) window._weeklyBoardRendered?.();
   // WEEKLY board just painted — make sure the kickoff / LIVE / FINAL chips
   // have fresh scoreboard data (no-op when the last fetch is recent).
-  if ((currentMode === 'weekly' || currentVersion === 'sims' || _statMode === 'vor') && typeof window._liveWeekPoke === 'function') window._liveWeekPoke();
+  if ((currentMode === 'weekly' || currentVersion === 'sims' || _statMode === 'vor' || (_statMode==='fantasy' && _rosPtsOn())) && typeof window._liveWeekPoke === 'function') window._liveWeekPoke();
   // showYrr / showJm / showLanding hoisted above the row loop (reused here).
   // In the ADP comparison STATS view the Y/RR column is repurposed as the CBS
   // ADP column and shown for every position filter.
@@ -15178,9 +15188,9 @@ window._updateRnkStatHeaders = function() {
     // WEEKLY is one game, so the column is just PROJ (Jack 2026-09-08) —
     // "PPG" only makes sense on the season boards.
     if (currentMode === 'weekly') {
-      _set(c1, null, 'Sim Lab projected fantasy points for THIS game (' + fmtLabel + ' scoring) — Week ' + (window._weeklyActiveWeek || 1) + ' sim, refreshed daily and ~30 min before kickoffs (Vegas lines, matchup, usage, injuries priced in). CONSENSUS tab = multi-source blend.', 'Proj', fmtLabel);
+      _set(c1, null, 'Week '+(window._weeklyActiveWeek || 1)+' points in '+fmtLabel+'. Before kickoff, the projection is shown. Once scoring starts, the original projection follows the actual score in parentheses.', 'Pts (Proj)', fmtLabel);
     } else {
-      if (_rosPtsOn()) { const _rw = _rosWeeks(); _set(c1, null, 'Rest-of-season fantasy points (' + fmtLabel + ' scoring), weeks ' + _rw[0] + '-' + _rw[_rw.length - 1] + '. The total accounts for missed games and the chance of playing. Below it are points per game and the weekly projections from the player card. An adjusted total can differ from their sum. OUT means zero expected points across these weeks.', 'ROS Pts', 'W' + _rw[0] + '-' + _rw[_rw.length - 1] + ' · ' + fmtLabel); }
+      if (_rosPtsOn()) { const _rw = _rosWeeks(); _set(c1, null, 'Weeks '+_rw[0]+'–'+_rw[_rw.length-1]+' in '+fmtLabel+'. Final scores in green count toward the total alongside projections for unfinished games. The current week drops off on Tuesday.', 'ROS Pts', 'W' + _rw[0] + '-' + _rw[_rw.length - 1] + ' · ' + fmtLabel); }
       else _set(c1, null, 'Sim Lab projected fantasy points per game (' + fmtLabel + ' scoring) — rest-of-season average, games already played excluded. Refreshed daily and before kickoffs.', 'Proj PPG', fmtLabel);
     }
     if (_seasonPpgYear() === 26) {
@@ -18648,36 +18658,55 @@ function _simLuckBoxHtml(d, box, esc) {
   return box('TD LUCK', val, '', act + ' TD' + (act === 1 ? '' : 's') + ' this season on ' + f1(exp) + ' expected from where his touches came (field position' + (pos === 'RB' ? '' : ' and throw depth') + '). TD conversion does not persist, so the Sim Lab projection already ' + (up ? 'adds ' : 'removes ') + f1(Math.abs(adj)) + ' half-PPR points this week — regression is priced in, not a reason to move him further.');
 }
 
-// ROS PTS cell (see _simRosTotRow): the total is the main number, per game + each remaining week on the sub-line; a player at 0
-// in every remaining week reads OUT (kept on the board, sorts to the bottom).
+// Box scores are half PPR. Share the log lookup with My Teams, then
+// apply the rankings scoring selector (independent of the user's league).
+function _weeklyGameLog(d, wk) {
+  const team = teamAbbr(d.t);
+  const rows = d.s === 'DST' ? window.DST_WEEKLY?.[team]?.[2026] :
+    d.s === 'K' ? window.KICKER_WEEKLY?.[d.n]?.[2026] :
+    typeof WEEKLY_STATS !== 'undefined' && WEEKLY_STATS[d.n]?.seasons?.[2026];
+  return rows?.find?.(r => r.wk === wk && (!r.tm || r.tm === team) && Number.isFinite(r.fpts));
+}
+const _rankFmtIndex = fmt => fmt === 'ppr' ? 1 : fmt === 'std' ? 2 : 0;
+function _rankWeekScore(d, wk, includeLive = true) {
+  const state = window._liveWeekState;
+  const game = state?.sbWeek === wk ? state.games[teamAbbr(d.t)] : null;
+  const live = game?.st === 'in';
+  if (live && !includeLive) return null;
+  const log = !live && _weeklyGameLog(d,wk);
+  if (log) {
+    const bonus = (log.rec || 0) / 2;
+    return {live:false, values:[log.fpts, log.fpts+bonus, log.fpts-bonus].map(x => Math.round(x*10)/10)};
+  }
+  if (!game || game.st === 'pre' || wk !== (window._weeklyActiveWeek || window._weeklyPublishedWeek || 1)) return null;
+  const values = ['half','ppr','std'].map(fmt => window._liveActualFor?.(d,fmt));
+  if (values.every(Number.isFinite)) return {live, values:values.map(x => Math.round(x*10)/10)};
+  return live ? null : {pending:true};
+}
+window._rankWeekScore = _rankWeekScore;
+function _weeklyPointsCell(d, proj, colorFn) {
+  const wk = window._weeklyActiveWeek || window._weeklyPublishedWeek || 1;
+  const score = _rankWeekScore(d,wk);
+  if (!score) return null;
+  const pts = score.values?.[_rankFmtIndex(rankingScoringFmt)];
+  const label = score.pending ? 'Updating' : score.live ? 'Live' : 'Final';
+  const color = pts == null ? 'var(--text2)' : colorFn(pts,d.s);
+  const original = proj == null ? '' : ' <span class="home-live-proj">('+proj+')</span>';
+  return `<td class="pts-cell ppg-proj-cell wk-scored" data-state="${label}" title="${label} · Week ${wk}${proj == null ? '' : ' · Original projection '+proj}" style="color:${color};font-weight:700">${pts?.toFixed(1) ?? '—'}${original}</td>`;
+}
+
 function _rosPtsCellHtml(d, colorFn) {
   const R = _simRosTotRow(d);
   if (!R) return null;
-  const fi = rankingScoringFmt === 'ppr' ? 1 : rankingScoringFmt === 'std' ? 2 : 0;
-  // Show the same weekly scenario as the card, keeping availability weighting
-  // in the ROS total and sort order only. A questionable player can have both.
-  const weeks = R.wks.map(([w, expected]) => {
-    const proj = _simProjRow(d, w)?.[fi] ?? expected;
-    return { w, proj, expected, adjusted: proj !== expected };
-  });
-  const adj = weeks.some(x => x.adjusted);
-  const tip = 'Rest-of-season points' + (adj ? ' adjusted for availability' : '') + ' · '
-    + weeks.map(x => 'W' + x.w + ' ' + (x.proj ?? 'bye') + (x.adjusted ? ' projected (' + x.expected + ' in total)' : '')).join(' · ')
-    + (R.pg ? ' · ' + R.pg[fi] + ' per game he plays' : '');
+  const fi = _rankFmtIndex(rankingScoringFmt);
+  const tip = R.wks.map(([w,v,kind]) => 'W'+w+' '+(v ?? '')+' '+kind).join(' · ');
   if (R.out) return '<td class="pts-cell ppg-proj-cell" title="' + tip + '" style="cursor:help;color:#ef4444;font-weight:700">OUT<div class="ros-sub">0 in W' + R.wks[0][0] + '-' + R.wks[R.wks.length - 1][0] + '</div></td>';
-  const v = R.tot[fi], pc = R.pg ? R.pg[fi] : null, col = pc != null && colorFn ? colorFn(pc, d.s) : null;
-  const wk = weeks.map(x => '<span>' + (x.proj ?? 'bye') + '</span>').join(' ');
-  return '<td class="pts-cell ppg-proj-cell" title="' + tip + '" style="cursor:help' + (col ? ';color:' + col + ';font-weight:700' : '') + '">' + v
-    + (adj ? '<small class="ros-sub"> adj.</small>' : '')
+  const v = R.tot[fi], pc = R.pg?.[fi], col = pc != null && colorFn ? colorFn(pc, d.s) : null;
+  const wk = R.wks.map(([,value,kind]) => '<span'+(kind==='final'?' class="ros-final"':'')+'>'+(value ?? (kind==='bye'?'bye':'—'))+'</span>').join(' ');
+  return '<td class="pts-cell ppg-proj-cell ros-points" title="' + tip + '" style="cursor:help' + (col ? ';color:' + col + ';font-weight:700' : '') + '">' + (v ?? '—')
     + (v > 0 && d.s ? _mobPosRankTag(d, 'disp') : '') + '<div class="ros-sub">' + (pc != null ? pc + '/g · ' : '') + '<span class="ros-wks">' + wk + '</span></div></td>';
 }
-// ROS POINTS (Jack 2026-12-16: "fix the ros board so it counts missed weeks"). The season boards ranked by the rest-of-season
-// PER-GAME rate (seasonPpg), so a player out for the whole fantasy playoffs (Maye 0 / 0 / 0 in W15-17) kept a top-6 QB number.
-// ROS PTS = expected points over the fantasy weeks still to play: the first unplayed week through ROS_FANTASY_LAST (17; W18 is
-// not a fantasy week), shrinking by itself as weeks are played. Each week = the export's sim mean, which already carries his
-// chance to play (an Out week is 0, a 60% return week is 60% of a game) - so it is never discounted twice. The site un-blends
-// some rows at load (_binarySimAvailability: >= 50% = full row, < 50% = 0); the total re-blends them (full row x the odds) so it
-// stays the expected value. seasonPpg keeps its meaning (per-game rate) for every other consumer.
+// Keep this fantasy week through its Tuesday rollover. Week 18 is excluded.
 const ROS_FANTASY_LAST = 17;
 function _rosWeeks() {
   const SP = window.SIM_PROJ_2026;
@@ -18685,7 +18714,7 @@ function _rosWeeks() {
   const cw = +SP.currentWeek || 1;
   const sw = (typeof window._weeklyScheduleWeek === 'function' && window._weeklyScheduleWeek()) || cw;
   const ws = [];
-  for (let w = Math.max(cw, sw); w <= ROS_FANTASY_LAST; w++) if (SP.weeks[w]) ws.push(w);
+  for (let w = sw; w <= ROS_FANTASY_LAST; w++) if (SP.weeks[w]) ws.push(w);
   return ws.length ? ws : null;
 }
 // In-season season boards (redraft / superflex / best ball) once the export has weekly rows; dynasty + weekly keep their columns.
@@ -18693,31 +18722,32 @@ function _rosPtsOn() {
   return (currentMode === 'redraft' || currentMode === 'superflex' || currentMode === 'bestball') && !(typeof _is27 === 'function' && _is27())
     && !!_rosWeeks() && (+((window.SIM_PROJ_2026 || {}).currentWeek) || 1) > 1;
 }
-// {tot: [h, p, s], pg: per expected game [h, p, s] | null, wks: [[wk, value in the active format | null]], out: every week 0}
+// Sum exactly the weekly values shown. The card already handles injury
+// scenarios and activations. A finished game contributes its actual once.
 function _simRosTotRow(d) {
-  const SP = window.SIM_PROJ_2026, ws = _rosWeeks();
-  if (!ws || !d || typeof _simProjRowRaw !== 'function') return null;
-  const fi = rankingScoringFmt === 'ppr' ? 1 : rankingScoringFmt === 'std' ? 2 : 0;
-  const inj = d.s !== 'DST' && typeof _ivEngineRow === 'function' ? _ivEngineRow(d) : null;
-  const tot = [0, 0, 0], wks = [];
-  let any = false, eg = 0;
-  ws.forEach(w => {
-    let r = _simProjRowRaw(d, w);
-    if (!r) { wks.push([w, null]); return; }
+  const ws = _rosWeeks();
+  if (!ws || !d) return null;
+  const fi = _rankFmtIndex(rankingScoringFmt);
+  const tot = [0,0,0], wks = [];
+  let games = 0, any = false, pending = false;
+  for (const w of ws) {
+    const score = _rankWeekScore(d,w,false);
+    const values = score?.values || _simProjRow(d,w);
+    if (!values) { wks.push([w,null,'bye']); continue; }
     any = true;
-    let q = 1;
-    const ru = d.s !== 'DST' && typeof window._simAvailFor === 'function' ? window._simAvailFor(d.n, w) : null;
-    if (ru && ru.full && inj) {
-      const c = inj.c && inj.c[w] > 0 && inj.c[w] < 1 ? inj.c[w] : (inj.pl > 0 && inj.pl < 1 && +inj.f === w ? inj.pl : null);
-      if (c != null) { q = c; r = ru.full; }
+    if (score?.pending && values[fi] !== 0) {
+      pending = true;
+      wks.push([w,null,'updating']);
+      continue;
     }
-    for (let i = 0; i < 3; i++) tot[i] += (r[i] || 0) * q;
-    if (r[fi] > 0) eg += q;
-    wks.push([w, Math.round((r[fi] || 0) * q * 10) / 10]);
-  });
+    const played = !!score?.values;
+    if (played || values[fi] > 0) games++;
+    for (let i=0; i<3; i++) tot[i] += Math.round((values[i] || 0)*10);
+    wks.push([w,values[fi],played ? 'final' : 'projected']);
+  }
   if (!any) return null;
-  const r1 = v => Math.round(v * 10) / 10;
-  return { tot: tot.map(r1), pg: eg > 0 ? tot.map(v => r1(v / eg)) : null, wks, out: !(tot[fi] > 0) };
+  return { tot:tot.map(v=>pending ? null : v/10), pg:games && !pending ? tot.map(v=>Math.round(v/games)/10) : null,
+    wks, out:!pending && !games };
 }
 // Sim season PPG row [half, ppr, std] from SIM_PROJ_2026.seasonPpg (mean of
 // the player's weekly sim means across his playable weeks).
@@ -21724,11 +21754,13 @@ window._seasonStripRefresh = _seasonStrip;
     return !!(rk && rk.classList.contains('active') && typeof currentMode !== 'undefined' && currentMode !== 'weekly'
       && ((typeof currentVersion !== 'undefined' && currentVersion === 'sims') || (typeof rnkStatMode !== 'undefined' && rnkStatMode === 'vor')));
   }
+  const rosOpen = () => typeof rnkStatMode !== 'undefined' && rnkStatMode === 'fantasy' && _rosPtsOn()
+    && document.getElementById('pageRankings')?.classList.contains('active');
   function surfaceOpen() {
     if (document.getElementById('pageHome')?.classList.contains('active')) return true;
     const rk = document.getElementById('pageRankings');
     if (rk && rk.classList.contains('active') && (window.MffHome?.scoresOpen() || (typeof currentMode !== 'undefined' && currentMode === 'weekly'))) return true;
-    if (vorOpen()) return true;
+    if (vorOpen() || rosOpen()) return true;
     const ss = document.getElementById('pageStartSit');
     if (ss && ss.classList.contains('active')) return true;
     const mt = document.getElementById('pageMyTeams'); // lineup check locks
@@ -21924,9 +21956,10 @@ window._seasonStripRefresh = _seasonStrip;
     return '<span class="wk-live wk-live-'+chip.cls+'" title="'+esc(chip.title)+'">'+esc(chip.label)+'</span>';
   };
   let boardPhase='', pendingBoard=false;
-  const phaseKey=()=>activeWeek()+'|'+S.sbWeek+'|'+Object.keys(S.games).sort().map(k=>k+S.games[k].st).join('|');
+  const phaseKey=()=>activeWeek()+'|'+S.sbWeek+'|'+Object.keys(S.games).sort().map(k=>k+S.games[k].st).join('|')+
+    (typeof rnkStatMode !== 'undefined' && rnkStatMode === 'fantasy' ? '|'+S.actAt : '');
   window._weeklyBoardRendered=()=>{boardPhase=phaseKey();};
-  window._weeklyBoardShown=()=>{if(currentMode==='weekly')refreshWeekRows();};
+  window._weeklyBoardShown=()=>{if(currentMode==='weekly' || rosOpen())refreshWeekRows();};
   function refreshWeekRows() {
     if(document.querySelector('#tbody.is-dragging, #tbody .kb-grabbed') || document.body.classList.contains('rnk-moving')){
       pendingBoard=true;
@@ -21934,6 +21967,7 @@ window._seasonStripRefresh = _seasonStrip;
     }
     pendingBoard=false;
     const phase=phaseKey();
+    if (rosOpen() && phase === boardPhase) return;
     if(phase!==boardPhase || !document.querySelector('#tbody .wk-live') || document.querySelector('#tbody .tcv-root')){
       boardPhase=phase;
       render();
@@ -21950,7 +21984,7 @@ window._seasonStripRefresh = _seasonStrip;
     }
   }
   window._finishWeekEdit=()=>{
-    if(pendingBoard && currentMode==='weekly' && document.querySelector('#pageRankings.active')) refreshWeekRows();
+    if(pendingBoard && (currentMode==='weekly' || rosOpen()) && document.querySelector('#pageRankings.active')) refreshWeekRows();
   };
   function signature() {
     const g = S.games, keys = Object.keys(g).sort();
@@ -21975,7 +22009,7 @@ window._seasonStripRefresh = _seasonStrip;
     // Something changed — repaint whichever weekly surface is showing.
     try {
       const rk = document.getElementById('pageRankings');
-      if (rk && rk.classList.contains('active') && typeof currentMode !== 'undefined' && currentMode === 'weekly' && typeof render === 'function') refreshWeekRows();
+      if (rk && rk.classList.contains('active') && typeof currentMode !== 'undefined' && (currentMode === 'weekly' || rosOpen()) && typeof render === 'function') refreshWeekRows();
       // VOR window drops games as they kick off — the table re-keys itself.
       else if (vorOpen() && typeof render === 'function') {
         if (typeof window._updateRnkStatHeaders === 'function') window._updateRnkStatHeaders();
@@ -71864,12 +71898,23 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const phase = window._liveScorePhase(week);
     const prev = _mtMatchupReads.get(league);
     if (prev?.week === week && prev.phase === phase && Date.now() < prev.next) return prev.request;
-    const request = _mtFetchMatchupPairs(week, league).catch(err => {
-      if (_mtMatchupReads.get(league)?.request === request) _mtMatchupReads.delete(league);
+    // Only the pairing survives a new game phase. Home calculates both
+    // scores from the current league and clock, never a cached score.
+    const entry = {week, phase, rival:prev?.week === week ? prev.rival : null,
+      next:Date.now() + (phase.includes(':in') ? 29000 : 900000)};
+    entry.request = _mtFetchMatchupPairs(week, league).then(pairs => {
+      const rival = pairs.find(pair => pair.some(t => t.isMyTeam))?.find(t => !t.isMyTeam)?.id ?? null;
+      if (entry.rival !== rival && _mtMatchupReads.get(league) === entry) {
+        entry.rival = rival;
+        window.MffHome?.refresh();
+      }
+      return pairs;
+    }).catch(err => {
+      entry.next = Date.now() + 29000;
       throw err;
     });
-    _mtMatchupReads.set(league,{week, phase, request, next:Date.now() + (phase.includes(':in') ? 29000 : 900000)});
-    return request;
+    _mtMatchupReads.set(league,entry);
+    return entry.request;
   }
   function _mtPollLineup(league, week) {
     if (week && /^\d+$/.test(league?.leagueId) && window._liveScorePhase(week)) {
@@ -71956,12 +72001,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     throw new Error('matchups aren\'t available for Yahoo leagues yet');
   }
 
-  window._mtHomeOpponent = async (league, week) => {
-    if (!league || !week || !/^(espn_)?[0-9]+$/.test(String(league.leagueId))) return null;
-    const pairs = await _mtReadMatchup(league, week);
-    return pairs.find(pair => pair.some(t => t.isMyTeam))?.find(t => !t.isMyTeam) || null;
-  };
-
   window._mtToggleMatchups = function () {
     const box = document.getElementById('mtMatchups');
     if (!box) return;
@@ -72005,8 +72044,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     _mtDrawMatchups(box, view);
   };
 
-  function _mtMatchupSide(team, league) {
-    const a = _mtLineupAnalysis(team, league);
+  function _mtMatchupSide(team, league, a = _mtLineupAnalysis(team, league)) {
     if (!a?.actual.length) return { team, rows:[], note:'Lineup unavailable' };
     const rows = a.actual.map(name => name ? a.entry(name) : null);
     const total = _mtStarterTotals(a);
@@ -73960,13 +73998,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (leagueId) window._mtImportSleeper();
   };
 
-  function _mtGameLog(d, wk) {
-    const team = teamAbbr(d.t);
-    const rows = d.s === 'DST' ? window.DST_WEEKLY?.[team]?.[2026] :
-      d.s === 'K' ? window.KICKER_WEEKLY?.[d.n]?.[2026] :
-      typeof WEEKLY_STATS !== 'undefined' && WEEKLY_STATS[d.n]?.seasons?.[2026];
-    return rows?.find?.(r => r.wk === wk && (!r.tm || r.tm === team) && Number.isFinite(r.fpts));
-  }
+
   // The shared totals and postgame logs use Sleeper half PPR. Adjust the
   // categories the league imports, retaining other plays (e.g. conversions).
   function _mtGameScore(d, lg, log, official) {
@@ -74115,7 +74147,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       let locked = null, live = null;
       if (lockStarters) {
         const game = window._liveGameFor(d);
-        const log = !game || game.st === 'post' ? _mtGameLog(d, wkNum) : null;
+        const log = !game || game.st === 'post' ? _weeklyGameLog(d, wkNum) : null;
         const g = game || (log && {st:'post', tag:'FINAL'});
         if (g && g.st !== 'pre') {
           const si = lockStarters.indexOf(name);
@@ -75198,12 +75230,16 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       // Live signature: a kickoff / final flips lineup locks, so the memo
       // must not outlive the scoreboard state it was computed under.
       const meKey = lg.teams.find(t => t && t.isMyTeam);
+      const pairing = _mtMatchupReads.get(lg);
+      const rival = pairing?.week === _mtLineupWeek() ? pairing.rival : null;
+      const opponent = rival == null ? null : lg.teams.find(t => !t.isMyTeam && String(t.id) === String(rival));
       const key = JSON.stringify([lg.leagueId || lg.name, lg.savedAt, meKey.id, meKey.players, meKey.starters, meKey.slStarters, lg.format, lg.scoring, _mtValueSrc,
         window._weeklyActivatedSig?.(), window._weeklyAssumeOutMap?.[window._weeklyActiveWeek], !!window._lateDataLoaded, _mtLineupWeek()]);
       // Keep just the latest clock tick for this roster.
       const feed = window._liveWeekState;
       const liveKey = [_mtWeekScores.get(lg)?.at, feed?.detailAt, typeof WEEKLY_STATS_ACTIVE !== 'undefined',
-        window._liveScorePhase(_mtLineupWeek()), feed?.sig].join('|');
+        window._liveScorePhase(_mtLineupWeek()), feed?.sig,
+        opponent && JSON.stringify([opponent.id,opponent.owner,opponent.players,opponent.starters,opponent.slStarters])].join('|');
       const hit = _mtSavedTierCache.get(key);
       if (hit && hit.liveKey === liveKey && Date.now() - hit.ts < hit.ttl) return hit.info;
       const prevFormat = _mtFormat;
@@ -75233,9 +75269,17 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
               let a = null;
               try { a = _mtLineupAnalysis(me, lg); } catch (_) { a = null; }
               if (!a) return { hasStarters: true, ok: false };
+              const other = opponent && teams.find(t => String(t.id) === String(opponent.id));
+              let matchup = null;
+              if (other) {
+                const us = _mtMatchupSide(me, lg, a);
+                const them = _mtMatchupSide(other, lg);
+                matchup = { owner:other.owner, available:!!them.slots, scored:them.scored, projected:them.projected,
+                  odds:_mtMatchupOdds(us,them), final:us.done && them.done, note:them.note || us.note };
+              }
               const slim = p => p ? { name: p.name, player: p.d?.n, pos: p.pos, ppg: p.ppg, out: p.out || null } : null;
               return {
-                hasStarters: true, ok: true, basis: a.basis, week: a.week,
+                hasStarters: true, ok: true, basis: a.basis, week: a.week, matchup,
                 // Keep Home in sync with the lineup check, including platform
                 // name aliases, slot vacancies, league scoring and game locks.
                 starters: a.actual.map(name => {
@@ -75282,7 +75326,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // empty slots / bye-out starters) off _mtSavedLeagueInfo's memo. null when
   // my team isn't marked or the platform sent no lineup.
   window._mtHomeLineup = lg => {
-    _mtPollLineup(lg, _mtLineupWeek());
+    const week = _mtLineupWeek();
+    if (week && /^(espn_)?[0-9]+$/.test(lg?.leagueId)) _mtReadMatchup(lg,week).catch(() => {});
     return _mtLineupState(lg);
   };
   function _mtLineupState(lg) {

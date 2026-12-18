@@ -34,7 +34,6 @@
   const indexOf = lg => (window._mtSavedLeagues || []).indexOf(lg);
   let uid = '', panel = '', frame = 0, scoreTab = 'games', expanded = '';
   let sstNames = [], cmpNames = [], recent = [];
-  const opponents = new Map();
 
   // A private ten-entry feed per signed-in user. Guests never leave this browser.
   // Every clear changes the generation, so older offline edits cannot undo it.
@@ -304,30 +303,18 @@
     } else if (previous === '' || !lgs.length) _rnkLgSet('');
     refresh();
   }
-  function openTeam(lg, lineup=false) {
+  function openTeam(lg, action) {
     switchPage('myteams');
     const idx = indexOf(lg);
     if (!lg || idx < 0) return;
     window._mtSwitchSource?.('sleeper');
-    if (lineup) window._mtOpenLeagueLineup?.(idx);
-    else window._mtPickLeague?.(idx);
+    if (action==='lineup') window._mtOpenLeagueLineup?.(idx);
+    else {
+      window._mtPickLeague?.(idx);
+      if (action==='matchups') window._mtOpenTool?.('matchups');
+    }
   }
-  // The matchup label changes infrequently. My Teams refreshes the scores.
-  function opponent(lg) {
-    if (!lg || !week() || draft() || !mine(lg) || !window._mtHomeOpponent || !/^(espn_)?\d+$/.test(lg.leagueId)) return '';
-    if (lg.season && +lg.season !== new Date().getFullYear() && new Date().getMonth() !== 0) return '';
-    const k = [uid,lg.leagueId,week(),mine(lg).id].join('/');
-    const existing = opponents.get(k);
-    if (existing && Date.now()-existing.at < 900000) return existing.label;
-    const entry = {at:Date.now(),label:existing?.label || ''};
-    opponents.set(k,entry);
-    window._mtHomeOpponent(lg,week()).then(t => {
-      if (!t?.owner || opponents.get(k) !== entry) return;
-      entry.label = 'vs ' + t.owner;
-      refresh();
-    }).catch(() => {});
-    return entry.label;
-  }
+
   function lineup(lg) {
     const year=new Date();
     if (lg?.season && +lg.season !== year.getFullYear()-(year.getMonth()===0?1:0)) return null;
@@ -463,7 +450,9 @@
       ${!slot && !game?'<span class="home-pos">'+esc(pos)+'</span>':''}
       ${!game && !ros?'<span class="home-opp">'+esc(d?opp(d):'—')+'</span>':''}
       ${game && score!==undefined?'<span class="home-actual">'+pointLabel(score,d)+'</span>':''}
-      ${live ? `<span class="home-line-score home-live-score" title="${esc(title)}">
+      ${kind==='Rank' ? `<span class="home-line-score home-rank-score" title="Points scored (original projection)">
+        <strong>${pointLabel(pts,d,position==='FLEX')}</strong><span class="home-live-proj">(${number(projected)})</span></span>` :
+        live ? `<span class="home-line-score home-live-score" title="${esc(title)}">
         <span class="home-live-pair"><strong>${number(pts)}</strong> <span class="home-live-proj">(${number(projected)})</span></span>
         <small>Live${clock?' · '+esc(clock):''}</small></span>` :
         kind ? `<span class="home-line-score"><strong>${pointLabel(pts,d)}</strong><small>${kind}</small></span>` :
@@ -485,11 +474,41 @@
     pressed(heading.querySelector('.home-modes'),'period:'+(ros?'redraft':'weekly'));
     show('homePositions',positions.map(p=>btn('position:'+p,p==='DST'?'D/ST':p)).join(''));
     pressed($('homePositions'),'position:'+position);
-    const header = columns('#','Consensus · '+fmt(),'Pos',...ros?['PPG']:['Opp','Proj']);
-    const rows = shown.map((d,i)=>row(d,{rank:i+1,ros,pts:ros?adjProjPpg(d):projection(d)}));
+    let scored = false;
+    const rows = shown.map((d,i)=>{
+      const result = !ros && window._rankWeekScore?.(d,week());
+      const pts = ros ? adjProjPpg(d) : projection(d);
+      if (!result) return row(d,{rank:i+1,ros,pts});
+      scored = true;
+      const fi = rankingScoringFmt==='ppr'?1:rankingScoringFmt==='std'?2:0;
+      return row(d,{rank:i+1,kind:'Rank',pts:result.values?.[fi],projected:pts});
+    });
+    const header = columns('#','Consensus · '+fmt(),'Pos',...ros?['PPG']:['Opp',scored?'Pts / Proj':'Proj']);
     show('homeRankPreview',header+(rows.join('') || '<p class="home-note">No rankings available for this position.</p>'));
     show('homeRankMore',(players.length>rankCount ? btn('more','Show '+Math.min(15,players.length-rankCount)+' more ↓') : '')+
       (rankCount>previewSize ? btn('less','Show fewer ↑') : ''));
+  }
+  function scorePair(total) {
+    const projection = total.projected == null ? '' :
+      ` <span class="home-live-proj">(<span class="projected">${number(total.projected)}</span>)</span>`;
+    return `<strong><span class="scored">${number(total.scored)}</span>${projection}</strong>`;
+  }
+  function teamScoreboard(name,format,totals,match) {
+    if (!totals || !match?.available) {
+      const info = [match?.owner && 'vs '+match.owner, format].filter(Boolean).join(' · ');
+      return `<span class="home-club"><strong>${esc(name)}</strong><small>${esc(info)}</small></span>`+
+        (totals ? `<span class="home-total">${scorePair(totals)}<small>${esc(totals.label)}</small></span>` : '');
+    }
+    const pct = match.odds;
+    const status = match.final ? (pct==='Tie'?'Final · Tie':'Final') : match.note || 'Scored (proj.)';
+    const odds = Number.isFinite(pct) ?
+      `<span class="home-odds"><b>${pct}% win</b><span><i style="width:${pct}%"></i></span><b>${100-pct}% win</b></span>` : '';
+    return `<button type="button" data-hub="matchups" class="home-contest" title="View both starting lineups">
+      <span class="home-total"><span class="home-owner" title="${esc(name)}">${esc(name)}</span>${scorePair(totals)}</span>
+      <small><span>${esc(format)}</span><span>${esc(status)}</span></small>
+      <span class="home-rival"><span class="home-owner" title="${esc(match.owner)}">${esc(match.owner)}</span>${scorePair(match)}</span>
+      ${odds}
+    </button>`;
   }
   function teamPreview(lg,status) {
     if (waitingForRoster()) {
@@ -519,17 +538,13 @@
     const format = [label, f.tep>0 && 'TE +'+f.tep, f.passTd!=null && f.passTd!==4 && f.passTd+' pt pass TD',
       slots.includes('SUPER_FLEX') ? 'Superflex' : slots.filter(s=>s==='QB').length>1 ? '2QB' : f.sf && 'Superflex',
       f.bestBall ? 'Best ball' : ({dynasty:'Dynasty',keeper:'Keeper',redraft:'Redraft'})[f.type]];
-    const info = [opponent(lg), ...format].filter(Boolean).join(' · ');
     const active = l?.starters?.filter(p=>p.player) || [];
     const finals = active.filter(p=>p.final);
     const hasLive = active.some(p=>p.live);
     $('homeTeamPreview').classList.toggle('has-live',hasLive);
     const pending = finals.some(p=>!Number.isFinite(p.pts));
     const mixed = finals.length > 0 && finals.length < active.length;
-    const totals = l?.totals;
-    const estimate = totals?.projected == null ? '' : ` <span class="home-live-proj">(<span class="projected">${number(totals.projected)}</span>)</span>`;
-    show('homeTeamLabel',lg ? `<span class="home-club"><strong>${esc(league)}</strong><small>${esc(info)}</small></span>`+
-      (totals ? `<span class="home-total"><strong><span class="scored">${number(totals.scored)}</span>${estimate}</strong><small>${esc(totals.label)}</small></span>` : '') : 'Your starting lineup');
+    show('homeTeamLabel',lg ? teamScoreboard(league,format.filter(Boolean).join(' · '),l?.totals,l?.matchup) : 'Your starting lineup');
     if (!l?.starters?.length) {
       const text = !lg ? (list().length ? 'Choose a league above to see your starters.' : 'Connect a league to see your starting lineup.') :
         !t ? 'Choose your team in My Teams to see your starting lineup.' :
@@ -800,7 +815,7 @@
         if (!$('pageRankings').classList.contains('active')) switchPage('rankings');
         $('pageRankings').scrollTop=0;
         break;
-      case 'lineup': case 'myteams': openTeam(lg,action==='lineup'); break;
+      case 'matchups': case 'lineup': case 'myteams': openTeam(lg,action); break;
       case 'startsit': case 'trade': case 'mockdraft': case 'draftstrategy': case 'compare': switchPage(action); break;
     }
     refresh();
@@ -842,7 +857,6 @@
       uid=next;
       setView('rank');
       rankCount=previewSize;
-      opponents.clear();
       panel='';
       restore();
       refresh();

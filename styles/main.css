@@ -5298,6 +5298,13 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
 /* ROS PTS cell (app.js _rosPtsCellHtml, 2026-12-16): per game + each remaining week under the rest-of-season total */
 .ros-sub { font-size: .6875rem; line-height: 1.2; font-weight: 600; color: var(--text2); white-space: nowrap; }
 .ros-sub .ros-wks span + span::before { content: "\00b7 "; }
+.ros-wks .ros-final{color:var(--green);font-weight:800}
+.wk-scored{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:800px){
+ #pageRankings #tbody .wk-scored .home-live-proj{display:block;font-size:11px}
+ #pageRankings #tbody td.wk-scored::after{content:attr(data-state)}
+ #pageRankings #tbody td.ros-points::after{content:"ROS"}
+}
 @media (max-width: 640px) { .ros-sub .ros-wks { display: none; } }
 
 /* My Teams: shared league context, one sticky view switcher, one panel. */

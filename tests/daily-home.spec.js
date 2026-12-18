@@ -116,14 +116,14 @@ test('Home waits for the route and skips the archive and hidden player table', a
 });
 
 
-test('account challenge result reaches another device and cannot award XP twice',async({browser})=>{
-  let profile;
+function pairedDevices(browser,profile){
   const create=async width=>{
     const page=await browser.newPage({viewport:{width,height:860}});
     await page.route('https://**/*',route=>route.request().url().includes('/firebasejs/')
       ? route.fulfill({contentType:'application/javascript',body:''}) : route.abort());
     await page.clock.setFixedTime(new Date('2026-12-16T18:00:00Z'));
     await page.exposeFunction('writeRound',value=>{profile=value;});
+    await page.exposeFunction('readRound',()=>profile);
     await page.addInitScript(saved=>{
       localStorage.setItem('mff_seen_intro','1');
       const user={uid:'challenge-fixture',email:'challenge@example.invalid'};
@@ -141,7 +141,11 @@ test('account challenge result reaches another device and cannot award XP twice'
           return ()=>{};
         }});
       const db=ref('');
-      db.runTransaction=async fn=>fn({get:async()=>snap(),set:(target,data)=>{
+      db.runTransaction=async fn=>fn({get:async()=>{
+        const latest=await window.readRound();
+        if(latest&&latest.rev>=(saved?.rev||0))saved=latest;
+        return snap();
+      },set:(target,data)=>{
         if(target.id===path){saved=data;window.writeRound(data);}
       }});
       window.firebase={apps:[{}],app:()=>({}),auth:()=>auth,firestore:()=>db};
@@ -151,6 +155,10 @@ test('account challenge result reaches another device and cannot award XP twice'
     await expect(page.locator('#arcSync')).toHaveText('Synced to account');
     return page;
   };
+  return {create,stored:()=>profile};
+}
+test('account challenge result reaches another device and cannot award XP twice',async({browser})=>{
+  const {create,stored}=pairedDevices(browser);
   const desktop=await create(1440);
   const phone=await create(390);
   await expect(desktop.locator('#hdGame [data-slot]').first()).toBeVisible();
@@ -167,7 +175,8 @@ test('account challenge result reaches another device and cannot award XP twice'
   }
   await expect(desktop.locator('#hdGame [data-slot]')).toHaveCount(4);
   for(let i=0;i<4;i++) await desktop.locator('#hdGame [data-slot]').first().click();
-  await expect.poll(()=>profile?.xp||0).toBeGreaterThan(previous.xp);
+  await expect.poll(()=>stored()?.xp||0).toBeGreaterThan(previous.xp);
+  const profile=stored();
   const xp=profile.xp;
   await phone.evaluate(data=>window.receiveRound(data),profile);
   for(const page of [desktop,phone]){
@@ -189,4 +198,36 @@ test('account challenge result reaches another device and cannot award XP twice'
   await expect(mobile.locator('#arcSync')).toHaveText('Synced to account');
   expect(await mobile.evaluate(()=>window.MffArcade.profile().xp)).toBe(xp);
   await mobile.close();
+});
+
+test('Game room gives one daily bonus across stale devices and syncs the equipped jersey',async({browser})=>{
+  const {games}=require('../game-rewards.js');
+  const daily=Object.fromEntries(games.filter(k=>k!=='sleepers').map(k=>[k,'2026-12-16']));
+  const {create,stored}=pairedDevices(browser,{rev:1,xp:90,daily,featured:{
+    '2026-12-15':{id:'careerpath',score:3,xp:20,detail:'3/5 correct'}
+  }});
+  const desktop=await create(1280),phone=await create(390);
+  for(const p of [desktop,phone]){
+    await p.goto('/#games');
+    await expect(p.locator('#arcXp')).toHaveText('90 XP');
+    await expect(p.locator('#arcCount')).toHaveText('9 / 10');
+  }
+  const finish=p=>p.evaluate(()=>window.MffArcade.finish(document.createElement('div'),'sleepers',40,'Round',true));
+  await finish(desktop);
+  await expect.poll(()=>stored()?.xp).toBe(160);
+  await expect(phone.locator('#arcXp')).toHaveText('90 XP');
+  await finish(phone);
+  await expect.poll(()=>stored()?.rev).toBe(3);
+  expect(stored().xp).toBe(160);
+  expect(stored().wins).toBe(1);
+  await phone.click('#arcProfile summary');
+  await phone.click('[data-jersey=tide]');
+  await expect.poll(()=>stored()?.jersey).toBe('tide');
+  await desktop.evaluate(data=>window.receiveRound(data),stored());
+  await desktop.click('#arcProfile summary');
+  await expect(desktop.locator('#arcKitStatus')).toContainText('Wearing High Tide');
+  await expect(desktop.locator('#arcDailyBoost')).toContainText('2 day streak');
+  await expect(desktop.locator('#arcDailyBoost')).toContainText('50 XP earned');
+  await expect(desktop.locator('#arcXp')).toHaveText('160 XP');
+  await desktop.close();await phone.close();
 });

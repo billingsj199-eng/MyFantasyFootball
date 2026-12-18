@@ -19,7 +19,6 @@
     <path opacity=".55" d="M33 56l8 8m0-8-8 8M68 50l8 8m0-8-8 8M11 18l8 8m0-8-8 8"/>
   </svg>`;
   let day, id, title, description, running=false, inView=false, shareText, generation=0, rendered='';
-  const previous=d=>new Date(Date.parse(d)-86400000).toISOString().slice(0,10);
   function paint() {
     if (today()!==day) {
       day=today();
@@ -30,11 +29,11 @@
     const issue=window._SPLIT_LAZY_DATA?.five?.[day];
     if(id==='trivia'&&issue){ title='Daily Fantasy Trivia';description=issue[0]+' · Get 3 of 5 to win.'; }
     const data=arc.profile(), results=data.featured, result=results[day];
-    const signature=JSON.stringify([day,results,data.daily.trivia]);
+    const rewards=window.MffGameRewards,streak=rewards.streak(data,day);
+    const sweep=rewards.games.every(k=>rewards.played(data,day,k));
+    const signature=JSON.stringify([day,results,data.daily.trivia,streak,sweep]);
     if (rendered===signature) return;
     rendered=signature;
-    let streak=0;
-    for(let d=result?day:previous(day);results[d];d=previous(d)) streak++;
     const streakText=streak ? ' · '+streak+' day streak' : '';
     const heading='Daily challenge'+(result?' · Complete':'')+streakText;
     // A signed-in account can arrive after the first question. Update just
@@ -48,7 +47,8 @@
     running=false;
     card.hidden=false;
     card.dataset.game=id;
-    const stat=result ? (id==='draftbattle' ? result.score+' pts · ' : '')+result.detail+' · +'+result.xp+' XP' : description;
+    const stat=result ? (id==='draftbattle' ? result.score+' pts · ' : '')+result.detail+' · +'+result.xp+' XP'+
+      (sweep?' · 10/10 daily bonus +'+rewards.bonus+' XP':'') : description;
     shareText=title+' · '+day+'\n'+stat+streakText+'\nhttps://www.myfantasyfootball.co/#home';
     card.innerHTML=`<div class="hd-strip">${graphic}
       <div class="hd-info"><small>${heading}</small>

@@ -1,4 +1,45 @@
 const {test,expect}=require('@playwright/test');
+test('Game room streaks cover consecutive dates, grace days, missed days and older Home records',()=>{
+  const r=require('../game-rewards.js');
+  const p={xp:30,daily:{trivia:'2026-03-08',cap:'2026-03-09'},featured:{
+    '2026-03-07':{id:'guesswho',xp:5},'2026-03-08':{id:'trivia',xp:5}
+  }};
+  r.restore(p,{rounds:{'2026-03-06':r.entry('trivia',20),'bad':r.entry('cap',5)}});
+  expect(r.streak(p,'2026-03-09')).toBe(4);
+  expect(r.streak(p,'2026-03-10')).toBe(4);
+  expect(r.streak(p,'2026-03-11')).toBe(0);
+  expect(r.streak(p,'2026-03-09','trivia')).toBe(1);
+  expect(r.streak(p,'2026-03-10','trivia')).toBe(0);
+  expect(r.best(p)).toBe(4);
+  expect(p.xp).toBe(30);
+  expect(r.shift('2024-03-01',-1)).toBe('2024-02-29');
+  expect(r.shift('2027-01-01',-1)).toBe('2026-12-31');
+});
+test('Game room combines split daily sets, handles overlapping guest XP and preserves late finishes',()=>{
+  const r=require('../game-rewards.js');
+  const date='2026-12-18';
+  function build(ids){
+    const p={xp:0,perfect:0,wins:0,daily:{},featured:{}};
+    r.restore(p,{});
+    for(const id of ids){
+      p.xp+=5;
+      r.merge(p,{rounds:{[date]:r.entry(id,5)}});
+    }
+    return p;
+  }
+  const a=build(r.games.slice(0,6)),b=build(r.games.slice(5));
+  a.xp+=b.xp;r.merge(a,b);
+  expect(a.xp).toBe(100);
+  const complete=build(r.games);
+  expect(complete.xp).toBe(100);
+  a.xp+=complete.xp;r.merge(a,complete);
+  expect(a.xp).toBe(100);
+  a.xp+=5;r.merge(a,{rounds:{'2026-12-19':r.entry('trivia',5)}});
+  a.xp+=5;r.merge(a,{rounds:{[date]:r.entry('trivia',5)}});
+  expect(a.xp).toBe(105);
+  expect(r.streak(a,'2026-12-19','trivia')).toBe(2);
+  expect(r.equipped({...a,jersey:'dynasty'}).key).toBe('home');
+});
 
 test.use({viewport:{width:320,height:640},hasTouch:true,isMobile:true,serviceWorkers:'block'});
 test.beforeEach(async({page})=>{
@@ -115,7 +156,11 @@ test('Game room shows badge and level milestones at the last daily finish and pr
   const rewards=page.locator('#gamesSleepers .arc-rewards');
   await expect(rewards).toContainText('All daily challenges complete');
   await expect(rewards).toContainText('Versatile · Perfect game · Closer badges unlocked');
-  await expect(rewards.locator('progress')).toHaveAttribute('value','30');
+  await expect(rewards.locator('progress')).toHaveAttribute('value','80');
+  await expect(rewards).toContainText('+50 bonus XP');
+  await expect(rewards).toContainText('1 day streak');
+  await rewards.locator('.arc-wear').tap();
+  await expect(rewards.locator('.arc-wear')).toContainText('Wearing High Tide');
   await expect(page.locator('#gamesSleepers .arc-next-game')).toHaveCount(0);
   await page.tap('[data-sl=practice]');
   for(let i=0;i<5;i++){
@@ -124,10 +169,15 @@ test('Game room shows badge and level milestones at the last daily finish and pr
   }
   await expect(rewards).toHaveCount(0);
   await page.tap('#arcBack');
-  await expect(page.locator('#arcXp')).toHaveText('130 XP');
+  await expect(page.locator('#arcXp')).toHaveText('180 XP');
   await expect(page.locator('#arcCount')).toHaveText('10 / 10');
-  await expect(page.locator('#arcGoal')).toContainText('70 XP to level 3');
+  await expect(page.locator('#arcGoal')).toContainText('20 XP to level 3');
+  await expect(page.locator('#arcDailyBoost')).toContainText('+50 XP earned');
   await page.tap('#arcProfile summary');
+  await expect(page.locator('[data-jersey=tide]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('[data-jersey=blaze]')).toBeDisabled();
+  await expect(page.locator('#arcWeek .filled')).toHaveCount(1);
+  await expect(page.locator('#arcKitCount')).toHaveText('2 / 10 unlocked');
   await expect(page.locator('#arcBadges .earned')).toHaveCount(4);
   await expect(page.locator('#sleeperSpot em')).toContainText('Done');
 });

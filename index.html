@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-18-multi1" as="script">
+<link rel="preload" href="app.js?v=2026-12-18-locker1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -129,7 +129,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="stylesheet" href="styles/home-daily.css?v=2026-12-18-stats1">
 <link rel="stylesheet" href="styles/sleepers.css?v=2026-12-18-slrank1">
 <link rel="stylesheet" href="styles/quiz-polls.css?v=2026-12-18-play1">
-<link rel="stylesheet" href="styles/game-room.css?v=2026-12-18-room1">
+<link rel="stylesheet" href="styles/game-room.css?v=2026-12-18-locker1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -2383,10 +2383,20 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div id="arcMode" hidden></div>
 <div id="arcLobby">
 <details id="arcProfile">
-<summary><b id="arcLevel">Level …</b><b id="arcXp">… XP</b><progress id="arcProgress" max="100" aria-label="XP toward next level"></progress><span id="arcUnlocks">Badges</span>
+<summary><span id="arcKit" aria-hidden="true"></span><b id="arcLevel">Level …</b><b id="arcXp">… XP</b><progress id="arcProgress" max="100" aria-label="XP toward next level"></progress><span id="arcUnlocks">Rewards</span>
 <small id="arcGoal"></small></summary>
+<section id="arcLocker" hidden>
+<div class="arc-run-head"><b id="arcRunTitle"></b><span id="arcRunBest"></span></div>
+<div id="arcWeek"></div>
+<p>Finish any daily challenge here or on Home to keep your streak. You have until midnight Eastern each day. Wins are optional.</p>
+<div class="arc-run-head"><b>Jersey locker</b><span id="arcKitCount"></span></div>
+<p id="arcKitHelp">Wear a jersey on your profile and saved scorecards. Its colors also change your celebration.</p>
+<div id="arcKits" role="group" aria-label="Choose a jersey" aria-describedby="arcKitHelp"></div>
+<p id="arcKitStatus" role="status"></p>
+<div class="arc-run-head"><b>Badges</b><span id="arcBadgeCount"></span></div>
+</section>
 <div id="arcBadges"></div>
-<p>Earn 5 XP for finishing, 20 for a win or 40 for a perfect game. Each 100 XP earns a level. Your first daily finish counts. Practice rounds earn no XP.</p>
+<p>Earn 5 XP for finishing, 20 for a win or 40 for a perfect game. Finish all 10 daily challenges for 50 extra XP. Each 100 XP earns a level. Practice rounds earn no XP.</p>
 <button id="arcSync" type="button" aria-live="polite">Checking account…</button>
 <p>Signing in saves your XP, badges and best scores across devices. Guest progress joins the next account that signs in here.</p>
 </details>
@@ -2398,6 +2408,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 </div>
 <div id="arcToday">
 <button class="games-tab" data-games-tab="daily" style="--tint:255 193 73"><strong>Daily challenges</strong><i id="arcCount" hidden></i><em>See all →</em></button>
+<div id="arcDailyBoost" class="arc-boost" hidden></div>
 <div class="arc-picks">
 <a href="?gday=trivia#games-trivia" class="five-spot" id="fiveSpot" hidden>
   <span class="five-icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="46" height="46" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.6"><path d="M7 34C6 16 17 6 39 7c3 20-11 34-31 33Z M11 24l13 13 M25 9l13 13 M18 29l11-11 M18 23l6 6m-1-11 6 6"/></svg></span>
@@ -2873,6 +2884,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="games-subpage" id="gamesDaily">
 <div style="max-width:520px;margin:0 auto">
 <div class="arc-daily-heading"><h2>Daily challenges</h2><span id="arcDailyDone"></span></div>
+<div id="arcDailyReward" class="arc-boost" hidden></div>
 <p class="arc-help">First finish counts. A new set arrives at midnight Eastern.</p>
 <div id="arcDailyList"></div>
 <div class="home-section-label" style="margin:18px 0 8px">Bonus games · separate scores</div>
@@ -6433,13 +6445,14 @@ window.addEventListener('load', function() {
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
 <script defer src="community-format.js?v=2026-12-18-tradevotes"></script>
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
-<script defer src="app.js?v=2026-12-18-multi1"></script>
+<script defer src="game-rewards.js?v=2026-12-18-locker1"></script>
+<script defer src="app.js?v=2026-12-18-locker1"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-18-matchcard1"></script>
 <script defer src="daily-leaderboard.js?v=2026-12-18-slrank1"></script>
 <script defer src="trivia-stats.js?v=2026-12-18-stats1"></script>
-<script defer src="home-daily.js?v=2026-12-18-stats1"></script>
+<script defer src="home-daily.js?v=2026-12-18-locker1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

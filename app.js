@@ -28419,7 +28419,7 @@ window.MffArcade = (() => {
   const keyFor = game => 'mff_played_'+game;
   const entries = [...document.querySelectorAll('.games-tab')];
   const names = Object.fromEntries(entries.map(b=>[b.dataset.gamesTab,b.querySelector('strong').textContent]));
-  const dailyGames = ['trivia','sleepers','startsit','cap','draftbattle','blindrank','clock','higherlower','careerpath','connections'];
+  const rewards=window.MffGameRewards, dailyGames=rewards.games;
   const summaries={blindrank:'Rank five seasons',careerpath:'Follow five routes',draftbattle:'Draft five starters',connections:'Find four groups',clock:'60-second sprint',higherlower:'Build a streak',startsit:'Five lineup calls',cap:'Spend up to $100',trivia:'Five questions',sleepers:'Find five sleepers'};
   const related={trivia:'careerpath',careerpath:'connections',connections:'guesswho',guesswho:'elitepull',elitepull:'trivia',startsit:'cap',cap:'sleepers',sleepers:'draftbattle',draftbattle:'fantasygame',fantasygame:'startsit',blindrank:'higherlower',higherlower:'clock',clock:'blindrank'};
   let lastShuffle='';
@@ -28477,15 +28477,17 @@ window.MffArcade = (() => {
       if(Number.isFinite(n)&&n>=0) p.best[id]=n;
       if(date(v.daily?.[id])) p.daily[id]=v.daily[id];
     }
+    rewards.restore(p,v);
     return p;
   }
   function localGuest() {
     const p=guest||clean(parse(read(guestKey)));
+    let legacy=false;
     for(const k of dailyGames) {
       const d=date(read(keyFor(k)));
-      if(d && !p.daily[k]) p.daily[k]=d;
+      if(d && !p.daily[k]){p.daily[k]=d;legacy=true;}
     }
-    return p;
+    return legacy?clean(p):p;
   }
   // Pure merge used for optimistic rendering and for each Firestore retry.
   // Only the first three distinct dates are needed to unlock Regular.
@@ -28495,7 +28497,7 @@ window.MffArcade = (() => {
       if(p.receipts.includes(change.token)) continue;
       p.receipts.push(change.token);
       const part=clean(change.data);
-      const duplicate=change.challenge && (p.daily[change.challenge]===part.last || p.featured[part.last]?.id===change.challenge);
+      const duplicate=change.challenge && rewards.played(p,part.last,change.challenge);
       for (const [key,r] of Object.entries(part.featured)) {
         if (!p.featured[key]) p.featured[key]=duplicate ? {...r,xp:0} : r;
       }
@@ -28503,6 +28505,7 @@ window.MffArcade = (() => {
       p.xp+=part.xp;
       p.wins+=part.wins;
       p.perfect+=part.perfect;
+      rewards.merge(p,part);
       p.days=[...new Set([...p.days,...part.days])].sort().slice(-3);
       // Older profiles kept only a count and the latest day. Preserve that head start.
       if(p.last && part.last>p.last) p.dates++;
@@ -28619,11 +28622,7 @@ window.MffArcade = (() => {
     subscribe(a);
     flush(a);
   }
-  function award(id,score,xp,win,perfect,featuredDay,detail) {
-    const stamp=featuredDay||day, challenge=!!featuredDay||daily(id);
-    const change={token:nonce(),challenge:challenge?id:'',
-      data:{xp,wins:+win,perfect:+perfect,best:{[id]:score},last:stamp,daily:challenge?{[id]:stamp}:{},
-        featured:featuredDay?{[stamp]:{id,score,xp,detail}}:{}}};
+  function commitProgress(change) {
     if(account) {
       stage(account,change);
       flush(account);
@@ -28632,6 +28631,19 @@ window.MffArcade = (() => {
       next.receipts=[];
       guest=store(guestKey,next)?null:next;
     }
+  }
+  function award(id,score,xp,win,perfect,featuredDay,detail) {
+    const stamp=featuredDay||day, challenge=!!featuredDay||daily(id);
+    commitProgress({token:nonce(),challenge:challenge?id:'',
+      data:{xp,wins:+win,perfect:+perfect,best:{[id]:score},last:stamp,daily:challenge?{[id]:stamp}:{},
+        rounds:challenge?{[stamp]:rewards.entry(id,xp)}:{},
+        featured:featuredDay?{[stamp]:{id,score,xp,detail}}:{}}});
+  }
+  function equip(key){
+    const p=profile(),jersey=rewards.styles.find(style=>style.key===key);
+    if(!jersey||jersey.level>rewards.level(p)||jersey.key===p.jersey)return;
+    commitProgress({token:nonce(),data:{jersey:key,jerseyAt:Math.max(Date.now(),p.jerseyAt+1)}});
+    paint();
   }
   function forget(uid) {
     if(account?.uid===uid) connect(null);
@@ -28660,6 +28672,57 @@ window.MffArcade = (() => {
 
 
   // Derive rewards from the same profile used for XP, including offline awards.
+  function paintLocker(p,done,checking){
+    const locker=$('arcLocker'),kits=$('arcKits');
+    const boosts=[$('arcDailyBoost'),$('arcDailyReward')];
+    locker.hidden=!!checking;
+    for(const el of boosts)el.hidden=!!checking;
+    if(checking){
+      $('arcKit').replaceChildren();kits.replaceChildren();
+      $('arcKitStatus').textContent='';$('arcWeek').replaceChildren();
+      return;
+    }
+    const kit=rewards.equipped(p), level=rewards.level(p);
+    const run=rewards.streak(p,day), today=rewards.played(p,day);
+    const complete=done.length===dailyGames.length;
+    const runText=run?run+' day streak':'Start a streak';
+    for(const el of boosts){
+      el.classList.toggle('arc-swept',complete);
+      el.innerHTML='<span><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M12 2c0 5-5 6-4 10-2-1-2-3-2-3-6 8 1 13 6 13 7 0 12-9 0-20Z"/><path fill="var(--surface)" d="M13 12c0 3-4 4-4 6a3 3 0 0 0 6 0c0-2-1-4-2-6Z"/></svg>'+
+        runText+(today?' ✓':'')+'</span><b>'+(complete?'✓ +50 XP earned':'+50 XP for all 10')+'</b>';
+    }
+    $('arcKit').innerHTML=rewards.shirt(kit,level);
+    $('arcRunTitle').textContent=runText+(today?' · Today ✓':'');
+    const best=rewards.best(p);
+    $('arcRunBest').textContent='Best · '+best+(best===1?' day':' days');
+    $('arcWeek').innerHTML=Array.from({length:7},(_,i)=>{
+      const d=rewards.shift(day,i-6),yes=rewards.played(p,d);
+      const label=i===6?'Today':new Date(d).toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'});
+      return '<span class="'+(yes?'filled':'')+'" aria-label="'+d+(yes?' complete':' incomplete')+'"><b>'+(yes?'✓':'·')+'</b>'+label+'</span>';
+    }).join('');
+    const available=rewards.styles.filter(s=>s.level<=level);
+    $('arcKitCount').textContent=available.length+' / '+rewards.styles.length+' unlocked';
+    $('arcKitStatus').textContent='Wearing '+kit.name+' · Level '+level;
+    // Keep focus on the selected button when account snapshots arrive.
+    if(!kits.children.length){
+      for(const style of rewards.styles){
+        const button=document.createElement('button');
+        button.type='button';button.dataset.jersey=style.key;
+        button.innerHTML=rewards.shirt(style,style.level)+'<b>'+style.name+'</b><small></small>';
+        kits.appendChild(button);
+      }
+    }
+    rewards.styles.forEach((style,i)=>{
+      const button=kits.children[i],active=kit===style;
+      button.disabled=level<style.level;
+      button.setAttribute('aria-pressed',String(active));
+      button.querySelector('small').textContent=active?'✓ Wearing':button.disabled?'Level '+style.level:'Equip';
+    });
+  }
+  $('arcKits').onclick=e=>{
+    const choice=e.target.closest('[data-jersey]');
+    if(choice)equip(choice.dataset.jersey);
+  };
   function badges(p) {
     return [
       ['Kickoff',p.xp>0,'Finish a game'],
@@ -28677,7 +28740,8 @@ window.MffArcade = (() => {
     const checking=!authKnown || (account && !account.ready && !account.pending.size &&
       !account.timer && navigator.onLine);
     const p=checking ? clean() : profile();
-    const done=dailyGames.filter(k=>p.daily[k]===day);
+    const done=dailyGames.filter(k=>rewards.played(p,day,k));
+    paintLocker(p,done,checking);
     for(const entry of entries)entry.classList.toggle('arc-cleared',done.includes(entry.dataset.gamesTab));
     $('fiveSpot').classList.toggle('arc-cleared',done.includes('trivia'));
     const count=$('arcCount');
@@ -28700,13 +28764,21 @@ window.MffArcade = (() => {
       item.querySelector('small').textContent=(done.includes('trivia')?'Practice · ':'')+five[0];
       $('arcDailyList').prepend(item);
     }
+    dailyGames.forEach((key,i)=>{
+      const run=rewards.streak(p,day,key);
+      if(!run)return;
+      const badge=document.createElement('small');
+      badge.className='arc-game-run';
+      badge.textContent=run+' day streak'+(done.includes(key)?' ✓':'');
+      $('arcDailyList').children[i].querySelector('span').appendChild(badge);
+    });
     if (checking) {
       $('arcLevel').textContent='Level …';
       $('arcXp').textContent='… XP';
       $('arcGoal').textContent='';
       $('arcProgress').removeAttribute('value');
       $('arcBadges').replaceChildren();
-      $('arcUnlocks').textContent='Badges';
+      $('arcUnlocks').textContent='Rewards';
       for (const b of entries) {
         if (!['daily','leaderboard'].includes(b.dataset.gamesTab)) b.querySelector('em').textContent='Play';
       }
@@ -28717,11 +28789,12 @@ window.MffArcade = (() => {
     $('arcLevel').innerHTML='Lv '+level+'<span class="arc-tier"> · '+titles[Math.min(level-1,5)]+'</span>';
     $('arcXp').textContent=p.xp+' XP';
     $('arcProgress').value=p.xp%100;
-    const goal=earned.find(a=>!a[1]);
-    const goalText=goal?goal[0]+' badge · '+goal[2]+(goal[4]?' ('+goal[3]+'/'+goal[4]+')':''):'All badges earned';
+    const nextKit=rewards.styles.find(style=>style.level>level);
+    const goalText=nextKit?nextKit.name+' jersey'+(nextKit.level>level+1?' at Lv '+nextKit.level:''):'All jerseys unlocked';
     $('arcGoal').textContent=(100-p.xp%100)+' XP to level '+(level+1)+' · '+goalText;
     $('arcBadges').innerHTML=earned.map(([label,on,hint,n,target])=>`<span class="${on?'earned':''}">${on?'✓':'○'} ${label}<small>${hint}${target&&!on?' · '+n+'/'+target:''}</small></span>`).join('');
-    $('arcUnlocks').textContent=earned.filter(a=>a[1]).length+' / 5 badges';
+    $('arcUnlocks').textContent='Rewards';
+    $('arcBadgeCount').textContent=earned.filter(a=>a[1]).length+' / 5 earned';
     const existing={blindrank:'mff_blind_best',higherlower:'hl_best_streak',elitepull:'epu_best_streak',fantasygame:'fg_highscore',careerpath:'mff_path_best'};
     entries.forEach(b=>{
       const k=b.dataset.gamesTab;
@@ -28768,31 +28841,35 @@ window.MffArcade = (() => {
   syncSound();
   function celebrate() {
     if(matchMedia('(prefers-reduced-motion: reduce)').matches || !$('pageGames').classList.contains('active')) return;
+    const kit=rewards.equipped(profile()),colors=kit.key==='home'?['#ffc04a','#53eacc','#ecf4ff']:[kit.trim,kit.number,kit.body];
     const layer=document.createElement('div');
     layer.className='arc-rain';layer.setAttribute('aria-hidden','true');
     for(let i=0;i<38;i++) {
       const c=document.createElement('i');
-      c.style.cssText=`left:${Math.random()*100}%;animation-delay:${Math.random()*.35}s;background:${['#ffc04a','#53eacc','#ecf4ff'][i%3]}`;
+      c.style.cssText=`left:${Math.random()*100}%;animation-delay:${Math.random()*.35}s;background:${colors[i%3]}`;
       layer.appendChild(c);
     }
     document.body.appendChild(layer);setTimeout(()=>layer.remove(),1800);
   }
   function poster(id,score,detail) {
+    const p=profile(),kit=rewards.equipped(p),level=rewards.level(p);
     const c=document.createElement('canvas');c.width=1080;c.height=1350;
     const ctx=c.getContext('2d');
     const bg=ctx.createLinearGradient(0,0,1080,1350);
-    bg.addColorStop(0,'#1d3552');bg.addColorStop(.62,'#0b1526');bg.addColorStop(1,'#09101c');
+    bg.addColorStop(0,kit.ink);bg.addColorStop(.62,'#0b1526');bg.addColorStop(1,'#09101c');
     ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1350);
     ctx.fillStyle='#ffffff12';
     for(let i=0;i<11;i++){ ctx.fillRect(0,280+i*80,1080,2);for(let x of [140,930])ctx.fillRect(x,268+i*80,6,24); }
     function text(msg,y,size,color) {
       ctx.textAlign='center';ctx.fillStyle=color;ctx.font='900 '+size+'px Arial';ctx.fillText(msg,540,y,940);
     }
-    text('M F F    /    G A M E S',150,46,'#fbb847');
+    text('M F F    /    G A M E S',125,46,kit.trim);
+    rewards.stamp(ctx,kit,level);
     text(names[id].toUpperCase(),430,78,'#fff');
-    text(score,715,204,'#ffbd44');
+    text(score,715,204,kit.trim);
     text(detail,825,43,'#ebf1ff');
     text((daily(id)?'DAILY  •  ':'')+day,1025,36,'#95b6db');
+    text(kit.name.toUpperCase()+'   •   LEVEL '+level,1110,39,kit.trim);
     text('myfantasyfootball.co',1240,56,'#fff');
     const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='MFF-'+id+'-'+day+'.png';a.click();
   }
@@ -28800,8 +28877,8 @@ window.MffArcade = (() => {
   function finish(root,id,score,detail,win=false,perfect=false,field='') {
     if(!root || root.querySelector('.arc-result')) return;
     const featuredDay=date(root.dataset?.challengeDay);
-    const replay=(featuredDay || daily(id)) && profile().daily[id]===(featuredDay||day);
     const before=profile();
+    const replay=(featuredDay || daily(id)) && rewards.played(before,featuredDay||day,id);
     const previous=before.best[id], oldLevel=Math.floor(before.xp/100);
     const xp=replay?0:perfect?40:win?20:5;
     if(!replay || featuredDay) {
@@ -28826,25 +28903,44 @@ window.MffArcade = (() => {
       if(!replay){
         const prior=badges(before);
         const unlocked=badges(now).filter((a,i)=>a[1]&&!prior[i][1]).map(a=>a[0]);
-        const rewards=document.createElement('div');
-        rewards.className='arc-rewards';
-        rewards.setAttribute('role','status');
+        const box=document.createElement('div');
+        box.className='arc-rewards';
+        box.setAttribute('role','status');
         const meter=document.createElement('progress');
         meter.max=100;meter.value=now.xp%100;
         meter.setAttribute('aria-label','XP toward next level');
-        rewards.appendChild(meter);
+        box.appendChild(meter);
         if(unlocked.length){
           const badge=document.createElement('b');
           badge.textContent='★ '+unlocked.join(' · ')+(unlocked.length===1?' badge':' badges')+' unlocked';
-          rewards.appendChild(badge);
+          box.appendChild(badge);
+        }
+        const unlock=rewards.styles.find(style=>style.level>oldLevel+1 && style.level<=level+1);
+        if(unlock){
+          const wear=document.createElement('button');
+          wear.type='button';wear.className='arc-wear';
+          wear.innerHTML=rewards.shirt(unlock,unlock.level)+'<span>'+unlock.name+' unlocked · Equip</span>';
+          wear.onclick=e=>{
+            e.stopPropagation();equip(unlock.key);
+            if(rewards.equipped(profile())===unlock){
+              wear.querySelector('span').textContent='✓ Wearing '+unlock.name;wear.disabled=true;
+            }
+          };
+          box.appendChild(wear);
         }
         if(daily(id)){
           const complete=dailyGames.filter(k=>now.daily[k]===day).length;
           const status=document.createElement('span');
-          status.textContent=complete===dailyGames.length?'✓ All daily challenges complete!':complete+' of '+dailyGames.length+' daily challenges complete';
-          rewards.appendChild(status);
+          status.textContent=rewards.streak(now,day)+' day streak · '+(complete===dailyGames.length?'✓ All daily challenges complete!':complete+' of '+dailyGames.length+' daily challenges complete');
+          if(complete===dailyGames.length){
+            const sweep=document.createElement('b');
+            sweep.className='arc-sweep';
+            sweep.textContent='+'+rewards.bonus+' bonus XP';
+            box.appendChild(sweep);
+          }
+          box.appendChild(status);
         }
-        line.after(rewards);
+        line.after(box);
       }
       if(next){
         const more=document.createElement(daily(id)?'a':'button');
@@ -28859,7 +28955,8 @@ window.MffArcade = (() => {
       }
     }
     if(root.closest('.games-subpage.active')){
-      tone(win?'win':'miss');if(perfect)celebrate();
+      const sweep=!!result.querySelector('.arc-sweep');
+      tone(win||sweep?'win':'miss');if(perfect||sweep)celebrate();
     }
   }
   function route(id) {

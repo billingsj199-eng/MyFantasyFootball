@@ -23,6 +23,8 @@ async function fits(page) {
   for(const width of [320,390,1440]){
     await page.setViewportSize({width,height:750});
     expect(await page.locator('.mff-dc').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+    expect(await page.locator('.dc-asset b').evaluateAll(totals=>totals.every(n=>
+      n.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(n).lineHeight)) && n.scrollWidth<=n.clientWidth+1))).toBe(true);
     if(process.env.MFF_COMMUNITY_SHOTS)await page.screenshot({path:process.env.MFF_COMMUNITY_SHOTS+'/'+test.info().title.split(' ')[0]+width+'.png'});
   }
 }
@@ -73,6 +75,9 @@ test('Trade polls include full packages and no private data',async({page})=>{
   await button.click();
   await expect(page.locator('.dc-choice').first()).toContainText('Early 1st');
   await expect(page.locator('.dc-choice').last()).toContainText('Jaxon Smith');
+  const labels=await page.locator('.dc-side').allTextContents();
+  expect(labels[0]).toMatch(/^Side A · Robinson \+ 20\d\d Early 1st · \d+$/);
+  expect(labels[1]).toMatch(/^Side B · Gibbs \+ Smith-Njigba · \d+$/);
   await expect(page.locator('.dc-who')).toContainText('footballfan');
   await fits(page);
   await page.getByRole('button',{name:'Post poll'}).click();
@@ -80,6 +85,7 @@ test('Trade polls include full packages and no private data',async({page})=>{
   const input=await page.evaluate(()=>calls.at(-1).input);
   expect(Object.keys(input).sort()).toEqual(['a','b','format','hours','kind','stats']);
   expect(input.stats.totals.every(Number.isInteger)).toBe(true);
+  expect(labels.map(label=>Number(label.split(' · ').pop()))).toEqual(input.stats.totals);
   expect(input.stats.sides[1][1].value).toBeGreaterThan(0);
   expect(JSON.stringify(input)).not.toMatch(/leagueId|teamName|rosterId|original/);
 });

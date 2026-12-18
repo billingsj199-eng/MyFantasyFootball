@@ -56,6 +56,37 @@
     }
     return [round||slot,Number(year),round?slot.toLowerCase():'mid'];
   }
+  function shortPlayer(name) {
+    const base=name.replace(/\s+(?:Jr\.?|Sr\.?|II|III|IV|V)$/i,'');
+    return base.match(/(?:St\.?\s+)?\S+$/)?.[0] || name;
+  }
+  // Both clients use the exact Discord vote label. Keep the adjusted total
+  // intact and count overflow assets rather than cutting a name in half.
+  function tradeAnswers(groups) {
+    const all=groups.flatMap(g=>g.items);
+    const surnames=all.filter(x=>x.url).map(x=>shortPlayer(x.name));
+    const compactPick=name=>name.replace(' Mid ',' ');
+    function label(item) {
+      if(!item.url){
+        const pick=compactPick(item.name);
+        return all.some(x=>!x.url&&x.name!==item.name&&compactPick(x.name)===pick)?item.name:pick;
+      }
+      const short=shortPlayer(item.name);
+      return surnames.indexOf(short)===surnames.lastIndexOf(short)?short:item.name;
+    }
+    return groups.map(({letter,items,total})=>{
+      const prefix='Side '+letter+' · ',suffix=total==null?'':' · '+total;
+      const assets=items.map(label);
+      for(let count=assets.length;count>0;count--){
+        const more=count<assets.length?' + '+(assets.length-count)+' more':'';
+        const answer=prefix+assets.slice(0,count).join(' + ')+more+suffix;
+        if(answer.length<=55)return answer;
+      }
+      // An unusually long first surname may exceed the budget on its own.
+      const more=assets.length>1?' + '+(assets.length-1)+' more':'';
+      return prefix+assets[0].slice(0,54-prefix.length-suffix.length-more.length)+'…'+more+suffix;
+    });
+  }
   function tradeCards(sides,stats,roster,format) {
     const source=stats?choice(sources,stats.source):'';
     if(stats)check(Array.isArray(stats.sides)&&stats.sides.length===2&&Array.isArray(stats.totals)&&stats.totals.length===2);
@@ -81,12 +112,7 @@
     const code=btoa(unescape(encodeURIComponent(JSON.stringify(state))));
     const url=origin+'?trade='+encodeURIComponent(code)+'#trade';
     check(url.length<=1850,'This trade is too large for a Discord link. Remove a few assets and try again.');
-    const answers=groups.map(({letter,items})=>{
-      const count=items.filter(x=>x.url).length;
-      const label=(n,word)=>n?n+' '+word+(n>1?'s':''):'';
-      return 'Side '+letter+' · '+[label(count,'player'),label(items.length-count,'pick')].filter(Boolean).join(' + ');
-    });
-    return {groups,answers,source,url};
+    return {groups,answers:tradeAnswers(groups),source,url};
   }
   function build(input, roster) {
     const {kind, hours, format, week, players, a, b, game, score} = input;

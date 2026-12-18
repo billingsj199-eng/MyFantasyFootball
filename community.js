@@ -72,13 +72,9 @@
         nav.append(el('span','',ballot.source || 'Personal values hidden'),link('Open trade ↗',ballot.url));
         preview.append(nav);
       }
-      ballot.groups.forEach(({letter,items,total})=>{
+      ballot.groups.forEach(({items},i)=>{
         const row=el('div','dc-choice');
-        if(ballot.packages){
-          const summary=el('div','dc-side','Side '+letter);
-          if(total!=null)summary.append(el('span','',total+' total'));
-          row.append(summary);
-        }
+        if(ballot.packages)row.append(el('div','dc-side',ballot.answers[i]));
         for(const item of items){
           const line=el('div','dc-asset'),copy=el('div');
           const photo=el('span','dc-photo');

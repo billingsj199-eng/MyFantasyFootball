@@ -148,6 +148,140 @@ test('quick picks restore the Start/Sit format, Compare and recent history can b
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('mff_recent_v1:guest')))).toEqual([]);
 });
 
+test('My Teams scores finished games in the selected league and projects the rest',async({page})=>{
+  await page.route('**/liveNfl',r=>r.abort());
+  await page.route('**/nfl/scoreboard*',r=>r.abort());
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  await home(page,1440);
+  await savedLeagues(page);
+  await page.evaluate(async()=>{
+    await window._loadWeeklyCore();
+    window._seasonStripNow=Date.UTC(2026,11,20,19);
+    const s=window._liveWeekState;
+    Object.assign(s,{sbWeek:15,nextAt:Date.now()+600000,actWeek:14,act:null,games:{
+      SF:{st:'post',tag:'FINAL',opp:'LAC'},DET:{st:'pre',opp:'MIN'},CIN:{st:'in',opp:'CAR'}
+    }});
+    const players=['Brock Purdy','Jahmyr Gibbs',"Ja'Marr Chase",'George Kittle'];
+    const lg={leagueId:'espn_12345',name:'Test PPR',schedule:[{week:15,home:1,away:2}],
+      format:{type:'redraft',rosterPositions:['QB','RB','WR','TE'],starters:4,ppr:1,passTd:4},
+      teams:[{id:1,owner:'Home',isMyTeam:true,players,starters:players},{id:2,owner:'Visitor',players:[]}]};
+    window._mtSavedLeagues=[lg,{...lg,leagueId:'espn_98765',name:'Premium',
+      format:{...lg.format,ppr:.5,tep:1,passTd:6},scoring:{pass_int:-1,rec_yd:.15}}];
+    window.MffHome.leagues();
+  });
+  await page.selectOption('#homeSelect','0');
+  const rows=page.locator('#homeTeamPreview .preview-starter');
+  const total=page.locator('#homeTeamLabel .home-total');
+  await expect(rows.locator('.home-line-score small')).toHaveText(['Final','Proj','Proj','Final']);
+  // Week 15 box scores, 327 passing yards, 3 TD, 1 INT, 15 rushing yards and a lost fumble.
+  await expect(rows.nth(0).locator('strong')).toHaveText('22.6');
+  await expect(rows.nth(3).locator('strong')).toHaveText('13.8');
+  await expect(total).toContainText('Final + proj.');
+  const before=(await rows.locator('strong').allTextContents()).map(Number);
+  expect(before[1]).toBeGreaterThan(0);
+  expect(before[2]).toBeGreaterThan(0);
+  expect(Number(await total.locator('strong').textContent())).toBeCloseTo(before.reduce((a,b)=>a+b),1);
+  await page.selectOption('#homeSelect','1');
+  await expect(rows.nth(0).locator('strong')).toHaveText('29.6');
+  await expect(rows.nth(3).locator('strong')).toHaveText('17.7');
+  for (const width of [1440,390,320]) {
+    await page.setViewportSize({width,height:850});
+    if(width<500) await page.click('[data-hub="view:team"]');
+    expect(await rows.evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
+  }
+});
+
+test('My Teams picks up official Sleeper finals, including zero and negative points, after kickoff',async({page})=>{
+  await page.route('**/liveNfl',r=>r.abort());
+  await page.route('**/nfl/scoreboard*',r=>r.abort());
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  await page.route('https://api.sleeper.com/stats/**',r=>r.fulfill({json:[]}));
+  let final=false;
+  await page.route('https://api.sleeper.app/v1/league/987654/matchups/*',r=>r.fulfill({json:[
+    {roster_id:1,matchup_id:3,players_points:final?{a:25.7,b:0,c:-1.2,d:7.8,bench:80}:{a:0,b:0,c:0,d:0}},
+    {roster_id:2,matchup_id:3}
+  ]}));
+  await home(page,1440);
+  await savedLeagues(page);
+  await page.evaluate(()=>{
+    window._seasonStripNow=Date.UTC(2026,11,20,19);
+    Object.assign(window._liveWeekState,{sbWeek:15,nextAt:Date.now()+600000,actWeek:14,act:null,
+      games:Object.fromEntries(['BUF','DET','CIN','LV'].map(t=>[t,{st:'pre'}]))});
+    const lg=window._mtSavedLeagues[0];
+    lg.leagueId='987654';
+    lg.teams[0].starters=['Josh Allen','Jahmyr Gibbs',"Ja'Marr Chase",'Brock Bowers'];
+    lg.teams[0].slStarters=['a','b','c','d'];
+    window._mtSavedLeagues=[lg];
+    window.MffHome.leagues();
+  });
+  await expect(page.locator('#homeTeamLabel')).toContainText('vs Road team');
+  await expect(page.locator('#homeTeamLabel')).toContainText('Projected');
+  final=true;
+  await page.evaluate(()=>{
+    Object.values(window._liveWeekState.games).forEach(g=>g.st='post');
+    window.MffHome.refresh();
+  });
+  await expect(page.locator('#homeTeamPreview .preview-starter strong')).toHaveText(['25.7','0.0','-1.2','7.8']);
+  await expect(page.locator('#homeTeamLabel .home-total strong')).toHaveText('32.3');
+  await expect(page.locator('#homeTeamLabel .home-total small')).toHaveText('Final');
+  await expect(page.locator('#homeRankPreview .home-cols')).toContainText('Proj');
+});
+
+test('a missing final stays pending until the league can score the stat line',async({page})=>{
+  await page.route('**/liveNfl',r=>r.abort());
+  await page.route('**/nfl/scoreboard*',r=>r.abort());
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  let release;
+  const ready=new Promise(resolve=>{release=resolve;});
+  await page.route('https://api.sleeper.com/stats/**',async r=>{
+    await ready;
+    await r.fulfill({json:[{player:{first_name:'Josh',last_name:'Allen',position:'QB',team:'BUF'},
+      stats:{gp:1,pts_half_ppr:17,pass_td:2,pass_int:1,pass_yd:250}}]});
+  });
+  await home(page,1440);
+  await savedLeagues(page);
+  await page.evaluate(async()=>{
+    await window._loadWeeklyCore();
+    window._seasonStripNow=Date.UTC(2026,11,20,19);
+    const s=window._liveWeekState;
+    Object.assign(s,{sbWeek:15,nextAt:Date.now()+600000,actWeek:14,
+      act:{[_campNewsNorm('Josh Allen')]:{ppr:50,half:50,std:50}},games:{BUF:{st:'post'}}});
+    WEEKLY_STATS['Josh Allen'].seasons[2026]=WEEKLY_STATS['Josh Allen'].seasons[2026].filter(r=>r.wk!==15);
+    const lg=window._mtSavedLeagues[0];
+    lg.leagueId='espn_54321';
+    lg.format.passTd=6;
+    lg.schedule=[{week:15,home:1,away:2}];
+    window._mtSavedLeagues=[lg];
+    window.MffHome.leagues();
+  });
+  const qb=page.locator('#homeTeamPreview .preview-starter').first();
+  await expect(qb.locator('strong')).toHaveText('—');
+  await expect(page.locator('#homeTeamLabel')).toContainText('Updating');
+  release();
+  await expect(qb.locator('strong')).toHaveText('20.0');
+  await expect(page.locator('#homeTeamLabel')).toContainText('Final + proj.');
+});
+
+test('weekly projections under ROS points match the player card without changing the weighted total',async({page})=>{
+  await home(page,1440);
+  const result=await page.evaluate(()=>{
+    const d=D.find(p=>p.n==='Jahmyr Gibbs');
+    const table=document.createElement('table');
+    return ['ppr','half','std'].map((fmt,i)=>{
+      rankingScoringFmt=fmt;
+      const r=_simRosTotRow(d);
+      table.innerHTML='<tr>'+_rosPtsCellHtml(d)+'</tr><tr>'+r.wks.map(([w])=>_simProjCells(d,w,fmt,false)).join('')+'</tr>';
+      return {ros:[...table.querySelectorAll('.ros-wks span')].map(x=>x.textContent),
+        card:[...table.rows[1].cells].map(x=>x.textContent),
+        total:Number(table.rows[0].cells[0].firstChild.textContent),expected:r.tot[[1,0,2][i]]};
+    });
+  });
+  for(const r of result) {
+    expect(r.ros).toEqual(r.card);
+    expect(r.total).toBe(r.expected);
+  }
+});
+
 test('game day pairs teams once, preserves zero points and handles a stale week', async ({page})=>{
   await home(page);
   await savedLeagues(page);

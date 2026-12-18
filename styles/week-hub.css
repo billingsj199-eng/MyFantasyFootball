@@ -502,6 +502,8 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 #pageHome .home-player .home-points[style*="#b91c1c"]{color:#ff7979}
 html[data-theme=light] #pageHome .home-points{color:color-mix(in srgb,var(--points) 56%,#050817)!important}
 .home-total .projected{color:var(--green)}
+#pageHome .home-line-score{display:grid;gap:3px;text-align:center;line-height:1.1}
+.home-line-score small{font-size:clamp(9px,2.3cqw,10px);letter-spacing:.04em;text-transform:uppercase;color:var(--text2)}
 .home-poster .home-gain{color:#ffed70}
 .home-player .preview-slot,.home-opp,.home-player .home-pos,.preview-rank{font-size:clamp(10px,2.95cqw,13px);color:var(--text2);white-space:nowrap}
 .home-person{display:flex;gap:1.7cqw;align-items:center;line-height:1.18;min-width:0}

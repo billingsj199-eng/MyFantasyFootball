@@ -111,7 +111,7 @@
   // Per-stat scoring on Sleeper scoring_settings keys (the keys Sim Lab's
   // league sim reads): scoringItems statId → key; absent stat = null so the
   // consumer keeps its own default. rec 0 when receptions aren't scored.
-  var STAT_KEY = { 3: "pass_yd", 4: "pass_td", 24: "rush_yd", 25: "rush_td", 42: "rec_yd", 43: "rec_td", 53: "rec" };
+  var STAT_KEY = { 3: "pass_yd", 4: "pass_td", 20: "pass_int", 24: "rush_yd", 25: "rush_td", 42: "rec_yd", 43: "rec_td", 53: "rec", 72: "fum_lost" };
   function scoringDetail(settings, basePpr) {
     var out = { rec: 0 };
     try {

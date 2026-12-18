@@ -312,21 +312,22 @@
     if (lineup) window._mtOpenLeagueLineup?.(idx);
     else window._mtPickLeague?.(idx);
   }
-  // One schedule request per selected league/week, never a request per roster.
+  // Sleeper includes player scores. Recheck when a game goes final.
   function opponent(lg) {
     if (!lg || !week() || draft() || !mine(lg) || !window._mtHomeOpponent || !/^(espn_)?\d+$/.test(lg.leagueId)) return '';
     if (lg.season && +lg.season !== new Date().getFullYear() && new Date().getMonth() !== 0) return '';
     const k = [uid,lg.leagueId,week(),mine(lg).id].join('/');
     const existing = opponents.get(k);
-    if (existing && Date.now()-existing.at < 900000) return existing.label;
-    const entry = {at:Date.now(),label:''};
+    const finals = /^\d+$/.test(lg.leagueId) ? window._mtFinalTeams?.(week()) : '';
+    if (existing && existing.finals===finals && (!finals || existing.league===lg) && Date.now()-existing.at < 900000) return existing.label;
+    const entry = {at:Date.now(),label:existing?.label || '',finals,league:lg};
     opponents.set(k,entry);
     window._mtHomeOpponent(lg,week()).then(t => {
       if (!t?.owner || opponents.get(k) !== entry) return;
       entry.label = 'vs ' + t.owner;
       refresh();
     }).catch(() => {});
-    return '';
+    return entry.label;
   }
   function lineup(lg) {
     const year=new Date();
@@ -449,7 +450,7 @@
     const color = flex && isFlex(d) ? flexFptsColor(value) : posFptsColor(value,d.s);
     return '<span class="home-points" style="--points:'+color+'">'+number(value)+'</span>';
   }
-  function row(d, {rank, slot, name=d?.n, pts, game, score, empty=false, ros=false}) {
+  function row(d, {rank, slot, name=d?.n, pts, game, score, empty=false, ros=false, kind=''}) {
     const pos = d?.s, team = abbr(d);
     const title = name || 'Empty slot';
     const tag = d ? 'button' : 'div';
@@ -461,7 +462,8 @@
       ${!slot && !game?'<span class="home-pos">'+esc(pos)+'</span>':''}
       ${!game && !ros?'<span class="home-opp">'+esc(d?opp(d):'—')+'</span>':''}
       ${game && score!==undefined?'<span class="home-actual">'+pointLabel(score,d)+'</span>':''}
-      <strong>${pointLabel(pts,d,!game && !slot && position==='FLEX')}</strong>
+      ${kind ? `<span class="home-line-score"><strong>${pointLabel(pts,d)}</strong><small>${kind}</small></span>` :
+        `<strong>${pointLabel(pts,d,!game && !slot && position==='FLEX')}</strong>`}
     </${tag}>`;
   }
   function columns(...titles) {
@@ -514,8 +516,13 @@
       slots.includes('SUPER_FLEX') ? 'Superflex' : slots.filter(s=>s==='QB').length>1 ? '2QB' : f.sf && 'Superflex',
       f.bestBall ? 'Best ball' : ({dynasty:'Dynasty',keeper:'Keeper',redraft:'Redraft'})[f.type]];
     const info = [opponent(lg), ...format].filter(Boolean).join(' · ');
+    const active = l?.starters?.filter(p=>p.player) || [];
+    const finals = active.filter(p=>p.final);
+    const pending = finals.some(p=>!Number.isFinite(p.pts));
+    const mixed = finals.length > 0 && finals.length < active.length;
+    const totalLabel = pending ? 'Updating' : mixed ? 'Final + proj.' : finals.length ? 'Final' : 'Projected';
     show('homeTeamLabel',lg ? `<span class="home-club"><strong>${esc(league)}</strong><small>${esc(info)}</small></span>`+
-      (l ? `<span class="home-total"><strong class="projected">${number(l.actualPts)}</strong><small>${l.locked?'Lineup pts*':'Projected'}</small></span>` : '') : 'Your starting lineup');
+      (l ? `<span class="home-total"><strong class="projected">${pending?'—':number(l.actualPts)}</strong><small>${totalLabel}</small></span>` : '') : 'Your starting lineup');
     if (!l?.starters?.length) {
       const text = !lg ? (list().length ? 'Choose a league above to see your starters.' : 'Connect a league to see your starting lineup.') :
         !t ? 'Choose your team in My Teams to see your starting lineup.' :
@@ -525,13 +532,14 @@
       return;
     }
     const labels = {SUPER_FLEX:'SF',REC_FLEX:'W/T',WRRB_FLEX:'W/R',FLEX:'FLEX',DEF:'D/ST',DST:'D/ST'};
-    const rows = l.starters.map(({name,player,pts},i)=>{
+    const rows = l.starters.map(({name,player,pts,final},i)=>{
       const d = player && find(player);
       const slot = slots[i] || d?.s || '—';
-      return row(d,{slot:labels[slot] || slot,name,pts,empty:!name});
+      const kind = !d ? '' : final ? 'Final' : mixed ? 'Proj' : '';
+      return row(d,{slot:labels[slot] || slot,name,pts,empty:!name,kind});
     });
-    show('homeTeamPreview',columns('Slot','Starter','Opp',l.locked?'Pts*':'Proj')+rows.join('')+
-      (l.locked?'<small class="home-footnote">* Final scores where available, projections otherwise.</small>':''));
+    show('homeTeamPreview',columns('Slot','Starter','Opp',finals.length?'Pts':'Proj')+rows.join('')+
+      (pending?'<small class="home-footnote">Waiting for final stats to update the lineup total.</small>':''));
     show('homeReview',btn('lineup','Review lineup →'));
   }
 
@@ -817,6 +825,7 @@
     scoresOpen:()=>$('pageHome').classList.contains('active') && panel==='scores'
   };
   document.addEventListener('mff:latedata',refresh);
+  document.addEventListener('mff:weeklycore',refresh);
   restore();
   paint();
   window._whenFirebaseReady?.(()=>{

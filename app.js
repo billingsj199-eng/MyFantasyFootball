@@ -28267,7 +28267,7 @@ window.MffArcade = (() => {
   const keyFor = game => 'mff_played_'+game;
   const entries = [...document.querySelectorAll('.games-tab')];
   const names = Object.fromEntries(entries.map(b=>[b.dataset.gamesTab,b.querySelector('strong').textContent]));
-  const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower','startsit','cap','trivia','sleepers'];
+  const dailyGames = ['trivia','sleepers','startsit','cap','draftbattle','blindrank','clock','higherlower','careerpath','connections'];
   const summaries={blindrank:'Rank five seasons',careerpath:'Follow five routes',draftbattle:'Draft five starters',connections:'Find four groups',clock:'60-second sprint',higherlower:'Build a streak',startsit:'Five lineup calls',cap:'Spend up to $100',trivia:'Five questions',sleepers:'Find five sleepers'};
   const related={trivia:'careerpath',careerpath:'connections',connections:'guesswho',guesswho:'elitepull',elitepull:'trivia',startsit:'cap',cap:'sleepers',sleepers:'draftbattle',draftbattle:'fantasygame',fantasygame:'startsit',blindrank:'higherlower',higherlower:'clock',clock:'blindrank'};
   let lastShuffle='';
@@ -28286,6 +28286,7 @@ window.MffArcade = (() => {
     const category=selected.dataset.category;
     for(const btn of filters.children) btn.setAttribute('aria-pressed',String(btn===selected));
     for(const tab of entries) tab.hidden=category!=='all' && tab.dataset.group!==category;
+    for(const heading of $('arcLobby').querySelectorAll('[data-section]')) heading.hidden=category!=='all' && heading.dataset.section!==category;
     $('fiveSpot').hidden=!window._SPLIT_LAZY_DATA?.five?.[day]||!['all','stats'].includes(category);
   });
   const read = (key,fallback='')=>{try{return localStorage.getItem(key)||fallback;}catch(_){return fallback;}};
@@ -28506,6 +28507,16 @@ window.MffArcade = (() => {
   }
 
 
+  // Derive rewards from the same profile used for XP, including offline awards.
+  function badges(p) {
+    return [
+      ['Kickoff',p.xp>0,'Finish a game'],
+      ['Versatile',Object.keys(p.best).length>=5,'Try five games',Object.keys(p.best).length,5],
+      ['Perfect game',p.perfect>0,'Ace a game'],
+      ['Regular',p.dates>=3,'Play on three dates',p.dates,3],
+      ['Closer',p.wins>=10,'Win ten games',p.wins,10]
+    ];
+  }
   function paint() {
     paintStatus();
     document.dispatchEvent(new Event('mff-arcade-profile'));
@@ -28515,10 +28526,11 @@ window.MffArcade = (() => {
       !account.timer && navigator.onLine);
     const p=checking ? clean() : profile();
     const done=dailyGames.filter(k=>p.daily[k]===day);
+    for(const entry of entries)entry.classList.toggle('arc-cleared',done.includes(entry.dataset.gamesTab));
+    $('fiveSpot').classList.toggle('arc-cleared',done.includes('trivia'));
     const count=$('arcCount');
     count.hidden=checking;
     count.textContent=done.length+' / '+dailyGames.length;
-    count.style.setProperty('--completed',(100*done.length/dailyGames.length)+'%');
     count.setAttribute('aria-label',done.length+' of '+dailyGames.length+' complete');
     const five=window._SPLIT_LAZY_DATA?.five?.[day];
     if(five){
@@ -28526,7 +28538,7 @@ window.MffArcade = (() => {
       spot.hidden=!['all','stats'].includes(filters.querySelector('[aria-pressed="true"]')?.dataset.category);
       spot.querySelector('strong').textContent=five[0];
       spot.querySelector('.five-deck').textContent=five[1];
-      spot.querySelector('b').textContent=done.includes('trivia')?'Practice →':'Play 5 →';
+      spot.querySelector('b').textContent=done.includes('trivia')?'✓ Practice':'Play 5 →';
     }
     $('arcDailyDone').textContent=checking?'':done.length+' / '+dailyGames.length+' done';
     $('arcDailyList').innerHTML=dailyGames.map(k=>`<a class="${done.includes(k)?'arc-done':''}" href="?gday=${k}#games-${k}"><span>${names[k]}<small>${done.includes(k)?'Complete · Practice':summaries[k]}</small></span><b aria-hidden="true">${done.includes(k)?'✓':'→'}</b></a>`).join('');
@@ -28539,6 +28551,7 @@ window.MffArcade = (() => {
     if (checking) {
       $('arcLevel').textContent='Level …';
       $('arcXp').textContent='… XP';
+      $('arcGoal').textContent='';
       $('arcProgress').removeAttribute('value');
       $('arcBadges').replaceChildren();
       $('arcUnlocks').textContent='Badges';
@@ -28548,15 +28561,14 @@ window.MffArcade = (() => {
       return;
     }
     const level=1+Math.floor(p.xp/100);
-    const earned=[
-      ['Kickoff',p.xp>0,'Finish a game'],['Versatile',Object.keys(p.best).length>=5,'Try five games'],
-      ['Perfect game',p.perfect,'Ace a game'],['Regular',p.dates>=3,'Play on three dates'],
-      ['Closer',p.wins>=10,'Win ten games']
-    ];
+    const earned=badges(p);
     $('arcLevel').innerHTML='Lv '+level+'<span class="arc-tier"> · '+titles[Math.min(level-1,5)]+'</span>';
     $('arcXp').textContent=p.xp+' XP';
     $('arcProgress').value=p.xp%100;
-    $('arcBadges').innerHTML=earned.map(([label,on,hint])=>`<span class="${on?'earned':''}">${on?'✓':'○'} ${label}<small>${hint}</small></span>`).join('');
+    const goal=earned.find(a=>!a[1]);
+    const goalText=goal?goal[0]+' badge · '+goal[2]+(goal[4]?' ('+goal[3]+'/'+goal[4]+')':''):'All badges earned';
+    $('arcGoal').textContent=(100-p.xp%100)+' XP to level '+(level+1)+' · '+goalText;
+    $('arcBadges').innerHTML=earned.map(([label,on,hint,n,target])=>`<span class="${on?'earned':''}">${on?'✓':'○'} ${label}<small>${hint}${target&&!on?' · '+n+'/'+target:''}</small></span>`).join('');
     $('arcUnlocks').textContent=earned.filter(a=>a[1]).length+' / 5 badges';
     const existing={blindrank:'mff_blind_best',higherlower:'hl_best_streak',elitepull:'epu_best_streak',fantasygame:'fg_highscore',careerpath:'mff_path_best'};
     entries.forEach(b=>{
@@ -28564,8 +28576,9 @@ window.MffArcade = (() => {
       const legacy=!account && existing[k] ? Number(read(existing[k]))||0 : 0;
       const high=Math.max(Number(p.best[k])||0,legacy);
       const unit=k==='startsit' || k==='trivia'?'/5':k==='sleepers'?'/60':k==='cap'?'%':'';
-      b.querySelector('em').textContent=k==='leaderboard'?'View ranks':k==='daily'?
-        (done.length===dailyGames.length?'Complete · Practice':done.length?'Keep playing':'Play today'):
+      b.querySelector('em').textContent=k==='daily'?
+        (done.length===dailyGames.length?'✓ All done':done.length?'Continue →':'See all →'):
+        k==='sleepers'?(done.includes(k)?'✓ Done':'Play →'):
         high || (unit && Object.hasOwn(p.best,k))?'Best '+high+unit:'Play';
     });
   }
@@ -28658,6 +28671,29 @@ window.MffArcade = (() => {
       const milestone=level>oldLevel?'Level '+(level+1)+' reached':!replay && previous!=null && score>previous && dailyGames.includes(id)?'New personal best':perfect?'Perfect round':win?'You win':'';
       caption.textContent=[milestone,(100-now.xp%100)+' XP to level '+(level+2)].filter(Boolean).join(' · ');
       line.appendChild(caption);
+      if(!replay){
+        const prior=badges(before);
+        const unlocked=badges(now).filter((a,i)=>a[1]&&!prior[i][1]).map(a=>a[0]);
+        const rewards=document.createElement('div');
+        rewards.className='arc-rewards';
+        rewards.setAttribute('role','status');
+        const meter=document.createElement('progress');
+        meter.max=100;meter.value=now.xp%100;
+        meter.setAttribute('aria-label','XP toward next level');
+        rewards.appendChild(meter);
+        if(unlocked.length){
+          const badge=document.createElement('b');
+          badge.textContent='★ '+unlocked.join(' · ')+(unlocked.length===1?' badge':' badges')+' unlocked';
+          rewards.appendChild(badge);
+        }
+        if(daily(id)){
+          const complete=dailyGames.filter(k=>now.daily[k]===day).length;
+          const status=document.createElement('span');
+          status.textContent=complete===dailyGames.length?'✓ All daily challenges complete!':complete+' of '+dailyGames.length+' daily challenges complete';
+          rewards.appendChild(status);
+        }
+        line.after(rewards);
+      }
       if(next){
         const more=document.createElement(daily(id)?'a':'button');
         more.className='arc-next-game';
@@ -28681,7 +28717,7 @@ window.MffArcade = (() => {
     $('arcShuffle').hidden=!!id;
     $('arcRules').hidden=!id || id==='leaderboard' || id==='triviastats';
     $('arcRules').dataset.game=id||'';
-    $('arcBoard').hidden=id==='leaderboard';
+    $('arcBoard').hidden=!!id && !['sleepers','trivia','triviastats'].includes(id);
     paintMode(id);
     pg.scrollTop=0;
     paint();
@@ -28724,12 +28760,10 @@ window.MffArcade = (() => {
       window.MffDailyRanks.open('','overall','sleepers');
       return;
     }
-    if(window.MffDailyRanks && ($('arcRules').dataset.game==='triviastats' ||
-        daily('trivia') && $('arcRules').dataset.game==='trivia' && !$('arcMode').hidden)){
+    if(window.MffDailyRanks && ['trivia','triviastats'].includes($('arcRules').dataset.game)){
       window.MffDailyRanks.open();
     }else window._gamesShowTab('leaderboard');
   };
-  $('arcLevel').onclick=()=>{window._gamesShowTab('hub');$('arcProfile').open=true;};
   route(document.querySelector('.games-tab.active')?.dataset.gamesTab);
   return {day,finish,route,paintMode,daily,randomFor,tone,celebrate,forget,watch,profile};
 })();
@@ -33478,12 +33512,15 @@ window.MffArcade.watch();
   });
   const fgDdLbBtn = document.getElementById('fgDdLbBtn');
   if (fgDdLbBtn) fgDdLbBtn.addEventListener('click', () => {
-    const tab = document.querySelector('.games-tab[data-games-tab="leaderboard"]');
-    if (tab) tab.click();
+    window._gamesShowTab('leaderboard');
     const daily = document.getElementById('lbTabDaily');
     if (daily) daily.click();
     const sec = document.getElementById('lbDailyDraftDayList');
-    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (sec) {
+      const selector=document.querySelector('#lbPanelDaily .arc-record select');
+      selector.selectedIndex=0;selector.dispatchEvent(new Event('change'));
+      sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   });
 
   // Games → DAILY → DRAFT DAY card (state from localStorage), and the entry
@@ -50382,6 +50419,13 @@ function gameDocFields(doc,keys) {
   const lbPanelGames = document.getElementById('lbPanelGames');
   const lbPanelDaily = document.getElementById('lbPanelDaily');
   let lbActiveTab = 'games';
+  // Keep the existing record IDs and score rendering, with just one game visible.
+  for(const panel of [lbPanelGames,lbPanelDaily]){
+    const select=panel.querySelector('.arc-record select');
+    const records=[...panel.querySelectorAll('[data-record]')];
+    records.forEach((row,i)=>select.add(new Option(row.dataset.record,String(i))));
+    select.onchange=()=>records.forEach((row,i)=>row.hidden=i!==select.selectedIndex);
+  }
   if (lbTabGames && lbTabDaily) {
     lbTabGames.addEventListener('click', () => {
       if (lbActiveTab === 'games') return;
@@ -50390,6 +50434,7 @@ function gameDocFields(doc,keys) {
       lbPanelGames.style.display = ''; lbPanelDaily.style.display = 'none';
     });
     lbTabDaily.addEventListener('click', () => {
+      document.getElementById('lbMore').open=true;
       if (lbActiveTab === 'daily') return;
       lbActiveTab = 'daily';
       lbTabDaily.classList.add('active'); lbTabGames.classList.remove('active');
@@ -50733,7 +50778,7 @@ function gameDocFields(doc,keys) {
   // tab so a game is bookmarkable / shareable (2026-10-29, Higher / Lower share permalink).
   window._gamesShowTab = function(key, opts) {
     const tab = document.querySelector('.games-tab[data-games-tab="' + key + '"]');
-    const active=!!tab || key==='triviastats';
+    const active=!!tab || key==='triviastats' || key==='leaderboard';
     if (!active && key!=='hub') return false;
     // Era pools and weekly fantasy challenges need historic game logs.
     // Browsing the arcade or playing the other games does not.
@@ -65732,8 +65777,7 @@ function gameDocFields(doc,keys) {
   window._triviaGoGames = function(sub, dc) {
     try {
       switchPage('games');
-      const tab = document.querySelector('.games-tab[data-games-tab="' + sub + '"]');
-      if (tab) tab.click();
+      window._gamesShowTab?.(sub);
       if (dc) { const t = document.querySelector('.dc-tab[data-dc="' + dc + '"]'); if (t) t.click(); }
       if (sub === 'leaderboard') { const d = document.getElementById('lbTabDaily'); if (d) d.click(); }
       window.scrollTo(0, 0);

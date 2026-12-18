@@ -68,6 +68,69 @@ test('Game room shuffle respects filters and rules match each game at phone widt
   await page.tap('[data-games-tab=daily]');
   await expect(page.locator('#arcDailyList a')).toHaveCount(10);
 });
+test('Game room groups playable cards and keeps standings and classic records in one place',async({page})=>{
+  await page.goto('/#games');
+  await expect(page.locator('#arcToday .games-tab:visible')).toHaveCount(2);
+  await expect(page.locator('#arcLobby .games-tabs h2')).toHaveText(['Lineup games','Trivia & stats','Player puzzles']);
+  await expect(page.locator('#arcLobby .games-tabs button')).toHaveCount(12);
+  await expect(page.locator('#arcLobby [data-games-tab=leaderboard]')).toHaveCount(0);
+  await page.tap('#arcBoard');
+  await expect(page.locator('#gamesLeaderboard .fb-entry')).toHaveCount(2);
+  await expect(page.locator('#lbMore .lb-card')).toBeHidden();
+  await page.tap('#lbMore summary');
+  const records=page.locator('#lbMore [data-record]:visible');
+  await expect(records).toHaveCount(1);
+  await page.selectOption('#lbPanelGames select',{label:'Beat the Clock · points'});
+  await expect(records).toHaveAttribute('data-record','Beat the Clock · points');
+  await page.tap('#lbTabDaily');
+  await expect(records).toHaveAttribute('data-record',/Draft Day/);
+  await page.selectOption('#lbPanelDaily select',{label:'Daily Guess Who'});
+  await expect(records).toHaveAttribute('data-record','Daily Guess Who');
+  await page.tap('#lbTabGames');
+  await expect(records).toHaveAttribute('data-record','Beat the Clock · points');
+  await page.reload();
+  await expect(page.locator('#gamesLeaderboard')).toBeVisible();
+  await page.tap('#arcBack');
+  await page.tap('[data-category=players]');
+  await expect(page.locator('#arcLobby h2:visible')).toHaveText('Player puzzles');
+  await expect(page.locator('#arcToday button:visible')).toHaveCount(0);
+});
+test('Game room shows badge and level milestones at the last daily finish and preserves XP on practice',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-18T16:00:00Z')});
+  await page.addInitScript(()=>{
+    const daily=Object.fromEntries(['trivia','startsit','cap','draftbattle','blindrank','clock','higherlower','careerpath','connections'].map(k=>[k,'2026-12-18']));
+    localStorage.setItem('mff_arc_profile',JSON.stringify({xp:90,daily,wins:9,best:{clock:30,cap:77,blindrank:4,startsit:4}}));
+  });
+  await page.goto('/#games');
+  await expect(page.locator('#arcGoal')).toContainText('10 XP to level 2');
+  await expect(page.locator('#arcCount')).toHaveText('9 / 10');
+  await page.tap('#sleeperSpot');
+  await page.tap('[data-sl=start]');
+  await page.check('.sl-captain input');
+  for(const [i,name] of ['Andrew Luck','DeAngelo Williams','Calvin Johnson','Dwayne Allen','Darren Waller'].entries()){
+    await page.fill('#sl-answer',name);
+    await page.tap('#gamesSleepers button[type=submit]');
+    if(i!==4)await page.tap('[data-sl=next]');
+  }
+  const rewards=page.locator('#gamesSleepers .arc-rewards');
+  await expect(rewards).toContainText('All daily challenges complete');
+  await expect(rewards).toContainText('Versatile · Perfect game · Closer badges unlocked');
+  await expect(rewards.locator('progress')).toHaveAttribute('value','30');
+  await expect(page.locator('#gamesSleepers .arc-next-game')).toHaveCount(0);
+  await page.tap('[data-sl=practice]');
+  for(let i=0;i<5;i++){
+    await page.tap('[data-sl=pass]');
+    if(i!==4)await page.tap('[data-sl=next]');
+  }
+  await expect(rewards).toHaveCount(0);
+  await page.tap('#arcBack');
+  await expect(page.locator('#arcXp')).toHaveText('130 XP');
+  await expect(page.locator('#arcCount')).toHaveText('10 / 10');
+  await expect(page.locator('#arcGoal')).toContainText('70 XP to level 3');
+  await page.tap('#arcProfile summary');
+  await expect(page.locator('#arcBadges .earned')).toHaveCount(4);
+  await expect(page.locator('#sleeperSpot em')).toContainText('Done');
+});
 
 test('Trivia close calls grades five rounds, reviews misses and offers another game',async({page})=>{
   await page.goto('/#games-trivia');
@@ -182,6 +245,7 @@ test('Mock account retains high score and records new daily and weekly bests',as
   });
   expect(scores).toMatchObject({highScore:10,dayBest:7,wkBest:7});
   await page.click('#arcBoard');
+  await page.click('#lbMore summary');
   await expect(page.locator('#arcBlindList')).toContainText('10.0 PTS');
   await page.click('[data-lbt=today]');
   await expect(page.locator('#arcBlindList')).toContainText('7.0 PTS');

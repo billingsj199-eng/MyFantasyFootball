@@ -34574,7 +34574,7 @@ window.MffArcade.watch();
         if(!isCustom || started) return;
         started=true;
         builder.textContent='Opening categories…';
-        window._injectScripts(['custom-trivia.js?v=2026-12-18-quiz1'],'CustomTrivia')
+        window._injectScripts(['custom-trivia.js?v=2026-12-18-quiz2'],'CustomTrivia')
           .then(()=>window.mountCustomTrivia(builder,{esc,mix,showName,seasonRows}))
           .catch(()=>{started=false;builder.textContent='Could not load categories. Tap Custom categories to retry.';});
       }

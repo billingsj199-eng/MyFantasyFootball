@@ -301,8 +301,11 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
     const id=window.FALLBACK_IDS?.[p.name] || window.BAKED_ESPN_IDS?.[p.name] || window.RETIRED_ESPN_IDS?.[p.name];
     const roster=id && window._espnIdFits(p.name,id) && window._espnIdFitsYear(id,p.yr)
       ? 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/'+id+'.png&w=350' : '';
-    const src=p.local?.startsWith('headshots/') ? p.local :
-      window._mffHeadshotUrl(p.name,{current:roster,team:p.tm,size:'lg',portrait:true}) || p.local;
+    // A matched illustration changes the portrait, never the seeded choices.
+    const gemini=window._triviaPortrait?.(showName(p.name),p.yr);
+    if(gemini)img.title='Illustration made with Gemini';
+    const src=gemini || (p.local?.startsWith('headshots/') ? p.local :
+      window._mffHeadshotUrl(p.name,{current:roster,team:p.tm,size:'lg',portrait:true}) || p.local);
     const fallback=()=>{box.innerHTML=window._mffFaceFallbackSvg(showName(p.name),team,p.yr);};
     if(!src) return fallback();
     img.onerror=fallback;

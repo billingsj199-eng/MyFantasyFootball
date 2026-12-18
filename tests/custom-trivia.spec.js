@@ -103,3 +103,75 @@ test('Poll preview uses both trade sides and all Start/Sit choices without expos
   await expect(modal).toContainText('Jalen Hurts');
   expect(await modal.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
 });
+test('Name that player runs five illustrated clues without repeating the answer or giving daily XP',async({page})=>{
+  await page.goto('/?categories=1#games-trivia');
+  const editor=page.locator('.tq-custom');
+  await editor.locator('[data-legends]').click();
+  const pictures=new Set();
+  for(let i=0;i<5;i++){
+    const clue=editor.locator('.tc-clue img');
+    await expect(clue).toBeVisible();
+    const src=await clue.getAttribute('src');
+    expect(src).toMatch(/^headshots\/384\/.+\.webp$/);
+    pictures.add(src);
+    const cards=editor.locator('.tc-names .tq-card');
+    await expect(cards).toHaveCount(4);
+    expect(new Set(await cards.locator('strong').allTextContents()).size).toBe(4);
+    await cards.first().click();
+    await expect(editor.locator('.tq-card.right')).toHaveCount(1);
+    await editor.locator('.tq-feedback button').click();
+  }
+  expect(pictures.size).toBe(5);
+  await expect(editor).toContainText('of 5 correct');
+  expect(await page.evaluate(()=>MffArcade.profile().xp)).toBe(0);
+});
+test('Illustrated stat categories show a matched Gemini portrait for every choice',async({page})=>{
+  await page.goto('/?categories=1#games-trivia');
+  await page.locator('[data-new=stat]').click();
+  const f=page.locator('#tcStats');
+  await f.locator('[name=min]').selectOption('1970');
+  await f.locator('[name=end]').selectOption('2005');
+  await f.locator('[name=pool]').selectOption('illustrated');
+  await f.locator('[type=submit]').click();
+  await page.locator('[data-preview]').click();
+  const editor=page.locator('.tq-custom');
+  for(let i=0;i<5;i++){
+    await expect(editor.locator('.tc-icon img[src^="headshots/384/"]')).toHaveCount(4);
+    await editor.locator('.tq-card').first().click();
+    await editor.locator('.tq-feedback button').click();
+  }
+  await expect(editor).toContainText('of 5 correct');
+});
+test('Historical franchises include their PFR aliases',async({page})=>{
+  await page.goto('/?categories=1#games-trivia');
+  await page.locator('[data-new=stat]').click();
+  const f=page.locator('#tcStats');
+  await f.locator('[name=min]').selectOption('1970');
+  await f.locator('[name=end]').selectOption('1998');
+  await f.locator('[name=team]').selectOption('GB');
+  await f.locator('[name=count]').selectOption('1');
+  await f.locator('[type=submit]').click();
+  await page.locator('[data-preview]').click();
+  await expect(page.locator('.tq-custom .tq-card strong')).toHaveText([/GNB$/, /GNB$/, /GNB$/, /GNB$/]);
+});
+test('Custom trivia round trips a quiz file without overwriting a category or accepting invalid data',async({page})=>{
+  await page.goto('/?categories=1#games-trivia');
+  const editor=page.locator('.tq-custom');
+  const input=editor.locator('input[type=file]');
+  await input.setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{"version":1,"questions":[]}')});
+  await expect(editor.getByRole('alert')).toContainText('Could not open');
+  await editor.locator('[data-demo]').click();
+  await editor.locator('#tcStats [type=submit]').click();
+  const downloading=page.waitForEvent('download');
+  await editor.locator('[data-download]').click();
+  const download=await downloading;
+  const file=await download.path();
+  await editor.locator('[data-save]').click();
+  await input.setInputFiles(file);
+  await expect(editor.locator('[data-q]')).toHaveCount(5);
+  await editor.locator('[data-save]').click();
+  await expect(editor.getByRole('alert')).toContainText('That name is taken');
+  await editor.locator('#tcTitle').fill('League copy');
+  await editor.locator('[data-save]').click();
+  await expect(editor.locator('.tc-list')).toHaveCount(2);
+});

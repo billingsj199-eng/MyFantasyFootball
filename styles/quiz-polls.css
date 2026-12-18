@@ -24,6 +24,9 @@
 #gamesTrivia .tq-custom :is(select,button) {cursor:pointer}
 .tc-actions,.fp-actions {flex-wrap:wrap;margin-top:12px}
 .tc-actions button,.fp-actions button {flex:1 1 auto}
+.tc-transfer {display:flex;align-items:center;gap:10px;margin-top:16px}
+.tc-transfer button {flex:none}
+.tc-transfer small {font-size:.72rem;color:var(--text2);line-height:1.4}
 .tc-tabs {display:flex;gap:7px;overflow-x:auto;padding:4px 1px;margin:16px 0 8px}
 .tc-tabs button {min-width:44px!important}
 .tc-answer {margin:8px 0}
@@ -37,6 +40,21 @@
 #gamesTrivia .tc-answers button.tq-card {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:13px 7px}
 .tc-icon {display:grid;place-items:center;width:45px;height:45px;border-radius:50%;background:var(--chip-active-bg);color:var(--accent);font-weight:bold;overflow:hidden}
 .tc-icon img {width:100%;height:100%;object-fit:cover}
+.tc-legends {display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(110deg,var(--surface2),var(--chip-active-bg));border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0;overflow:hidden}
+.tc-legends h3 {margin:4px 0 12px}
+.tc-legends small {font-size:.73rem;color:var(--text2)}
+.tc-lineup {display:flex;justify-content:flex-end;align-items:center;flex:none;padding-right:6px}
+.tc-lineup img {border:2px solid var(--surface);background:var(--surface2);width:clamp(48px,14cqw,86px);border-radius:25%;transform:rotate(9deg);margin-left:-17px;box-shadow:0 4px 8px #00152b26}
+.tc-lineup img:first-child {transform:rotate(-9deg);margin-left:0}
+.tc-lineup img:nth-child(2) {transform:translateY(-6px) scale(1.08);z-index:1}
+.tc-clue {margin:12px auto;width:clamp(108px,26cqw,158px);aspect-ratio:1;border-radius:22%;background:var(--surface2);overflow:hidden}
+.tc-clue img {width:100%;height:100%;object-fit:cover}
+#gamesTrivia .tc-names .tc-icon,.tc-number:empty {display:none}
+#gamesTrivia .tc-names button.tq-card {min-height:62px;flex-direction:row}
+@media(prefers-reduced-motion:no-preference){
+  .tc-clue img,.tc-icon img {animation:tc-appear .26s ease-out both}
+  @keyframes tc-appear {from{opacity:0;transform:translateY(5px) scale(.96)}to{opacity:1;transform:none}}
+}
 .tc-review {padding:12px 0;border-bottom:1px solid var(--border);font-size:.85rem}
 .tc-review strong {display:block;margin-top:4px}
 .tc-hit,.right .tc-number {color:var(--tq-ok)}

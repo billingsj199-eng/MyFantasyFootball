@@ -18769,7 +18769,7 @@ function _matchupRisk(team,opp,position,f,remaining,features) {
   const variance = _liveCurve(model.grid,rows,f,0) + _liveCurve(model.grid,rows,f,1)*remaining**2;
   const win = window.MFF_SITUATIONS?.win;
   const chance = need => 1/(1+Math.exp(-_liveTrees(win,features.concat(need))));
-  return {team,opp,pos,f,remaining,sd:Math.sqrt(Math.max(.001,variance)),
+  return {team,opp,pos,f,remaining,sd:Math.sqrt(Math.max(.001,variance)),features,
     small:features && win ? chance(.5) : null, big:features && win ? chance(2) : null};
 }
 function _matchupInputs(a,b,lead) {
@@ -18809,15 +18809,96 @@ function _matchupInputs(a,b,lead) {
   // If a small lead is likely to survive a scoreless finish, the current
   // leader has an advantage that the projected margin alone misses.
   const size = Math.sqrt(players.length);
-  return {z, x:[z,Math.tanh(z),Math.sign(lead)*quiet,Math.tanh(lead/2)*underTwo,
+  return {z,a,b,lead, x:[z,Math.tanh(z),Math.sign(lead)*quiet,Math.tanh(lead/2)*underTwo,
     small/size,big/size,skew/volume,quiet*z]};
 }
-function _matchupProbability({z,x}) {
+function _matchupLogit({z,x}) {
   // scripts/live_tracker/fit_matchups.py. Each feature changes sign
   // when the two teams are reversed, so the odds are complementary.
   const weights = [1.3122,.53444,2.35812,.08555,.57779,.42224,-.3702,-1.0473];
-  const logit = x ? x.reduce((sum,v,i)=>sum+v*weights[i],0) : 1.702*z;
-  return 1/(1+Math.exp(-logit));
+  return x ? x.reduce((sum,v,i)=>sum+v*weights[i],0) : 1.702*z;
+}
+function _matchupProbability(state) {
+  const {z,x,a,b,lead} = state;
+  const logit = _matchupLogit(state);
+  const trees = window.MFF_SITUATIONS?.comeback;
+  if (!trees || !x || !a || !b || Math.abs(lead)>=10) return 1/(1+Math.exp(-logit));
+  const left = _comebackSide(a,-lead), right = _comebackSide(b,lead);
+  const players = a.concat(b);
+  let stack=0, cross=0;
+  for (const qb of players) {
+    if (qb.pos!=='QB') continue;
+    for (const rec of players) {
+      if (rec.pos!=='REC' || rec.team!==qb.team) continue;
+      if (a.includes(qb)===a.includes(rec)) stack=1;
+      else cross=1;
+    }
+  }
+  const same = players.every(p=>p.team===players[0].team || p.team===players[0].opp);
+  // Evaluate both sides of the identical play and preserve complementary odds.
+  const limit = Math.log(99999); // same 0.00001 probability floor as the replay
+  const signed = [lead,Math.max(-limit,Math.min(limit,logit)),z,x[4],x[5],x[6]];
+  const shared = [stack,cross,+same];
+  const forward = _liveTrees(trees,signed.concat(shared,left,right));
+  const reverse = _liveTrees(trees,signed.map(v=>-v).concat(shared,right,left));
+  // Large deficits are rare. Bound the adjustment by the original odds
+  // at nearby margins. Both bounds increase with the lead and converge
+  // at ten points, so crossing the cutoff cannot improve comeback odds.
+  const span = 10-Math.abs(lead);
+  const lo = _matchupLogit(_matchupInputs(a,b,lead-span));
+  const hi = _matchupLogit(_matchupInputs(a,b,lead+span));
+  const adjusted = Math.max(lo, Math.min(hi,(forward-reverse)/2));
+  return 1/(1+Math.exp(-adjusted));
+}
+// Fourth-quarter opportunities. Estimate how likely at least one starter
+// is to cover the gap and account for the response from the other side.
+function _comebackSide(players,need) {
+  let miss=1,quiet=1,underTwo=1,remaining=0,sd2=0,seconds=0,on=0,off=0,run=0,pass=0;
+  let protect=0,chase=0,goal=0,qb=0,targets=0,snaps=0,runOut=0;
+  for(const p of players) {
+    const f=p.features, clock=f[4], margin=f[9], ball=f[10], down=f[12], defenseTimeouts=f[16];
+    const prob = need===.5 ? p.small : need===2 ? p.big :
+      1/(1+Math.exp(-_liveTrees(window.MFF_SITUATIONS.win,f.concat(Math.max(.1,need)))));
+    miss *= 1-prob;
+    quiet *= 1-p.small;
+    underTwo *= 1-p.big;
+    remaining += p.remaining;
+    sd2 += p.sd*p.sd;
+    seconds += clock;
+    if (p.pos==='QB') qb++;
+    targets += f[17];
+    snaps += Number.isFinite(f[22]) ? f[22] : .5;
+    if (ball===1) {
+      on += p.small;
+      if (margin>0) {
+        protect += p.small;
+        if (p.pos==='RB') run += p.small;
+        if (Number.isFinite(defenseTimeouts) && clock<=120 && down>=1 && down<=3 &&
+            clock<40*(4-down-defenseTimeouts)) runOut += p.small;
+      }
+      if (margin<0) {
+        chase += p.small;
+        if (p.pos!=='RB') pass += p.small;
+      }
+      if (f[14]===1) goal += p.small;
+    } else if (ball===0) off += p.small;
+  }
+  return [1-miss,quiet,underTwo,remaining,sd2,seconds/players.length,on,off,run,pass,
+    protect,chase,goal,qb,targets,snaps/players.length,runOut,players.length];
+}
+function _singleWinProbability(features,need) {
+  const {win,single}=window.MFF_SITUATIONS;
+  const clock=features[4], pre=features[5], ppr=features[8], margin=features[9];
+  const ball=features[10], down=features[12], timeouts=features[16];
+  const direction=2*ball-1, offenseLead=direction*margin;
+  // Available play clocks after defensive timeouts, and the deficit after
+  // one catch. Missing situation fields stay unknown to the trained model.
+  const cushion=Math.max(4-down-timeouts,0)*40-clock;
+  const extra=[+(offenseLead>0)*Math.max(0,cushion+40)*direction,
+    ball===1 && margin>=-8 && margin<0 ? pre : 0,down*ball,clock*direction,
+    offenseLead,timeouts*direction,need,need-ppr];
+  const z=single ? _liveTrees(single,features.concat(extra)) : _liveTrees(win,features.concat(need));
+  return 1/(1+Math.exp(-z));
 }
 function _rankPointsDisplay(d, wk, original) {
   const score = _rankWeekScore(d,wk);
@@ -21996,7 +22077,7 @@ window._seasonStripRefresh = _seasonStrip;
     if (window.MFF_SITUATIONS || modelRequested) return;
     modelRequested = true;
     const script = document.createElement('script');
-    script.src = 'data/live_situations.js?v=2026-12-18-situations1';
+    script.src = 'data/live_situations.js?v=2026-12-18-close1';
     script.onerror = () => { modelRequested = false; };
     script.onload = () => { S.modelAt = Date.now(); tick(false); };
     document.head.appendChild(script);
@@ -72432,8 +72513,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (liveSide && window.MFF_SITUATIONS?.win) {
       const need = +((liveSide===a ? b : a).earned - liveSide.earned).toFixed(4);
       if (Number.isFinite(need)) {
-        const z = _liveTrees(window.MFF_SITUATIONS.win, liveSide.lastFeatures.concat(need));
-        const pct = Math.max(1,Math.min(99,Math.round(100/(1+Math.exp(-z)))));
+        const chance = _singleWinProbability(liveSide.lastFeatures,need);
+        const pct = Math.max(1,Math.min(99,Math.round(100*chance)));
         return liveSide===a ? pct : 100-pct;
       }
     }

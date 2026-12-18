@@ -34,7 +34,7 @@ def evaluate(rows):
     rows = rows[rows.year>2024].copy()
     rows['corr'] = 1/(1+np.exp(-1.702*rows.z))
     for year,test in rows.groupby('year'):
-        print(year,'games',test.game.nunique(),'   n   old   covariance   deployed')
+        print(year,'games',test.game.nunique(),'   n   old   covariance   baseline')
         two = test[(test.countA>=2) & (test.countB>=2) & (test.split!='offset')]
         for name,group in [('overall',two),('Q4',two[two.secs<=900]),('early',two[two.secs>900]),
                            ('last4',two[two.secs<=240]),('same',two[two.split=='same']),

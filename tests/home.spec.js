@@ -501,6 +501,52 @@ test('shared scoring increases uncertainty for a stack and reduces it across opp
   expect(result.special).toBe(.5);
 });
 
+test('close comeback probabilities are complementary and cannot rise as the deficit grows',async({page})=>{
+  await home(page,1440);
+  await page.addScriptTag({url:'/data/live_situations.js'});
+  const result=await page.evaluate(()=>{
+    const make=(team,pos,time,ball,pre,usage)=>{
+      const sec=time/3600;
+      const f=['QB','RB','WR','TE'].map(k=>+(k===pos)).concat([
+        time,pre,10,pre*sec,1,ball?-4:4,ball,ball?-4:0,2,6,0,2,1,usage,0,0,usage,58,.9,usage/58,0
+      ]);
+      return _matchupRisk(team,team==='MIN'?'DET':'MIN',pos,1-sec,pre*sec,f);
+    };
+    let maxDifference=0, changed=0;
+    const model=window.MFF_SITUATIONS.comeback;
+    for(const time of [30,90,210,450,840]){
+      const a=[make('MIN','QB',time,1,19,0),make('MIN','WR',time,1,18,9)];
+      const b=[make('DET','RB',time,0,17,3),make('DET','WR',time,0,16,6)];
+      let last=1,lastSingle=1;
+      for(let i=-120;i<=120;i++){
+        const deficit=i/10;
+        const single=_singleWinProbability(a[1].features,deficit);
+        if(!Number.isFinite(single) || single>lastSingle+1e-10 || single<0 || single>1)
+          return {time,deficit,lastSingle,single};
+        lastSingle=single;
+        const input=_matchupInputs(a,b,-deficit);
+        const p=_matchupProbability(input);
+        const reverse=_matchupProbability(_matchupInputs(b,a,deficit));
+        maxDifference=Math.max(maxDifference,Math.abs(1-p-reverse));
+        if(!Number.isFinite(p) || p>last+1e-10 || p<0 || p>1) return {time,deficit,last,p};
+        last=p;
+        const baseline=_matchupProbability({z:input.z,x:input.x});
+        if(Math.abs(deficit)>=10 && p!==baseline) return {time,deficit,p,baseline};
+        if(Math.abs(p-baseline)>.005) changed++;
+      }
+    }
+    const a=[make('MIN','WR',90,1,19,9)], b=[make('DET','RB',90,0,18,4)];
+    const input=_matchupInputs(a,b,-2);
+    delete window.MFF_SITUATIONS.comeback;
+    const restored=_matchupProbability(input)===_matchupProbability({z:input.z,x:input.x});
+    window.MFF_SITUATIONS.comeback=model;
+    return {maxDifference,changed,restored,single:!!window.MFF_SITUATIONS.single};
+  });
+  expect(result).toMatchObject({restored:true,single:true});
+  expect(result.maxDifference).toBeLessThan(1e-9);
+  expect(result.changed).toBeGreaterThan(100);
+});
+
 test('two starters per side update win odds on possession alone across Home and My Teams',async({page})=>{
   await page.clock.install({time:new Date('2026-12-20T21:03:00Z')});
   await page.route('https://firestore.googleapis.com/**',r=>r.abort());
@@ -532,7 +578,7 @@ test('two starters per side update win odds on possession alone across Home and 
     window._mtSavedLeagues=[lg];
     window.MffHome.leagues();
   },players);
-  await page.waitForFunction(()=>!!window.MFF_SITUATIONS?.win);
+  await page.waitForFunction(()=>!!window.MFF_SITUATIONS?.comeback);
   const score=page.locator('#homeTeamLabel .home-contest');
   const odds=score.locator('.home-odds b');
   const pct=async()=>parseInt(await odds.first().innerText());

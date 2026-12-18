@@ -11,10 +11,13 @@ require(path.join(root,'data/live_situations.js'));
 const src = fs.readFileSync(path.join(root,'app.js'),'utf8');
 const start = src.indexOf('function _liveProjectedPoints('), end = src.indexOf('function _rankPointsDisplay(');
 if (start<0 || end<start) throw Error('Check app.js live model boundaries');
-const {project,risk,inputs,probability} = new Function(src.slice(start,end)+
-  '\nreturn {project:_liveProjectedPoints,risk:_matchupRisk,inputs:_matchupInputs,probability:_matchupProbability}')();
+const {project,risk,inputs,probability,profile,single,trees} = new Function(src.slice(start,end)+
+  '\nreturn {project:_liveProjectedPoints,risk:_matchupRisk,inputs:_matchupInputs,probability:_matchupProbability,'+
+  'profile:_comebackSide,single:_singleWinProbability,trees:_liveTrees}')();
 const league={format:{ppr}};
-let seed=12182026;
+// Grade a second draw of fantasy teams and score margins on the same plays.
+const resample=process.argv.includes('--resample');
+let seed=resample?20261218:12182026;
 function random(){
   seed=(Math.imul(1664525,seed)+1013904223)>>>0;
   return seed/4294967296;
@@ -34,8 +37,15 @@ function read(line){
   return {year,week,game,team,id,pos,secs,left:final-(1-ppr)*catches-actual,
     p:risk(team,opp,pos,g.f,remaining,live.features)};
 }
-const output=fs.createWriteStream(path.join(dir,'matchups-'+ppr+'.csv'));
-output.write('year,week,game,secs,split,countA,countB,stack,cross,lead,result,old,new,z,late,x0,x1,x2,x3,x4,x5,x6,x7\n');
+const close=resample || process.argv.includes('--close');
+const one=process.argv.includes('--single');
+if(one && close)throw Error('Choose a single replay mode');
+const name=one?'single':resample?'resampled':close?'close':'matchups';
+const output=fs.createWriteStream(path.join(dir,name+'-'+ppr+'.csv'));
+const fields='beat quiet underTwo remaining sd2 seconds on off run pass protect chase red qb targets snaps lateLead size'.split(' ');
+if(one) output.write('year,game,pid,secs,pos,pre,ball,margin,need,result,new,current\n');
+else output.write('year,week,game,secs,split,countA,countB,stack,cross,lead,result,old,new,z,late,x0,x1,x2,x3,x4,x5,x6,x7'+
+  (close?',current,'+['a','b'].flatMap(side=>fields.map(k=>side+'_'+k)).join(','):'')+'\n');
 const pick=a=>a[Math.floor(random()*a.length)];
 function sample(pool,n) {
   const list=pool.slice();
@@ -65,13 +75,16 @@ function pair(pool,other,n,m,label=other?'mixed':'same'){
     const value=ps=>ps.reduce((s,t)=>s+t.left,0);
     const diff=lead+value(a)-value(b);
     const result=Math.abs(diff)<1e-6?.5:diff>0?1:0;
-    const {z,x}=inputs(a.map(t=>t.p),b.map(t=>t.p),lead);
+    const state=inputs(a.map(t=>t.p),b.map(t=>t.p),lead);
+    const {z,x}=state;
+    if(close && !x)return;
     const sd=28*Math.sqrt(both.reduce((s,t)=>s+1-t.p.f,0)/9);
     const expected=lead+both.reduce((s,t,i)=>s+(i<n?1:-1)*t.p.remaining,0);
     const old=1/(1+Math.exp(-1.702*expected/sd));
     const r=pool[0];
     output.write([r.year,r.week,r.game,r.secs,label,n,m,stack,cross,lead,result,
-      old,probability({z,x}),z,+!!x,...(x||Array(8).fill(0))].join(',')+'\n');
+      old,probability({z,x}),z,+!!x,...(x||Array(8).fill(0)),
+      ...(close?[probability(state),...profile(state.a,-lead),...profile(state.b,lead)]:[])].join(',')+'\n');
     return;
   }
 }
@@ -111,7 +124,21 @@ async function main(){
   let wk;
   for await (const line of lines){
     if(line.startsWith('year,'))continue;
+    if((one || resample) && +line.slice(0,4)<2025)continue;
+    if(one && +line.split(',',4)[3]>900)continue;
     const player=read(line);
+    if(one){
+      const x=player.p?.features;
+      if(!x)continue;
+      for(const need of [-1,0,.5,1,2,3,5]){
+        const diff=player.left-need;
+        const result=Math.abs(diff)<1e-6?.5:diff>0?1:0;
+        const before=1/(1+Math.exp(-trees(window.MFF_SITUATIONS.win,x.concat(need))));
+        output.write([player.year,player.game,player.id,player.secs,player.pos,x[5],x[10],x[9],
+          need,result,before,single(x,need)].join(',')+'\n');
+      }
+      continue;
+    }
     const stamp=player.year+'-'+player.week;
     if(stamp!==wk){run(pools); pools.clear();wk=stamp;}
     const key=player.game+'-'+player.secs;

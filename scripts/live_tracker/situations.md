@@ -1,5 +1,7 @@
 # Live projections and fourth-quarter odds
 
+See the [close-game backtest](comebacks.md) for the updated fourth-quarter odds. The live points forecast described here is unchanged.
+
 The site updates the pregame estimate using the clock, score margin, position and points earned. A second model uses targets, carries, pass attempts, snap share and the situation on the field. Both sides of the matchup use the same models. Points already earned are counted once. A final result always takes precedence.
 
 With one offensive player still playing in the fourth quarter and a finished opponent, the site estimates the chance of beating the actual deficit. The model accounts for possession, down, distance, timeouts, game clock and score when available. Ties count half for the two-way probability display. A completed tie is labeled Tie. See the [multi-player replay](matchups.md) for how win odds work when multiple starters remain.

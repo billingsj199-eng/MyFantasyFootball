@@ -1,5 +1,7 @@
 # Win odds with multiple starters left
 
+This report covers the original matchup model. The [close-game backtest](comebacks.md) measures the next adjustment against this baseline.
+
 For the 2026 games through San Francisco at Los Angeles, the new odds reduced PPR probability error by **3.4% overall** and **10.6% in the last four minutes**. The tests used simulated fantasy matchups built from actual plays. The comparison is with MyFantasyFootball's previous formula.
 
 ## Results

@@ -77,9 +77,9 @@ test('Historical Gemini illustrations match the player era and decode',async({pa
     }));
     return {count:portraits.length,broken,old:window._triviaPortrait('Mike Thomas',1975),newer:window._triviaPortrait('Mike Thomas',2010)};
   });
-  expect(info.count).toBeGreaterThanOrEqual(131);
+  expect(info.count).toBeGreaterThanOrEqual(813);
   expect(info.broken).toEqual([]);
-  expect(info.old).not.toContain('JAX');
+  expect(info.old).toContain('mike-thomas-WAS');
   expect(info.newer).toContain('JAX');
 });
 test('Poll preview uses both trade sides and all Start/Sit choices without exposing an account',async({page})=>{

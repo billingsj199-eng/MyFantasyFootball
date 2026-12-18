@@ -281,7 +281,8 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 }
 @media(max-width:600px){
   #pageTrade #tradeStickyVerdict{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
-  #pageTrade:has(.trade-search:focus) #tradeStickyVerdict{visibility:hidden}
+  /* Keep the sticky verdict out of the way between blur and the option click. */
+  #pageTrade:has(.trade-search:focus,.trade-dropdown.show) #tradeStickyVerdict{visibility:hidden}
   #pageTrade .trade-header{margin-bottom:6px}
   #pageTrade .trade-view-tabs{width:100%}
   #pageTrade .trade-reset-btn{padding-inline:7px;letter-spacing:.5px}
@@ -376,6 +377,7 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 @media(max-width:440px){
   #pageProspect #pmPosTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
   #pageProspect .pm-controls>:is(#pmTeamFilter,#pmDraftClassFilter){grid-column:1/-1}
+  #pageProspect #pmScoringTabs .pm-scoring-btn{padding-inline:6px}
   #pageProspect #pmTeamFilter{max-width:none!important}
 }
 @media(min-width:1161px) and (max-width:1350px){

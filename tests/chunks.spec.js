@@ -7,6 +7,9 @@ const { test, expect } = require('@playwright/test');
 const SPLIT = process.env.MFF_SPLIT === '1';
 
 async function boot(page, path = '/') {
+  // Rankings also loads player images. Retain the later lazy script request
+  // even if those images fill the browser's default resource timing buffer.
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(2000));
   await page.addInitScript(() => { try { localStorage.setItem('mff_seen_intro', '1'); } catch (e) {} });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));

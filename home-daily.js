@@ -53,6 +53,7 @@
       <h2>${title}</h2><p role="status"></p></div>
       <div class="hd-actions">${result?'<button type="button" data-do="board">Leaderboard</button><button type="button" data-do="share">Share score</button>':''}</div></div>`;
     card.querySelector('p').textContent=stat;
+    if (result) window.MffCommunity?.score(card.querySelector('.hd-actions'),id,result.score);
     card.classList.toggle('hd-open',!result);
     if (!result) {
       if (inView) start();

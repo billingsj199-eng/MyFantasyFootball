@@ -28498,6 +28498,7 @@ window.MffArcade = (() => {
     const download=document.createElement('button');download.type='button';download.textContent='Save scorecard';
     download.onclick=e=>{e.stopPropagation();poster(id,String(score),detail);};
     result.append(line,download);root.appendChild(result);
+    if (!featuredDay) window.MffCommunity?.score(result,id,score);
     if(root.closest('.games-subpage.active')){
       tone(win?'win':'miss');if(perfect)celebrate();
     }
@@ -38756,6 +38757,12 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     if (typeof window._liveWeekPoke === 'function') window._liveWeekPoke();
     avgCache = {}; // baseline projections follow the current week/format/injury state
     const cards = names.map(lookup).filter(Boolean).map(build);
+    const poll = document.getElementById('sstDiscord');
+    if (poll) {
+      const players = cards.filter(c => !c.baseline).map(c => c.d.n);
+      poll.hidden = players.length < 2 || !window.MffCommunity;
+      poll.onclick = () => window.MffCommunity.open({kind:'start',players,week:Number(wk),format:fmt,hours:4});
+    }
     window.MffHome?.startSit(names, fmt);
     if (!cards.length) {
       renderSummary([]);
@@ -42086,6 +42093,13 @@ function gameDocFields(doc,keys) {
     const insightsEl = document.getElementById('tradeInsights');
 
     const resultEl = document.getElementById('tradeResult');
+    const poll = document.getElementById('tradeDiscord');
+    if (poll) {
+      const assets = side => side.players.map(i => D[i]?.n).filter(Boolean)
+        .concat(side.picks.map(p => p.year + ' ' + (p._pickNum || slotLabel(p.slot) + ' ' + p.round)));
+      poll.hidden = !window.MffCommunity || !assets(sideA).length || !assets(sideB).length;
+      poll.onclick = () => window.MffCommunity.open({kind:'trade',format:tradeMode,a:assets(sideA),b:assets(sideB),hours:24});
+    }
     if (sum === 0) {
       barA.style.width = '50%'; barB.style.width = '50%';
       verdict.textContent = '';

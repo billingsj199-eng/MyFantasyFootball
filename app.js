@@ -526,6 +526,15 @@ window._thumbHeadshotUrl = function(url) {
   window._mffRescuedUrl = rescued;
 
   window._mffSlug = slugA;
+  // Gemini's historical kit contains names shared by multiple players. Never
+  // apply an illustration outside the matching seasons or to an undated name.
+  window._triviaPortrait = (name,year) => {
+    const record = window.TRIVIA_PORTRAITS?.[name];
+    if (!Array.isArray(record)) return '';
+    const entries = Array.isArray(record[0]) ? record : [record];
+    const entry = entries.find(([,first,last]) => year >= first && year <= last);
+    return entry ? 'headshots/384/' + entry[0] + '.webp' : '';
+  };
 
   window._mffIsCollegeOnly = function(name, d) {
     if (d) {
@@ -34550,7 +34559,28 @@ window.MffArcade.watch();
   // The games chunk may load before or after a permalink activates a panel.
   for (const [id, init] of Object.entries({
     gamesStartsit:startSitGame, gamesCap:capGame,
-    gamesTrivia:root=>window.MffHomeRound(root,'trivia',arc,{seasonRows,mix,paintPhoto,showName,esc,teamLabel}),
+    gamesTrivia:root=>{
+      root.innerHTML='<div class="tq-modes" role="group" aria-label="Trivia mode"><button type="button" aria-pressed="true">Quick quiz</button><button type="button" aria-pressed="false">Custom categories</button></div><div class="tq-standard"></div><div class="tq-custom" hidden></div>';
+      const [quick,custom]=root.querySelectorAll('.tq-modes button');
+      const game=root.querySelector('.tq-standard'), builder=root.querySelector('.tq-custom');
+      window.MffHomeRound(game,'trivia',arc,{seasonRows,mix,paintPhoto,showName,esc,teamLabel});
+      let started=false;
+      function switchMode(isCustom) {
+        game.hidden=isCustom;
+        builder.hidden=!isCustom;
+        quick.setAttribute('aria-pressed',String(!isCustom));
+        custom.setAttribute('aria-pressed',String(isCustom));
+        if(!isCustom || started) return;
+        started=true;
+        builder.textContent='Opening categories…';
+        window._injectScripts(['custom-trivia.js?v=2026-12-18-quiz1'],'CustomTrivia')
+          .then(()=>window.mountCustomTrivia(builder,{esc,mix,showName,seasonRows}))
+          .catch(()=>{started=false;builder.textContent='Could not load categories. Tap Custom categories to retry.';});
+      }
+      quick.onclick=()=>switchMode(false);
+      custom.onclick=()=>switchMode(true);
+      if(new URLSearchParams(location.search).get('categories')==='1') switchMode(true);
+    },
     gamesCareerpath:careerGame, gamesDraftbattle:battleGame,
     gamesConnections:connectionsGame, gamesClock:clockGame
   })) {
@@ -38570,6 +38600,10 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
   }
   function remove(n) { names = names.filter(x => x !== n); save(); render(); }
   window._sstAdd = add;
+  document.getElementById('sstPollBtn').onclick=()=>{
+    const format={ppr:'PPR',half:'Half PPR',std:'Standard'}[fmt];
+    window.mffOpenPoll('lineup',[wkE.textContent,format].filter(Boolean).join(' · '),names.slice());
+  };
   window._sstChoose = (selected, scoring) => {
     if (['half','ppr','std'].includes(scoring)) {
       fmt = scoring;
@@ -42640,6 +42674,14 @@ function gameDocFields(doc,keys) {
       if (typeof toast === 'function') toast('Trade card downloaded');
     } catch (e) { console.warn('[Trade] share card failed:', e); if (typeof toast === 'function') toast('Could not build the card'); }
   });
+  document.getElementById('tradePollBtn').onclick=()=>{
+    const side=s=>[
+      ...s.players.map(i=>D[i]?.n).filter(Boolean),
+      ...s.picks.map(p=>p.year+' '+(p._pickNum || (slotLabel(p.slot)+' '+p.round)))
+    ].join(' + ');
+    const formats={redraft:'Redraft',superflex:'Superflex',dynasty:'Dynasty',dynastysf:'Dynasty superflex'};
+    window.mffOpenPoll('trade',formats[tradeMode]||tradeMode,[side(sideA),side(sideB)]);
+  };
   document.getElementById('tradeShareBtn').addEventListener('click', () => {
     if (!sideA.players.length && !sideA.picks.length && !sideB.players.length && !sideB.picks.length) {
       if (typeof toast === 'function') toast('Add players first, then share');
@@ -62936,6 +62978,8 @@ function gameDocFields(doc,keys) {
     // only if that player had debuted by the board's year, else a 1990s answer showed the son's
     // roster photo (Marvin Harrison, Michael Pittman: 11-02 audit).
     const _yrEarly = _triviaYearOf(answerText, yr);
+    const illustration = window._triviaPortrait(name, _yrEarly);
+    if (illustration) return {url:illustration, gemini:true};
     const _debut = p => { let m = 9999; (p.career || []).forEach(s => { if (s && s.yr && s.yr < m) m = s.yr; }); return m === 9999 ? 0 : m; };
     // Neither may be a player who debuted after the board's year, by D's own career or by
     // the photo's ESPN debut — an exact name can still be a namesake (11-02: Mark Clayton).
@@ -63084,7 +63128,10 @@ function gameDocFields(doc,keys) {
       img.alt='';img.decoding='async';
       // The shared error handler retries the imported headshots and local
       // jersey cutouts. Keep a locked college photo out of the NFL chain.
-      if(!item.headshot && !info.credit) {
+      if(info.gemini) {
+        img.className='trivia-gemini';
+        img.title='Illustration made with Gemini';
+      } else if(!item.headshot && !info.credit) {
         img.dataset.hsName=name;
         img.dataset.hsPortrait='';
         img.dataset.hsTeam=item.team||'';

@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-18-trivia" as="script">
+<link rel="preload" href="app.js?v=2026-12-18-vote1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -126,6 +126,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="stylesheet" href="styles/main.css?v=2026-12-18-trivia">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-discord1">
 <link rel="stylesheet" href="styles/home-daily.css?v=2026-12-18-trivia">
+<link rel="stylesheet" href="styles/quiz-polls.css?v=2026-12-18-quiz1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -2345,6 +2346,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="lg-dropdown" id="sstDropdown" style="display:none"></div>
 </div>
 <div class="lg-pos-btns" id="sstPosFilter"></div>
+<button class="lg-pos-btn mff-poll-btn" id="sstPollBtn" type="button">Create poll</button>
 <button class="lg-pos-btn" id="sstClear" title="Remove every player" style="margin-left:auto">Clear</button>
 </div>
 <div id="sstSuggestions" class="wh" aria-label="Quick comparisons"></div>
@@ -3902,6 +3904,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <!-- ENTRY (Jack 10-29): the tab opens on two choices. PLAY DAILY opens today's
      board at once; LIBRARY opens the drill-down. After a pick the tiles collapse
      to a slim switch so you can flip between the two. -->
+<a class="tq-build-link" href="?categories=1#games-trivia">Build a custom quiz →</a>
 <div class="trivia-entry" id="triviaEntry">
 <button type="button" class="trivia-entry-tile" id="triviaEntryDaily" onclick="window._triviaEntryPick('daily')">
 <span class="trivia-entry-k">PLAY DAILY</span>
@@ -4756,6 +4759,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <div class="trade-verdict-sub" id="tradeEvenHint" style="display:none;margin-top:4px;color:var(--accent)"></div>
 <div class="trade-insights" id="tradeInsights" style="display:none"></div>
 <div style="display:flex;gap:8px;justify-content:center;margin-top:1rem;flex-wrap:wrap">
+<button class="trade-reset-btn mff-poll-btn" type="button" id="tradePollBtn">CREATE POLL</button>
 <button class="trade-reset-btn" id="tradeShareBtn" title="Copy a shareable URL of this trade">🔗 SHARE</button>
 <button class="trade-reset-btn" id="tradeCardBtn" title="Download this trade as an image (verdict, both sides, the even-up line)">🖼 SHARE CARD</button>
 <button class="trade-reset-btn" id="tradeResetBtn">RESET TRADE</button>
@@ -6269,7 +6273,7 @@ window._loadLegendHeadshots = function(opts) {
   if (window._legendHeadshotsPromise) return window._legendHeadshotsPromise;
   // + espn_debut_years.js (11-02): ESPN id -> first season, so a same-name player's photo
   // is refused on a board from before his debut (scripts/pull_espn_debut_years.py).
-  window._legendHeadshotsPromise = _injectScripts(['data/legend_hs_local.js?v=2026-10-28-1756', 'data/legend_headshots.js?v=2026-11-02-facefb', 'data/player_cutouts.js?v=2026-10-29-cutouts2', 'data/espn_debut_years.js?v=2026-11-02', 'data/legend_photo_birth_years.js?v=2026-11-02-facefb'], 'LegendHeadshots', opts);
+  window._legendHeadshotsPromise = _injectScripts(['data/trivia_portraits.js?v=2026-12-18-gem1', 'data/legend_hs_local.js?v=2026-10-28-1756', 'data/legend_headshots.js?v=2026-11-02-facefb', 'data/player_cutouts.js?v=2026-10-29-cutouts2', 'data/espn_debut_years.js?v=2026-11-02', 'data/legend_photo_birth_years.js?v=2026-11-02-facefb'], 'LegendHeadshots', opts);
   return window._legendHeadshotsPromise;
 };
 
@@ -6359,7 +6363,8 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-18-trivia"></script>
+<script defer src="app.js?v=2026-12-18-vote1"></script>
+<script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-16-load3"></script>
 <script defer src="home-daily.js?v=2026-12-18-trivia"></script>
 

@@ -1,6 +1,53 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // A poll link is readable by ID only. The public record has counts, never
+    // voter IDs. One private, immutable ballot and its counter change atomically.
+    match /fan_polls/{id} {
+      function member() {
+        return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      function choiceOK(options,i) {
+        return i >= options.size() ||
+          (options[i] is string && options[i].size() > 0 && options[i].size() <= 300);
+      }
+      function validPoll(p) {
+        return p.keys().hasOnly(['kind','format','options','created','counts'])
+          && p.created == request.time && p.kind in ['trade','lineup']
+          && p.format is string && p.format.size() <= 64
+          && p.options is list && p.options.size() >= 2 && p.options.size() <= 8
+          && (p.kind != 'trade' || p.options.size() == 2)
+          && p.options.toSet().size() == p.options.size()
+          && choiceOK(p.options,0) && choiceOK(p.options,1) && choiceOK(p.options,2)
+          && choiceOK(p.options,3) && choiceOK(p.options,4) && choiceOK(p.options,5)
+          && choiceOK(p.options,6) && choiceOK(p.options,7)
+          && p.counts == {'0':0,'1':0,'2':0,'3':0,'4':0,'5':0,'6':0,'7':0};
+      }
+      function ballotPath() {
+        return /databases/$(database)/documents/fan_polls/$(id)/ballots/$(request.auth.uid);
+      }
+      function addsOne(before, after, vote) {
+        let k = string(vote);
+        return vote is int && vote >= 0 && vote < before.options.size()
+          && after.diff(before).affectedKeys().hasOnly(['counts'])
+          && after.counts.diff(before.counts).affectedKeys().hasOnly([k])
+          && after.counts[k] is int && after.counts[k] == before.counts[k] + 1;
+      }
+      allow get: if true;
+      allow create: if member() && id.matches('^[a-zA-Z0-9]{20}$') && validPoll(request.resource.data);
+      allow update: if member() && !exists(ballotPath())
+        && addsOne(resource.data,request.resource.data,getAfter(ballotPath()).data.choice);
+      match /ballots/{uid} {
+        function parentPath() {
+          return /databases/$(database)/documents/fan_polls/$(id);
+        }
+        allow get: if member() && request.auth.uid == uid;
+        allow create: if member() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['choice'])
+          && addsOne(get(parentPath()).data,getAfter(parentPath()).data,request.resource.data.choice);
+      }
+    }
+
     // leaderboard/{uid}: public-read game leaderboards. 2026-08-31 audit
     // hardening: owner-only writes now also pin the doc shape. All client
     // writers use set(..., {merge:true}), and rules see the MERGED doc as

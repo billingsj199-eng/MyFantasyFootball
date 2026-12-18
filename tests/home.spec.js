@@ -478,6 +478,87 @@ test('finished weeks count exactly once in ROS and weekly points keep the origin
   expect(result.next.sum).toBeCloseTo(result.all[0].sum-28.2,1);
 });
 
+test('shared scoring increases uncertainty for a stack and reduces it across opponents',async({page})=>{
+  await home(page,1440);
+  const result=await page.evaluate(()=>{
+    const make=(team,pos,opp)=>_matchupRisk(team,opp,pos,.65,5);
+    const qb=make('DET','QB','MIN'), other=make('BUF','RB','CHI');
+    const receiver=make('DET','WR','MIN'), unrelated=make('SF','WR','LAC');
+    const spread=(a,b,edge)=>_matchupProbability(_matchupInputs(a,b,edge));
+    const risk=[qb,other], opponents=[receiver,unrelated];
+    return {
+      stack:spread([qb,receiver],[other,unrelated],4),
+      independent:spread([qb,unrelated],[other,make('NYG','WR','DAL')],4),
+      cross:spread(risk,opponents,4),reverse:spread(opponents,risk,-4),
+      missing:_matchupInputs([qb],[null],3),
+      special:spread([make('BUF','K','CHI'),make('CHI','DST','BUF')],[qb,receiver],0)
+    };
+  });
+  expect(result.stack).toBeLessThan(result.independent);
+  expect(result.independent).toBeLessThan(result.cross);
+  expect(result.cross+result.reverse).toBeCloseTo(1,8);
+  expect(result.missing).toBeNull();
+  expect(result.special).toBe(.5);
+});
+
+test('two starters per side update win odds on possession alone across Home and My Teams',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-20T21:03:00Z')});
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  await page.route('https://api.sleeper.com/stats/**',r=>r.fulfill({json:[]}));
+  const players=['Justin Jefferson','Jordan Addison','Amon-Ra St. Brown','Jahmyr Gibbs'];
+  let ball='MIN', ahead=false, final=false;
+  await page.route('**/liveNfl',async route=>{
+    const at=await page.evaluate(()=>Date.now());
+    const points=players.map((name,i)=>{
+      const ppr=[14,5,9,12][i];
+      return {name,team:i<2?'MIN':'DET',ppr,half:ppr-1,std:ppr-2,
+        usage:{rec_tgt:[9,4,6,3][i],rush_att:i===3?12:0,off_snp:[51,42,50,40][i],tm_off_snp:56}};
+    });
+    const situation={possession:ball,down:1,distance:10,isGoalToGo:false,awayTimeouts:1,homeTimeouts:1};
+    const status={type:{state:final?'post':'in'},period:4,displayClock:final?'0:00':'4:00'};
+    const competitors=[{homeAway:'home',team:{abbreviation:'MIN'},score:ahead?24:20},
+      {homeAway:'away',team:{abbreviation:'DET'},score:ahead?20:24}];
+    await route.fulfill({json:{at,year:2026,week:{number:15},pointsAt:at,
+      events:[{competitions:[{competitors,status,situation}]}],points}});
+  });
+  await home(page,1440);
+  await savedLeagues(page);
+  await page.evaluate(async players=>{
+    await window._loadWeeklyCore();
+    const lg=window._mtSavedLeagues[0];
+    lg.format={...lg.format,starters:2,rosterPositions:['WR','FLEX']};
+    lg.teams.forEach((t,i)=>{t.players=t.starters=players.slice(2*i,2*i+2);});
+    window._weeklyAdjustPpg=d=>[19,12,16,18][players.indexOf(d.n)]??10;
+    window._mtSavedLeagues=[lg];
+    window.MffHome.leagues();
+  },players);
+  await page.waitForFunction(()=>!!window.MFF_SITUATIONS?.win);
+  const score=page.locator('#homeTeamLabel .home-contest');
+  const odds=score.locator('.home-odds b');
+  const pct=async()=>parseInt(await odds.first().innerText());
+  await expect(score.locator('.home-total .scored')).toHaveText('19.0');
+  await expect(score.locator('.home-rival strong')).toContainText('21.0');
+  const driving=await pct();
+  expect(driving).toBeGreaterThan(0);
+  expect(driving).toBeLessThan(100);
+  ball='DET';
+  await page.clock.fastForward(32000);
+  await expect.poll(pct).toBeLessThan(driving);
+  const defending=await pct();
+  await expect(odds).toHaveText([defending+'% win',100-defending+'% win']);
+  await score.click();
+  const duel=page.locator('#mtMatchups .mt-duel[open]');
+  const duelOdds=duel.locator('.mt-duel-odds b');
+  await expect(duelOdds).toHaveText([defending+'%',100-defending+'%']);
+  await expect(duel.locator('.mt-duel-points .home-live-proj')).toHaveCount(4);
+  ahead=true;ball='MIN';
+  await page.clock.fastForward(32000);
+  await expect(duelOdds.first()).not.toHaveText(defending+'%');
+  final=true;
+  await page.clock.fastForward(32000);
+  await expect(duelOdds).toHaveText(['0%','100%']);
+});
+
 test('last receiver down two in PPR responds to possession, usage and a late lead',async({page})=>{
   await page.clock.install({time:new Date('2026-12-20T21:03:00Z')});
   await page.route('https://firestore.googleapis.com/**',r=>r.abort());

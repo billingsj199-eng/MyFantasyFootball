@@ -18752,6 +18752,73 @@ function _liveTrees([bias,trees],x) {
   }
   return bias;
 }
+// Interpolate the Sim Lab residual-variance and same-game correlation tables.
+function _liveCurve(grid,rows,f,col) {
+  let h = grid.findIndex(x=>x>=f);
+  if (h<0) h = grid.length-1;
+  const l = Math.max(0,h-1), t = h===l ? 0 : (f-grid[l])/(grid[h]-grid[l]);
+  const a = col==null ? rows[l] : rows[l][col], b = col==null ? rows[h] : rows[h][col];
+  return a + t*(b-a);
+}
+function _matchupRisk(team,opp,position,f,remaining,features) {
+  const model = window.SIM_PROJ_2026?.liveModel?.liveVar;
+  const pos = position==='WR' || position==='TE' ? 'REC' : position;
+  const rows = model?.pos?.[pos];
+  if (!rows || !Number.isFinite(remaining) || !Number.isFinite(f)) return null;
+  f = Math.min(.99, Math.max(0,f));
+  const variance = _liveCurve(model.grid,rows,f,0) + _liveCurve(model.grid,rows,f,1)*remaining**2;
+  const win = window.MFF_SITUATIONS?.win;
+  const chance = need => 1/(1+Math.exp(-_liveTrees(win,features.concat(need))));
+  return {team,opp,pos,f,remaining,sd:Math.sqrt(Math.max(.001,variance)),
+    small:features && win ? chance(.5) : null, big:features && win ? chance(2) : null};
+}
+function _matchupInputs(a,b,lead) {
+  const corr = window.SIM_PROJ_2026?.liveModel?.liveCorr;
+  const players = a.concat(b);
+  if (!corr || players.length<2 || players.some(p=>!p)) return null;
+  let variance=0, projected=lead, quiet=1, underTwo=1, small=0, big=0, skew=0, volume=0;
+  const complete = a.length>0 && b.length>0 && players.every(p=>p.small!=null);
+  for (let i=0; i<players.length; i++) {
+    const p = players[i], sign = i<a.length ? 1 : -1;
+    projected += sign*p.remaining;
+    variance += p.sd**2;
+    volume += p.sd**2;
+    skew += sign*p.sd**2;
+    if (complete) {
+      quiet *= 1-p.small;
+      underTwo *= 1-p.big;
+      small += sign*p.small;
+      big += sign*p.big;
+    }
+    for (let j=0; j<i; j++) {
+      const q = players[j];
+      const relation = p.team && p.team===q.team ? 'same' :
+        (p.opp && p.opp===q.team || q.opp && q.opp===p.team) ? 'opp' : null;
+      if (!relation) continue;
+      const key = relation+':'+[p.pos,q.pos].sort().join('|');
+      const rows = corr.pairs[key]?.rho;
+      if (!rows) continue;
+      const rho = _liveCurve(corr.grid,rows,(p.f+q.f)/2);
+      // A shared touchdown increases variance on a stack, but cancels
+      // some of the uncertainty when the QB faces his own receiver.
+      variance += 2*sign*(j<a.length?1:-1)*rho*p.sd*q.sd;
+    }
+  }
+  const z = projected/Math.sqrt(Math.max(variance,volume*.1));
+  if (!complete) return {z};
+  // If a small lead is likely to survive a scoreless finish, the current
+  // leader has an advantage that the projected margin alone misses.
+  const size = Math.sqrt(players.length);
+  return {z, x:[z,Math.tanh(z),Math.sign(lead)*quiet,Math.tanh(lead/2)*underTwo,
+    small/size,big/size,skew/volume,quiet*z]};
+}
+function _matchupProbability({z,x}) {
+  // scripts/live_tracker/fit_matchups.py. Each feature changes sign
+  // when the two teams are reversed, so the odds are complementary.
+  const weights = [1.3122,.53444,2.35812,.08555,.57779,.42224,-.3702,-1.0473];
+  const logit = x ? x.reduce((sum,v,i)=>sum+v*weights[i],0) : 1.702*z;
+  return 1/(1+Math.exp(-logit));
+}
 function _rankPointsDisplay(d, wk, original) {
   const score = _rankWeekScore(d,wk);
   if (!score) return null;
@@ -72231,19 +72298,27 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const active = rows.filter(p => p?.d);
     const unknown = rows.some(p => p && !p.d);
     const note = unknown ? 'Incomplete lineup data' : total?.label === 'Updating' ? 'Updating points' : '';
-    const left = active.reduce((n,p) => {
-      if (p.live?.st === 'post' || p.out === 'BYE' ||
-          (!p.live && window.getNflScheduleForTeam?.(teamAbbr(p.d.t))?.[a.week]?.bye)) return n;
-      if (!p.live) return n + 1;
-      const f = window._liveGameFor(p.d)?.f;
-      return n + (Number.isFinite(f) ? Math.max(.01, 1-f) : 1);
-    }, 0);
+    const risks = [];
+    let left = 0;
+    for (const p of active) {
+      if (p.live?.st==='post' || p.out==='BYE' || (!p.live && p.out==='OUT')) continue;
+      const abbr = teamAbbr(p.d.t);
+      const schedule = window.getNflScheduleForTeam?.(abbr)?.[a.week];
+      if (!p.live && schedule?.bye) continue;
+      const g = window._liveGameFor(p.d);
+      const f = p.live ? g?.f : 0;
+      left += Number.isFinite(f) ? Math.max(.01, 1-f) : 1;
+      // Only future production is uncertain. The points already scored
+      // (including D/ST's opening allowance) are in the margin below.
+      risks.push(_matchupRisk(abbr,g?.opp || schedule?.opp,p.d.s,f,
+        p.ppg - (p.live?.actual ?? 0), p.live?.features));
+    }
     const done = !left && !note;
     // Compare final scores before display rounding (e.g. two QBs a hundredth apart).
     const finish = done ? active.reduce((sum,p) => sum + (p.live?.actual || 0), 0) : a.actualPts;
     const playing = active.filter(p=>p.live?.st==='in');
-    const lastFeatures = playing.length===1 && active.every(p=>p.live || p.out==='BYE') ? playing[0].live.features : null;
-    return { team, rows, slots:a.lineup.slots, note, done, finish, lastFeatures,
+    const lastFeatures = playing.length===1 && risks.length===1 ? playing[0].live.features : null;
+    return { team, rows, slots:a.lineup.slots, note, done, finish, lastFeatures, risks,
       earned: active.reduce((sum,p) => sum + (p.live?.actual || 0), 0),
       scored:total ? total.scored : unknown ? null : 0,
       projected:done ? null : total?.projected,
@@ -72265,8 +72340,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         return liveSide===a ? pct : 100-pct;
       }
     }
-    // Same weekly 28-point team deviation as before. Scale variance by
-    // the fraction of starter time still to play, including live clocks.
+    const inputs = _matchupInputs(a.risks,b.risks,Math.round((a.earned-b.earned)*1e4)/1e4);
+    if (inputs && Number.isFinite(inputs.z)) {
+      return Math.min(99,Math.max(1,Math.round(100*_matchupProbability(inputs))));
+    }
+    // Missing tables or a single starter without a game state.
     const sd = 28 * Math.sqrt(a.remaining + b.remaining);
     const odds = Math.round(100 / (1 + Math.exp(-1.702 * diff / sd)));
     return Math.min(99, Math.max(1, odds));
@@ -72314,7 +72392,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const pct = _mtMatchupOdds(a,b);
     const final = a.done && b.done;
     const label = pct === 'Tie' ? 'Final · Tie' : final ? 'Final' : 'Win probability';
-    const method = (b.done && a.lastFeatures || a.done && b.lastFeatures) ? 'Last player · Game situation and points needed · Ties count half' : 'Projected margin and playing time left';
+    const method = final ? 'Final score' : (b.done && a.lastFeatures || a.done && b.lastFeatures) ?
+      'Last player · Game situation and points needed · Ties count half' :
+      'Current lead, remaining starters, game situations and shared scoring plays';
     const odds = typeof pct === 'number' ? `<span class="mt-duel-odds" title="${method}">
       <b>${pct}%</b><span class="mt-duel-track"><span style="width:${pct}%"></span></span><b>${100-pct}%</b>
     </span>` : '';

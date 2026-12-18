@@ -30,7 +30,7 @@
       return {channel:'start-sit',question:'Who should I start?',context:'Week '+week+' · '+choice(scoring,format),answers:players,hours};
     }
     check(kind === 'trade');
-    const pick = /^20\d\d (?:(?:Early|Mid|Late) (?:1st|2nd|3rd|[4-9]th)|[1-9]\.\d{2})$/;
+    const pick = /^20\d\d (?:(?:(?:Early|Mid|Late) )?(?:1st|2nd|3rd|[4-9]th)|[1-9]\.\d{2})$/;
     for (const side of [a,b]) {
       check(Array.isArray(side) && side.length>0 && side.length<=20,'Choose 1–20 players or picks for each side.');
       check(side.every(n=>player(n) || (typeof n==='string' && pick.test(n))),'Check the players and picks in this trade.');

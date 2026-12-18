@@ -113,8 +113,9 @@
     function render(info){
       account.replaceChildren();
       if(!info.linked) {
-        const intro=note('Already in the server? Open ');
-        intro.append(link('#mff-updates',info.panel?updates+'/'+info.panel:updates),document.createTextNode(' and tap “Connect website”. Enter your private code here once.'));
+        const intro=note('Tap “Connect website” in the pinned Discord post. Paste your private code here to link once.');
+        const getCode=link('Get code in Discord ↗',info.panel?updates+'/'+info.panel:updates,'dc-main');
+        getCode.prepend(badge());
         const code=el('input');
         code.placeholder='Discord code';code.autocomplete='off';code.maxLength=24;code.spellcheck=false;
         code.setAttribute('aria-label','Discord connection code');
@@ -131,7 +132,7 @@
               action('Connect @'+identity.name,()=>request('link',{code:value},render),'dc-main'),action('Back',()=>render(info)));
           });
         };
-        account.append(intro,form,link('Join Discord',invite));
+        account.append(intro,getCode,form,link('Join Discord',invite));
         return;
       }
       const who=el('div','dc-who');

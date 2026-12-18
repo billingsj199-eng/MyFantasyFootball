@@ -14,7 +14,7 @@ async function connected(page,linked=true) {
       calls.push(data);
       if(data.op==='post')return {data:{id:'123456789012345678'}};
       if(data.op==='link')linked=true;
-      return {data:{linked,name:'footballfan',board:false,roles:['dynasty']}};
+      return {data:{linked,name:'footballfan',board:false,roles:['dynasty'],panel:'1583475680497242204'}};
     };
     window.firebase={app:()=>({functions:()=>({httpsCallable:()=>community})})};
   },linked);
@@ -85,6 +85,7 @@ test('Game score lets a guest preview, then pair without publishing',async({page
   await page.keyboard.press('Escape');
   await connected(page,false);
   await preview();
+  await expect(page.getByRole('link',{name:/Get code in Discord/})).toHaveAttribute('href',/1583461603737604126\/1583475680497242204$/);
   await page.getByLabel('Discord connection code').fill('TEST');
   await page.getByText('Check code').click();
   await page.getByText('Connect @footballfan').click();

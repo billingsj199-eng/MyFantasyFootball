@@ -176,14 +176,15 @@ test('My Teams scores finished games in the selected league and projects the res
   // Week 15 box scores, 327 passing yards, 3 TD, 1 INT, 15 rushing yards and a lost fumble.
   await expect(rows.nth(0).locator('strong')).toHaveText('22.6');
   await expect(rows.nth(3).locator('strong')).toHaveText('13.8');
-  await expect(total).toContainText('Final + proj.');
+  await expect(total.locator('.scored')).toHaveText('36.4');
   const before=(await rows.locator('strong').allTextContents()).map(Number);
   expect(before[1]).toBeGreaterThan(0);
   expect(before[2]).toBeGreaterThan(0);
-  expect(Number(await total.locator('strong').textContent())).toBeCloseTo(before.reduce((a,b)=>a+b),1);
+  expect(Number(await total.locator('.projected').textContent())).toBeCloseTo(before.reduce((a,b)=>a+b),1);
   await page.selectOption('#homeSelect','1');
   await expect(rows.nth(0).locator('strong')).toHaveText('29.6');
   await expect(rows.nth(3).locator('strong')).toHaveText('17.7');
+  await expect(total.locator('.scored')).toHaveText('47.3');
   for (const width of [1440,390,320]) {
     await page.setViewportSize({width,height:850});
     if(width<500) await page.click('[data-hub="view:team"]');
@@ -223,29 +224,32 @@ test('My Teams refreshes actual points, remaining projection and total without a
   const total=page.locator('#homeTeamLabel .home-total');
   await expect(pair).toHaveText('7.2 (15.4)');
   await expect(rows.locator('.home-line-score small')).toHaveText(['Final','Live · Q3 15:00','Proj']);
-  await expect(total.locator('strong')).toHaveText('59.0'); // 23.6 final + 15.4 live + 20 upcoming
-  await expect(total.locator('small')).toHaveText('Live proj.');
+  // Earned 23.6 + 7.2. Projected 23.6 + 15.4 + 20.
+  await expect(total.locator('strong')).toHaveText('30.8 (59.0)');
+  await expect(total.locator('small')).toHaveText('Scored (proj.)');
+  expect(await total.evaluate(el=>getComputedStyle(el.querySelector('.scored')).color!==getComputedStyle(el.querySelector('.projected')).color)).toBe(true);
   for(const width of [1440,390,320]){
     await page.setViewportSize({width,height:844});
     if(width===390) await page.click('[data-hub="view:team"]');
     await expect(pair).toBeVisible();
+    expect(await total.evaluate(el=>el.getBoundingClientRect().right<=innerWidth)).toBe(true);
     expect(await rows.evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
     expect(await pair.evaluate(el=>getComputedStyle(el.firstElementChild).color!==getComputedStyle(el.lastElementChild).color)).toBe(true);
   }
   stage=1;
   await page.clock.fastForward(32000);
   await expect(pair).toHaveText('12.4 (16.5)');
-  await expect(total.locator('strong')).toHaveText('60.1');
+  await expect(total.locator('strong')).toHaveText('36.0 (60.1)');
   stage=2; // No new points, only less time remaining.
   await page.clock.fastForward(32000);
   await expect(pair).toHaveText('12.4 (14.5)');
-  await expect(total.locator('strong')).toHaveText('58.1');
+  await expect(total.locator('strong')).toHaveText('36.0 (58.1)');
   stage=3;
   await page.clock.fastForward(32000);
   await expect(rows.nth(1).locator('.home-line-score small')).toHaveText('Final');
   await expect(rows.nth(1).locator('strong')).toHaveText('14.9');
   await expect(pair).toHaveCount(0);
-  await expect(total.locator('strong')).toHaveText('58.5');
+  await expect(total.locator('strong')).toHaveText('38.5 (58.5)');
 });
 
 test('My Teams refreshes official Sleeper scores from kickoff through final, including zero and negatives',async({page})=>{
@@ -274,16 +278,19 @@ test('My Teams refreshes official Sleeper scores from kickoff through final, inc
     window.MffHome.leagues();
   });
   await expect(page.locator('#homeTeamLabel')).toContainText('vs Road team');
-  await expect(page.locator('#homeTeamLabel')).toContainText('Projected');
+  const total=page.locator('#homeTeamLabel .home-total');
+  await expect(total.locator('strong')).toHaveText(/^0\.0 \(\d+\.\d\)$/);
   phase='in';
   await page.evaluate(()=>{
     Object.values(window._liveWeekState.games).forEach(g=>Object.assign(g,{st:'in',f:.5,tag:'HALF'}));
     window.MffHome.refresh();
   });
   await expect(page.locator('#homeTeamPreview .home-live-pair strong')).toHaveText(['7.2','0.0','-1.2','5.4']);
+  await expect(total.locator('.scored')).toHaveText('11.4');
   qb=13.2;
   await page.clock.fastForward(32000);
   await expect(page.locator('#homeTeamPreview .home-live-pair strong')).toHaveText(['13.2','0.0','-1.2','5.4']);
+  await expect(total.locator('.scored')).toHaveText('17.4');
   phase='post';
   await page.evaluate(()=>{
     Object.values(window._liveWeekState.games).forEach(g=>g.st='post');
@@ -292,6 +299,7 @@ test('My Teams refreshes official Sleeper scores from kickoff through final, inc
   await expect(page.locator('#homeTeamPreview .preview-starter strong')).toHaveText(['25.7','0.0','-1.2','7.8']);
   await expect(page.locator('#homeTeamLabel .home-total strong')).toHaveText('32.3');
   await expect(page.locator('#homeTeamLabel .home-total small')).toHaveText('Final');
+  await expect(total.locator('.projected')).toHaveCount(0);
   await expect(page.locator('#homeRankPreview .home-cols')).toContainText('Proj');
 });
 
@@ -325,9 +333,10 @@ test('a missing final stays pending until the league can score the stat line',as
   const qb=page.locator('#homeTeamPreview .preview-starter').first();
   await expect(qb.locator('strong')).toHaveText('—');
   await expect(page.locator('#homeTeamLabel')).toContainText('Updating');
+  await expect(page.locator('#homeTeamLabel .home-total strong')).toHaveText('—');
   release();
   await expect(qb.locator('strong')).toHaveText('20.0');
-  await expect(page.locator('#homeTeamLabel')).toContainText('Final + proj.');
+  await expect(page.locator('#homeTeamLabel .scored')).toHaveText('20.0');
 });
 
 test('weekly projections under ROS points match the player card without changing the weighted total',async({page})=>{

@@ -526,9 +526,10 @@
     $('homeTeamPreview').classList.toggle('has-live',hasLive);
     const pending = finals.some(p=>!Number.isFinite(p.pts));
     const mixed = finals.length > 0 && finals.length < active.length;
-    const totalLabel = pending ? 'Updating' : hasLive ? 'Live proj.' : mixed ? 'Final + proj.' : finals.length ? 'Final' : 'Projected';
+    const totals = l?.totals;
+    const estimate = totals?.projected == null ? '' : ` <span class="home-live-proj">(<span class="projected">${number(totals.projected)}</span>)</span>`;
     show('homeTeamLabel',lg ? `<span class="home-club"><strong>${esc(league)}</strong><small>${esc(info)}</small></span>`+
-      (l ? `<span class="home-total"><strong class="projected">${pending?'—':number(l.actualPts)}</strong><small>${totalLabel}</small></span>` : '') : 'Your starting lineup');
+      (totals ? `<span class="home-total"><strong><span class="scored">${number(totals.scored)}</span>${estimate}</strong><small>${esc(totals.label)}</small></span>` : '') : 'Your starting lineup');
     if (!l?.starters?.length) {
       const text = !lg ? (list().length ? 'Choose a league above to see your starters.' : 'Connect a league to see your starting lineup.') :
         !t ? 'Choose your team in My Teams to see your starting lineup.' :

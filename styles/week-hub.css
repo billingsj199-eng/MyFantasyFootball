@@ -502,7 +502,10 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 #pageHome .home-cols>:last-child{text-align:center}
 #pageHome .home-player .home-points[style*="#b91c1c"]{color:#ff7979}
 html[data-theme=light] #pageHome .home-points{color:color-mix(in srgb,var(--points) 56%,#050817)!important}
-.home-total .projected{color:var(--green)}
+.home-total .scored{color:var(--green)}
+.home-total strong,.mt-starter-total strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mt-starter-total{container-type:inline-size}
+.mt-check-overview .mt-starter-total strong{font-size:clamp(12px,15cqw,23px)}
 #pageHome .home-line-score{display:grid;gap:3px;text-align:center;line-height:1.1}
 .home-line-score small{font-size:clamp(9px,2.3cqw,10px);letter-spacing:.04em;text-transform:uppercase;color:var(--text2)}
 .has-live .home-line-score:not(.home-live-score){width:clamp(36px,12cqw,55px);justify-self:center}

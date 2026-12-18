@@ -75108,7 +75108,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
                     pts: final || live ? p.live.actual : p?.d ? p.ppg : null,
                     projected: live ? p.live.projected : null };
                 }),
-                delta: a.delta, actualPts: a.actualPts, optimalPts: a.optimalPts, empty: a.empty,
+                delta: a.delta, actualPts: a.actualPts, totals: _mtStarterTotals(a), optimalPts: a.optimalPts, empty: a.empty,
                 flagged: a.flagged.map(p => p.name + (p.out ? ' (' + p.out + ')' : '')),
                 locked: (a.locked || []).length,
                 moves: a.moves.filter(m => m.start).slice(0, 3).map(m => ({ start: slim(m.start), sit: slim(m.sit), gain: m.gain }))
@@ -75692,6 +75692,24 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     info.forEach(p => { if (p.locked) locked.push(p); });
     return { lineup: lu, basis, week: wk, actual, actualPts: r1(actualPts), optimalPts: r1(optimalPts), delta: r1(optimalPts - actualPts), shouldStart, shouldSit, moves, empty, flagged, entry, locked };
   }
+  // actualPts is the expected finish of the lineup the manager actually set.
+  // Only starters who have kicked off contribute to the score so far.
+  function _mtStarterTotals(a) {
+    if (!a.week) return null;
+    const starters = a.actual.filter(Boolean).map(a.entry).filter(p => p.d);
+    if (!starters.length) return null;
+    const started = starters.filter(p => p.live);
+    const reported = started.filter(p => Number.isFinite(p.live.actual));
+    const pending = started.length !== reported.length;
+    const missingFinal = started.some(p => p.live.st === 'post' && !Number.isFinite(p.live.actual));
+    const done = starters.every(p => p.live?.st === 'post');
+    const points = reported.reduce((sum,p) => sum + p.live.actual, 0);
+    return {
+      scored: pending && !reported.length ? null : Math.round(points * 10) / 10,
+      projected: done || missingFinal ? null : a.actualPts,
+      label: pending ? 'Updating' : done ? 'Final' : 'Scored (proj.)'
+    };
+  }
   window._mtToggleLineupCheck = function () {
     const box = document.getElementById('mtLineupCheck');
     if (!box) return;
@@ -75734,8 +75752,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         html += `<div style="font-size:.72rem;color:var(--text2)">Couldn't build a lineup for this league's roster settings.</div>`;
       } else {
         const good = a.delta < 0.5 && !a.empty && !a.flagged.length;
+        const totals = _mtStarterTotals(a);
+        const scored = totals ? totals.scored?.toFixed(1) ?? '—' : a.actualPts;
+        const estimate = totals?.projected == null ? '' : ' <span class="home-live-proj">(' + totals.projected.toFixed(1) + ')</span>';
         html += `<div class="mt-check-overview">
-          <div>${a.locked.some(p=>p.locked==='start' && p.live?.st==='in')?'Live proj.':'Current'}<strong>${a.actualPts}</strong></div>
+          <div class="mt-starter-total">${totals?.label || 'Current'}<strong>${scored}${estimate}</strong></div>
           <div>Best lineup<strong>${a.optimalPts}</strong></div>
           <div>${good?'Lineup':'Potential gain'}<strong>${good?'Optimal':(a.delta>0?'+'+a.delta:'—')}</strong></div>
         </div><div class="mt-check-notices">`;
@@ -75775,7 +75796,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         const sitSet = new Set(a.shouldSit.map(p => p.name));
         const startSet = new Set(a.shouldStart.map(p => p.name));
         html += `<div class="mt-check-lists">`;
-        html += `<div><div style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1px;color:var(--text2);margin-bottom:4px">YOUR SET LINEUP · ${a.actualPts}</div>`;
+        html += `<div><div style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1px;color:var(--text2);margin-bottom:4px">YOUR SET LINEUP · ${scored}${estimate}</div>`;
         a.actual.forEach(n => {
           html += n ? row(n, sitSet.has(n) ? 'sit' : '') : `<div class="mt-check-row" style="font-size:.7rem;color:var(--red);font-weight:700">EMPTY SLOT</div>`;
         });

@@ -264,10 +264,12 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
     const t=p.tm==='LA'?'LAR':p.tm;
     return t==='LAR'&&p.yr<2016?'STL':t==='LAC'&&p.yr<2017?'SD':t==='LV'&&p.yr<2020?'OAK':t;
   };
-  let rounds,answers;
+  let rounds,answers,closeCalls=false,streak=0,longest=0;
+  const fixed=home||arc.daily('trivia');
   function begin(){
     const random=arc.randomFor('trivia');
     const years=mix(Array.from({length:16},(_,i)=>2010+i),random);
+    streak=longest=0;
     answers=[];
     rounds=stats.map(([metric,unit,position],turn)=>{
       const yr=years[turn], picks=[];
@@ -279,8 +281,24 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
         return {...p,local};
       });
       const backed=options.filter(p=>p.local);
+      if(closeCalls){
+        // Keep all four choices distinct and photo-backed. Deal one of the
+        // tightest groups of four instead of changing the daily question set.
+        const unique=[];
+        for(const p of backed){
+          if(!unique.some(q=>q[metric]===p[metric] || showName(p.name)===showName(q.name)))unique.push(p);
+        }
+        unique.sort((a,b)=>a[metric]-b[metric]);
+        if(unique.length>=4){
+          const groups=unique.slice(3).map((p,i)=>({at:i,gap:p[metric]-unique[i][metric]}));
+          groups.sort((a,b)=>a.gap-b.gap);
+          const start=groups[Math.floor(random()*Math.min(groups.length,3))].at;
+          picks.push(...mix(unique.slice(start,start+4),random));
+        }
+      }
       // A missing index must not prevent play on a spotty connection.
       for(const p of new Set([...backed,...options])){
+        if(picks.length===4)break;
         if(picks.some(q=>q[metric]===p[metric] || showName(p.name)===showName(q.name))) continue;
         picks.push(p);
         if(picks.length===4) break;
@@ -324,11 +342,14 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
   function draw(){
     const turn=answers.length, {yr,unit,picks,metric,best}=rounds[turn];
     const label=metric==='pts'?'Full PPR':'Season totals';
-    root.innerHTML=(home?'':`<div class="br-title"><h2>NFL Trivia</h2><span>${label}</span></div>`)+
+    const mode=!fixed && !turn?`<select class="tq-difficulty" aria-label="Trivia difficulty"><option value="classic">Classic</option><option value="close" ${closeCalls?'selected':''}>Close calls</option></select>`:
+      '<span>'+(closeCalls?'Close calls · ':'')+label+'</span>';
+    root.innerHTML=(home?'':`<div class="br-title"><h2>NFL Trivia</h2>${mode}</div>`)+
       `<div class="tq-game">
         <div class="hd-prompt tq-meta"><span>${yr} season · Question ${turn+1} of 5</span><span>${score()} correct</span></div>
         <div class="tq-track" aria-hidden="true">${rounds.map((_,i)=>`<i class="${i===turn?'current':i>turn?'':answers[i]?'right':'miss'}"></i>`).join('')}</div>
         <h3>Who had the most ${unit}?</h3>
+        ${!home&&!turn?'<p class="tq-goal">'+(closeCalls?'Four similar totals. ':'')+'Get 3 of 5 right to win.</p>':''}
         <div class="tq-options">${picks.map((p,i)=>`<button type="button" data-answer="${i}" class="tq-card" style="--order:${i}">
           <span class="tq-face" aria-hidden="true"></span>
           <span class="tq-player"><small>${esc(eraTeam(p))} · ${p.pos}</small><strong>${name(p)}</strong></span>
@@ -336,6 +357,11 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
         </div>
         <div class="tq-feedback" role="status"></div>
       </div>`;
+    const difficulty=root.querySelector('.tq-difficulty');
+    if(difficulty)difficulty.onchange=()=>{
+      closeCalls=difficulty.value==='close';begin();
+      root.querySelector('.tq-difficulty')?.focus({preventScroll:true});
+    };
     const cards=[...root.querySelectorAll('.tq-card')];
     cards.forEach((btn,i)=>{
       portrait(btn.querySelector('.tq-face'),picks[i]);
@@ -343,6 +369,10 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
         if(answers.length!==turn) return;
         const hit=picks[i]===best;
         answers.push(hit);
+        if(difficulty)difficulty.disabled=true;
+        rounds[turn].selected=picks[i];
+        streak=hit?streak+1:0;
+        longest=Math.max(longest,streak);
         cards.forEach((el,j)=>{
           el.disabled=true;
           el.removeAttribute('data-answer');
@@ -356,7 +386,10 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
         root.querySelector('.tq-track .current').className=hit?'right':'miss';
         if(!home) arc.tone(hit?'hit':'miss');
         const feedback=root.querySelector('.tq-feedback');
-        feedback.innerHTML=`<div><strong class="${hit?'right':'miss'}">${hit?'Correct!':'Answer'}</strong> ${name(best)} · ${number(best[metric])} ${unit}</div>
+        const comparison=hit?picks.filter(p=>p!==best).sort((a,b)=>b[metric]-a[metric])[0]:picks[i];
+        const difference=number(best[metric]-comparison[metric]);
+        const margin=home?'':'<small>'+difference+' ahead of '+name(comparison)+'</small>';
+        feedback.innerHTML=`<div><strong class="${hit?'right':'miss'}">${hit?streak>1?streak+' in a row!':'Correct!':'Answer'}</strong> ${name(best)} · ${number(best[metric])} ${unit}${margin}</div>
           <button type="button" class="ag-main" data-answer="next">${turn===4?'Finish':'Next question →'}</button>`;
         const next=feedback.querySelector('button');
         if(!e.detail) next.focus({preventScroll:true});
@@ -374,8 +407,9 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
     const count=score();
     if(!home) {
       root.innerHTML=`<div class="br-title"><h2>NFL Trivia</h2><span>${count} / 5 correct</span></div>
-        <div class="tq-recap">${rounds.map(({yr,best,metric,unit},i)=>`<div>
-          <span class="tq-face" aria-hidden="true"></span><span><strong>${name(best)}</strong><small>${yr} · ${number(best[metric])} ${unit}</small></span>
+        <div class="tq-summary">${count===5?'Perfect round!':count>=3?'You win!':count===2?'One away!':'Try for 3 next round'} · Best streak ${longest}${closeCalls?' · Close calls':''}</div>
+        <div class="tq-recap">${rounds.map(({yr,best,metric,unit,selected},i)=>`<div>
+          <span class="tq-face" aria-hidden="true"></span><span><strong>${name(best)}</strong><small>${yr} · ${number(best[metric])} ${unit}</small>${answers[i]?'':'<small>Your pick · '+name(selected)+' · '+number(selected[metric])+'</small>'}</span>
           <b class="${answers[i]?'right':'miss'}">${answers[i]?'✓':'✕'}</b></div>`).join('')}</div>
         <button type="button" class="ag-main">${arc.daily('trivia')?'Practice again':'Play again'}</button>`;
       root.querySelectorAll('.tq-face').forEach((box,i)=>portrait(box,rounds[i].best));

@@ -33,6 +33,109 @@ test('Game room and guesses fit a narrow screen and link back to fantasy tools',
   await expect(page.locator('#pageMyTeams')).toBeVisible();
 });
 
+test('Game room shuffle respects filters and rules match each game at phone width',async({page})=>{
+  await page.goto('/#games');
+  await expect(page.locator('#arcCount')).toHaveText('0 / 9');
+  const toolbar=page.locator('.arc-tools button:visible');
+  expect(await toolbar.evaluateAll(buttons=>new Set(buttons.map(b=>b.offsetTop)).size)).toBe(1);
+  await page.tap('[data-category=stats]');
+  const games=await page.locator('[data-group=stats]').evaluateAll(items=>items.map(item=>item.dataset.gamesTab));
+  let previous;
+  for(let i=0;i<3;i++){
+    await page.tap('#arcShuffle');
+    const picked=await page.locator('#arcRules').getAttribute('data-game');
+    expect(games).toContain(picked);
+    expect(picked).not.toBe(previous);
+    previous=picked;
+    await page.tap('#arcBack');
+  }
+  await page.tap('[data-category=all]');
+  const guide=page.locator('dialog.arc-guide');
+  for(const id of ['startsit','cap','trivia','guesswho','elitepull','daily','blindrank','connections','draftbattle','careerpath','clock','higherlower','fantasygame']){
+    const tab=page.locator('[data-games-tab="'+id+'"]');
+    await tab.tap();
+    await page.tap('#arcRules');
+    await expect(guide).toBeVisible();
+    await expect(guide).toHaveCSS('opacity','1');
+    await expect(guide.locator('h2')).toContainText(await tab.locator('strong').textContent());
+    await expect(guide.locator('p')).toHaveCount(3);
+    expect(await guide.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    if(id==='trivia')await page.keyboard.press('Escape');
+    else await guide.locator('.arc-guide-play').tap();
+    await expect(guide).toBeHidden();
+    await page.tap('#arcBack');
+  }
+  await page.tap('[data-games-tab=daily]');
+  await expect(page.locator('#arcDailyList a')).toHaveCount(9);
+});
+
+test('Trivia close calls grades five rounds, reviews misses and offers another game',async({page})=>{
+  await page.goto('/#games-trivia');
+  const root=page.locator('#gamesTrivia');
+  await root.locator('.tq-difficulty').selectOption('close');
+  await expect(root.locator('.tq-goal')).toContainText('3 of 5');
+  let misses=0;
+  for(let i=0;i<5;i++){
+    const choice=root.locator('.tq-standard .tq-card');
+    await expect(choice).toHaveCount(4);
+    expect(new Set(await choice.locator('strong').allTextContents()).size).toBe(4);
+    await choice.first().tap();
+    await expect(root.locator('.tq-feedback small')).toContainText('ahead of');
+    const values=(await choice.locator('.tq-mark').allTextContents()).map(t=>Number(t.replace(/[^.\d]/g,'')));
+    expect(new Set(values).size).toBe(4);
+    expect(await root.locator('.tq-card.right').count()).toBe(1);
+    const best=Math.max(...values);
+    if(values[0]!==best)misses++;
+    const compare=values[0]!==best?values[0]:values.sort((a,b)=>b-a)[1];
+    const margin=await root.locator('.tq-feedback small').textContent();
+    expect(parseFloat(margin.replace(/,/g,''))).toBeCloseTo(best-compare,1);
+    await root.locator('[data-answer=next]').tap();
+  }
+  await expect(root.locator('.tq-summary')).toContainText('Best streak');
+  await expect(root.locator('.tq-recap>div')).toHaveCount(5);
+  await expect(root.locator('.tq-recap small').filter({hasText:'Your pick'})).toHaveCount(misses);
+  await root.locator('.arc-next-game').tap();
+  await expect(page.locator('#gamesCareerpath [data-pick]').first()).toBeVisible();
+  await page.goto('/?gday=trivia#games-trivia');
+  await expect(root.locator('.tq-standard .tq-card')).toHaveCount(4);
+  await expect(root.locator('.tq-difficulty')).toHaveCount(0);
+  await root.getByRole('button',{name:'Custom categories'}).tap();
+  await expect(page.locator('#arcMode')).toBeHidden();
+  await page.tap('#arcRules');
+  await expect(page.locator('#arcGuideName')).toHaveText('Custom trivia');
+});
+
+test('Game room Beat the Clock reports each actual point award and combo reset',async({page})=>{
+  await page.goto('/#games-clock');
+  const game=page.locator('#gamesClock');
+  await game.locator('[data-act=start]').tap();
+  const input=game.locator('input');
+  const submit=async name=>{await input.fill(name);await input.press('Enter');};
+  for(const [i,player] of ['Derrick Henry','Jonathan Taylor','Nick Chubb','Josh Jacobs','Saquon Barkley','Dalvin Cook','Christian McCaffrey'].entries()){
+    await submit(player);
+    await expect(game.locator('.ag-note')).toContainText('+'+(i<3?10:i<6?20:30)+' pts');
+  }
+  await expect(game.locator('#arcCombo')).toContainText('120 pts · 3×');
+  await submit('Nobody');
+  await expect(game.locator('#arcCombo')).toHaveText('120 pts · 1×');
+  await game.locator('[data-act=stop]').tap();
+  await expect(game.locator('.arc-result')).toContainText('120 pts · 7 names');
+});
+
+test('Game room Fantasy Game shows win and grade targets for each scoring period',async({page})=>{
+  await page.goto('/#games-fantasygame');
+  const target=page.locator('#fgGradeGoal');
+  await expect(target).toHaveText('Win at 2040 · A at 2400 · A+ at 2640');
+  await expect(page.locator('#fgSubtitle')).toContainText('2040 points to win');
+  await page.tap('#fgModeWeek');
+  await expect(target).toHaveText('Win at 238 · A at 280 · A+ at 308');
+  await expect(page.locator('#fgSubtitle')).toContainText('238 points to win');
+  await page.tap('#fgLeagueCollege');
+  await expect(target).toHaveText('Win at 273.7 · A at 322 · A+ at 354.2');
+  await page.tap('#fgModeSeason');
+  await expect(target).toHaveText('Win at 2346 · A at 2760 · A+ at 3036');
+});
+
 test('A daily replay has the same five cards and no extra XP',async({page})=>{
   await page.goto('/?gday=blindrank#games-blindrank');
   const round=async()=>{
@@ -111,6 +214,8 @@ test('Start or Sit grades five distinct weekly pairs from game logs and guards d
   const game=page.locator('#gamesStartsit');
   const cards=game.locator('[data-start]');
   await expect(cards).toHaveCount(2);
+  await expect(game.locator('.ss-recent small')).toHaveCount(6);
+  await expect(game.locator('.ss-recent small').first()).toHaveText(/^W\d+$/);
   const [year,week]=(await game.locator('.br-title span').textContent()).match(/\d+/g).map(Number);
   const players=new Set();
   const totals=[0,0];
@@ -162,8 +267,11 @@ test('Cap Challenge enforces the budget and rewards the actual optimal roster',a
   await expect(lock).toBeDisabled();
   for(const i of [0,3,6,9]) await picks.nth(i).tap();
   await expect(game.locator('.cap-bar')).toContainText('over');
+  await expect(game.locator('.cap-target')).toContainText('Free up $');
   await expect(lock).toBeDisabled();
   await picks.nth(0).tap();
+  const short=[2,3,6,9].reduce((s,i)=>s+values[i].price,0)-100;
+  if(short>0)await expect(game.locator('.cap-target')).toContainText('Free up $'+short+' to fill the open slots');
   await expect(picks.nth(0)).toHaveAttribute('aria-pressed','false');
   await game.locator('[data-act=clear]').tap();
   await expect(game.locator('.cap-bar')).toContainText('$100 left');
@@ -175,7 +283,9 @@ test('Cap Challenge enforces the budget and rewards the actual optimal roster',a
     if(cost<=100 && points>max) { max=points; best=indices; }
   }
   await expect(game.locator('.cap-bar b').last()).toHaveText((max/10).toFixed(1));
+  await expect(game.locator('.cap-target progress')).toHaveJSProperty('max',Math.ceil(max*95/100));
   for(const i of best) await picks.nth(i).tap();
+  await expect(game.locator('.cap-target')).toContainText('Winning lineup');
   await lock.tap();
   await expect(game.locator('.arc-result')).toContainText('+40 XP · 100%');
   await expect(game.locator('.lineup-review')).toContainText((max/10).toFixed(1)+' pts');

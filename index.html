@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-18-friends1" as="script">
+<link rel="preload" href="app.js?v=2026-12-18-play1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -127,7 +127,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-community1">
 <link rel="stylesheet" href="styles/community.css?v=2026-12-18-tradevotes">
 <link rel="stylesheet" href="styles/home-daily.css?v=2026-12-18-trivia">
-<link rel="stylesheet" href="styles/quiz-polls.css?v=2026-12-18-friends1">
+<link rel="stylesheet" href="styles/quiz-polls.css?v=2026-12-18-play1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -2370,6 +2370,8 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="arc-tools">
 <button id="arcBack" hidden>‹ All games</button>
 <button id="arcLevel" aria-label="View level and achievements">Level …</button>
+<button id="arcShuffle" type="button" title="Pick a game from this filter">Surprise me</button>
+<button id="arcRules" type="button" aria-haspopup="dialog" hidden>Rules</button>
 <button id="arcBoard">Leaderboard</button>
 <button id="arcSound" aria-pressed="false">Sound off</button>
 </div>
@@ -2392,7 +2394,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <button class="games-tab" data-games-tab="daily" style="--tint:255 193 73"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4"/></svg><strong>Daily challenges</strong><span>New games at midnight ET</span><em>Play today</em><i id="arcCount" hidden></i></button>
 <button class="games-tab" data-games-tab="trivia" data-group="stats" style="--tint:89 219 205">
   <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 4h16v13h-8l-5 4v-4H4zM10 9a2 2 0 1 1 3 1.7L12 12m0 2v.1"/></svg>
-  <strong>NFL Trivia</strong><span>Five questions, four players</span><em>Play</em>
+  <strong>NFL Trivia</strong><span>Quick quiz or challenge friends</span><em>Play</em>
   <i class="arc-faces" aria-hidden="true"><img loading="lazy" src="headshots/96/dan-marino-MIA.webp" alt=""><img loading="lazy" src="headshots/96/jerry-rice-SF.webp" alt=""><img loading="lazy" src="headshots/96/barry-sanders-DET.webp" alt=""></i>
 </button>
 <button class="games-tab" data-games-tab="startsit" data-group="lineups" style="--tint:68 222 175"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="m3 6 3 3 5-6M4 15l6 6m0-6-6 6M15 6h6m-6 12h6"/></svg><strong>Start or Sit</strong><span>Make five weekly calls</span><em>Play</em><small>New</small></button>
@@ -2504,6 +2506,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <span>TOTAL SCORE</span>
 <span class="fg-total-pts" id="fgTotalPts">0.0</span>
 </div>
+<div id="fgGradeGoal"></div>
 <div class="fg-actions">
 <button class="fg-btn fg-btn-reset" id="fgResetBtn">RESET GAME</button>
 </div>
@@ -2814,9 +2817,10 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- DAILY CHALLENGES Sub-page (moved from home page) -->
 <div class="games-subpage" id="gamesDaily">
 <div style="max-width:520px;margin:0 auto">
-<div class="home-section-label" style="margin-bottom:8px">Daily Challenge</div>
+<div class="arc-daily-heading"><h2>Daily challenges</h2><span id="arcDailyDone"></span></div>
+<p class="arc-help">First finish counts. A new set arrives at midnight Eastern.</p>
 <div id="arcDailyList"></div>
-<p class="arc-help">A fresh set every midnight Eastern. Only your first finish counts. Sign in to sync across devices. Opening a challenge starts a new session.</p>
+<div class="home-section-label" style="margin:18px 0 8px">Bonus games · separate scores</div>
 <style>
 .dc-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 .dc-tab{padding:6px 14px;font-family:'Bebas Neue',sans-serif;font-size:.8rem;letter-spacing:1px;border-radius:6px;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text2);transition:background .15s,color .15s,border-color .15s}
@@ -6374,10 +6378,10 @@ window.addEventListener('load', function() {
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
 <script defer src="community-format.js?v=2026-12-18-tradevotes"></script>
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
-<script defer src="app.js?v=2026-12-18-friends1"></script>
+<script defer src="app.js?v=2026-12-18-play1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-16-load3"></script>
-<script defer src="home-daily.js?v=2026-12-18-quiz2"></script>
+<script defer src="home-daily.js?v=2026-12-18-play1"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

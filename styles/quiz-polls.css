@@ -130,3 +130,59 @@
   #gamesTrivia .tc-heading h2 {font-size:1.4rem}
   #gamesTrivia [data-history] {font-size:.72rem;padding:8px}
 }
+/* Game Room toolbar, help and round feedback */
+#pageGames .arc-tools :is(#arcShuffle,#arcRules)[hidden] {display:none!important}
+#pageGames .arc-tools :is(#arcShuffle,#arcRules){color:var(--accent);background:var(--chip-active-bg);border-color:transparent}
+#pageGames #arcMode {align-items:center;justify-content:space-between;width:min(100%,520px);margin:0 auto 12px;padding:0 2px;font-size:.78rem;font-weight:650}
+#pageGames #arcMode a {display:inline-flex;align-items:center;min-height:32px;text-decoration:none}
+#pageGames #arcMode a:hover {text-decoration:underline}
+#pageGames:has(#gamesTrivia.active) #arcMode {width:min(100%,670px)}
+.arc-guide {box-sizing:border-box;width:min(420px,94vw);max-height:86dvh;overflow:auto;margin:auto;padding:22px;border-radius:20px;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);box-shadow:0 15px 50px #0006;text-align:left}
+.arc-guide::backdrop {background:rgba(1,7,18,.76)}
+.arc-guide form>div,.arc-daily-heading {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.arc-guide button {font:700 .92rem 'DM Sans',sans-serif;cursor:pointer;border-radius:12px;min-height:44px;padding:8px 15px;color:var(--text);background:var(--surface2);border:1px solid var(--border)}
+.arc-guide button[aria-label] {font-size:1.45rem;line-height:1}
+.arc-guide button.arc-guide-play {width:100%;color:var(--accent-ink);background:var(--accent);border:0;margin-top:18px}
+.arc-guide h2,.arc-daily-heading h2 {font:400 1.95rem/1.15 'Bebas Neue',Impact,sans-serif;letter-spacing:.03em;margin:5px 0}
+.arc-guide h3 {font-size:1rem;color:var(--text);margin:15px 0 3px}
+.arc-guide p {font-size:.93rem;line-height:1.5;color:var(--text2);margin:0}
+.arc-guide small,.arc-daily-heading span {font-size:.73rem;color:var(--accent);font-weight:800;letter-spacing:.07em}
+#arcDailyList a {gap:5px;text-align:left;font-weight:700}
+#arcDailyList a:last-child:nth-child(odd) {grid-column:1/-1}
+#arcDailyList small {display:block;color:var(--text2);font-size:.72rem;font-weight:500;line-height:1.28;margin-top:4px}
+#arcDailyList .arc-done b {color:var(--tq-ok,var(--accent))}
+#gamesDaily .arc-help {margin:5px 0 14px}
+#pageGames .arc-result {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:13px;line-height:1.4}
+#pageGames .arc-result>span {flex-basis:100%;text-align:center;font-size:.89rem;font-weight:700}
+#pageGames .arc-result>span small,.ss-status small,.tq-feedback small {display:block;color:var(--text2);font-size:.76rem;line-height:1.35;margin-top:3px;font-weight:550}
+#pageGames .arc-result .arc-next-game {display:flex;align-items:center;justify-content:center;flex:1 1 100%;background:var(--chip-active-bg);color:var(--accent);border:1px solid transparent;font-weight:700;font-size:.84rem;min-height:40px;text-decoration:none;border-radius:10px}
+#pageGames .arc-result .arc-next-game:hover {border-color:var(--accent)}
+#gamesTrivia .tq-difficulty {max-width:47%;font:700 .85rem 'DM Sans',sans-serif;min-height:40px;border:1px solid var(--border);border-radius:10px;color:var(--text);background:var(--surface2);padding:6px 9px;cursor:pointer}
+#gamesTrivia .tq-goal {margin:-12px 0 14px;color:var(--text2);font-size:.84rem}
+#gamesTrivia .tq-summary {color:var(--accent);font-weight:700;text-align:center;font-size:.9rem;margin:10px 0}
+#gamesTrivia .tq-recap>div>span:nth-child(2) {min-width:0;overflow-wrap:anywhere}
+#gamesTrivia .tq-recap small {display:block}
+.ss-recent small {display:block;color:var(--text2);font-size:.63rem;margin-bottom:3px}
+.cap-target {display:flex;align-items:center;gap:10px;padding:9px 2px 0;color:var(--text2);font-size:.79rem;font-weight:700;line-height:1.25;text-align:right}
+.cap-target progress {accent-color:var(--accent);min-width:44px;height:9px;flex:1 1 20%;border:0;border-radius:10px;overflow:hidden}
+.cap-target span {max-width:78%}
+.cap-target.over {color:var(--red)}
+.cap-target.over progress {accent-color:var(--red)}
+.cap-target progress::-webkit-progress-bar {background:var(--border-strong)}
+.cap-target progress::-webkit-progress-value {background:var(--accent)}
+.cap-target.over progress::-webkit-progress-value {background:var(--red)}
+.cap-target.reached {color:var(--tq-ok,var(--accent))}
+#fgGradeGoal {font-size:.78rem;font-weight:650;color:var(--text2);text-align:center;margin-top:8px}
+#pageGames .ag-grid button.ag-long {font-size:clamp(.65rem,2.7vw,.83rem);letter-spacing:-.025em}
+@media(max-width:390px){
+  #pageGames .arc-tools button {padding:6px;font-size:.68rem;min-height:39px;letter-spacing:0}
+  #pageGames .arc-tools #arcLevel {font-size:.64rem}
+  #pageGames .arc-tools .arc-tier {display:none}
+  #pageGames .arc-tools {gap:4px;flex-wrap:wrap}
+  .arc-guide {padding:16px}
+  #arcDailyList a {padding:9px 7px;font-size:.77rem}
+}
+@media(prefers-reduced-motion:no-preference){
+  #pageGames .arc-result,#gamesStartsit .ss-winner {animation:arc-enter .23s ease-out both}
+  @keyframes arc-enter {from{transform:translateY(5px)}to{transform:none}}
+}

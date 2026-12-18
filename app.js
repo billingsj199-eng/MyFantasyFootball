@@ -28145,6 +28145,17 @@ window.MffArcade = (() => {
   const entries = [...document.querySelectorAll('.games-tab')];
   const names = Object.fromEntries(entries.map(b=>[b.dataset.gamesTab,b.querySelector('strong').textContent]));
   const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower','startsit','cap','trivia'];
+  const summaries={blindrank:'Rank five seasons',careerpath:'Follow five routes',draftbattle:'Draft five starters',connections:'Find four groups',clock:'60-second sprint',higherlower:'Build a streak',startsit:'Five lineup calls',cap:'Spend up to $100',trivia:'Five questions'};
+  const related={trivia:'careerpath',careerpath:'connections',connections:'guesswho',guesswho:'elitepull',elitepull:'trivia',startsit:'cap',cap:'draftbattle',draftbattle:'fantasygame',fantasygame:'startsit',blindrank:'higherlower',higherlower:'clock',clock:'blindrank'};
+  let lastShuffle='';
+  $('arcShuffle').onclick=()=>{
+    const pool=entries.filter(b=>!b.hidden && related[b.dataset.gamesTab] && b.dataset.gamesTab!==lastShuffle);
+    if(!pool.length)return;
+    const pick=pool[Math.floor(Math.random()*pool.length)];
+    lastShuffle=pick.dataset.gamesTab;
+    pick.click();
+    $('arcBack').focus({preventScroll:true});
+  };
   const filters=$('arcFilters');
   filters.addEventListener('click',e=>{
     const selected=e.target.closest('[data-category]');
@@ -28242,7 +28253,7 @@ window.MffArcade = (() => {
     if(a!==account) return;
     paint();
     const id=document.querySelector('.games-tab.active')?.dataset.gamesTab;
-    if(daily(id)) paintMode(id);
+    if(dailyGames.includes(id)) paintMode(id);
   }
   function accept(a,base) {
     if(account!==a || count(base?.rev)<a.base.rev) return;
@@ -28385,7 +28396,8 @@ window.MffArcade = (() => {
     count.textContent=done.length+' / '+dailyGames.length;
     count.style.setProperty('--completed',(100*done.length/dailyGames.length)+'%');
     count.setAttribute('aria-label',done.length+' of '+dailyGames.length+' complete');
-    $('arcDailyList').innerHTML=dailyGames.map(k=>`<a href="?gday=${k}#games-${k}">${names[k]} <b aria-label="${done.includes(k)?'Complete':'Play'}">${done.includes(k)?'✓':'→'}</b></a>`).join('');
+    $('arcDailyDone').textContent=checking?'':done.length+' / '+dailyGames.length+' done';
+    $('arcDailyList').innerHTML=dailyGames.map(k=>`<a class="${done.includes(k)?'arc-done':''}" href="?gday=${k}#games-${k}"><span>${names[k]}<small>${done.includes(k)?'Complete · Practice':summaries[k]}</small></span><b aria-hidden="true">${done.includes(k)?'✓':'→'}</b></a>`).join('');
     if (checking) {
       $('arcLevel').textContent='Level …';
       $('arcXp').textContent='… XP';
@@ -28403,7 +28415,7 @@ window.MffArcade = (() => {
       ['Perfect game',p.perfect,'Ace a game'],['Regular',p.dates>=3,'Play on three dates'],
       ['Closer',p.wins>=10,'Win ten games']
     ];
-    $('arcLevel').textContent='Lv '+level+' · '+titles[Math.min(level-1,5)];
+    $('arcLevel').innerHTML='Lv '+level+'<span class="arc-tier"> · '+titles[Math.min(level-1,5)]+'</span>';
     $('arcXp').textContent=p.xp+' XP';
     $('arcProgress').value=p.xp%100;
     $('arcBadges').innerHTML=earned.map(([label,on,hint])=>`<span class="${on?'earned':''}">${on?'✓':'○'} ${label}<small>${hint}</small></span>`).join('');
@@ -28486,6 +28498,8 @@ window.MffArcade = (() => {
     if(!root || root.querySelector('.arc-result')) return;
     const featuredDay=date(root.dataset?.challengeDay);
     const replay=(featuredDay || daily(id)) && profile().daily[id]===(featuredDay||day);
+    const before=profile();
+    const previous=before.best[id], oldLevel=Math.floor(before.xp/100);
     const xp=replay?0:perfect?40:win?20:5;
     if(!replay || featuredDay) {
       award(id,score,xp,win,perfect,featuredDay,detail);
@@ -28499,6 +28513,25 @@ window.MffArcade = (() => {
     download.onclick=e=>{e.stopPropagation();poster(id,String(score),detail);};
     result.append(line,download);root.appendChild(result);
     if (!featuredDay) window.MffCommunity?.score(result,id,score);
+    if(!featuredDay && related[id]){
+      const now=profile(),level=Math.floor(now.xp/100);
+      const next=daily(id)?dailyGames.find(k=>k!==id && now.daily[k]!==day):related[id];
+      const caption=document.createElement('small');
+      const milestone=level>oldLevel?'Level '+(level+1)+' reached':!replay && previous!=null && score>previous && dailyGames.includes(id)?'New personal best':perfect?'Perfect round':win?'You win':'';
+      caption.textContent=[milestone,(100-now.xp%100)+' XP to level '+(level+2)].filter(Boolean).join(' · ');
+      line.appendChild(caption);
+      if(next){
+        const more=document.createElement(daily(id)?'a':'button');
+        more.className='arc-next-game';
+        more.textContent=(daily(id)?'Next daily · ':'Try ')+names[next]+' →';
+        if(daily(id))more.href='?gday='+next+'#games-'+next;
+        else {
+          more.type='button';
+          more.onclick=e=>{e.stopPropagation();window._gamesShowTab(next);$('arcBack').focus({preventScroll:true});};
+        }
+        result.appendChild(more);
+      }
+    }
     if(root.closest('.games-subpage.active')){
       tone(win?'win':'miss');if(perfect)celebrate();
     }
@@ -28507,6 +28540,9 @@ window.MffArcade = (() => {
     const pg=$('pageGames');
     pg.classList.toggle('arc-playing',!!id);
     $('arcBack').hidden=!id;
+    $('arcShuffle').hidden=!!id;
+    $('arcRules').hidden=!id || id==='leaderboard';
+    $('arcRules').dataset.game=id||'';
     $('arcBoard').hidden=id==='leaderboard';
     paintMode(id);
     pg.scrollTop=0;
@@ -28514,11 +28550,12 @@ window.MffArcade = (() => {
   }
   function paintMode(id) {
     const banner=$('arcMode');
-    banner.hidden=!dailyGames.includes(id);
+    banner.hidden=!dailyGames.includes(id) || (id==='trivia' && !!document.querySelector('#gamesTrivia .tq-custom:not([hidden])'));
     if(!banner.hidden) {
+      const done=profile().daily[id]===day;
       banner.innerHTML=daily(id)?
-        `<span>Daily · ${day} · ${profile().daily[id]===day?'Practice':'First finish counts'}</span><a href="?#games-${id}">Free play</a>`:
-        `<a href="?gday=${id}#games-${id}">Play today’s challenge →</a>`;
+        `<span>Daily · ${done?'Practice':'First finish counts'}</span><a href="?#games-${id}">Free play →</a>`:
+        `<span>Free play</span><a href="?gday=${id}#games-${id}">${done?'Daily complete · Practice':'Daily challenge'} →</a>`;
     }
   }
   $('arcSync').onclick=()=>{
@@ -28544,11 +28581,46 @@ window.MffArcade = (() => {
   $('arcBoard').onclick=()=>window._gamesShowTab('leaderboard');
   $('arcLevel').onclick=()=>{window._gamesShowTab('hub');$('arcProfile').open=true;};
   route(document.querySelector('.games-tab.active')?.dataset.gamesTab);
-  return {finish,route,daily,randomFor,tone,celebrate,forget,watch,profile};
+  return {finish,route,paintMode,daily,randomFor,tone,celebrate,forget,watch,profile};
 })();
 
 //#chunk games
 window.MffArcade.watch();
+// Accessible from the game toolbar. Keep the detailed explanations out of
+// the play area, and only load them with the games chunk.
+(()=>{
+  const tips={
+    trivia:['NFL Trivia','Choose the biggest season total from four players. Check the year and stat on each question.','Three correct answers out of five wins. Get all five for a perfect round. Close calls groups similar scores in free play.','Scrimmage yards combine rushing and receiving. Full PPR includes one point per reception.'],
+    custom:['Custom trivia','Build questions from NFL stats or write your own. Practice and previews never affect your daily XP.','Save a category, then choose Challenge friends. Each shared version has a separate link and leaderboard.','Sign in for one ranked attempt. You can go back before submitting. Ties share a place and answers appear after submission.'],
+    startsit:['Start or Sit','Pick the higher full-PPR scorer at each of five positions. FLEX can be a running back, receiver or tight end.','Three correct calls win. The starters and bench totals show how many points your decisions earned or cost.','Each average uses the last three games played, oldest first. Compare the matchup with recent form.'],
+    cap:['Cap Challenge','Pick a QB, RB, WR and TE. Tap a player again to remove them or choose a different player in that row to swap.','Spend $100 or less. The win target is 95% of the best legal lineup. Hit the maximum to earn a perfect round.','Look at how many extra points each upgrade buys. Leave enough for the cheapest remaining slots.'],
+    draftbattle:['Draft Battles','Pick one player per slot from the same season. Your opponent sees the same five sets of choices.','The higher total in full PPR wins. Both managers may pick the same player. FLEX allows RB, WR or TE.','Choose a link to play apart, pass the device to another manager, or test yourself against the computer.'],
+    fantasygame:['Fantasy Game','Fill eight slots, one pick at a time. Draft from a new NFL team or college conference each turn.','Earn a B to win or an A+ for a perfect draft. The targets under your roster adjust for the league and scoring period.','Choose a week or season. Full PPR adds one point per catch and half PPR adds half a point. Save a skip for a tough draw.'],
+    blindrank:['Blind Rank','Place five seasons one at a time. Rank the largest stat first. Every choice locks before the next player appears.','Each correctly ordered pair scores one point. Seven of ten wins, even if some players are in the wrong exact spot.','Leave room on both ends. A great season can still be beaten by the next card.'],
+    careerpath:['Career Path','Trace a player’s teams in order, with one team per season through 2025. Codes use current franchises.','Identify three of five to win. Classic scores 10 per correct answer and offers a free hint.','In Pro, type the full name. Start at 20 points per player. Each extra stop costs 3, down to 10.'],
+    connections:['Fantasy Connections','Select four players who share a team, division, position or stat milestone. Check your group, then solve the rest.','Earn 15 points per group. Solving all four adds 10 on Rookie, 25 on Classic or 40 on Pro. Each miss costs 4.','Clues cost 10 points once, even if you reopen them. Pro has no clues. Shuffle is free. One away means three picks belong together.'],
+    clock:['Beat the Clock','Name five qualifying players to win. Enter a full name or a unique surname. Each player counts once.','Start at 10 points per answer. After three straight, earn 20 per answer. After six, earn 30. A miss resets your streak.','Every three straight adds 3 seconds, up to 15 extra. The timer keeps running while these rules are open.'],
+    higherlower:['Higher / Lower','Compare the challenger with the shown total for the same season. The players can play different positions.','Three straight wins the round. Ten earns a perfect game. One miss ends the run.','Watch the stat and year on each matchup. Scrimmage yards are rushing plus receiving yards.'],
+    guesswho:['Elite Pull','Guess a player to reveal team, division, position and scoring clues. Use the arrows to narrow your next guess.','In NFL free play, start with 60 points on Rookie, 80 on Classic or 100 on Pro. Extra guesses cost 10 each and a hint costs 15.','SZN HIGH and WK HIGH show season and week highs. Open the question mark for the full clue key.'],
+    elitepull:['Guess Who','Identify the player in the picture. Select the matching name and submit your guess.','Classic gives you a single try per photo. Build a streak by getting successive players right.','Focus starts blurred. You have three attempts, worth 3, 2 or 1 point as the photo clears.'],
+    daily:['Daily challenges','Choose a daily game. Everyone gets the same draw for the day. Opening a daily link starts a new session.','Only your first finish for each daily game counts. You can replay for practice. The nine challenges reset at midnight Eastern.','Sign in to sync results. The bonus games below the grid keep their own scores.']
+  };
+  const button=document.getElementById('arcRules');
+  const dialog=document.createElement('dialog');
+  dialog.className='arc-guide';
+  dialog.setAttribute('aria-labelledby','arcGuideName');
+  document.body.appendChild(dialog);
+  button.onclick=()=>{
+    let key=button.dataset.game;
+    if(key==='trivia' && document.querySelector('#gamesTrivia .tq-custom:not([hidden])'))key='custom';
+    const [name,goal,score,tip]=tips[key]||tips.daily;
+    dialog.innerHTML='<form method="dialog"><div><small>HOW TO PLAY</small><button aria-label="Close rules" value="close">×</button></div>'+
+      '<h2 id="arcGuideName">'+name+'</h2><p>'+goal+'</p><h3>Scoring</h3><p>'+score+'</p><h3>Good to know</h3><p>'+tip+'</p>'+
+      '<button class="arc-guide-play" value="play">Got it</button></form>';
+    dialog.showModal();
+    dialog.scrollTop=0;
+  };
+})();
 // === GUESS WHO — Daily Player Guessing Game (picture + type name) ===
 // NOTE: HTML IDs use ep* prefix and localStorage uses ep_* / ep_v3_* keys — legacy from pre-swap naming.
 (function() {
@@ -31866,6 +31938,10 @@ window.MffArcade.watch();
   let pendingPlayer = null; // player waiting for slot assignment
   let skipsLeft = 2;
   let fgMode = 'season'; // 'season' or 'week'
+  function fgTargets() {
+    const a=(fgMode==='week'?35:300)*(fgLeague==='college'?1.15:1)*SLOTS.length;
+    return {win:+(a*.85).toFixed(1),a:+a.toFixed(1),perfect:+(a*1.1).toFixed(1)};
+  }
   let fgYear = 'best'; // 'best' (any year) or a year like '2024'
   let fgWeekFilter = 'best'; // 'best' or a week number like '1'
   let fgEra = 'all'; // 'all' or a decade start like '2010' (= 2010-2019)
@@ -32166,10 +32242,10 @@ window.MffArcade.watch();
     const windowed = fgYear !== 'best' || fgEra !== 'all';
     const yearPicked = fgYear !== 'best';
     const weekLbl = fgWeekFilter === 'best' ? 'single best WEEK' : 'Week ' + fgWeekFilter;
-    const who = fgLeague === 'college' ? 'A random college conference appears' : 'A random NFL team appears';
+    const who = fgLeague === 'college' ? 'Each turn brings a college conference' : 'Each turn brings an NFL team';
     const pool = fgLeague === 'college'
-      ? (windowed ? 'pick from its ' + lbl + ' players' : 'pick from ALL-TIME players who played in that conference')
-      : (windowed ? 'pick from its ' + lbl + ' roster' : 'pick from their ALL-TIME roster of players across every era');
+      ? (windowed ? 'pick from its ' + lbl + ' players' : 'pick a player from any era')
+      : (windowed ? 'pick from its ' + lbl + ' roster' : 'pick from its all-time roster');
     let scores;
     if (fgMode === 'season') {
       scores = yearPicked ? 'Their ' + lbl + ' fantasy season scores for you.'
@@ -32178,8 +32254,7 @@ window.MffArcade.watch();
     } else {
       scores = 'Their ' + weekLbl + (windowed && !yearPicked ? ' of the ' + lbl : (yearPicked ? ' of ' + lbl : '')) + ' scores for you.';
     }
-    const tail = fgMode === 'season' ? (windowed ? '' : ' Can you draft the legends?') : ' One monster game is all it takes!';
-    fgSubtitle.textContent = who + ' \u2014 ' + pool + '. ' + scores + tail;
+    fgSubtitle.textContent = who + ' — ' + pool + '. ' + scores + ' Get ' + fgTargets().win + ' points to win.';
   }
 
   fgModeSeason.addEventListener('click', () => { if (fgMode !== 'season' && (Object.keys(roster).length === 0 || gameOver)) setFgMode('season'); });
@@ -32572,6 +32647,8 @@ window.MffArcade.watch();
       if(slotsContainer.closest('.active')) window.MffArcade.tone();
     }
     totalPtsEl.textContent = total.toFixed(1);
+    const targets=fgTargets();
+    document.getElementById('fgGradeGoal').textContent='Win at '+targets.win+' · A at '+targets.a+' · A+ at '+targets.perfect;
     renderHighScore();
   }
 
@@ -32926,11 +33003,10 @@ window.MffArcade.watch();
     const total = Object.values(roster).reduce((s,r) => s + _fgScore(r.bestSeason), 0);
     finalScoreEl.textContent = total.toFixed(1) + ' PTS';
     gameOverEl.querySelector('.arc-result')?.remove();
-    const target=(fgMode==='week'?35:300)*(fgLeague==='college'?1.15:1)*SLOTS.length;
-    const ratio=total/target;
-    const grade=ratio>=1.1?'A+':ratio>=1?'A':ratio>=.85?'B':ratio>=.7?'C':ratio>=.55?'D':'F';
-    const detail='Grade '+grade+' · A target '+Math.round(target)+' pts';
-    window.MffArcade.finish(gameOverEl,'fantasygame',+total.toFixed(1),detail,ratio>=.85,ratio>=1.1);
+    const {win,a,perfect}=fgTargets(), points=+total.toFixed(1);
+    const grade=points>=perfect?'A+':points>=a?'A':points>=win?'B':points>=a*.7?'C':points>=a*.55?'D':'F';
+    const detail='Grade '+grade+' · A target '+a+' pts';
+    window.MffArcade.finish(gameOverEl,'fantasygame',points,detail,points>=win,points>=perfect);
     const card=gameOverEl.querySelector('.arc-result');
     if(card) finalScoreEl.after(card);
 
@@ -33294,6 +33370,7 @@ window.MffArcade.watch();
   })();
 
   // Init
+  updateFgSubtitle();
   renderRoster();
 })();
 
@@ -33572,7 +33649,7 @@ window.MffArcade.watch();
     cur = { a: pair[0], b: pair[1] }; locked = false; runOver = false;
     used.add(pair[0].name); used.add(pair[1].name);
     elSeason.textContent = pair[0].yr;
-    pane.querySelector('.elite-pull-subtitle').textContent=(dailyHL?'Daily streak':units[stat.value])+' · one miss ends the run';
+    pane.querySelector('.elite-pull-subtitle').textContent=units[stat.value]+' · 3 straight to win · One miss ends the run';
     elPrompt.textContent = 'Did ' + lastName(cur.b) + ' score higher or lower?';
     [[elA, cur.a], [elB, cur.b]].forEach(([el, r]) => {
       el.className = 'hl-player' + (el === elA ? ' hl-known' : ' hl-new'); el.disabled = true; el.innerHTML = cardHtml(r);
@@ -33632,7 +33709,7 @@ window.MffArcade.watch();
           '<div class="hl-stat"><b style="color:var(--green)">' + correct + '</b><span>Correct</span></div>' +
           '<div class="hl-stat"><b>' + played + '</b><span>Played</span></div>' +
         '</div>';
-      elNext.textContent = 'PLAY AGAIN';
+      elNext.textContent = dailyHL?'PRACTICE AGAIN':'PLAY AGAIN';
     }
     if(won) {
       const milestone=streak%5===0;
@@ -33740,7 +33817,7 @@ window.MffArcade.watch();
     const headline = player ? name(player) : score === 10 ? 'Perfect order!' : score + ' / 10 pairs right';
     board.innerHTML = `
       <div class="br-title"><h2>Blind Rank</h2><span>Best ${bestRank}/10</span></div>
-      <p>${player ? 'Rank by '+units[rankStat]+'. Drag or tap a spot to lock it in. No swaps.' : 'One point per correctly ordered pair. True ranks appear on the right.'}</p>
+      <p>${player ? 'Drag or tap to lock in each season. Get 7 of 10 pairs in order to win.' : 'One point per correctly ordered pair. True ranks appear on the right.'}</p>
       ${turn===0&&!arc.daily('blindrank')?'<label class="arc-control">Rank by <select id="brMetric">'+Object.entries(units).map(([k,v])=>'<option value="'+k+'" '+(k===rankStat?'selected':'')+'>'+v+'</option>').join('')+'</select></label>':''}
       <div class="br-hero" role="status">
         <svg class="br-play" aria-hidden="true" viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -33754,14 +33831,14 @@ window.MffArcade.watch();
         <strong>${headline}</strong>${player ? meta(player) : 'Season totals · '+units[rankStat]}</div>
       </div>
       <div class="br-meter" aria-hidden="true">${hand.map((_,i) => '<i class="'+(i<turn?'filled':'')+'"></i>').join('')}</div>
-      <div class="br-label"><span>Your order</span><span>${player ? '#1 = Most points' : 'Total / Rank'}</span></div>
+      <div class="br-label"><span>Your order</span><span>${player ? '#1 = Most '+units[rankStat] : 'Total / Rank'}</span></div>
       ${slots.map((p,i) => {
         const rank = order.indexOf(p);
         return p ? `<div class="br-slot"><b>${i+1}</b><div>${name(p)}<small>${meta(p)}</small></div>
           ${player ? '<span>Locked</span>' : `<em>${p.pts.toFixed(1)}</em><b class="${rank===i?'br-hit':'br-miss'}">#${rank+1}</b>`}</div>`
           : `<button class="br-slot" data-slot="${i}" aria-label="Rank ${name(player)} number ${i+1}"><b>${i+1}</b>Place here<span>+</span></button>`;
       }).join('')}
-      ${player || inline ? '' : '<div class="br-actions"><button id="brAgain">Play again</button><button id="brCopy">Copy score</button></div>'}`;
+      ${player || inline ? '' : '<div class="br-actions"><button id="brAgain">'+(arc.daily('blindrank')?'Practice again':'Play again')+'</button><button id="brCopy">Copy score</button></div>'}`;
     if (player) {
       paintPhoto(board,player);
       if($('brMetric')) $('brMetric').onchange=e=>{rankStat=e.target.value;deal();};
@@ -33882,7 +33959,7 @@ window.MffArcade.watch();
           if(i<3 || !p.games[i].tm) continue;
           const g=p.games[i], recent=p.games.slice(i-3,i).map(score);
           const avg=Math.round(recent.reduce((n,v)=>n+v,0)/3);
-          if(avg>=floor[p.pos]*10) pool.push({...p,g,tm:g.tm,recent,avg,pts:score(g)});
+          if(avg>=floor[p.pos]*10) pool.push({...p,g,tm:g.tm,recent,weeks:p.games.slice(i-3,i).map(v=>v.wk),avg,pts:score(g)});
         }
         const used=new Set(), draft=[];
         for(const slot of slots) {
@@ -33925,16 +34002,17 @@ window.MffArcade.watch();
           ${helmet}<strong>${label(p)}</strong>
           ${reveal ? `<b>${pointsText(p.pts)} <small>PTS</small></b><span class="ss-line">${line(p)}</span><span class="ss-call">${role}${winner?' · Winner':''}</span>` :
             `<b>${pointsText(p.avg)} <small>AVG</small></b>
-            <span class="ss-recent">${p.recent.map(n=>'<span>'+pointsText(n)+'</span>').join('')}</span>
+            <span class="ss-recent">${p.recent.map((n,j)=>'<span><small>W'+p.weeks[j]+'</small>'+pointsText(n)+'</span>').join('')}</span>
             <span class="ss-call">Start</span>`}
         </button>`;
       });
       root.innerHTML=title('Start or Sit',yr+' · Week '+week)+
         `<div class="ss-drive" aria-label="Lineup progress">${slots.map((slot,j)=>
           `<span class="${j<picks.length?hit(j)?'made':'missed':j===i?'current':''}">${j<picks.length?hit(j)?'✓ ':'✕ ':''}${slot}</span>`).join('')}</div>
-        <p>${reveal?'Full PPR · '+correct+' of '+picks.length+' correct':'Start the higher PPR scorer. Last 3 games run oldest to newest. Get 3 of 5 to win.'}</p>
+        <p>${reveal?'Full PPR · '+correct+' of '+picks.length+' correct':'Pick the higher PPR scorer. Compare the last three games. Get 3 of 5 right to win.'}</p>
         <div class="ss-pair">${cards.join('')}</div>
-        <div class="ss-status" role="status">${reveal?verdict:'Pick your '+slots[i]+' · '+(i+1)+' of 5'}</div>`;
+        <div class="ss-status" role="status">${reveal?verdict:'Pick your '+slots[i]+' · '+(i+1)+' of 5'}
+        ${!reveal&&i?'<small>'+correct+' correct · '+(correct>=3?'Win secured':3-correct<=5-i?(3-correct)+' more to win':'Finish strong')+'</small>':''}</div>`;
       root.querySelectorAll('.ss-card').forEach((el,j)=>paintPhoto(el,pair[j]));
       if(final) {
         root.insertAdjacentHTML('beforeend',`<div class="lineup-review">
@@ -33996,6 +34074,7 @@ window.MffArcade.watch();
       root.innerHTML=title('Cap Challenge',year+' · Full PPR')+
         `<p>Pick one player per row. Spend up to $100. Reach 95% of the best possible total to win, or find the perfect lineup.</p>
         <div class="cap-bar" role="status"></div>
+        <div class="cap-target"><progress aria-label="Progress to winning total"></progress><span aria-live="polite"></span></div>
         <div class="cap-board">${rows.map((row,i)=>`<div class="cap-row" role="group" aria-label="${slots[i]}">
           <small>${slots[i]}</small>
           ${row.map((p,j)=>`<button type="button" data-salary="${i*3+j}" aria-pressed="false">
@@ -34008,6 +34087,17 @@ window.MffArcade.watch();
     }
     function update() {
       const left=budget-sum(picks,'price'), n=picks.filter(Boolean).length;
+      // Round the winning threshold up to a tenth, consistent with the final grade.
+      const target=Math.ceil(sum(best,'score')*95/100),got=sum(picks,'score');
+      const minimum=rows.reduce((v,row,i)=>v+(picks[i]?0:Math.min(...row.map(p=>p.price))),0);
+      const note=root.querySelector('.cap-target'),meter=note.querySelector('progress');
+      meter.max=target;meter.value=Math.min(target,got);
+      note.classList.toggle('over',left<minimum);
+      note.classList.toggle('reached',left>=minimum && got>=target && n===slots.length);
+      note.querySelector('span').textContent=left<minimum?
+        'Free up $'+(minimum-left)+(minimum?' to fill the open slots':' to stay under $100'):
+        n===slots.length?(got>=target?'Winning lineup · '+pointsText(got)+' PPR':pointsText(target-got)+' PPR short of a win'):
+        pointsText(target)+' PPR to win';
       const bar=root.querySelector('.cap-bar');
       bar.classList.toggle('over',left<0);
       bar.innerHTML=`<div>Budget<b>${left<0?'$'+(-left)+' over':'$'+left+' left'}</b></div>
@@ -34019,7 +34109,7 @@ window.MffArcade.watch();
       });
       const lock=root.querySelector('[data-act=lock]');
       lock.disabled=left<0 || n<slots.length;
-      lock.textContent=left<0?'Cut $'+(-left)+' to stay under cap':n<slots.length?n+' / 4 picked':'Lock lineup';
+      lock.textContent=n<slots.length?n+' / 4 picked':left<0?'Cut $'+(-left)+' to stay under cap':'Lock lineup';
       root.querySelector('[data-act=clear]').disabled=!n;
     }
     function finish() {
@@ -34110,7 +34200,7 @@ window.MffArcade.watch();
       const best = bestOf('mff_path_best',score);
       root.innerHTML = title('Career Path',score+' / 5 · '+points+' pts') +
         (!done && !index && !arc.daily('careerpath')?action('level',hard?'Switch to multiple choice':'Pro mode · type your answers'):'') +
-        `<p>Which ${p.pos} followed this route? One team per season through 2025. Teams use current abbreviations.</p>
+        `<p>Which ${p.pos} followed this route? Current team codes through 2025. Get 3 of 5 to win.</p>
         <div class="ag-panel">
           <small>Route ${index+1} / 5 · ${p.pos} · ${p.path.length} stops</small>
           <div class="ag-path">${p.path.slice(0,hard && !done?shown:p.path.length).map(h =>
@@ -34124,7 +34214,7 @@ window.MffArcade.watch();
         ${done ? `<div class="ag-reveal" role="status">${helmet}<div><strong>${correct?'Correct!':'It was'} ${label(p)}</strong>
           <p>Peak through 2025 · ${p.yr} · ${_ppr(p.peak).toFixed(1)} PPR</p></div></div>
           ${final?`<p>Final score ${score}/5 · Personal best ${best}/5</p>`:''}
-          ${action('next',final?'Play again':'Next player',true)}` :
+          ${action('next',final?nextDeal('careerpath'):'Next player',true)}` :
           hard?'':action('hint','Show a hint')}`;
       const form=root.querySelector('form');
       if(form) form.onsubmit=e=>{
@@ -34227,7 +34317,7 @@ window.MffArcade.watch();
         ${one?'Send your friend the same choices.':left+' vs '+right}</div>
         ${a.map((p,i)=>`<div class="ag-line"><span>${label(p)} <b>${p.pts.toFixed(1)}</b></span>
           <small>${positions[i]}</small><span>${one?esc(teamLabel(p.tm)):label(b[i])+' <b>'+b[i].pts.toFixed(1)+'</b>'}</span></div>`).join('')}
-        <div class="ag-actions">${action('menu','Play again',!one)}${action('copy','Copy challenge link',one)}</div>`;
+        <div class="ag-actions">${action('menu',nextDeal('draftbattle'),!one)}${action('copy','Copy challenge link',one)}</div>`;
       root.querySelectorAll('.ag-line').forEach((row,i)=>{
         row.style.animationDelay=(i*230)+'ms';
         if(!one && a[i].pts!==b[i].pts) row.children[a[i].pts>b[i].pts?0:2].classList.add('arc-winner');
@@ -34374,10 +34464,10 @@ window.MffArcade.watch();
         `<p>Find four groups of four. Look for a team, a division, a position and a stat milestone in ${year}.</p>
         <div class="ag-life"><span>${solved.length}/4 groups</span><span>${lives()-mistakes} misses left ${'●'.repeat(lives()-mistakes)}</span></div>
         ${reveal.map(g=>`<div class="ag-solved ag-set${groups.indexOf(g)}"><b>${solved.includes(g)?'✓ ':''}${esc(g.clue)}</b>${names(g)}</div>`).join('')}
-        ${over ? `<div class="ag-note" role="status">${win?'All four solved!':'Out of guesses. Answers revealed.'}</div>${action('new','New puzzle',true)}` :
-        `<div class="ag-grid">${tiles.map((p,i)=>`<button data-tile="${i}" aria-pressed="${chosen.includes(p)}">${label(p)}</button>`).join('')}</div>
+        ${over ? `<div class="ag-note" role="status">${win?'All four solved!':'Out of guesses. Answers revealed.'}</div>${action('new',arc.daily('connections')?'Practice again':'New puzzle',true)}` :
+        `<div class="ag-grid">${tiles.map((p,i)=>`<button ${/\S{12}/.test(showName(p.name))?'class="ag-long"':''} data-tile="${i}" aria-pressed="${chosen.includes(p)}">${label(p)}</button>`).join('')}</div>
         <div class="ag-note" role="status">${message}</div>
-        <div class="ag-actions">${action('shuffle','Shuffle')}${difficulty==='pro'?'':action('hint',hints?'Hide clues':'Clues')}${action('check','Check',true)}</div>
+        <div class="ag-actions">${action('shuffle','Shuffle')}${difficulty==='pro'?'':action('hint',hints?'Hide clues':usedClues?'Clues':'Clues −10')}${action('check','Check',true)}</div>
         ${hints?'<p>'+groups.filter(g=>!solved.includes(g)).map(g=>esc(g.clue)).join(' · ')+'</p>':''}`}`;
       if(root.querySelector('#arcDifficulty')) root.querySelector('#arcDifficulty').onchange=e=>{difficulty=e.target.value;render();};
       if(over) {
@@ -34446,7 +34536,7 @@ window.MffArcade.watch();
     const prompt = ()=>feats[feat][0]+' in a single season, '+start+'–'+(start+4);
     function menu() {
       root.innerHTML = title('Beat the Clock','60 seconds') +
-        `<p>Name as many qualifying players as you can. Each player counts once.</p>
+        `<p>Name five qualifying players to win. Each player counts once.</p>
         <div class="ag-panel ag-score"><small>Choose a challenge</small>
         <strong>01:00</strong>
         <label>Stat target<select id="agFeat">${feats.map(([text],i)=>`<option value="${i}" ${i===feat?'selected':''}>${text}</option>`).join('')}</select></label>
@@ -34509,7 +34599,7 @@ window.MffArcade.watch();
         arc.tone(extra?'win':'hit');
         found.push(p);
         $('agCount').textContent=found.length;
-        status.textContent='+1 · '+p.name+' · '+p.year;
+        status.textContent='+'+(10*multiplier)+' pts · '+p.name+' · '+p.year;
         root.querySelector('.ag-tags').insertAdjacentHTML('afterbegin','<span>'+esc(p.name)+'</span>');
         if (found.length===players.length) finish();
       };
@@ -34534,7 +34624,7 @@ window.MffArcade.watch();
       root.innerHTML = title('Beat the Clock','Best '+best) +
         `<div class="ag-panel ag-score" role="status"><small>${prompt()}</small>
         <strong>${found.length} / ${players.length}</strong>${!missed.length?'Clean sweep!':Date.now()>=end?"Time’s up!":'Round over'}</div>
-        <div class="ag-actions">${action('start','Play again',true)}${action('menu','Change challenge')}</div>
+        <div class="ag-actions">${action('start',nextDeal('clock'),true)}${action('menu','Change challenge')}</div>
         <div class="ag-tags">${tags(found)}</div>
         ${missed.length?`<details><summary>Missed players (${missed.length})</summary><div class="ag-tags">${tags(missed)}</div></details>`:''}`;
       arc.finish(root,'clock',points,points+' pts · '+found.length+' names',found.length>=5,!missed.length,'arcClock');
@@ -34571,6 +34661,7 @@ window.MffArcade.watch();
         builder.hidden=!isCustom;
         quick.setAttribute('aria-pressed',String(!isCustom));
         custom.setAttribute('aria-pressed',String(isCustom));
+        arc.paintMode('trivia');
         if(!isCustom || started) return;
         started=true;
         builder.textContent='Opening categories…';

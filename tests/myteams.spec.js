@@ -85,6 +85,52 @@ test('mobile menu, player lookup and sticky navigation switch between views',asy
   await expect(page.locator('#mtQuickInput')).toBeVisible();
 });
 
+test('ESPN matchups align starters and empty slots on mobile and desktop, with no bench substitutions',async({page})=>{
+  await page.evaluate(async()=>{
+    await window._loadWeeklyCore();
+    const lg=structuredClone(window._mtSavedLeagues[0]);
+    lg.leagueId='espn_123456789';
+    lg.schedule=[{week:15,home:3,away:4},{week:15,home:2,away:1}];
+    lg.teams.push({id:4,owner:'Other team',players:[]});
+    window._mtSavedLeagues=[lg];
+    window._mtLoadSavedLeague(0);
+  });
+  await page.setViewportSize({width:390,height:800});
+  await page.click('#mtToolMoreWrap>button');
+  await page.click('#mtToolMore button:has-text("Matchups")');
+  const games=page.locator('#mtMatchups details');
+  const game=games.first();
+  const rows=game.locator('.mt-duel-row');
+  await expect(games).toHaveCount(2);
+  await expect(game.locator('summary')).toContainText('Sunday Morning Crew');
+  await expect(rows.first().locator('.mt-duel-id b')).toHaveText(['Drake Maye','Lamar Jackson']);
+  await expect(rows.nth(6)).toContainText('Empty slot');
+  await expect(game).not.toContainText('Josh Allen');
+  await expect(game).not.toContainText('Joe Burrow');
+  await expect(game.locator('.mt-duel-slot')).toHaveText(['QB','RB','RB','WR','WR','TE','FLEX','K','D/ST']);
+  await expect(game.locator('.mt-duel-odds b')).toHaveCount(2);
+  const mine=await game.locator('.mt-duel-total').first().innerText();
+  for(const width of sizes){
+    await page.setViewportSize({width,height:844});
+    await fits(page);
+    expect(await rows.evaluateAll(items=>items.every(el=>{
+      const [a,slot,b]=Array.from(el.children,x=>x.getBoundingClientRect());
+      return a.right<=slot.left+1 && b.left>=slot.right-1 && a.bottom>b.top && b.bottom>a.top;
+    }))).toBeTruthy();
+  }
+  await games.last().locator('summary').click();
+  await expect(games.last().locator('p')).toContainText('Sync this league');
+  await expect(games.last().locator('.mt-duel-odds')).toHaveCount(0);
+  await page.evaluate(()=>window._mtRefreshMatchups());
+  await expect(games.locator('summary:visible')).toHaveCount(2);
+  await expect(games.last().locator('p')).toBeVisible();
+  await rows.first().locator('button').last().click();
+  await expect(page.locator('#cardClose')).toBeVisible();
+  await page.click('#cardClose');
+  await page.click('[data-league-tab=lineup]');
+  await expect(page.locator('.mt-starter-total strong')).toHaveText(mine.replace(/\s+/g,' '));
+});
+
 test('league switch updates the toolbar from the selected format',async({page})=>{
   await page.evaluate(()=>{
     const other=window._mtSavedLeagues[1];
@@ -113,7 +159,7 @@ async function fits(page) {
   expect(await page.locator('#pageMyTeams').evaluate(pg=>{
     const issues=[];
     if(pg.scrollWidth>pg.clientWidth+1) issues.push('page');
-    const cells='.mt-pr-row,.mt-pr-stats,.mt-lineup-row,.mt-roster-name,.mt-ww-row,.mt-ww-name,.mt-check-name,.mt-suggestion-side,.mt-pos-header,.mt-lineup-name button,#mtToolMore';
+    const cells='.mt-pr-row,.mt-pr-stats,.mt-lineup-row,.mt-roster-name,.mt-ww-row,.mt-ww-name,.mt-check-name,.mt-suggestion-side,.mt-pos-header,.mt-lineup-name button,#mtToolMore,.mt-duel-player,.mt-duel-odds,.mt-duel-total,.mt-duel-points,.mt-duel-sides';
     for(const el of pg.querySelectorAll(cells)){
       const box=el.getBoundingClientRect();
       if(box.height && (box.left< -1 || box.right>innerWidth+1 || el.scrollWidth>el.clientWidth+1)) issues.push(el.className||el.id);

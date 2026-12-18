@@ -252,6 +252,61 @@ test('My Teams refreshes actual points, remaining projection and total without a
   await expect(total.locator('strong')).toHaveText('38.5 (58.5)');
 });
 
+test('Matchups updates both submitted lineups, odds and finals on the shared game clock',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
+  await page.route('**/liveNfl',r=>r.abort());
+  await page.route('**/nfl/scoreboard*',r=>r.abort());
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  await page.route('https://api.sleeper.com/stats/**',r=>r.fulfill({json:[]}));
+  let visitor=0;
+  await page.route('https://api.sleeper.app/v1/league/87654/matchups/*',r=>r.fulfill({json:[
+    {roster_id:2,matchup_id:4,starters:['c','d'],players_points:{c:visitor,d:-1.2}},
+    {roster_id:1,matchup_id:4,starters:['a','b'],players_points:{a:7.2,b:0,bench:80}}
+  ]}));
+  await home(page,1440);
+  await savedLeagues(page);
+  await page.evaluate(async()=>{
+    await window._loadWeeklyCore();
+    const lg=window._mtSavedLeagues[0];
+    localStorage.setItem('mt_sleeper_players',JSON.stringify({map:{c:'Lamar Jackson'}}));
+    lg.leagueId='87654';
+    lg.format={...lg.format,starters:2,rosterPositions:['QB','RB','BN']};
+    lg.teams[0]={...lg.teams[0],starters:['Josh Allen','Jahmyr Gibbs'],slStarters:['a','b']};
+    lg.teams[1]={...lg.teams[1],players:['Lamar Jackson','Drake Maye','Bijan Robinson'],
+      starters:['Drake Maye','Bijan Robinson'],slStarters:['bench','d']};
+    Object.assign(window._liveWeekState,{sbWeek:15,nextAt:Date.now()+600000,actWeek:14,act:null,
+      games:Object.fromEntries(['BUF','DET','BAL','ATL'].map(t=>[t,{st:'in',f:.5,tag:'HALF'}]))});
+    window._weeklyAdjustPpg=()=>16.4;
+    window._mtSavedLeagues=[lg];
+    window.MffHome.leagues();
+  });
+  await page.click('#homeTeam [data-hub=lineup]');
+  await page.click('[data-league-tab=matchups]');
+  const card=page.locator('#mtMatchups .mt-duel[open]');
+  const totals=card.locator('.mt-duel-total');
+  const odds=card.locator('.mt-duel-odds b');
+  await expect(card.locator('.mt-duel-id b')).toHaveText(['Josh Allen','Lamar Jackson','Jahmyr Gibbs','Bijan Robinson']);
+  await expect(totals).toHaveText(['7.2 (23.6)','-1.2 (15.2)']);
+  await expect(card.locator('.mt-duel-points')).toHaveText(['7.2 (15.4)','0.0 (8.2)','0.0 (8.2)','-1.2 (7.0)']);
+  const pct=async()=>parseInt(await odds.first().innerText());
+  const early=await pct();
+  expect(early).toBeGreaterThan(50);
+  await page.evaluate(()=>Object.values(window._liveWeekState.games).forEach(g=>Object.assign(g,{tag:'Q4 5:00',f:.9})));
+  await page.clock.fastForward(32000);
+  await expect(totals).toHaveText(['7.2 (10.5)','-1.2 (2.1)']);
+  expect(await pct()).toBeGreaterThan(early);
+  visitor=21;
+  await page.clock.fastForward(32000); // Score correction with a stationary game clock
+  await expect(totals).toHaveText(['7.2 (10.5)','19.8 (23.1)']);
+  expect(await pct()).toBeLessThan(50);
+  await page.evaluate(()=>Object.values(window._liveWeekState.games).forEach(g=>g.st='post'));
+  await page.clock.fastForward(32000);
+  await expect(totals).toHaveText(['7.2','19.8']);
+  await expect(odds).toHaveText(['0%','100%']);
+  await expect(card.locator('.home-live-proj')).toHaveCount(0);
+  await expect(card.locator('.mt-duel-label')).toHaveText('Final');
+});
+
 test('My Teams refreshes official Sleeper scores from kickoff through final, including zero and negatives',async({page})=>{
   await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
   await page.route('**/liveNfl',r=>r.abort());

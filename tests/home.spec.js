@@ -222,10 +222,16 @@ test('My Teams refreshes actual points, remaining projection and total without a
   const rows=page.locator('#homeTeamPreview .preview-starter');
   const pair=rows.nth(1).locator('.home-live-pair');
   const total=page.locator('#homeTeamLabel .home-total');
-  await expect(pair).toHaveText('7.2 (15.4)');
+  const matchup=page.locator('#homeGamePreview [data-hub="player:Jahmyr Gibbs"] .home-game-score');
+  const rankings=page.locator('#homeRankPreview [data-hub="player:Jahmyr Gibbs"] .home-rank-score');
+  await expect(pair).toHaveText('7.2 (14.7)');
+  await expect(matchup).toHaveText('7.2 (14.7)');
+  await expect(rankings).toHaveText('7.2 (14.7)');
+  await expect(page.locator('#homeGamePreview .home-cols')).toContainText('Pts (Live proj)');
+  await expect(page.locator('#homeGamePreview [data-hub="player:Jahmyr Gibbs"]')).toHaveAttribute('title',/Original projection 16.4/);
   await expect(rows.locator('.home-line-score small')).toHaveText(['Final','Live · Q3 15:00','Proj']);
-  // Earned 23.6 + 7.2. Projected 23.6 + 15.4 + 20.
-  await expect(total.locator('strong')).toHaveText('30.8 (59.0)');
+  // Earned 23.6 + 7.2. Projected 23.6 + 14.7 + 20.
+  await expect(total.locator('strong')).toHaveText('30.8 (58.3)');
   await expect(total.locator('small')).toHaveText('Scored (proj.)');
   expect(await total.evaluate(el=>getComputedStyle(el.querySelector('.scored')).color!==getComputedStyle(el.querySelector('.projected')).color)).toBe(true);
   for(const width of [1440,390,320]){
@@ -238,17 +244,22 @@ test('My Teams refreshes actual points, remaining projection and total without a
   }
   stage=1;
   await page.clock.fastForward(32000);
-  await expect(pair).toHaveText('12.4 (16.5)');
-  await expect(total.locator('strong')).toHaveText('36.0 (60.1)');
+  await expect(pair).toHaveText('12.4 (16.2)');
+  await expect(matchup).toHaveText('12.4 (16.2)');
+  await expect(total.locator('strong')).toHaveText('36.0 (59.8)');
   stage=2; // No new points, only less time remaining.
   await page.clock.fastForward(32000);
-  await expect(pair).toHaveText('12.4 (14.5)');
-  await expect(total.locator('strong')).toHaveText('36.0 (58.1)');
+  await expect(pair).toHaveText('12.4 (14.3)');
+  await expect(matchup).toHaveText('12.4 (14.3)');
+  await expect(total.locator('strong')).toHaveText('36.0 (57.9)');
   stage=3;
   await page.clock.fastForward(32000);
   await expect(rows.nth(1).locator('.home-line-score small')).toHaveText('Final');
   await expect(rows.nth(1).locator('strong')).toHaveText('14.9');
   await expect(pair).toHaveCount(0);
+  await expect(matchup).toHaveText('14.9 (16.4)');
+  await expect(rankings).toHaveText('14.9 (16.4)');
+  await expect(page.locator('#homeGamePreview .home-cols')).toContainText('Pts (Orig proj)');
   await expect(total.locator('strong')).toHaveText('38.5 (58.5)');
 });
 
@@ -467,6 +478,55 @@ test('finished weeks count exactly once in ROS and weekly points keep the origin
   expect(result.next.sum).toBeCloseTo(result.all[0].sum-28.2,1);
 });
 
+test('live projected finishes respond to team margin and keep the correct scoring baseline',async({page})=>{
+  await home(page,1440);
+  const values=await page.evaluate(()=>{
+    const game={st:'in',f:.5,pts:7,oppPts:21};
+    const project=(s,actual,pregame,changes,league)=>_liveProjectedPoints({s},{...game,...changes},actual,pregame,league);
+    return {
+      trailing:project('QB',7,20),leading:project('QB',7,20,{pts:21,oppPts:7}),
+      slow:project('RB',0,18),fast:project('RB',10,18),
+      defense:project('DST',10,6,{f:0,pts:0,oppPts:0}),
+      espn:project('DST',5,6,{f:0,pts:0,oppPts:0},{leagueId:'espn_123'}),
+      kicker:project('K',4,8),negative:project('QB',-1,20,{f:1}),
+      noMargin:project('RB',0,18,{pts:null}),noScore:project('QB',null,20)
+    };
+  });
+  expect(values.trailing).toBeGreaterThan(values.leading);
+  expect(values.fast-10).toBeGreaterThan(values.slow);
+  expect(values).toMatchObject({defense:6,espn:6,kicker:8,negative:-1,noMargin:9,noScore:20});
+});
+
+test('matchup pairs the box score with the original projection even without a scoreboard',async({page})=>{
+  await page.route('**/liveNfl',r=>r.abort());
+  await page.route('**/nfl/scoreboard*',r=>r.abort());
+  await home(page,320);
+  await page.evaluate(async()=>{
+    await window._loadWeeklyCore();
+    window._weeklyActiveWeek=15;
+    rankingScoringFmt='ppr';
+    window.MffHome.refresh();
+  });
+  await page.click('[data-hub="view:game"]');
+  await page.selectOption('#homeGame','LAC');
+  const pair=page.locator('#homeGamePreview [data-hub="player:Christian McCaffrey"] .home-game-score');
+  await expect(page.locator('#homeGameTime')).toHaveText('FINAL');
+  await expect(pair).toHaveText('28.2 (23.0)');
+  for(const width of [320,390,1440]){
+    await page.setViewportSize({width,height:890});
+    await expect(pair).toBeVisible();
+    expect(await pair.evaluate(el=>{
+      const actual=el.querySelector('.home-points'), projection=el.querySelector('.home-live-proj');
+      const a=actual.getBoundingClientRect(),p=projection.getBoundingClientRect();
+      return a.right<=p.left && a.top<p.top && a.bottom>p.bottom &&
+        getComputedStyle(actual).color!==getComputedStyle(projection).color;
+    })).toBe(true);
+    expect(await page.locator('#homeGamePreview .home-player').evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
+  }
+  await page.evaluate(()=>{rankingScoringFmt='std';window.MffHome.refresh();});
+  await expect(pair.locator('.home-actual')).toHaveText('21.2');
+});
+
 test('game day pairs teams once, preserves zero points and handles a stale week', async ({page})=>{
   await home(page);
   await savedLeagues(page);
@@ -482,6 +542,8 @@ test('game day pairs teams once, preserves zero points and handles a stale week'
   await page.click('#whScores');
   await expect(page.locator('.wh-game')).toHaveCount(1);
   await expect(page.locator('#homeGamePreview [data-hub="player:Jahmyr Gibbs"] .home-actual .home-points')).toHaveText('0.0');
+  await expect(page.locator('#homeGamePreview [data-hub="player:Jahmyr Gibbs"] .home-live-proj')).toHaveText(/^\([1-9]\d?\.\d\)$/);
+  await expect(page.locator('#homeGamePreview [data-hub="player:Amon-Ra St. Brown"] .home-game-score')).toHaveText('—');
   await expect(page.locator('.wh-game')).toContainText('CHI 7 @ DET 14');
   await page.click('#whPanel [data-hub="game:DET"]');
   await expect(page.locator('#whPanel [data-hub="player:Jahmyr Gibbs"]')).toContainText('0.0 pts');
@@ -539,6 +601,7 @@ test('Game day refreshes scores and points automatically on the same page', asyn
 test('matchup lists both rosters by projection across ranking filters and phone tabs', async ({page})=>{
   await page.addInitScript(()=>localStorage.setItem('mff_board_mode','redraft'));
   await page.route('**/liveNfl',r=>r.abort());
+  await page.route('**/nfl/scoreboard*',r=>r.abort());
   await home(page,390);
   await page.evaluate(()=>{
     window._weeklyActiveWeek=15;
@@ -556,11 +619,14 @@ test('matchup lists both rosters by projection across ranking filters and phone 
   await page.click('[data-hub="poster:homeKick"]');
   await page.click('#homeKick button');
   await expect(page.locator('#homeMatch')).toBeVisible();
+  await page.selectOption('#homeGame','MIN');
+  await expect(page.locator('#homeGamePreview .home-cols span').last()).toHaveText('Proj');
+  await expect(page.locator('#homeGamePreview .home-game-score')).toHaveCount(0);
   await page.click('[data-hub=gameMore]');
   const rows=page.locator('#homeGamePreview button');
   await expect(rows.nth(10)).toBeVisible();
   const expected=await page.evaluate(()=>D.filter(d=>d.n && d.t && !d._retired && !d.rm && !d.devy &&
-    ['SF','LAC'].includes(teamAbbr(d.t)) && ['QB','TE','WR','RB','K','DST'].includes(d.s)).length);
+    ['DET','MIN'].includes(teamAbbr(d.t)) && ['QB','TE','WR','RB','K','DST'].includes(d.s)).length);
   await expect(rows).toHaveCount(expected);
   const values=await rows.locator('strong').allTextContents();
   const nums=values.map(v=>v==='—'?-Infinity:Number(v));

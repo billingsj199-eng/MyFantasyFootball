@@ -491,7 +491,10 @@ body:has(#weekHome) #rnkLgBar{display:none!important}
 #pageHome #homeTeam .home-player{grid-template-columns:max(30px,10%) minmax(0,1fr) 15% max(32px,12%)}
 #pageHome #homeTeamPreview.has-live .home-player{grid-template-columns:max(30px,10%) minmax(0,1fr) max(39px,13%) clamp(74px,22cqw,98px)}
 #pageHome #homeMatch .home-player{grid-template-columns:6% minmax(0,1fr) 13%}
-#pageHome #homeMatch.home-playing .home-player{grid-template-columns:6% minmax(0,1fr) 14% 13%}
+#pageHome #homeMatch.home-playing .home-player{grid-template-columns:6% minmax(0,1fr) clamp(86px,26cqw,112px)}
+.home-game-score{display:grid;align-items:center;grid-template-columns:1fr 1fr;gap:.22em;white-space:nowrap}
+.home-game-score .home-actual{text-align:center}
+.home-game-score .home-live-proj{text-align:left}
 #pageHome button.home-player:hover{background:var(--surface2)}
 #pageHome .home-cols{font-size:clamp(10px,2.7cqw,12px);text-transform:uppercase;letter-spacing:.025em;color:var(--text2);white-space:nowrap;min-height:30px}
 .home-player>:last-child{text-align:right}

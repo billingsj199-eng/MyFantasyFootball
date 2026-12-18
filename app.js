@@ -15188,7 +15188,7 @@ window._updateRnkStatHeaders = function() {
     // WEEKLY is one game, so the column is just PROJ (Jack 2026-09-08) —
     // "PPG" only makes sense on the season boards.
     if (currentMode === 'weekly') {
-      _set(c1, null, 'Week '+(window._weeklyActiveWeek || 1)+' points in '+fmtLabel+'. Before kickoff, the projection is shown. Once scoring starts, the original projection follows the actual score in parentheses.', 'Pts (Proj)', fmtLabel);
+      _set(c1, null, 'Week '+(window._weeklyActiveWeek || 1)+' points in '+fmtLabel+'. Before kickoff you see the projection. After kickoff you see points scored, with the projected finish in parentheses during play and the original projection after the final.', 'Pts (Proj)', fmtLabel);
     } else {
       if (_rosPtsOn()) { const _rw = _rosWeeks(); _set(c1, null, 'Weeks '+_rw[0]+'–'+_rw[_rw.length-1]+' in '+fmtLabel+'. Final scores in green count toward the total alongside projections for unfinished games. The current week drops off on Tuesday.', 'ROS Pts', 'W' + _rw[0] + '-' + _rw[_rw.length - 1] + ' · ' + fmtLabel); }
       else _set(c1, null, 'Sim Lab projected fantasy points per game (' + fmtLabel + ' scoring) — rest-of-season average, games already played excluded. Refreshed daily and before kickoffs.', 'Proj PPG', fmtLabel);
@@ -18684,15 +18684,54 @@ function _rankWeekScore(d, wk, includeLive = true) {
   return live ? null : {pending:true};
 }
 window._rankWeekScore = _rankWeekScore;
-function _weeklyPointsCell(d, proj, colorFn) {
-  const wk = window._weeklyActiveWeek || window._weeklyPublishedWeek || 1;
+// Same remaining-points model as scripts/live_tracker/live_tracker.py.
+// Interpolate by game clock, using the player's own team's score margin.
+// Always start from the frozen pregame estimate, never the last live forecast.
+function _liveProjectedPoints(d, game, actual, pregame, league) {
+  if (game?.st === 'post') return actual;
+  if (game?.st !== 'in' || !Number.isFinite(actual) || !Number.isFinite(game.f) || !Number.isFinite(pregame)) return pregame;
+  const f = Math.min(1, Math.max(0, game.f));
+  const defense = d.s === 'DST';
+  // D/ST already has the shutout bonus at kickoff. Custom defenses can
+  // have a different points-allowed scale from the trained model.
+  const opening = defense ? (league?.scoring?.pts_allow_0 ??
+    (String(league?.leagueId).startsWith('espn_') ? 5 : 10)) : 0;
+  const baseline = pregame - opening;
+  const model = window.SIM_PROJ_2026?.liveModel;
+  const grid = model?.grid;
+  const rows = model?.pos?.[d.s === 'WR' || d.s === 'TE' ? 'REC' : d.s];
+  if (!rows?.length || grid?.length !== rows.length || !Number.isFinite(game.pts) ||
+      !Number.isFinite(game.oppPts) || (defense && opening !== 10)) {
+    return actual + baseline * (1 - f);
+  }
+  let hi = grid.findIndex(x => x >= f);
+  if (hi < 0) hi = grid.length - 1;
+  const lo = Math.max(0, hi - 1);
+  const t = hi === lo ? 0 : Math.min(1, (f - grid[lo]) / (grid[hi] - grid[lo]));
+  const [base, pace, margin, allowed = 0] = rows[lo].map((x,i) => x + t * (rows[hi][i] - x));
+  const rate = base * pregame + pace * actual / Math.max(f, .1) +
+    margin * pregame * (game.pts - game.oppPts) / 10 + allowed * game.oppPts / 10;
+  // Ease in over the first six minutes so kickoff doesn't cause a jump.
+  const blend = Math.min(1, f / grid[0]);
+  const remaining = (1 - f) * (baseline + blend * (rate - baseline));
+  return actual + Math.max(defense ? -4 - actual : 0, remaining);
+}
+function _rankPointsDisplay(d, wk, original) {
   const score = _rankWeekScore(d,wk);
   if (!score) return null;
   const pts = score.values?.[_rankFmtIndex(rankingScoringFmt)];
+  const projected = score.live ? _liveProjectedPoints(d,window._liveWeekState.games[teamAbbr(d.t)],pts,original) : original;
+  return {pts, projected, live:score.live, pending:score.pending};
+}
+function _weeklyPointsCell(d, proj, colorFn) {
+  const wk = window._weeklyActiveWeek || window._weeklyPublishedWeek || 1;
+  const score = _rankPointsDisplay(d,wk,proj);
+  if (!score) return null;
+  const {pts, projected} = score;
   const label = score.pending ? 'Updating' : score.live ? 'Live' : 'Final';
   const color = pts == null ? 'var(--text2)' : colorFn(pts,d.s);
-  const original = proj == null ? '' : ' <span class="home-live-proj">('+proj+')</span>';
-  return `<td class="pts-cell ppg-proj-cell wk-scored" data-state="${label}" title="${label} · Week ${wk}${proj == null ? '' : ' · Original projection '+proj}" style="color:${color};font-weight:700">${pts?.toFixed(1) ?? '—'}${original}</td>`;
+  const forecast = projected == null ? '' : ' <span class="home-live-proj">('+(score.live ? projected.toFixed(1) : projected)+')</span>';
+  return `<td class="pts-cell ppg-proj-cell wk-scored" data-state="${label}" title="${label} · Week ${wk}${proj == null ? '' : ' · Original projection '+proj}" style="color:${color};font-weight:700">${pts?.toFixed(1) ?? '—'}${forecast}</td>`;
 }
 
 function _rosPtsCellHtml(d, colorFn) {
@@ -21981,6 +22020,14 @@ window._seasonStripRefresh = _seasonStrip;
       const {label:t,title:desc}=chipInfo(d,g);
       if(chip.textContent!==t)chip.textContent=t;
       if(chip.title!==desc)chip.title=desc;
+    }
+    // A clock or score change can move the forecast between player stat updates.
+    for(const el of document.querySelectorAll('#tbody .wk-scored[data-state="Live"] .home-live-proj')){
+      const row=el.closest('tr[data-idx]');
+      if(!row)continue;
+      const d=D[+row.dataset.idx];
+      const value=_rankPointsDisplay(d,activeWeek(),_displayProjPpg(d))?.projected;
+      if(Number.isFinite(value))el.textContent='('+value.toFixed(1)+')';
     }
   }
   window._finishWeekEdit=()=>{
@@ -74042,15 +74089,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     for (const [key, short, delta] of changes) pts += (stats?.[key] ?? log?.[short] ?? 0) * delta;
     return Math.round(pts * 100) / 100;
   }
-  // Project the points still to come, then add what the player has earned.
-  // D/ST starts with a shutout allowance already in the live score.
-  function _mtLiveProjection(d, league, game, actual, pregame) {
-    if (!Number.isFinite(actual) || !Number.isFinite(game.f)) return pregame;
-    const remaining = 1 - Math.max(0, Math.min(1, game.f));
-    const opening = d.s === 'DST' ? (league?.scoring?.pts_allow_0 ??
-      (String(league?.leagueId).startsWith('espn_') ? 5 : 10)) : 0;
-    return actual + (pregame - opening) * remaining;
-  }
   // === BEST LINEUP OPTIMIZER ===
   // Slots players into the actual league roster positions to maximize projected PPG.
   // basis: 'ppg' (default) ranks the pool by Clay season PPG; 'weekly' ranks it by
@@ -74156,7 +74194,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           const act = _mtGameScore(d, opts.league, log, opts.scores?.[id]);
           live = { st: g.st, tag: g.tag, slotIdx: si >= 0 ? si : null, actual: act };
           if (g.st === 'in') {
-            ppg = _mtLiveProjection(d, opts.league, g, act, ppg);
+            ppg = _liveProjectedPoints(d, g, act, ppg, opts.league);
             live.projected = Math.round(ppg * 10) / 10; // keep full precision for the lineup sum
           } else if (g.st === 'post') {
             ppg = act ?? 0;

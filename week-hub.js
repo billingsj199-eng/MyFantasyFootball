@@ -439,8 +439,12 @@
   function row(d, {rank, slot, name=d?.n, pts, game, score, empty=false, ros=false, kind='', projected, clock}) {
     const pos = d?.s, team = abbr(d);
     const live = kind === 'Live';
-    const title = live ? [name, clock, Number.isFinite(pts) ? number(pts)+' scored' : 'Waiting for points',
-      number(projected)+' projected for the game'].filter(Boolean).join(' · ') : name || 'Empty slot';
+    const title = score ? [name, score.live ? 'Live' : score.pending ? 'Updating' : 'Final',
+      Number.isFinite(score.pts) ? number(score.pts)+' scored' : 'Waiting for points',
+      score.live && Number.isFinite(score.projected) && number(score.projected)+' projected finish',
+      Number.isFinite(pts) && 'Original projection '+number(pts)].filter(Boolean).join(' · ') :
+      live ? [name, clock, Number.isFinite(pts) ? number(pts)+' scored' : 'Waiting for points',
+        number(projected)+' projected for the game'].filter(Boolean).join(' · ') : name || 'Empty slot';
     const tag = d ? 'button' : 'div';
     const text = pos==='DST' ? _shortName(name) : name;
     const secondary = game || ['FLEX','SF','W/T','W/R'].includes(slot) ? [pos,team].filter(Boolean).join(' · ') : team;
@@ -449,9 +453,8 @@
       <span class="home-person">${photo(d)}<span><span class="preview-name">${esc(text || title)}</span>${secondary?'<small>'+esc(secondary)+'</small>':''}</span></span>
       ${!slot && !game?'<span class="home-pos">'+esc(pos)+'</span>':''}
       ${!game && !ros?'<span class="home-opp">'+esc(d?opp(d):'—')+'</span>':''}
-      ${game && score!==undefined?'<span class="home-actual">'+pointLabel(score,d)+'</span>':''}
-      ${kind==='Rank' ? `<span class="home-line-score home-rank-score" title="Points scored (original projection)">
-        <strong>${pointLabel(pts,d,position==='FLEX')}</strong><span class="home-live-proj">(${number(projected)})</span></span>` :
+      ${score ? `<span class="${game?'home-game-score':'home-line-score home-rank-score'}">
+        <strong class="home-actual">${pointLabel(score.pts,d,!game && position==='FLEX')}</strong>${Number.isFinite(score.projected)?' <span class="home-live-proj">('+number(score.projected)+')</span>':''}</span>` :
         live ? `<span class="home-line-score home-live-score" title="${esc(title)}">
         <span class="home-live-pair"><strong>${number(pts)}</strong> <span class="home-live-proj">(${number(projected)})</span></span>
         <small>Live${clock?' · '+esc(clock):''}</small></span>` :
@@ -476,12 +479,10 @@
     pressed($('homePositions'),'position:'+position);
     let scored = false;
     const rows = shown.map((d,i)=>{
-      const result = !ros && window._rankWeekScore?.(d,week());
       const pts = ros ? adjProjPpg(d) : projection(d);
-      if (!result) return row(d,{rank:i+1,ros,pts});
-      scored = true;
-      const fi = rankingScoringFmt==='ppr'?1:rankingScoringFmt==='std'?2:0;
-      return row(d,{rank:i+1,kind:'Rank',pts:result.values?.[fi],projected:pts});
+      const score = !ros && window._rankPointsDisplay(d,week(),pts);
+      if (score) scored = true;
+      return row(d,{rank:i+1,ros,pts,score});
     });
     const header = columns('#','Consensus · '+fmt(),'Pos',...ros?['PPG']:['Opp',scored?'Pts / Proj':'Proj']);
     show('homeRankPreview',header+(rows.join('') || '<p class="home-note">No rankings available for this position.</p>'));
@@ -600,10 +601,7 @@
       show('homeGameMore','');
       return null;
     }
-    const [home,g] = pair, away = g.opp, played = g.st!=='pre';
-    const stale = g.st==='in' && Date.now()-window._liveWeekState.at>120000;
-    const time = played ? (stale?'Last known · ':'')+(g.tag || '') : g.kickLbl ? g.kickLbl+' ET' : 'Week '+week();
-    show('homeGameTime',esc(time));
+    const [home,g] = pair, away = g.opp;
     show('homeGame',pairs.map(([team,m])=>{
       const score = m.st==='pre'?'':' · '+(m.oppPts??'—')+' – '+(m.pts??'—');
       return '<option value="'+esc(team)+'">'+esc(m.opp+' @ '+team+score)+'</option>';
@@ -613,17 +611,24 @@
     // of the Rankings position, search text and roster filters.
     const players = pool.filter(d=>[home,away].includes(abbr(d))).map(d=>({d,pts:projection(d)}))
       .sort((a,b)=>(b.pts??-Infinity)-(a.pts??-Infinity) || a.d.n.localeCompare(b.d.n));
-    const rows = players.slice(0,showAll?players.length:previewSize).map(({d,pts},i)=>
-      row(d,{rank:i+1,game:true,pts,score:played?(window._liveActualFor?.(d,rankingScoringFmt)??null):undefined}));
+    const shown = players.slice(0,showAll?players.length:previewSize).map(({d,pts})=>
+      ({d,pts,score:window._rankPointsDisplay(d,week(),pts)}));
+    // Final box scores can arrive before the current scoreboard is available.
+    const live = g.st==='in', played = live || g.st==='post' || shown.some(p=>p.score);
+    const stale = live && Date.now()-window._liveWeekState.at>120000;
+    const time = played ? (stale?'Last known · ':'')+(g.tag || (live?'Live':'FINAL')) : g.kickLbl ? g.kickLbl+' ET' : 'Week '+week();
+    show('homeGameTime',esc(time));
+    const rows = shown.map(({d,pts,score},i)=>row(d,{rank:i+1,game:true,pts,
+      score:score || (played && {live,pending:true,projected:live?null:pts})}));
     $('homeMatch').classList.toggle('home-playing',played);
-    show('homeGamePreview',columns('#','Player · '+fmt(),...played?['Pts','Proj']:['Proj'])+
+    show('homeGamePreview',columns('#','Player · '+fmt(),live?'Pts (Live proj)':played?'Pts (Orig proj)':'Proj')+
       (rows.join('') || '<p class="home-note">Player data unavailable.</p>'));
     show('homeGameMore',players.length>previewSize ? btn('gameMore',showAll?'Show fewer ↑':'Show all '+players.length+' players ↓') : '');
     const lead = team=>players.find(p=>abbr(p.d)===team && p.d.s==='QB' && p.pts>0)?.d ||
       players.find(p=>abbr(p.d)===team && p.d.s!=='DST')?.d;
     const day = g.kick && new Date(g.kick);
     const heading = played ? time : day && !isNaN(day) ? day.toLocaleDateString('en-US',{weekday:'long',timeZone:'America/New_York'}) : 'Game day';
-    return {home,away,heading,detail:played?(g.oppPts??'—')+' – '+(g.pts??'—'):time.replace(/^[A-Za-z]{3} /,''),left:lead(away),right:lead(home)};
+    return {home,away,heading,detail:played?(g.oppPts!=null && g.pts!=null?g.oppPts+' – '+g.pts:''):time.replace(/^[A-Za-z]{3} /,''),left:lead(away),right:lead(home)};
   }
 
   function poster(action,kind,label,lines,detail,player) {

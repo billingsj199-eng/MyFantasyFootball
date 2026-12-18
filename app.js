@@ -28594,7 +28594,7 @@ window.MffArcade = (() => {
     pg.classList.toggle('arc-playing',!!id);
     $('arcBack').hidden=!id;
     $('arcShuffle').hidden=!!id;
-    $('arcRules').hidden=!id || id==='leaderboard';
+    $('arcRules').hidden=!id || id==='leaderboard' || id==='triviastats';
     $('arcRules').dataset.game=id||'';
     $('arcBoard').hidden=id==='leaderboard';
     paintMode(id);
@@ -28635,7 +28635,8 @@ window.MffArcade = (() => {
     else filters.querySelector('[aria-pressed=true]').focus();
   };
   $('arcBoard').onclick=()=>{
-    if(daily('trivia') && $('arcRules').dataset.game==='trivia' && !$('arcMode').hidden && window.MffDailyRanks){
+    if(window.MffDailyRanks && ($('arcRules').dataset.game==='triviastats' ||
+        daily('trivia') && $('arcRules').dataset.game==='trivia' && !$('arcMode').hidden)){
       window.MffDailyRanks.open();
     }else window._gamesShowTab('leaderboard');
   };
@@ -50642,17 +50643,19 @@ function gameDocFields(doc,keys) {
   // tab so a game is bookmarkable / shareable (2026-10-29, Higher / Lower share permalink).
   window._gamesShowTab = function(key, opts) {
     const tab = document.querySelector('.games-tab[data-games-tab="' + key + '"]');
-    if (!tab && key!=='hub') return false;
+    const active=!!tab || key==='triviastats';
+    if (!active && key!=='hub') return false;
     // Era pools and weekly fantasy challenges need historic game logs.
     // Browsing the arcade or playing the other games does not.
     if (['daily','guesswho','fantasygame','elitepull'].includes(key)) window._loadWeeklyData?.();
     document.querySelectorAll('.games-tab').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.games-subpage').forEach(p => p.classList.remove('active'));
     if (tab) tab.classList.add('active');
-    document.getElementById('pageGames').classList.toggle('arc-playing',!!tab);
-    window.MffArcade?.route(tab ? key : '');
+    document.getElementById('pageGames').classList.toggle('arc-playing',active);
+    window.MffArcade?.route(active ? key : '');
     const target = document.getElementById('games' + key.charAt(0).toUpperCase() + key.slice(1));
     if (target) target.classList.add('active');
+    if (key==='triviastats') window.MffTriviaStats?.show();
     // Opening LEADERBOARD shows fresh scores (it used to load once at startup).
     if (key === 'leaderboard' && Date.now() - _lbLastLoad > 15000) {
       loadLeaderboards();

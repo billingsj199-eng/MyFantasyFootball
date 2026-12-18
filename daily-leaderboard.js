@@ -37,6 +37,7 @@
           if(first){first=false;resolve();return;}
           if(before===user?.uid)return;
           view=null;
+          window.MffTriviaStats?.accountChanged();
           document.querySelectorAll('[data-five-result]').forEach(el=>el.textContent='See today’s rankings →');
           if(dialog.open||resume&&user){
             resume=false;
@@ -101,6 +102,7 @@
   }
   const b=(id,text,cls='')=>'<button type="button" class="'+cls+'" data-fb="'+id+'">'+text+'</button>';
   const bar=()=>'<div class="fb-head"><div><small>DAILY FANTASY TRIVIA</small><h2 id="fiveBoardTitle">Leaderboard</h2></div>'+
+    '<a class="ts-link" href="#games-triviastats">My stats</a>'+
     '<button type="button" aria-label="Close leaderboard" data-fb="close">×</button></div>';
   function form(id,label,placeholder,button,detail){
     return '<form data-rank-form="'+id+'"><label>'+label+'<input name="name" maxlength="24" required autocomplete="off" placeholder="'+placeholder+'"></label>'+
@@ -205,6 +207,7 @@
       if(day!==today()&&day!==yesterday())day=today();
       if(user&&day===today()&&read(storageKey(day,user.uid)))await send(storageKey(day,user.uid));
       if(token!==revision)return;
+      const changed=action!=='view';
       if(action==='claim'){
         await send(storageKey(today()));
         action='view';
@@ -213,6 +216,7 @@
       if(token!==revision)return;
       if(period!=='day'&&result.period?.unit!==period)throw new Error('Period unavailable');
       view=result;
+      if(changed)window.MffTriviaStats?.refresh();
       if(tab==='friends'){
         room=view.group?.id||'';
         if(!room&&view.groups.length){
@@ -230,8 +234,8 @@
       message(errorText(e));
     }
   }
-  function open(id=''){
-    day=today();period='day';previous=false;room=id;tab=id?'friends':'overall';resume=false;
+  function open(id='',audience='overall'){
+    day=today();period='day';previous=false;room=id;tab=id?'friends':audience;resume=false;
     if(!dialog.open)dialog.showModal();
     update();
   }
@@ -264,6 +268,7 @@
       .catch(e=>{if(e.name!=='AbortError')message('Use Copy invite link to share.');})
   });
   dialog.onclick=e=>{
+    if(e.target.closest('.ts-link')){close();return;}
     const scope=e.target.closest('[data-period]')?.dataset.period;
     if(scope&&scope!==period){
       period=scope;previous=false;day=today();
@@ -290,7 +295,18 @@
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-five-board]'))open();
   });
-  window.MffDailyRanks={open,record};
+  async function history(period,room,before,claim=false){
+    await ready();
+    const date=today(),guestKey=storageKey(date);
+    if(!user)return {guest:true,unclaimed:!!read(guestKey)};
+    const uid=user.uid,key=storageKey(date,uid);
+    if(read(key))await send(key);
+    if(claim&&read(guestKey))await send(guestKey);
+    if(uid!==user?.uid)throw new Error('Account changed');
+    const data=await call('stats',{period,room,before});
+    return {...data,unclaimed:!!read(guestKey)&&data.summary.last!==date};
+  }
+  window.MffDailyRanks={open,record,history};
   if(invite&&location.hash==='#games-trivia'&&new URLSearchParams(location.search).get('gday')==='trivia'){
     open(invite);
   }

@@ -136,3 +136,102 @@ test('Trivia weekly and season standings keep the audience, show the points gap 
   await page.click('[data-fb=close]');
   await expect(root.locator('[data-five-result]')).toContainText('rank #2 of 2 · 4/5');
 });
+test('Trivia stats opens as a bookmark or from Games without requesting private scores for guests',async({page})=>{
+  const reqs=[];
+  await service(page,d=>{reqs.push(d);return base;});
+  await page.goto('/#games-triviastats');
+  await expect(page.locator('#gamesTriviastats')).toBeVisible();
+  await expect(page.locator('[data-ts=signin]')).toBeVisible();
+  await expect(page.locator('#arcRules')).toBeHidden();
+  await page.click('#arcBack');
+  await expect(page.locator('#arcLobby')).toBeVisible();
+  await page.click('#navGamesBtn');
+  await page.click('#gameLinks a[href="#games-triviastats"]');
+  await expect(page.locator('[data-ts=signin]')).toBeVisible();
+  expect(reqs).toEqual([]);
+  await page.click('#arcBoard');
+  await expect(page.locator('dialog.five-board')).toBeVisible();
+  await page.click('dialog .ts-link');
+  await expect(page.locator('dialog.five-board')).toBeHidden();
+  await expect(page.locator('#gamesTriviastats')).toBeVisible();
+});
+async function fakeStatsAuth(page,signedIn=true){
+  await page.evaluate(signedIn=>{
+    window._whenFirebaseReady=fn=>fn();
+    window.firebase={auth:()=>({onAuthStateChanged:cb=>{
+      const person={uid:'test-person',getIdToken:async()=>'token'};
+      window.authChange=cb;
+      window.openAuthModal=()=>cb(person);
+      cb(signedIn?person:null);
+    }})};
+  },signedIn);
+}
+test('Trivia stats charts signed-in rank changes, filters friends, pages back and clears on sign-out',async({page})=>{
+  await page.clock.setFixedTime(new Date(today+'T17:00Z'));
+  const room2='12'.repeat(16);
+  const groups=[{id:room,name:'League One'},{id:room2,name:'<b>League Two</b>'}];
+  const summary={days:22,current:3,best:8,points:79,perfect:4,last:today};
+  const date1={start:today,end:today,score:5,days:1,ranked:true,overall:{rank:1,count:52,change:8},friends:{rank:1,count:6,change:1}};
+  const date2={start:yesterday,end:yesterday,score:3,days:1,ranked:true,overall:{rank:9,count:50,change:-2},friends:{rank:2,count:5,change:-1}};
+  await service(page,d=>{
+    if(d.action==='view')return {...base,groups};
+    const current=d.room||room;
+    const rows=d.before?[{start:'2026-12-16',end:'2026-12-16',score:0,days:1,ranked:false}]:
+      d.period==='day'?[date1,{...date2,friends:current===room2?{rank:3,count:9,change:-2}:date2.friends}]:
+      [{...date1,start:d.period==='week'?'2026-12-15':'2026-03-01',end:d.period==='week'?'2026-12-21':'2027-02-28',days:4,score:16}];
+    return {today,groups,room:current,summary,rows,more:d.before?null:yesterday};
+  });
+  await page.goto(start);
+  await page.waitForSelector('#gamesTrivia');
+  await fakeStatsAuth(page);
+  await page.click('#arcBoard');
+  await expect(page.locator('.five-board .fb-summary')).toBeVisible();
+  await page.click('.five-board .ts-link');
+  const root=page.locator('#gamesTriviastats');
+  await expect(root.locator('dd')).toHaveText(['22','72%','3 days','4']);
+  await expect(root.locator('.ts-readout')).toContainText('#1 of 52↑8');
+  await expect(root.locator('.ts-log .ts-perfect')).toHaveText('Perfect');
+  await expect(root.locator('.ts-plot polyline')).toHaveCount(2);
+  await page.click('[data-point="1"]');
+  await expect(root.locator('.ts-readout')).toContainText('#9 of 50↓2');
+  expect(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await page.selectOption('[data-ts-room]',room2);
+  await expect(root.locator('tbody tr').nth(1)).toContainText('#3 of 9');
+  await page.click('[data-ts=older]');
+  await expect(root.locator('tbody tr')).toContainText('Private');
+  await page.click('[data-ts=newer]');
+  await expect(root.locator('tbody tr')).toHaveCount(2);
+  await page.click('[data-unit=week]');
+  await expect(root.locator('tbody')).toContainText('16 pts');
+  await expect(root.locator('tbody')).toContainText('Dec 15 – Dec 21');
+  await page.click('[data-unit=season]');
+  await expect(root.locator('tbody')).toContainText('2026–27');
+  await page.evaluate(()=>window.authChange(null));
+  await expect(root.locator('[data-ts=signin]')).toBeVisible();
+  await expect(root.locator('table,dd')).toHaveCount(0);
+});
+test('Trivia stats can save a guest result privately after sign-in without posting it',async({page})=>{
+  test.skip(process.env.MFF_SPLIT!=='1','Needs generated editions');
+  const actions=[];
+  let saved=false;
+  await service(page,d=>{
+    actions.push(d.action);
+    if(d.action==='submit'){saved=true;return {...base,pending:3};}
+    return {today,room:'',groups:[],summary:{days:+saved,points:saved?3:0,current:+saved,best:+saved,perfect:0,last:saved?today:null},
+      rows:saved?[{start:today,end:today,ranked:false,days:1,score:3}]:[],more:null};
+  });
+  await page.clock.setFixedTime(new Date(today+'T17:00Z'));
+  await page.goto(start);
+  await page.waitForSelector('.five-play .tq-card');
+  await fakeStatsAuth(page,false);
+  for(let i=0;i<5;i++){
+    await page.locator('.five-play .tq-card').first().click();
+    await page.click('.five-play [data-answer=next]');
+  }
+  await page.click('#gamesTrivia .ts-link');
+  await expect(page.locator('.ts-welcome')).toContainText('guest round');
+  await page.click('[data-ts=signin]');
+  await page.click('[data-ts=claim]');
+  await expect(page.locator('.ts-log tbody')).toContainText('Private');
+  expect(actions).toEqual(['stats','submit','stats']);
+});

@@ -541,7 +541,7 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
       root.querySelector('button').onclick=begin;
       if(daily){
         share();
-        root.querySelector('.tq-summary').insertAdjacentHTML('afterend','<button type="button" class="fb-entry" data-five-board data-five-result>See today’s rankings →</button>');
+        root.querySelector('.tq-summary').insertAdjacentHTML('afterend','<div class="ts-results"><button type="button" class="fb-entry" data-five-board data-five-result>See today’s rankings →</button><a class="ts-link" href="#games-triviastats">My stats →</a></div>');
       }
     }
     if(daily)window.MffDailyRanks?.record(date,issue[2],rounds.map(r=>r.picks.indexOf(r.selected)));

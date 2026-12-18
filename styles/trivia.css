@@ -11,46 +11,49 @@
 .trivia-opts{display:flex;gap:12px;margin-bottom:16px;align-items:center;flex-wrap:wrap}
 .trivia-opts label{font-size:.78rem;color:var(--text2)}
 .trivia-opts select,.trivia-opts input[type=number]{padding:5px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.78rem}
-.trivia-board-outer{position:relative;background:#1a1a2e;border-radius:12px;overflow:hidden;border:4px solid #000;box-shadow:0 8px 32px rgba(0,0,0,.5)}
-.trivia-board-title{text-align:center;padding:16px 20px 12px;font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:3px;color:#fff;text-shadow:2px 2px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;cursor:text;min-height:40px;background:linear-gradient(135deg,#a855f7,#7c3aed)}
+.trivia-board-outer{position:relative;background:#111827;border-radius:16px;overflow:hidden;border:1px solid var(--border-strong);box-shadow:0 10px 32px #0003}
+.trivia-board-title{text-align:center;padding:14px 18px;font:800 clamp(1.2rem,3vw,1.65rem)/1.2 'DM Sans',sans-serif;letter-spacing:-.02em;color:#fff;cursor:text;min-height:40px;box-shadow:inset 0 0 0 100px #0c153347}
 .trivia-board-title:empty::before{content:'CLICK TO ADD TITLE';opacity:.4}
-.trivia-grid{display:grid;gap:3px;padding:3px;background:#1a1a2e}
-.trivia-cell{position:relative;background:rgba(255,255,255,.95);border-radius:4px;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;transition:transform .1s}
-.trivia-cell:hover{transform:scale(1.02)}
-/* Revealed cells: no box border — the team-color outline lives on the player
-   silhouette via drop-shadow. Wrong cells keep the red box for clarity. */
-.trivia-cell.revealed{border:none}
-.trivia-cell.wrong{border:3px solid #ef4444}
-.trivia-cell.wrong .trivia-cell-cat{opacity:.15}
-/* Reveal overlay sits BELOW the category/stat strip so the stat (e.g. "219 WINS")
-   stays visible. No tinted background on the cell itself — team color is shown
-   only as a glow around the headshot, baseball-card style. */
-/* Reveal flows as a normal flex child below the cat strip — no fixed top offset
-   so the stats line stays naturally visible above with no gap. Inner items are
-   flex-stacked so the image + name share the available space without overflow. */
-.trivia-cell-reveal{position:relative;flex:1;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;padding:2px;z-index:2;border-radius:0 0 3px 3px;background:rgba(255,255,255,.95);min-height:0;overflow:hidden}
-/* Player image FILLS the box between the stat strip and the name — full width,
-   grows to take all remaining vertical space (flex:1). object-fit:contain so
-   the player isn't cropped. Outline traces the player silhouette via stacked
-   drop-shadow filters (works because ESPN headshots have transparent BGs).
-   The actual outline color is set inline per cell via the `--team-outline` var. */
-.trivia-cell-reveal img{width:100%;flex:1 1 0;min-height:0;object-fit:contain;object-position:center;display:block;filter:var(--team-outline-filter,drop-shadow(1.5px 0 0 #22c55e) drop-shadow(-1.5px 0 0 #22c55e) drop-shadow(0 1.5px 0 #22c55e) drop-shadow(0 -1.5px 0 #22c55e))}
-/* Wikimedia Commons legend photos (LEGEND_HEADSHOTS, 2026-10-28) are rectangular JPGs
-   with no transparent silhouette, so the drop-shadow outline would just draw a box:
-   swap it for a plain team-color frame (border-color set inline per cell) and crop to
-   fill like a card headshot. The img title carries the CC attribution. */
-.trivia-cell-reveal img.trivia-wiki-photo{filter:none;object-fit:cover;object-position:center 20%;border:2px solid #22c55e;border-radius:4px;box-sizing:border-box}
-/* Name wraps to 2 lines if needed so the full name is visible. */
-.trivia-cell-reveal .reveal-name{font-family:'DM Sans',sans-serif;font-weight:800;font-size:.6875rem;color:#0f172a;text-align:center;line-height:1.05;letter-spacing:0;width:100%;word-break:break-word;white-space:normal;flex:0 0 auto;padding:1px 2px}
+.trivia-grid{display:grid;gap:7px;padding:8px;background:#111827}
+.trivia-cell{position:relative;background:#ecf1f8;border-radius:10px;aspect-ratio:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+.trivia-grid .trivia-cell {container-type:inline-size}
+.trivia-cell:is(.revealed,.wrong){cursor:default}
+.trivia-cell-reveal{position:relative;align-self:stretch;flex:1 1 0;display:flex;flex-direction:column;z-index:2;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 85%,color-mix(in srgb,var(--club) 55%,#63718a),#172337)}
+.trivia-cell-reveal img[hidden]{display:none}
+.trivia-cell-reveal:has(img[hidden]) .trivia-initials{visibility:hidden}
+.trivia-cell-reveal img,.trivia-initials{order:-1;width:100%;flex:1 1 0;min-height:0;object-fit:contain;object-position:center bottom;display:block}
+.trivia-initials svg{width:100%;height:100%;display:block}
+.trivia-cell-reveal img.trivia-wiki-photo{object-fit:cover;object-position:center 20%}
+.trivia-cell-reveal .reveal-name{font:800 clamp(.68rem,8cqw,.93rem)/1.12 'DM Sans',sans-serif;color:#f4f7ff;text-align:center;overflow-wrap:anywhere;flex:none;padding:5px 3px;background:#0d1629}
+.trivia-grid .trivia-cell-reveal {border-bottom:3px solid var(--result)}
+.trivia-grid .reveal-detail{font-size:clamp(.58rem,6cqw,.76rem);text-align:center;color:#aec2de;background:#0d1629;padding:0 3px 4px}
+.trivia-report-flag{display:grid;place-items:center;position:absolute;top:4px;right:4px;background:#09152ca3;color:white;border:none;border-radius:6px;padding:3px;cursor:pointer;z-index:5}
+@media (hover:hover) {
+  .trivia-report-flag{opacity:0}
+  .trivia-cell:is(:hover,:focus-within) .trivia-report-flag{opacity:1}
+}
+@media(prefers-reduced-motion:no-preference){
+  .trivia-cell-reveal{animation:triviaReveal .32s cubic-bezier(.2,.65,.25,1) var(--delay) both;transform-origin:50% 100%}
+  .trivia-cell-reveal img{animation:triviaFace .22s ease-out both}
+  .trivia-cell-reveal .reveal-name{animation:triviaName .24s ease-out calc(var(--delay) + 80ms) both}
+  .trivia-grid .trivia-cell:not(.revealed,.wrong,.guessing):hover{transform:translateY(-2px)}
+  @keyframes triviaReveal{from{opacity:0;transform:perspective(460px) rotateX(-13deg) translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes triviaFace{from{opacity:0}to{opacity:1}}
+  @keyframes triviaName{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){
+  #pageTrivia .trivia-board-outer *{animation:none!important;transition:none!important}
+}
+@media(max-width:600px){.trivia-grid{gap:4px;padding:5px}.trivia-wrap{padding-inline:7px}}
 .trivia-cell.revealed .trivia-cell-body,.trivia-cell.revealed .trivia-cell-hint{display:none}
 .trivia-cell.wrong .trivia-cell-body,.trivia-cell.wrong .trivia-cell-hint{display:none}
 .trivia-cell-answer{display:none}
 .trivia-cell.guessing:hover{transform:none}
 .trivia-cell.next-up{box-shadow:0 0 0 3px var(--accent),0 0 12px rgba(168,85,247,.4);z-index:1}
-.trivia-cell-cat{width:100%;text-align:center;padding:4px 2px;background:linear-gradient(135deg,#a855f7,#7c3aed);font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.7rem;letter-spacing:.04em;color:#fff;text-shadow:1px 1px 0 #000;line-height:1.2}
+.trivia-cell-cat{width:100%;text-align:center;padding:5px 2px;font:800 clamp(.65rem,8cqw,.86rem)/1.15 'DM Sans',sans-serif;letter-spacing:.02em;color:white;box-shadow:inset 0 0 0 50px #0c153363;text-transform:uppercase}
 .trivia-cell-body{flex:1;display:flex;align-items:center;justify-content:center;padding:4px;width:100%}
 .trivia-cell-logo{width:78%;max-width:110px;aspect-ratio:1;object-fit:contain;opacity:.9}
-.trivia-cell-hint{font-size:.6875rem;color:var(--text2);text-align:center;padding:0 2px 3px;line-height:1.2}
+.trivia-cell-hint{font-size:.72rem;font-weight:700;color:#35465d;text-align:center;padding:0 2px 4px;line-height:1.2}
 .trivia-cell.guessing{cursor:default}
 .trivia-guess-input{position:absolute;bottom:0;left:0;right:0;padding:5px 4px;border:none;background:rgba(255,255,255,.97);font-family:'DM Sans',sans-serif;font-size:.6875rem;text-align:center;outline:none;color:#111;z-index:2}
 .trivia-guess-input::placeholder{color:#999;font-size:.6875rem}
@@ -70,12 +73,12 @@
 .trivia-freebar-note{flex-basis:100%;min-height:16px;margin-top:4px;font-size:.72rem;letter-spacing:.5px;text-align:center;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Search bar + HINT button on one row; the note wraps underneath */
 .trivia-freebar-wrap{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px}
-.trivia-freebar-wrap .trivia-freebar{flex:1 1 200px;width:auto}
+.trivia-freebar-wrap .trivia-freebar{flex:1 1 110px;min-width:0;width:auto;background:#10182a;color:white;border:1px solid #46516c;border-radius:9px;font-size:16px}
+.trivia-freebar-wrap .trivia-freebar::placeholder{color:#a4b3c9}
+.trivia-freebar-wrap .trivia-freebar:focus{border-color:#fbbf24}
 .trivia-hint-btn{flex:0 0 auto;padding:0 12px;border-radius:8px;border:2px solid rgba(255,209,102,.5);background:rgba(255,209,102,.12);color:#ffd166;font-family:'Bebas Neue',sans-serif;font-size:.9rem;letter-spacing:1px;cursor:pointer;white-space:nowrap}
 .trivia-hint-btn:hover{background:rgba(255,209,102,.22)}
 .trivia-cell-hint.trivia-hinted,.trivia-chip-sub.trivia-hinted{color:#ffd166;font-weight:700;letter-spacing:2px}
-.trivia-cell.hit{animation:triviaHit .9s ease}
-@keyframes triviaHit{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0)}}
 /* Trivia is admin-only until the Board Library audit is done (Jack 10-28): nav button, Games
    card and leaderboard section hide for everyone else. */
 body:not(.mff-admin) #navTriviaBtn{display:none!important}
@@ -190,15 +193,13 @@ body.mff-admin .trivia-player-only{display:none!important}
 .trivia-tierboard .trivia-cell-reveal img{position:absolute;left:50%;bottom:27px;width:150px;height:104px;max-width:none;transform:translateX(-50%);object-fit:contain;object-position:center bottom;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .trivia-tierboard .trivia-cell-reveal img.trivia-wiki-photo{width:92px;height:96px;bottom:30px;object-fit:cover;object-position:center 20%;border-width:2px;border-radius:4px}
 .trivia-tierboard .trivia-cell-reveal .trivia-initials{position:absolute;left:50%;bottom:32px;transform:translateX(-50%);width:84px!important;height:84px!important;flex:none!important;font-size:1.6rem!important}
-.trivia-tierboard .trivia-cell-reveal .reveal-name{position:absolute;left:0;right:0;bottom:0;height:27px;line-height:27px;padding:0 3px;font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:16px;letter-spacing:.5px;color:#fff;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.35))}
+.trivia-tierboard .trivia-cell-reveal .reveal-name{position:absolute;bottom:0;left:0;right:0;height:28px;display:grid;align-items:center;padding:0 3px;font:700 11px/1.05 'DM Sans',sans-serif;letter-spacing:0;color:white;background:#081323ea}
 /* the "(2019)" / year-range detail under the name in grid cells → a small tag above the name strip */
 .trivia-tierboard .trivia-cell-reveal>div:not(.reveal-name):not(.trivia-initials){position:absolute;left:0;right:0;bottom:27px;font-size:9px!important;line-height:1.1;color:#e2e8f0!important;text-shadow:0 1px 2px #000;background:rgba(0,0,0,.35);padding:1px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* wrong: the red answer overlay fills the card, centred */
-.trivia-tierboard .trivia-cell.wrong .trivia-cell-reveal{justify-content:center;align-items:center;padding:6px 4px;border-radius:3px}
-.trivia-tierboard .trivia-cell.wrong .trivia-cell-reveal>div{position:static;background:none;font-size:11px!important;text-align:center}
-.trivia-tierboard .trivia-cell.wrong .trivia-cell-reveal .reveal-name{position:static;height:auto;line-height:1.1;white-space:normal;word-break:break-word;font-size:14px!important;text-transform:none;background:none}
+.trivia-tierboard .trivia-cell.wrong .trivia-cell-hint{display:block}
+.trivia-tierboard .trivia-cell.wrong .trivia-cell-body{display:block;opacity:.28}
 /* report flag: off the stat box, beside the name strip */
-.trivia-tierboard .trivia-report-flag{top:auto!important;bottom:30px!important;right:2px!important;opacity:.7}
+.trivia-tierboard .trivia-report-flag{top:auto;bottom:30px;right:2px}
 .trivia-tierboard .trivia-guess-input{font-size:.625rem;padding:4px 3px}
 /* Phones: the tier strip rides above its cards (as on the rankings page);
    app.js zooms the board so three chips fit a row — no horizontal scroll. */
@@ -214,7 +215,7 @@ body.mff-admin .trivia-player-only{display:none!important}
   .trivia-tierboard .trivia-cell-logo{max-width:none!important}
   .trivia-tierboard .trivia-cell-hint{font-size:12px!important;padding:2px 5px!important}
   .trivia-tierboard .trivia-cell-reveal img{max-width:none!important}
-  .trivia-tierboard .trivia-cell-reveal .reveal-name{font-size:16px!important}
+  .trivia-tierboard .trivia-cell-reveal .reveal-name{font-size:11px!important}
 }
 
 /* ===== Daily panel footer, miss budget, side modals (2026-10-28 survey sprint 1) ===== */

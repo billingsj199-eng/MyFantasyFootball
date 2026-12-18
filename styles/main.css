@@ -4948,6 +4948,25 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
 #pageGames #arcLobby .games-tab:first-child svg {position:absolute;left:18px;top:50%;transform:translateY(-50%);width:36px;height:36px}
 #pageGames #arcLobby .games-tab:first-child:after {content:none}
 #pageGames #arcLobby .games-tab:first-child :is(strong,em) {margin:0}
+#pageGames #arcLobby .games-tabs > button.games-tab[data-games-tab="trivia"] {
+  grid-column:1/-1;min-height:90px;padding:12px 124px 12px 18px;justify-content:center;gap:4px
+}
+#pageGames #arcLobby .games-tab[data-games-tab="trivia"] :is(strong,em) {margin:0}
+#pageGames #arcLobby .games-tab[data-games-tab="trivia"] svg,#pageGames #arcLobby .games-tab[data-games-tab="trivia"]:after {display:none}
+.arc-faces {position:absolute;inset:auto 2px 0 auto;display:flex;align-items:end}
+.arc-faces img {width:65px;margin-left:-27px;filter:drop-shadow(-2px 1px 3px #0e172850)}
+.arc-faces img:nth-child(2) {width:78px;z-index:1}
+@media(min-width:1001px) {
+  #pageGames #arcLobby .games-tabs > button.games-tab:first-child,
+  #pageGames #arcLobby .games-tabs > button.games-tab[data-games-tab="trivia"] {grid-column:span 2}
+  .arc-faces img {width:76px}
+  .arc-faces img:nth-child(2) {width:88px}
+}
+@media(max-width:365px){
+  #pageGames #arcLobby .games-tabs > button.games-tab[data-games-tab="trivia"] {padding-right:112px}
+  .arc-faces img {width:55px;margin-left:-24px}
+  .arc-faces img:nth-child(2) {width:68px}
+}
 #arcCount:not([hidden]) {
   display:grid;place-items:center;position:absolute;right:18px;top:50%;transform:translateY(-50%);
   border-radius:50%;width:60px;height:60px;color:var(--text);font:800 .8rem 'DM Sans',sans-serif;

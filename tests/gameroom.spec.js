@@ -17,7 +17,7 @@ test('Game room and guesses fit a narrow screen and link back to fantasy tools',
   await page.goto('/#games');
   await page.waitForFunction(()=>window.MffArcade);
   await expect(page.locator('#arcLobby')).toBeVisible();
-  for(const key of ['startsit','cap','guesswho','elitepull','daily','blindrank','connections','draftbattle','careerpath','clock','higherlower','fantasygame','leaderboard']){
+  for(const key of ['startsit','cap','trivia','guesswho','elitepull','daily','blindrank','connections','draftbattle','careerpath','clock','higherlower','fantasygame','leaderboard']){
     await page.tap('[data-games-tab="'+key+'"]');
     await expect(page.locator('.games-subpage.active')).toBeVisible();
     await page.waitForTimeout(300);
@@ -86,7 +86,7 @@ test('Mock account retains high score and records new daily and weekly bests',as
 
 test('Game room filter narrows choices and links to both new daily games',async({page})=>{
   await page.goto('/#games');
-  await expect(page.locator('#arcCount')).toHaveText('0 / 8');
+  await expect(page.locator('#arcCount')).toHaveText('0 / 9');
   await page.tap('[data-category=lineups]');
   const visible=page.locator('#arcLobby .games-tab:visible');
   await expect(visible.locator('strong')).toHaveText(['Start or Sit','Cap Challenge','Draft Battles','Fantasy Game']);
@@ -95,12 +95,12 @@ test('Game room filter narrows choices and links to both new daily games',async(
   await page.tap('#arcBack');
   await expect(visible).toHaveCount(4);
   await page.tap('[data-category=stats]');
-  await expect(visible).toHaveCount(3);
+  await expect(visible).toHaveCount(4);
   await page.tap('[data-category=players]');
   await expect(visible).toHaveCount(4);
   await page.tap('[data-category=all]');
   await page.tap('[data-games-tab=daily]');
-  for(const id of ['startsit','cap']) {
+  for(const id of ['startsit','cap','trivia']) {
     await expect(page.locator('#arcDailyList a[href="?gday='+id+'#games-'+id+'"]')).toBeVisible();
     await expect(page.locator('#gameLinks a[href="#games-'+id+'"]')).toHaveCount(1);
   }
@@ -145,7 +145,7 @@ test('Start or Sit grades five distinct weekly pairs from game logs and guards d
   await expect(game.locator('.arc-result')).toContainText('Practice');
   await page.tap('#arcBack');
   await expect(page.locator('#arcXp')).toHaveText('40 XP');
-  await expect(page.locator('#arcCount')).toHaveText('1 / 8');
+  await expect(page.locator('#arcCount')).toHaveText('1 / 9');
   await expect(page.locator('[data-games-tab=startsit] em')).toHaveText('Best 5/5');
 });
 
@@ -186,4 +186,80 @@ test('Cap Challenge enforces the budget and rewards the actual optimal roster',a
   await page.tap('#arcBack');
   await expect(page.locator('#arcXp')).toHaveText('40 XP');
   await expect(page.locator('[data-games-tab=cap] em')).toHaveText('Best 100%');
+});
+
+test('NFL Trivia has photo-backed choices and an accessible, scored daily replay',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  // Losing both remote headshot providers must still leave a real local portrait.
+  await page.route(/^https?:\/\/(a\.espncdn\.com|static\.www\.nfl\.com)\//,route=>route.abort());
+  await page.goto('/?gday=trivia#games-trivia');
+  const game=page.locator('#gamesTrivia');
+  const cards=game.locator('.tq-card');
+  await expect(cards).toHaveCount(4);
+  // The Minnesota action shot centers a defender. Use the Jets portrait on a CDN miss.
+  const backups=await page.evaluate(()=>window._mffHeadshotChain('Sam Darnold',{team:'MIN',portrait:true}));
+  expect(backups).toContain('img/cutouts/sam-darnold/NYJ.webp');
+  expect(backups).not.toContain('img/cutouts/sam-darnold/MIN.webp');
+  const round=async()=>{
+    const names=[];
+    let hits=0;
+    for(let j=0;j<5;j++){
+      await expect(cards).toHaveCount(4);
+      await expect(game.locator('.tq-face img.ready')).toHaveCount(4);
+      expect(await cards.evaluateAll(buttons=>buttons.every(el=>{
+        const img=el.querySelector('img');
+        return img.naturalWidth>0 && el.getBoundingClientRect().right<=innerWidth+1 &&
+          getComputedStyle(el).animationName==='none';
+      }))).toBe(true);
+      const players=await cards.locator('strong').allTextContents();
+      expect(new Set(players).size).toBe(4);
+      names.push(players);
+      await cards.first().press('Enter');
+      const next=game.locator('[data-answer=next]');
+      await expect(next).toBeFocused();
+      await expect(game.locator('.tq-card:disabled')).toHaveCount(4);
+      const values=await cards.locator('.tq-mark').allTextContents();
+      const stats=values.map(text=>Number(text.replace(/[^0-9.]/g,'')));
+      expect(stats[values.findIndex(t=>t.startsWith('✓'))]).toEqual(Math.max(...stats));
+      hits+=Number(values[0].startsWith('✓'));
+      await next.press('Enter');
+    }
+    await expect(game.locator('.tq-recap>div')).toHaveCount(5);
+    await expect(game.locator('.arc-result')).toContainText(hits+'/5 correct');
+    return names;
+  };
+  const first=await round();
+  const xp=await page.evaluate(()=>MffArcade.profile().xp);
+  await game.locator('button.ag-main').click();
+  expect(await round()).toEqual(first);
+  await expect(game.locator('.arc-result')).toContainText('Practice');
+  expect(await page.evaluate(()=>MffArcade.profile().xp)).toBe(xp);
+  expect(xp).toBeGreaterThan(0);
+});
+
+test('Trivia library reveals portraits on misses, respects namesakes and resets cleanly',async({page})=>{
+  await page.goto('/#games');
+  await page.waitForFunction(()=>window.MffArcade);
+  await page.evaluate(async()=>{
+    window.isAdmin=()=>true;
+    document.body.classList.add('mff-admin');
+    window.switchPage('trivia');
+    await Promise.all([window._ensureChunk('trivia'),window._loadLegendHeadshots(),window._loadTriviaLibrary()]);
+    window._triviaEntryPick('library');
+    window._triviaPlayLibraryBoard('s1984-fpts-all');
+  });
+  const board=page.locator('#triviaBoardArea');
+  await expect(board.locator('.trivia-cell[data-idx]')).toHaveCount(20);
+  await page.evaluate(()=>window._triviaGiveUp());
+  await expect(board.locator('.trivia-cell.wrong .reveal-name')).toHaveCount(20);
+  await expect(board.locator('img[src*="headshots/384/dan-marino"]')).toHaveCount(1);
+  // The 1980s Miami player must never show the photo of Baltimore's 2005 rookie.
+  await expect(board.locator('img[src*="/8437.png"]')).toHaveCount(0);
+  await expect.poll(()=>board.locator('.trivia-cell-reveal img[hidden]').count()).toBe(0);
+  expect(await board.locator('.trivia-cell-reveal').evaluateAll(reveals=>reveals.every(el=>
+    el.querySelector('img')?.naturalWidth || el.querySelector('.trivia-initials svg')))).toBe(true);
+  await page.evaluate(()=>{window._triviaResetReveals();window._triviaRevealAll();window._triviaResetReveals();});
+  await expect(board.locator('.trivia-cell-reveal')).toHaveCount(0);
+  await page.evaluate(()=>window._triviaRevealAll());
+  await expect(board.locator('.trivia-cell.revealed .trivia-cell-reveal')).toHaveCount(20);
 });

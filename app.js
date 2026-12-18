@@ -554,14 +554,40 @@ window._thumbHeadshotUrl = function(url) {
     }
     return '';
   }
-  function cutoutFor(slugs, team) {
+  // Some imported action shots crop out the face or center a different player.
+  // Only apply this review to portrait requests. Other layouts use the full cutout.
+  const skipPortrait = new Set(`
+    a-j-brown/TEN a-j-green/CIN aaron-jones/GB alex-smith/WAS alfred-morris/WAS
+    andre-johnson/HOU andrew-luck/IND anquan-boldin/SF arian-foster/HOU brandon-aiyuk/SF
+    brandon-lloyd/DEN brandon-marshall/NYJ brock-bowers/LV c-j-anderson/DEN c-j-spiller/BUF
+    c-j-stroud/HOU cade-otton/TB calvin-johnson/DET calvin-ridley/ATL carson-palmer/ARI
+    carson-palmer/LV chuba-hubbard/CAR cooper-kupp/LAR d-andre-swift/DET daniel-jones/NYG
+    davante-adams/GB davante-adams/LAR demaryius-thomas/DEN derek-carr/LV desean-jackson/PHI
+    dk-metcalf/SEA doug-baldwin/SEA dustin-keller/NYJ ed-dickson/BAL eddie-lacy/GB
+    greg-jennings/GB hakeem-nicks/NYG heath-miller/PIT j-d-mckissic/WAS jameis-winston/TB
+    james-jones/GB james-robinson/JAX jared-goff/DET jaylen-warren/PIT jeremy-maclin/PHI
+    jermichael-finley/GB jimmy-graham/GB jordan-howard/PHI josh-freeman/TB josh-gordon/CLE
+    josh-jacobs/LV kelvin-benjamin/CAR kenyan-drake/ARI larry-fitzgerald/ARI latavius-murray/LV
+    lesean-mccoy/PHI logan-thomas/WAS mark-ingram-ii/BAL mark-sanchez/NYJ michael-pittman-jr/IND
+    michael-turner/LAC pat-freiermuth/PIT peyton-hillis/CLE rashard-mendenhall/PIT reggie-bush/BUF
+    richard-rodgers/GB robert-tonyan/GB robert-woods/LAR ryan-mathews/PHI ryan-tannehill/TEN
+    sam-darnold/MIN santana-moss/WAS steven-jackson/LAR tee-higgins/CIN terrell-owens/DAL
+    tim-tebow/DEN todd-gurley/LAR tyreek-hill/KC vance-mcdonald/PIT zach-ertz/ARI
+    zach-ertz/PHI zach-miller/SEA
+    desean-jackson/LV greg-jennings/MIN james-robinson/NYJ lesean-mccoy/KC
+    peyton-hillis/NYG richard-rodgers/PHI steven-jackson/ATL vance-mcdonald/SF
+  `.trim().split(/\s+/));
+  window._mffPortraitOk = src => !skipPortrait.has(String(src || '').replace(/^.*img\/cutouts\//,'').replace(/\.webp$/,''));
+  function cutoutFor(slugs, team, portrait) {
     const ct = window.CUTOUT_TEAMS;
     if (!ct) return '';
     const want = teamTokens(team);
     for (const s of slugs) {
       const v = ct[s];
       if (!v) continue;
-      const list = Array.isArray(v) ? v : [v];
+      const teams = Array.isArray(v) ? v : [v];
+      const list = portrait ? teams.filter(t => !skipPortrait.has(s + '/' + t)) : teams;
+      if (!list.length) continue;
       let pick = list[0];
       if (want.length) {
         const hit = list.find(tm => want.indexOf(tm) !== -1) || list.find(tm => want.indexOf(canon(tm)) !== -1);
@@ -583,7 +609,7 @@ window._thumbHeadshotUrl = function(url) {
     if (r) out.push(opts.size === 'sm' ? window._thumbHeadshotUrl(r) : window._fixHeadshotUrl(r));
     const s = statmuseFor(slugs, opts.size);
     if (s) out.push(s);
-    const c = cutoutFor(slugs, opts.team);
+    const c = cutoutFor(slugs, opts.team, opts.portrait);
     if (c) out.push(c);
     return out;
   };
@@ -674,7 +700,7 @@ window._thumbHeadshotUrl = function(url) {
     tried.push(src);
     const w = img.getAttribute('width') || img.width || 0;
     const small = /headshots\/96\/|&w=96\b/.test(src) || (w && +w <= 120);
-    const next = window._mffHeadshotNext(who.name, src, tried, { slug: who.slug, team: img.getAttribute('data-hs-team') || '', size: small ? 'sm' : 'lg' });
+    const next = window._mffHeadshotNext(who.name, src, tried, { slug: who.slug, team: img.getAttribute('data-hs-team') || '', size: small ? 'sm' : 'lg', portrait: img.hasAttribute('data-hs-portrait') });
     if (!next) return;
     e.stopPropagation();
     img.setAttribute('data-hs-tried', tried.concat(next).join('|'));
@@ -28109,8 +28135,7 @@ window.MffArcade = (() => {
   const keyFor = game => 'mff_played_'+game;
   const entries = [...document.querySelectorAll('.games-tab')];
   const names = Object.fromEntries(entries.map(b=>[b.dataset.gamesTab,b.querySelector('strong').textContent]));
-  names.trivia='NFL Trivia';
-  const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower','startsit','cap'];
+  const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower','startsit','cap','trivia'];
   const filters=$('arcFilters');
   filters.addEventListener('click',e=>{
     const selected=e.target.closest('[data-category]');
@@ -28379,7 +28404,7 @@ window.MffArcade = (() => {
       const k=b.dataset.gamesTab;
       const legacy=!account && existing[k] ? Number(read(existing[k]))||0 : 0;
       const high=Math.max(Number(p.best[k])||0,legacy);
-      const unit=k==='startsit'?'/5':k==='cap'?'%':'';
+      const unit=k==='startsit' || k==='trivia'?'/5':k==='cap'?'%':'';
       b.querySelector('em').textContent=k==='leaderboard'?'View ranks':k==='daily'?
         (done.length===dailyGames.length?'Complete · Practice':done.length?'Keep playing':'Play today'):
         high || (unit && Object.hasOwn(p.best,k))?'Best '+high+unit:'Play';
@@ -34525,6 +34550,7 @@ window.MffArcade.watch();
   // The games chunk may load before or after a permalink activates a panel.
   for (const [id, init] of Object.entries({
     gamesStartsit:startSitGame, gamesCap:capGame,
+    gamesTrivia:root=>window.MffHomeRound(root,'trivia',arc,{seasonRows,mix,paintPhoto,showName,esc,teamLabel}),
     gamesCareerpath:careerGame, gamesDraftbattle:battleGame,
     gamesConnections:connectionsGame, gamesClock:clockGame
   })) {
@@ -62829,7 +62855,8 @@ function gameDocFields(doc,keys) {
     for (const v of nameVariants) {
       if (!(tab[v] && tab[v].byTeam)) continue;
       const later = _laterDebut(v);
-      const b = later ? Object.fromEntries(Object.entries(tab[v].byTeam).filter(([, x]) => !(x && x.yr && x.yr >= later))) : tab[v].byTeam;
+      const b = Object.fromEntries(Object.entries(tab[v].byTeam).filter(([, x]) =>
+        x && window._mffPortraitOk(x.src || x.url) && !(later && x.yr && x.yr >= later)));
       if (Object.keys(b).length) { ent = tab[v]; by = b; break; }
     }
     if (!ent) return null;
@@ -62940,15 +62967,20 @@ function gameDocFields(doc,keys) {
       }
     }
 
-    // 00. PLAYER_CUTOUTS — era-correct transparent cutout in the cell team's jersey (or the
-    // team he had in the board's year). Beats every other source when it matches the team.
-    const _yr = _triviaYearOf(answerText, yr);
+    // Give imported portraits and roster headshots priority over action shots.
+    // Keep the era check for a father and son or players who share a name.
+    const _yr = _yrEarly;
+    const rescued=window._mffRescuedUrl(name);
+    const _knownId = _espnIdOf(rescued) || window.FALLBACK_IDS?.[name] || window.RETIRED_ESPN_IDS?.[name] || window.BAKED_ESPN_IDS?.[name];
+    const modernMatch = window._espnIdFitsYear(_knownId,_yr) && !window._mffIsCollegeOnly(name);
+    if(modernMatch) {
+      const portrait=window._mffHeadshotChain(name,{team:_tUp,size:'lg'}).find(url=>url.startsWith('headshots/'));
+      if(portrait) return {url:portrait};
+      if(rescued) return {url:_fix(rescued)};
+      if(_isActive && _dAct._slImg && window._mffPortraitOk(_dAct._slImg) && !window._mffEspnKnownBad(name)) return {url:_fix(_dAct._slImg)};
+    }
     const _cut = _triviaCutoutFor(nameVariants, _tUp, _yr, _isActive, true);
     if (_cut) return _cut;
-
-    if (_isActive) {
-      return _dAct._slImg ? { url: _fix(_dAct._slImg), credit: '', page: '' } : none;
-    }
 
     // 0. preferCommons — the name's ESPN id failed the builder's audit (namesake such as
     // the Marcus Allen LB, wrong position, too young: scripts/_suspect_espn_ids.json), so
@@ -62982,15 +63014,6 @@ function gameDocFields(doc,keys) {
       }
     }
 
-    // 2a. Unified resolver (2026-12-16): rescued ESPN/GSIS url, then the StatMuse
-    // portrait — exact name only (no suffix variants), so a son never gets his father's.
-    if (window._mffHeadshotChain && !(window._mffIsCollegeOnly && window._mffIsCollegeOnly(name))) {
-      const _resc = window._mffRescuedUrl ? window._mffRescuedUrl(name) : '';
-      if (_resc) return { url: _fix(_resc), credit: '', page: '' };
-      const _sm = window._mffHeadshotChain(name, { team: _tUp, size: 'lg' }).find(u => u.indexOf('headshots/') === 0);
-      if (_sm) return { url: _sm, credit: '', page: '' };
-    }
-
     // 2b. Cutout in another jersey, nearest the board's era (retired players with no ESPN
     // headshot): a transparent in-uniform cut beats the rectangular Commons lead photo.
     const _cutAny = _triviaCutoutFor(nameVariants, _tUp, _yr, false, false);
@@ -63016,7 +63039,7 @@ function gameDocFields(doc,keys) {
     }
 
     // 4b. Any img/cutouts portrait from the shared CUTOUT_TEAMS index (exact name).
-    if (window._mffHeadshotChain) {
+    if (modernMatch && window._mffHeadshotChain) {
       const _anyCut = window._mffHeadshotChain(name, { team: _tUp }).find(u => u.indexOf('img/cutouts/') === 0);
       if (_anyCut) return { url: _anyCut, credit: '', page: '', cutout: true };
     }
@@ -63025,112 +63048,82 @@ function gameDocFields(doc,keys) {
     return none;
   }
 
-  // Reveal a cell with player headshot swap
-  // Reveal a cell as CORRECT — shows player headshot with team color border
-  function _triviaRevealCell(cell, idx, state, teamIdx) {
-    if (!_triviaData || !_triviaData.items[idx]) return;
-    const item = _triviaData.items[idx];
-    const borderColor = (_triviaGame.active && _triviaGame.teams > 1 && teamIdx != null)
-      ? _triviaTeamConfig[teamIdx].color
-      : '#22c55e';
-    cell.classList.add('revealed');
-    cell.style.borderColor = borderColor;
-    // No full-cell background — keep the cat strip + body neutral so the stat
-    // value stays prominent; the team color shows only around the headshot.
+  // One reveal for a hit, miss or conceded square. A delayed photo can
+  // update only its own reveal, even if the board was reset in the meantime.
+  function _triviaRevealCell(cell, idx, state, teamIdx, order=0) {
+    const item=_triviaData?.items[idx];
+    if(!item || cell.querySelector('.trivia-cell-reveal')) return;
+    const wrong=state==='wrong';
+    const color=wrong?'#e76069':(_triviaGame.active && _triviaGame.teams>1 && teamIdx!=null)
+      ? _triviaTeamConfig[teamIdx].color : '#26bf91';
+    cell.classList.add(wrong?'wrong':'revealed');
+    cell.style.borderColor=color;
+    const name=(item.answer || '').split(/\s*[(,]|\s[-–—]\s/)[0].trim();
+    const detail=(item.answer || '').slice(name.length).trim().replace(/^[(,–—\s-]+|[)\s]+$/g,'');
+    const year=_triviaYearOf(item.answer,item.yr);
+    const reveal=document.createElement('div');
+    reveal.className='trivia-cell-reveal';
+    reveal.style.setProperty('--result',color);
+    reveal.style.setProperty('--delay',Math.min(order,18)*26+'ms');
+    reveal.style.setProperty('--club',_faceTeamColors(item.team,year)?.p||'#284666');
+    reveal.innerHTML=`<div class="trivia-initials">${window._mffFaceFallbackSvg(name,item.team,year)}</div>
+      <div class="reveal-name">${_esc(name)}</div>${detail?'<div class="reveal-detail">'+_esc(detail)+'</div>':''}
+      <button type="button" class="trivia-report-flag" title="Report this cell" aria-label="Report ${_esc(name)}">
+        <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 18V3q3-2 6 0t6 0v8q-3 2-6 0t-6 0"/></svg>
+      </button>`;
+    reveal.querySelector('button').onclick=e=>{e.stopPropagation();window._triviaOpenReport(idx);};
+    cell.appendChild(reveal);
+    const inp=cell.querySelector('.trivia-guess-input');
+    if(inp) inp.style.display='none';
 
-    // Build reveal content with headshot
-    // A locked board may carry its own headshot (college players the NFL id
-    // maps never see — the nightly news job resolves them from ESPN's college
-    // roster photos); the name/team/year lookup stays the fallback.
-    const _hsInfo = item.headshot ? { url: item.headshot, credit: '', page: '' } : _triviaGetHeadshotInfo(item.answer, item.team, item.yr);
-    const headshot = _hsInfo.url;
-    const answerName = (item.answer || '').split(/[\(\,]/)[0].trim();
-    const answerDetail = (item.answer || '').replace(answerName, '').trim().replace(/^[\(\,\-–—\s]+|[\)\s]+$/g, '');
-
-    // Stacked 4-direction drop-shadows trace the player silhouette in team
-    // color (works because ESPN headshot PNGs have transparent backgrounds).
-    const _outlineFilter = `drop-shadow(1.5px 0 0 ${borderColor}) drop-shadow(-1.5px 0 0 ${borderColor}) drop-shadow(0 1.5px 0 ${borderColor}) drop-shadow(0 -1.5px 0 ${borderColor})`;
-
-    let revealHtml = `<div class="trivia-cell-reveal" style="--team-outline-filter:${_outlineFilter}">`;
-    // Photo attributes: Commons credit → title tooltip. Cutouts are transparent, so they
-    // keep the silhouette outline; a rectangular Commons lead photo gets the framed class.
-    const _photoAttrs = (info) => {
-      const t = info.credit ? ` title="${_esc('Photo: ' + info.credit + ' (via Wikimedia Commons)')}"` : '';
-      return (info.credit && !info.cutout) ? ` class="trivia-wiki-photo"${t} style="border-color:${borderColor}"` : t;
-    };
-    // The cutout / legend-photo files load lazily: when either is still missing, re-resolve
-    // once they land and upgrade the cell (initials → photo, or ESPN/lead photo → cutout).
-    // The reveal never waits on them.
-    if ((!window.PLAYER_CUTOUTS || !window.LEGEND_HEADSHOTS) && typeof window._loadLegendHeadshots === 'function') {
-      window._loadLegendHeadshots().then(() => {
-        if (!cell.isConnected || !cell.classList.contains('revealed')) return;
-        const late = _triviaGetHeadshotInfo(item.answer, item.team, item.yr);
-        if (!late.url || late.url === headshot) return;
-        if (headshot && !late.cutout) return;
-        // The photo when one is shown (its hidden initials fallback stays behind it), else the initials.
-        const box = headshot ? cell.querySelector('.trivia-cell-reveal img') : cell.querySelector('.trivia-cell-reveal .trivia-initials');
-        if (!box) return;
-        const img = document.createElement('img');
-        img.src = late.url; img.alt = ''; img.loading = 'lazy';
-        if (late.credit) img.title = 'Photo: ' + late.credit + ' (via Wikimedia Commons)';
-        if (late.credit && !late.cutout) { img.className = 'trivia-wiki-photo'; img.style.borderColor = borderColor; }
-        // A late photo that fails keeps the box it replaced (initials or the first photo).
-        img.onerror = function() { if (this.isConnected) this.replaceWith(box); };
-        box.replaceWith(img);
-      }).catch(() => {});
+    const resolve=()=>_triviaGetHeadshotInfo(item.answer,item.team,item.yr);
+    const initial=item.headshot?{url:item.headshot}:resolve();
+    function show(info){
+      if(!info.url || !reveal.isConnected) return;
+      const img=new Image();
+      img.alt='';img.decoding='async';
+      // The shared error handler retries the imported headshots and local
+      // jersey cutouts. Keep a locked college photo out of the NFL chain.
+      if(!item.headshot && !info.credit) {
+        img.dataset.hsName=name;
+        img.dataset.hsPortrait='';
+        img.dataset.hsTeam=item.team||'';
+      }
+      if(info.credit) {
+        img.title='Photo: '+info.credit+' (via Wikimedia Commons)';
+        if(!info.cutout) img.className='trivia-wiki-photo';
+      }
+      img.onload=()=>{
+        if(!reveal.isConnected) return;
+        reveal.querySelector('.trivia-initials')?.remove();
+        img.hidden=false;
+      };
+      img.onerror=()=>{
+        if(!reveal.isConnected) return;
+        if(item.headshot && info===initial && !info.url.includes('college-football')){
+          const alt=resolve();
+          if(alt.url!==info.url) show(alt);
+        }
+      };
+      // Attach before setting src so the global capture-phase fallback can
+      // resolve a failed URL. Keep the initials visible until onload.
+      img.hidden=true;
+      reveal.appendChild(img);
+      img.addEventListener('error',()=>img.remove());
+      img.src=info.url;
     }
-    // No-photo placeholder: the team-colored helmet figure with his initials
-    // (_mffFaceFallbackSvg, era colors from the board's year) inside a simple border. It also
-    // stands in when a photo fails to load (old ESPN ids with no image: Rod Smith, Dave Brown,
-    // Irv Smith), instead of leaving the square blank.
-    const _faceSvg = window._mffFaceFallbackSvg(answerName, item.team, _triviaYearOf(item.answer, item.yr));
-    const initialsBox = (shown) => `<div class="trivia-initials" style="width:100%;flex:1 1 0;min-height:0;border-radius:4px;border:2px solid ${borderColor};overflow:hidden;display:${shown ? 'flex' : 'none'};filter:none">${_faceSvg}</div>`;
-    if (headshot) {
-      revealHtml += `<img src="${headshot}" alt="" loading="lazy"${_photoAttrs(_hsInfo)} onerror="this.style.display='none';var n=this.nextElementSibling;if(n&&n.classList.contains('trivia-initials'))n.style.display='flex'">` + initialsBox(false);
-    } else {
-      revealHtml += initialsBox(true);
+    show(initial);
+    if(!item.headshot && (!window.PLAYER_CUTOUTS || !window.LEGEND_HEADSHOTS)) {
+      window._loadLegendHeadshots().then(()=>{
+        if(!reveal.isConnected || reveal.querySelector('img')) return;
+        const late=resolve();
+        if(late.url!==initial.url) show(late);
+      }).catch(()=>{});
     }
-    revealHtml += `<div class="reveal-name">${_esc(answerName)}</div>`;
-    if (answerDetail) revealHtml += `<div style="font-size:.6875rem;color:var(--text2);text-align:center">${_esc(answerDetail)}</div>`;
-    // Report flag — small button at top-right so users can flag a
-    // suspicious answer/stat. Only shown on revealed cells (player has
-    // seen the answer, can judge it). _triviaOpenReport reads the cell's
-    // idx and last-guess from dataset.
-    revealHtml += `<button class="trivia-report-flag" onclick="event.stopPropagation();window._triviaOpenReport(${idx})" title="Report this cell" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.35);border:none;color:rgba(255,255,255,.7);font-size:.75rem;width:18px;height:18px;border-radius:4px;cursor:pointer;line-height:1;padding:0;z-index:5">🚩</button>`;
-    revealHtml += '</div>';
-    cell.insertAdjacentHTML('beforeend', revealHtml);
-    // TIER BOARD chip: the name strip is 114px of Bebas — shrink long names so
-    // the whole answer shows ("CHRISTIAN MCCAFFREY" at 16px would clip).
-    if (cell.classList.contains('trivia-tier-chip')) {
-      const nm = cell.querySelector('.trivia-cell-reveal .reveal-name');
-      const L = nm ? nm.textContent.length : 0;
-      if (nm && L > 13) nm.style.setProperty('font-size', (L > 21 ? 10.5 : L > 18 ? 12 : L > 15 ? 13.5 : 14.5) + 'px', 'important');   // beats main.css's phone !important
-    }
-
-    const inp = cell.querySelector('.trivia-guess-input');
-    if (inp) inp.style.display = 'none';
   }
-
-  // Mark a cell as wrong — shows answer text in red overlay, NO headshot flip
-  // The team logo stays visible (dimmed) so you can still see the hint
-  function _triviaMarkWrong(cell, idx) {
-    if (!_triviaData || !_triviaData.items[idx]) return;
-    const item = _triviaData.items[idx];
-    cell.classList.add('wrong');
-    cell.style.borderColor = 'var(--red)';
-    cell.style.background = 'rgba(239,68,68,.08)';
+  function _triviaMarkWrong(cell,idx) {
+    _triviaRevealCell(cell,idx,'wrong',null);
     _triviaPlayIncorrect();
-
-    // Show answer text overlaid
-    let html = '<div class="trivia-cell-reveal" style="background:rgba(239,68,68,.88)">';
-    html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;color:rgba(255,200,200,.7);letter-spacing:1px;margin-bottom:2px">ANSWER</div>`;
-    html += `<div class="reveal-name" style="color:#fff;font-size:.78rem">${_esc(item.answer || '')}</div>`;
-    html += `<button class="trivia-report-flag" onclick="event.stopPropagation();window._triviaOpenReport(${idx})" title="Report this cell" style="position:absolute;top:3px;right:3px;background:rgba(0,0,0,.45);border:none;color:rgba(255,255,255,.85);font-size:.75rem;width:18px;height:18px;border-radius:4px;cursor:pointer;line-height:1;padding:0;z-index:5">🚩</button>`;
-    html += '</div>';
-    cell.insertAdjacentHTML('beforeend', html);
-
-    const inp = cell.querySelector('.trivia-guess-input');
-    if (inp) inp.style.display = 'none';
   }
 
   window._triviaCellClick = function(idx) {
@@ -63268,9 +63261,7 @@ function gameDocFields(doc,keys) {
       _triviaClearTimer();
       _triviaRevealCell(cell, idx, 'correct', null);
       _triviaPlayCorrect();
-      cell.classList.add('hit');
-      setTimeout(() => cell.classList.remove('hit'), 900);
-      cell.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      cell.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth', block:'nearest' });
       _triviaScore.correct++;
       if (typeof window._triviaRecordDailyResult === 'function') window._triviaRecordDailyResult(idx, 'correct');
       if (_triviaGame.active) _triviaGame.scores[0] += _triviaGetPointValue(idx);
@@ -63512,38 +63503,12 @@ function gameDocFields(doc,keys) {
           if (logoUrl) html += `<img src="${logoUrl}" alt="" loading="lazy" style="width:${isWin?'28':'20'}px;height:${isWin?'28':'20'}px;object-fit:contain">`;
           html += `${_esc(tc.name)}: ${_triviaGame.scores[i]}${isWin ? ' 👑' : ''}</span>`;
         }
-        html += '<span style="font-size:.75rem;color:var(--text2);width:100%;text-align:center;margin-top:4px">Click any unanswered cell to reveal</span>';
+        html += '<span style="font-size:.75rem;color:var(--text2);width:100%;text-align:center;margin-top:4px">Review the answers below</span>';
         html += '</div>';
         bar.innerHTML = html;
       } else if (bar) {
-        bar.innerHTML = `<div class="trivia-score-bar" style="border:2px solid var(--accent)"><span style="font-size:1.3rem;color:var(--accent)">GAME OVER!</span><span class="correct">✓ ${_triviaScore.correct}</span><span class="wrong">✗ ${_triviaScore.wrong}</span><div style="font-size:.75rem;color:var(--text2);width:100%;text-align:center;margin-top:4px">Click any unanswered cell to reveal</div></div>`;
+        bar.innerHTML = `<div class="trivia-score-bar" style="border:2px solid var(--accent)"><span style="font-size:1.3rem;color:var(--accent)">GAME OVER!</span><span class="correct">✓ ${_triviaScore.correct}</span><span class="wrong">✗ ${_triviaScore.wrong}</span><div style="font-size:.75rem;color:var(--text2);width:100%;text-align:center;margin-top:4px">Review the answers below</div></div>`;
       }
-
-      // Enable post-game reveal: make unanswered cells (wrong) clickable to show the headshot flip
-      document.querySelectorAll('.trivia-cell.wrong').forEach(cell => {
-        cell.style.cursor = 'pointer';
-        cell.onclick = function() {
-          if (this.dataset.postRevealed) return;
-          this.dataset.postRevealed = '1';
-          const idx = parseInt(this.dataset.idx);
-          // Remove the wrong overlay
-          this.querySelectorAll('.trivia-cell-reveal').forEach(r => r.remove());
-          this.classList.remove('wrong');
-          this.style.borderColor = '';
-          this.style.background = '';
-          // Show body/hint again briefly then flip to headshot
-          const body = this.querySelector('.trivia-cell-body');
-          const hint = this.querySelector('.trivia-cell-hint');
-          if (body) body.style.display = '';
-          if (hint) hint.style.display = '';
-          // Play swoosh and reveal after brief delay
-          _triviaPlaySwoosh();
-          const _cell = this;
-          setTimeout(() => {
-            _triviaRevealCell(_cell, idx, 'correct', null);
-          }, 150);
-        };
-      });
     }
   }
 
@@ -63690,13 +63655,15 @@ function gameDocFields(doc,keys) {
     _triviaGame.gameOver = true;
     _triviaGame.overtime = false;
     document.getElementById('triviaGiveUpBtn').style.display = 'none';
-    _triviaFreeBarFinish('Gave up — tap a square to see the answer');
+    _triviaFreeBarFinish('Round complete · Answers revealed');
 
-    // Mark all unanswered cells as wrong (text-only) for scoring
+    // A single cue for the whole board instead of one sound per miss.
+    _triviaPlaySwoosh();
+    let order=0;
     document.querySelectorAll('.trivia-cell[data-idx]').forEach(c => {
       if (!c.classList.contains('revealed') && !c.classList.contains('wrong')) {
         const idx = parseInt(c.dataset.idx);
-        _triviaMarkWrong(c, idx);
+        _triviaRevealCell(c,idx,'wrong',null,order++);
         _triviaScore.wrong++;
         // Daily share-grid: leftover cells from a give-up render as
         // "didn't reach" (⬜) rather than wrong, since the player chose
@@ -63717,7 +63684,7 @@ function gameDocFields(doc,keys) {
       let winners = [];
       for (let i = 0; i < _triviaGame.teams; i++) { if (_triviaGame.scores[i] === maxScore) winners.push(i); }
       let html = '<div class="trivia-score-bar" style="flex-wrap:wrap;gap:8px 16px;border:2px solid var(--accent)">';
-      html += '<span style="font-size:1.3rem;color:var(--accent)">GAVE UP!</span>';
+      html += '<span style="font-size:1.3rem;color:var(--accent)">FINAL SCORE</span>';
       for (let i = 0; i < _triviaGame.teams; i++) {
         const isWin = winners.includes(i);
         const tc = _triviaTeamConfig[i];
@@ -63726,33 +63693,12 @@ function gameDocFields(doc,keys) {
         if (logoUrl) html += `<img src="${logoUrl}" alt="" loading="lazy" style="width:${isWin?'28':'20'}px;height:${isWin?'28':'20'}px;object-fit:contain">`;
         html += `${_esc(tc.name)}: ${_triviaGame.scores[i]}${isWin ? ' 👑' : ''}</span>`;
       }
-      html += '<span style="font-size:.75rem;color:var(--text2);width:100%;text-align:center;margin-top:4px">Click any cell to reveal the answer</span>';
+      html += '<span style="font-size:.75rem;color:var(--text2);width:100%;text-align:center;margin-top:4px">Review the answers below</span>';
       html += '</div>';
       bar.innerHTML = html;
     } else if (bar) {
-      bar.innerHTML = `<div class="trivia-score-bar" style="border:2px solid var(--accent)"><span style="font-size:1.3rem;color:var(--accent)">GAVE UP!</span><span class="correct">✓ ${_triviaScore.correct}</span><span class="wrong">✗ ${_triviaScore.wrong}</span><div style="font-size:.75rem;color:var(--text2);width:100%;text-align:center;margin-top:4px">Click any cell to reveal the answer</div></div>`;
+      bar.innerHTML = `<div class="trivia-score-bar" style="border:2px solid var(--accent)"><span style="font-size:1.3rem;color:var(--accent)">FINAL SCORE</span><span class="correct">✓ ${_triviaScore.correct}</span><span class="wrong">✗ ${_triviaScore.wrong}</span><div style="font-size:.75rem;color:var(--text2);width:100%;text-align:center;margin-top:4px">Review the answers below</div></div>`;
     }
-
-    // Enable post-game click-to-reveal with swoosh on all wrong cells
-    document.querySelectorAll('.trivia-cell.wrong').forEach(cell => {
-      cell.style.cursor = 'pointer';
-      cell.onclick = function() {
-        if (this.dataset.postRevealed) return;
-        this.dataset.postRevealed = '1';
-        const idx = parseInt(this.dataset.idx);
-        this.querySelectorAll('.trivia-cell-reveal').forEach(r => r.remove());
-        this.classList.remove('wrong');
-        this.style.borderColor = '';
-        this.style.background = '';
-        const body = this.querySelector('.trivia-cell-body');
-        const hint = this.querySelector('.trivia-cell-hint');
-        if (body) body.style.display = '';
-        if (hint) hint.style.display = '';
-        _triviaPlaySwoosh();
-        const _cell = this;
-        setTimeout(() => { _triviaRevealCell(_cell, idx, 'correct', null); }, 150);
-      };
-    });
   };
 
   window._triviaResetReveals = function() {
@@ -63774,7 +63720,8 @@ function gameDocFields(doc,keys) {
       c.onclick = null;
       delete c.dataset.attempts;
       delete c.dataset.stealAttempt;
-      delete c.dataset.postRevealed;
+      if(document.getElementById('triviaMode').value==='reveal') c.onclick=()=>window._triviaCellClick(+c.dataset.idx);
+      else c.onclick=()=>window._triviaCellFocus(+c.dataset.idx);
       // Remove reveal overlays
       c.querySelectorAll('.trivia-cell-reveal').forEach(r => r.remove());
       // Restore body/hint visibility
@@ -63793,11 +63740,12 @@ function gameDocFields(doc,keys) {
 
   window._triviaRevealAll = function() {
     _triviaClearTimer();
+    let order=0;
     _triviaGame.active = false;
     document.querySelectorAll('.trivia-cell[data-idx]').forEach(c => {
       if (!c.classList.contains('revealed') && !c.classList.contains('wrong')) {
         const idx = parseInt(c.dataset.idx);
-        _triviaRevealCell(c, idx, 'correct', null);
+        _triviaRevealCell(c, idx, 'correct', null, order++);
       }
       c.classList.remove('next-up');
     });

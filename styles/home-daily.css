@@ -34,11 +34,8 @@ html[data-theme=light] #homeDaily :is(.hd-field,.hd-info small,.hd-prompt){color
 #homeDaily.hd-open .archive-game{min-width:0;align-self:center;padding:22px 24px;width:min(100%,620px)}
 #hdGame .hd-prompt{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #hdGame .hd-prompt span+span{color:var(--text2)}
-#homeDaily[data-game=trivia] #hdGame .hd-picks [data-answer]:has(span){display:flex;text-align:left;align-items:center;justify-content:flex-start;gap:10px;padding:10px;line-height:1.3}
 #homeDaily[data-game=trivia].hd-open #hdGame{width:min(100%,730px)}
 #homeDaily[data-game=trivia].hd-open{min-height:230px}
-#hdGame [data-answer]>span{display:grid;place-items:center;min-width:26px;height:26px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--text2);font-size:12px}
-#hdGame [data-answer]:is(:hover,:focus-visible)>span{background:var(--accent);color:var(--accent-ink)}
 #homeDaily button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:800px){
   #homeDaily.hd-open{display:block}
@@ -51,8 +48,6 @@ html[data-theme=light] #homeDaily :is(.hd-field,.hd-info small,.hd-prompt){color
 }
 @media(max-width:520px){
   #homeDaily[data-game=trivia].hd-open{min-height:390px}
-  #homeDaily[data-game=trivia] .hd-picks{grid-template-columns:minmax(0,1fr);gap:7px}
-  #homeDaily[data-game=trivia] #hdGame .hd-picks [data-answer]:has(span){padding:8px 10px}
 }
 @media (max-width:700px){
   #homeDaily .hd-strip{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;padding:16px}
@@ -61,4 +56,70 @@ html[data-theme=light] #homeDaily :is(.hd-field,.hd-info small,.hd-prompt){color
   #homeDaily .hd-actions button{flex:auto;padding-inline:10px}
   #homeDaily .archive-game{padding:10px 12px 16px}
   #homeDaily p{font-size:13px}
+}
+
+/* Five-question photo quiz, shared by Home and the Game Room. */
+#gamesTrivia {width:min(100%,670px)}
+#gamesTrivia .br-title {margin-bottom:20px}
+.tq-game,.tq-recap {--tq-ok:#52e2b2;--tq-miss:#ff8d85;font-variant-numeric:tabular-nums}
+:root[data-theme=light] :is(.tq-game,.tq-recap) {--tq-ok:#06704b;--tq-miss:#b72727}
+.tq-game .tq-meta {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;color:var(--accent);font-size:.76rem;letter-spacing:.04em;text-transform:uppercase;font-weight:800}
+.tq-meta span+span {color:var(--text2)}
+.tq-track {display:flex;gap:6px;margin:10px 0 17px}
+.tq-track i {height:4px;border-radius:6px;background:var(--border-strong);flex:1}
+.tq-track .current {background:var(--accent)}
+.tq-track .right {background:var(--tq-ok)}
+.tq-track .miss {background:var(--tq-miss)}
+.tq-game h3 {font:750 clamp(1.18rem,3vw,1.65rem)/1.23 'DM Sans',sans-serif;letter-spacing:-.025em;margin-bottom:20px}
+.tq-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+:is(#hdGame,#gamesTrivia) .tq-options button.tq-card {
+  display:grid;grid-template-columns:82px 1fr;align-items:center;gap:12px;text-align:left;position:relative;
+  border-radius:14px;padding:12px;color:var(--text);background:var(--surface2);border:1px solid var(--border-strong);
+  overflow:hidden;min-height:128px;isolation:isolate
+}
+:is(#hdGame,#gamesTrivia) .tq-options button.tq-card:enabled:is(:hover,:focus-visible) {border-color:var(--accent);background:var(--chip-active-bg)}
+.tq-face {
+  position:relative;display:block;width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;isolation:isolate;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--club) 64%,#869ab9),var(--club));
+  box-shadow:inset 0 0 0 1px #ffffff38
+}
+.tq-face img,.tq-face svg {position:absolute;width:100%;height:100%;inset:0;object-fit:cover;object-position:center top}
+.tq-face img {opacity:0}
+.tq-face img.ready {opacity:1}
+.tq-player {min-width:0;overflow-wrap:anywhere;display:grid;gap:5px;padding:13px 0}
+.tq-player strong {font-size:1rem;line-height:1.17}
+.tq-game .tq-player small,.tq-recap small {font-size:.7rem;color:var(--text2);font-weight:650}
+.tq-mark {position:absolute;right:10px;top:7px;font-size:.73rem;color:var(--text2);font-weight:800}
+.tq-card:disabled .tq-mark {top:auto;bottom:6px;font-size:.87rem}
+:is(#hdGame,#gamesTrivia) .tq-options button.tq-card.right {border-color:var(--tq-ok);background:color-mix(in srgb,var(--tq-ok) 13%,var(--surface))}
+:is(#hdGame,#gamesTrivia) .tq-options button.tq-card.miss {border-color:var(--tq-miss);background:color-mix(in srgb,var(--tq-miss) 9%,var(--surface))}
+.tq-game .right .tq-mark,.tq-feedback .right,.tq-recap .right {color:var(--tq-ok)}
+.tq-game .miss .tq-mark,.tq-feedback .miss,.tq-recap .miss {color:var(--tq-miss)}
+.tq-feedback:not(:empty) {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font-size:.88rem;line-height:1.4}
+.tq-feedback strong {display:block}
+#homeDaily .tq-feedback [data-answer],#gamesTrivia .tq-feedback button {flex:none;background:var(--accent);color:var(--accent-ink);font-weight:800}
+.tq-recap {margin-bottom:18px}
+.tq-recap>div {display:flex;align-items:center;gap:14px;padding:10px;border-bottom:1px solid var(--border)}
+.tq-recap .tq-face {width:54px;flex:none}
+.tq-recap small {display:block;margin-top:4px;text-transform:none;letter-spacing:0;font-size:.82rem}
+.tq-recap b {margin-left:auto}
+@container quiz (max-width:540px) {
+  :is(#hdGame,#gamesTrivia) .tq-options button.tq-card {display:flex;flex-direction:column;align-items:center;gap:6px;padding:11px 6px;text-align:center}
+  .tq-card .tq-face {width:clamp(62px,20cqw,85px)}
+  .tq-player {gap:3px;padding:0}
+  .tq-player strong {font-size:.9rem}
+  .tq-player small {font-size:.65rem}
+  .tq-card:disabled .tq-mark {position:static;margin-top:auto;font-size:.86rem}
+  .tq-options {gap:8px}
+  .tq-feedback:not(:empty) {display:grid;gap:8px;justify-content:stretch}
+  .tq-meta {font-size:.69rem}
+}
+#gamesTrivia,#hdGame:has(.tq-game) {container:quiz / inline-size}
+@media(prefers-reduced-motion:no-preference){
+  .tq-game .tq-card {animation:tq-in .26s cubic-bezier(.2,.7,.3,1) both;animation-delay:calc(40ms * var(--order));transition:background-color .2s,border-color .2s}
+  .tq-face img {transition:opacity .16s}
+  .tq-feedback:not(:empty),.tq-card:disabled .tq-mark,.tq-recap {animation:tq-in .22s ease-out both}
+  .tq-card.right .tq-face {animation:tq-focus .38s ease-out}
+  @keyframes tq-in {from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+  @keyframes tq-focus {50%{transform:scale(1.07)}}
 }

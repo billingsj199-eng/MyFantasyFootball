@@ -107,12 +107,12 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-18-lineups" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-18-trivia" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-18-lineups" as="script">
+<link rel="preload" href="app.js?v=2026-12-18-trivia" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -123,9 +123,9 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-17" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-17" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-18-lineups">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-18-trivia">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-discord1">
-<link rel="stylesheet" href="styles/home-daily.css?v=2026-12-17-inline1">
+<link rel="stylesheet" href="styles/home-daily.css?v=2026-12-18-trivia">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -496,9 +496,9 @@ Continue with Google
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6-6 6 6"/><path d="M6 15l6 6 6-6"/><circle cx="12" cy="12" r="2"/></svg>
 <span class="nav-label">All games</span>
 </button>
-      <button class="nav-btn" data-nav-tier="2" data-page="trivia" data-navgrp="more" id="navTriviaBtn" title="Trivia" aria-label="Trivia">
+      <button class="nav-btn" data-nav-tier="2" data-page="trivia" data-navgrp="more" id="navTriviaBtn" title="Trivia Builder" aria-label="Trivia Builder">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
-<span class="nav-label">Trivia</span>
+<span class="nav-label">Trivia Builder</span>
 </button>
     </div>
   </div>
@@ -2380,6 +2380,11 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 </div>
 <div class="games-tabs" aria-label="Choose a game" role="group">
 <button class="games-tab" data-games-tab="daily" style="--tint:255 193 73"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4"/></svg><strong>Daily challenges</strong><span>New games at midnight ET</span><em>Play today</em><i id="arcCount" hidden></i></button>
+<button class="games-tab" data-games-tab="trivia" data-group="stats" style="--tint:89 219 205">
+  <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 4h16v13h-8l-5 4v-4H4zM10 9a2 2 0 1 1 3 1.7L12 12m0 2v.1"/></svg>
+  <strong>NFL Trivia</strong><span>Five questions, four players</span><em>Play</em>
+  <i class="arc-faces" aria-hidden="true"><img loading="lazy" src="headshots/96/dan-marino-MIA.webp" alt=""><img loading="lazy" src="headshots/96/jerry-rice-SF.webp" alt=""><img loading="lazy" src="headshots/96/barry-sanders-DET.webp" alt=""></i>
+</button>
 <button class="games-tab" data-games-tab="startsit" data-group="lineups" style="--tint:68 222 175"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="m3 6 3 3 5-6M4 15l6 6m0-6-6 6M15 6h6m-6 12h6"/></svg><strong>Start or Sit</strong><span>Make five weekly calls</span><em>Play</em><small>New</small></button>
 <button class="games-tab" data-games-tab="cap" data-group="lineups" style="--tint:117 180 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M20 9V5H5a2 2 0 0 0 0 4h16v11H5a2 2 0 0 1-2-2V7m18 5h-5a2.5 2.5 0 0 0 0 5h5"/></svg><strong>Cap Challenge</strong><span>Build the best $100 lineup</span><em>Play</em><small>New</small></button>
 <button class="games-tab" data-games-tab="draftbattle" data-group="lineups" style="--tint:245 138 67"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 4h6v9H3zM15 11h6v9h-6zM13 5h7l-2-2m2 2-2 2M11 19H4l2 2m-2-2 2-2"/></svg><strong>Draft Battles</strong><span>Draft against a friend</span><em>Play</em></button>
@@ -2585,6 +2590,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="games-subpage archive-game" id="gamesDraftbattle" aria-label="Draft Battles"></div>
 <div class="games-subpage archive-game" id="gamesConnections" aria-label="Connections"></div>
 <div class="games-subpage archive-game" id="gamesClock" aria-label="Beat the Clock"></div>
+<div class="games-subpage archive-game" id="gamesTrivia" aria-label="NFL Trivia"></div>
 <div class="games-subpage" id="gamesBlindrank" aria-label="Blind Rank"></div>
 <div class="games-subpage" id="gamesHigherlower">
 <div class="elite-pull-section hl-section" style="margin:0 auto;max-width:560px">
@@ -3873,7 +3879,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <!-- TRIVIA BOARD BUILDER (Admin Only) -->
 <div class="page" id="pageTrivia" style="padding:0;overflow-y:auto">
 <div class="auth-anchor" id="authAnchorTrivia"></div>
-<link rel="stylesheet" href="styles/trivia.css?v=2026-10-29-lib2">
+<link rel="stylesheet" href="styles/trivia.css?v=2026-12-18-trivia">
 <div class="trivia-wrap">
 <!-- Tabs -->
 <div class="trivia-admin-only" style="display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid var(--border)">
@@ -6353,9 +6359,9 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-18-lineups"></script>
+<script defer src="app.js?v=2026-12-18-trivia"></script>
 <script defer src="week-hub.js?v=2026-12-16-load3"></script>
-<script defer src="home-daily.js?v=2026-12-17-streak1"></script>
+<script defer src="home-daily.js?v=2026-12-18-trivia"></script>
 
 <!-- ===== First-Visit Onboarding Tour ===== -->
 <div id="mffTourOverlay" style="display:none;position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:20px">

@@ -188,16 +188,14 @@
 // Short Home rounds use the same completed seasons and seeded random stream
 // as the archive games. No countdowns or external trivia requests.
 window.MffHomeRound=function(root,id,arc,{seasonRows,mix,paintPhoto,showName,esc,teamLabel}) {
+  if(id==='trivia') return mffTriviaRound(root,arc,{seasonRows,mix,showName,esc});
   const rand=arc.randomFor(id);
   const shuffle=list=>mix(list,rand);
   const name=p=>esc(showName(p.name));
   const years=shuffle(Array.from({length:16},(_,i)=>2010+i));
   const pool=year=>seasonRows(year).filter(p=>p.rank<=18 && p.tm);
   const choices=list=>{
-    const buttons=list.map((text,i)=>{
-      const letter=id==='trivia' && list.length>1 ? `<span aria-hidden="true">${String.fromCharCode(65+i)}</span>` : '';
-      return `<button type="button" data-answer="${i}">${letter}${text}</button>`;
-    });
+    const buttons=list.map((text,i)=>`<button type="button" data-answer="${i}">${text}</button>`);
     return `<div class="hd-picks">${buttons.join('')}</div>`;
   };
   function bind(handler) {
@@ -232,26 +230,16 @@ window.MffHomeRound=function(root,id,arc,{seasonRows,mix,paintPhoto,showName,esc
   }
   let score=0, turn=0;
   function draw() {
-    const year=years[turn], duel=id==='higherlower';
-    const metric=duel?'pts':['pass','rec','yards','pts','pts'][turn];
-    const unit={pass:'passing yards',rec:'receptions',yards:'scrimmage yards',pts:'PPR points'}[metric];
-    const players=shuffle(pool(year).filter(p=>p[metric]>0 && (metric!=='pass' || p.pos==='QB')));
-    const picks=[];
-    for(const p of players) {
-      if (!picks.some(other=>other[metric]===p[metric] || other.name===p.name)) picks.push(p);
-      if (picks.length===(duel?2:4)) break;
-    }
-    const [a,b]=picks, top=picks.reduce((x,y)=>x[metric]>y[metric]?x:y);
-    const correct=duel?Number(a.pts>b.pts):picks.indexOf(top);
-    const question=duel?`<div class="hl-photo"></div>${name(a)} scored ${a.pts} PPR points. Did ${name(b)} score higher or lower?`:
-      'Which player had the most '+unit+'?';
-    root.innerHTML=`<div class="hd-prompt"><span>${year} season · Question ${turn+1} of 5</span><span>${score} correct</span></div><h3>${question}</h3>${choices(duel?['Higher','Lower']:picks.map(name))}`;
-    if (duel) paintPhoto(root,b);
+    const year=years[turn], list=shuffle(pool(year));
+    const a=list[0], b=list.find(p=>p.pts!==a.pts && p.name!==a.name);
+    const correct=Number(a.pts>b.pts);
+    const question=`<div class="hl-photo"></div>${name(a)} scored ${a.pts} PPR points. Did ${name(b)} score higher or lower?`;
+    root.innerHTML=`<div class="hd-prompt"><span>${year} season · Question ${turn+1} of 5</span><span>${score} correct</span></div><h3>${question}</h3>${choices(['Higher','Lower'])}`;
+    paintPhoto(root,b);
     bind(i=>{
       const hit=i===correct;
       score+=Number(hit);
-      const player=duel?b:top;
-      const detail=(hit?'Correct! ':'Answer · ')+name(player)+' · '+player[metric]+' '+unit;
+      const detail=(hit?'Correct! ':'Answer · ')+name(b)+' · '+b.pts+' PPR points';
       reveal(detail,()=>{
         if (++turn<5) return draw();
         arc.finish(root,id,score,score+'/5 correct',score>=3,score===5);
@@ -260,3 +248,136 @@ window.MffHomeRound=function(root,id,arc,{seasonRows,mix,paintPhoto,showName,esc
   }
   draw();
 };
+
+// One quiz for the Home feature and Game Room. Choose from the bundled photo
+// index, never from a network result, so everyone gets the same daily sheet.
+function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
+  const home=!!root.dataset.challengeDay;
+  const stats=[
+    ['pass','passing yards','QB'],['rec','receptions','WR'],['yards','scrimmage yards','RB'],
+    ['pts','PPR points','TE'],['pts','PPR points','']
+  ];
+  const number=n=>n.toLocaleString('en-US',{maximumFractionDigits:1});
+  const name=p=>esc(showName(p.name));
+  const eraTeam=p=>{
+    const t=p.tm==='LA'?'LAR':p.tm;
+    return t==='LAR'&&p.yr<2016?'STL':t==='LAC'&&p.yr<2017?'SD':t==='LV'&&p.yr<2020?'OAK':t;
+  };
+  let rounds,answers;
+  function begin(){
+    const random=arc.randomFor('trivia');
+    const years=mix(Array.from({length:16},(_,i)=>2010+i),random);
+    answers=[];
+    rounds=stats.map(([metric,unit,position],turn)=>{
+      const yr=years[turn], picks=[];
+      const pool=seasonRows(yr).filter(p=>p.rank<=18 && p.tm && p[metric]>0 && (!position || p.pos===position));
+      const shuffled=mix(pool,random);
+      // Even a failed remote roster photo has a local portrait behind it.
+      const options=shuffled.map(p=>{
+        const local=window._mffHeadshotChain(p.name,{team:p.tm,size:'lg',portrait:true}).find(u=>/^(headshots|img\/cutouts)\//.test(u));
+        return {...p,local};
+      });
+      const backed=options.filter(p=>p.local);
+      // A missing index must not prevent play on a spotty connection.
+      for(const p of new Set([...backed,...options])){
+        if(picks.some(q=>q[metric]===p[metric] || showName(p.name)===showName(q.name))) continue;
+        picks.push(p);
+        if(picks.length===4) break;
+      }
+      const best=picks.reduce((a,b)=>a[metric]>b[metric]?a:b);
+      return {yr,picks,metric,unit,best};
+    });
+    draw();
+  }
+  function portrait(box,p){
+    const team=eraTeam(p);
+    box.style.setProperty('--club',_faceTeamColors(team,p.yr)?.p||'#31516e');
+    const img=new Image();
+    img.alt='';img.decoding='async';
+    img.dataset.hsName=p.name;
+    img.dataset.hsPortrait='';
+    img.dataset.hsTeam=p.tm;
+    const id=window.FALLBACK_IDS?.[p.name] || window.BAKED_ESPN_IDS?.[p.name] || window.RETIRED_ESPN_IDS?.[p.name];
+    const roster=id && window._espnIdFits(p.name,id) && window._espnIdFitsYear(id,p.yr)
+      ? 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/'+id+'.png&w=350' : '';
+    const src=p.local?.startsWith('headshots/') ? p.local :
+      window._mffHeadshotUrl(p.name,{current:roster,team:p.tm,size:'lg',portrait:true}) || p.local;
+    const fallback=()=>{box.innerHTML=window._mffFaceFallbackSvg(showName(p.name),team,p.yr);};
+    if(!src) return fallback();
+    img.onerror=fallback;
+    img.onload=async()=>{
+      img.classList.add('ready');
+      if(!img.src.includes('img/cutouts/')) return;
+      if(!window.PLAYER_CUTOUTS) await window._loadLegendHeadshots?.().catch(()=>{});
+      const entry=window.PLAYER_CUTOUTS?.[p.name]?.byTeam;
+      const credit=entry && Object.values(entry).find(c=>img.src.endsWith(c.src || c.url))?.credit;
+      if(credit) img.title='Photo by '+credit+' (Wikimedia Commons)';
+    };
+    box.appendChild(img);
+    img.src=src;
+  }
+  const score=()=>answers.filter(Boolean).length;
+  function draw(){
+    const turn=answers.length, {yr,unit,picks,metric,best}=rounds[turn];
+    const label=metric==='pts'?'Full PPR':'Season totals';
+    root.innerHTML=(home?'':`<div class="br-title"><h2>NFL Trivia</h2><span>${label}</span></div>`)+
+      `<div class="tq-game">
+        <div class="hd-prompt tq-meta"><span>${yr} season · Question ${turn+1} of 5</span><span>${score()} correct</span></div>
+        <div class="tq-track" aria-hidden="true">${rounds.map((_,i)=>`<i class="${i===turn?'current':i>turn?'':answers[i]?'right':'miss'}"></i>`).join('')}</div>
+        <h3>Who had the most ${unit}?</h3>
+        <div class="tq-options">${picks.map((p,i)=>`<button type="button" data-answer="${i}" class="tq-card" style="--order:${i}">
+          <span class="tq-face" aria-hidden="true"></span>
+          <span class="tq-player"><small>${esc(eraTeam(p))} · ${p.pos}</small><strong>${name(p)}</strong></span>
+          <span class="tq-mark" aria-hidden="true">${String.fromCharCode(65+i)}</span></button>`).join('')}
+        </div>
+        <div class="tq-feedback" role="status"></div>
+      </div>`;
+    const cards=[...root.querySelectorAll('.tq-card')];
+    cards.forEach((btn,i)=>{
+      portrait(btn.querySelector('.tq-face'),picks[i]);
+      btn.onclick=e=>{
+        if(answers.length!==turn) return;
+        const hit=picks[i]===best;
+        answers.push(hit);
+        cards.forEach((el,j)=>{
+          el.disabled=true;
+          el.removeAttribute('data-answer');
+          const state=picks[j]===best?'right':j===i?'miss':'other';
+          el.classList.add(state);
+          const mark=el.querySelector('.tq-mark');
+          mark.removeAttribute('aria-hidden');
+          mark.textContent=(state==='right'?'✓ ':state==='miss'?'✕ ':'')+number(picks[j][metric]);
+        });
+        root.querySelector('.tq-meta span:last-child').textContent=score()+' correct';
+        root.querySelector('.tq-track .current').className=hit?'right':'miss';
+        if(!home) arc.tone(hit?'hit':'miss');
+        const feedback=root.querySelector('.tq-feedback');
+        feedback.innerHTML=`<div><strong class="${hit?'right':'miss'}">${hit?'Correct!':'Answer'}</strong> ${name(best)} · ${number(best[metric])} ${unit}</div>
+          <button type="button" class="ag-main" data-answer="next">${turn===4?'Finish':'Next question →'}</button>`;
+        const next=feedback.querySelector('button');
+        if(!e.detail) next.focus({preventScroll:true});
+        if(!home) feedback.scrollIntoView({block:'nearest'});
+        next.onclick=event=>{
+          if(answers.length<rounds.length) draw();
+          else finish();
+          if(!home) root.scrollIntoView({block:'nearest'});
+          if(!event.detail) root.querySelector('button:enabled')?.focus({preventScroll:true});
+        };
+      };
+    });
+  }
+  function finish(){
+    const count=score();
+    if(!home) {
+      root.innerHTML=`<div class="br-title"><h2>NFL Trivia</h2><span>${count} / 5 correct</span></div>
+        <div class="tq-recap">${rounds.map(({yr,best,metric,unit},i)=>`<div>
+          <span class="tq-face" aria-hidden="true"></span><span><strong>${name(best)}</strong><small>${yr} · ${number(best[metric])} ${unit}</small></span>
+          <b class="${answers[i]?'right':'miss'}">${answers[i]?'✓':'✕'}</b></div>`).join('')}</div>
+        <button type="button" class="ag-main">${arc.daily('trivia')?'Practice again':'Play again'}</button>`;
+      root.querySelectorAll('.tq-face').forEach((box,i)=>portrait(box,rounds[i].best));
+      root.querySelector('button').onclick=begin;
+    }
+    arc.finish(root,'trivia',count,count+'/5 correct',count>=3,count===5);
+  }
+  begin();
+}

@@ -28720,6 +28720,10 @@ window.MffArcade = (() => {
     else filters.querySelector('[aria-pressed=true]').focus();
   };
   $('arcBoard').onclick=()=>{
+    if(window.MffDailyRanks && $('arcRules').dataset.game==='sleepers'){
+      window.MffDailyRanks.open('','overall','sleepers');
+      return;
+    }
     if(window.MffDailyRanks && ($('arcRules').dataset.game==='triviastats' ||
         daily('trivia') && $('arcRules').dataset.game==='trivia' && !$('arcMode').hidden)){
       window.MffDailyRanks.open();

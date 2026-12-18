@@ -26,11 +26,11 @@
     if(exact.length)return exact;
     return pool.filter(p=>aliases[q]===norm(p.name)||norm(strip(p.name).split(' ').at(-1))===q);
   }
-  function draw(archive,random){
+  function draw(archive,random,avoid){
     const list=archive.filter(p=>slots.includes(p.pos)&&p.career?.some(s=>s.yr>=2015&&s.yr<=2025));
     const pick=a=>a[Math.floor(random()*a.length)];
-    return slots.map(slot=>{
-      const [key,min,unit]=pick(targets[slot]);
+    return slots.map((slot,i)=>{
+      const [key,min,unit]=pick(avoid?targets[slot].filter(t=>t[0]!==avoid[i].key):targets[slot]);
       const start=2015+Math.floor(random()*7),end=start+4;
       const pool=[];
       for(const p of list){
@@ -54,7 +54,7 @@
   function points(player,hint,captain){
     return Math.min(player?.points||0,hint?5:10)*(captain?2:1);
   }
-  if(typeof module!=='undefined'&&module.exports){module.exports={draw,points,matches,norm,measure};return;}
+  if(typeof module!=='undefined'&&module.exports){module.exports={draw,points,matches,norm,measure,targets};return;}
   const root=document.getElementById('gamesSleepers');
   const esc=n=>escapeHTML(String(n));
   const qs=selector=>root.querySelector(selector);
@@ -63,8 +63,81 @@
   const used=name=>state.picks.some(p=>p.name===name);
   const captained=()=>state.picks.some(p=>p.captain);
   const fresh=practice=>({stage:'intro',practice,picks:[],time:90000,hint:false});
-  let state=fresh(false),board,arc,key,ticker,loading=false,savedResult;
+  let state=fresh(false),board,dailyBoard,arc,key,ticker,loading=false,savedResult;
   const visible=()=>root.classList.contains('active')&&document.getElementById('pageGames').classList.contains('active');
+  // Rates use published first finishes only. Each player occurs at most once per
+  // lineup, so the overall percentage includes FLEX without double counting.
+  let ranking=null,rateError=false,requested=false;
+  const completed=()=>!!savedResult||(!state.practice&&state.stage==='done');
+  function percent(n,count){
+    if(!count)return '—';
+    const p=n*100/count;
+    if(p>0&&p<.1)return '<0.1%';
+    if(p<100&&p>99.9)return '>99.9%';
+    return number(Math.round(p*10)/10)+'%';
+  }
+  function rateLine(i){
+    const rates=ranking?.overall.picks;
+    if(!rates||!rates.count)return '';
+    const row=rates.rows.find(r=>r.name===state.picks[i].name);
+    const any=row?.total||0,slot=row?.slots[i]||0;
+    return esc(percent(any,rates.count))+' picked · '+esc(percent(slot,rates.count))+' at '+slots[i];
+  }
+  function updateRates(){
+    if(state.practice)return;
+    const rates=ranking?.overall.picks;
+    root.querySelectorAll('[data-sl-rate]').forEach(el=>el.innerHTML=rateLine(+el.dataset.slRate));
+    const note=qs('[data-sl-count]');
+    if(note)note.textContent=rates?.count?'Based on '+rates.count+' ranked lineup'+(rates.count===1?'':'s')+' today.':
+      rateError?'Pick rates unavailable. Open the leaderboard to retry.':rates?'No ranked lineups yet today.':'Loading pick rates…';
+    const link=qs('[data-sl-result]');
+    if(link){
+      const mine=ranking?.overall.mine;
+      link.textContent=mine?'Rank #'+mine.rank+' of '+ranking.overall.count+' · '+mine.score+'/60 →':
+        ranking?.pending!=null?'Post '+ranking.pending+'/60 · Choose a nickname →':'Sleepers leaderboard →';
+    }
+    const all=qs('[data-sl-board="rates"]');
+    if(all)all.hidden=!rates?.count;
+  }
+  function received(data){
+    if(!data.overall?.picks)return;
+    if(ranking?.overall.count>data.overall.count)return;
+    if(ranking?.overall.mine&&!data.overall.mine)return;
+    ranking=data;rateError=false;updateRates();
+  }
+  function accountChanged(){
+    ranking=null;requested=false;rateError=false;
+    updateRates();
+    if(arc&&!state.practice&&['reveal','done'].includes(state.stage))loadRates();
+  }
+  function loadRates(submit=false){
+    if(!window.MffDailyRanks||(!submit&&requested))return;
+    requested=true;
+    const job=submit?window.MffDailyRanks.recordSleepers(arc.day,state.picks.map(p=>({
+      name:p.name,hint:!!p.hint,captain:!!p.captain
+    }))):window.MffDailyRanks.pickRates(arc.day);
+    job.catch(()=>{rateError=true;requested=false;updateRates();});
+  }
+  // The complete list appears only after the daily round or for yesterday.
+  function pickTable(rates,own=[]){
+    if(!rates.count)return '';
+    return '<details class="sl-dist"><summary>Player pick rates</summary>'+
+      '<label>Lineup slot<select data-sl-filter><option value="-1">Any slot</option>'+
+      slots.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')+'</select></label>'+
+      '<p>Share of '+rates.count+' ranked lineup'+(rates.count===1?'':'s')+'. Includes misses. A pass counts as an empty slot.</p>'+
+      '<div data-sl-distribution>'+distribution(rates,own,-1)+'</div></details>';
+  }
+  function distribution(rates,own=[],index){
+    const amount=row=>index<0?row.total:row.slots[index];
+    const list=rates.rows.filter(r=>amount(r)>0).sort((a,b)=>amount(b)-amount(a));
+    if(!list.length)return '<p>Nobody picked a player here.</p>';
+    return '<ul>'+list.map(r=>{
+      const n=amount(r),mine=index<0?own.includes(r.name):own[index]===r.name;
+      return '<li><span>'+esc(r.name)+(mine?' <small>You</small>':'')+'</span>'+
+        '<small>'+n+' of '+rates.count+'</small><b>'+esc(percent(n,rates.count))+'</b>'+
+        '<i aria-hidden="true" style="width:'+n*100/rates.count+'%"></i></li>';
+    }).join('')+'</ul>';
+  }
   const eastern=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'});
   function rolledOver(){
     if(!arc||eastern.format(new Date())===arc.day)return false;
@@ -97,7 +170,7 @@
         '<p><b>Think deeper.</b> Earn up to 4 more points for a lower five-year PPR total than other qualifiers.</p>'+
         '<p><b>Choose a captain.</b> Double one pick. The clock pauses between picks.</p></div>'+
         '<div class="sl-actions">'+(done?'':action('start','Start daily · 90s',true))+action('practice','Untimed practice',done)+'</div>'+
-        '<small>'+(done?'Today’s daily XP is in. New lineup at midnight ET.':'Only the first daily finish earns XP. Practice uses the same targets.')+'</small>';
+        '<small>'+(done?'Today’s daily XP is in. New lineup at midnight ET.':'Only your first timed finish counts for XP and rankings. Warm up with different targets in practice.')+'</small>';
     }else if(state.stage==='pick')question(panel);
     else if(state.stage==='reveal')reveal(panel);
     else summary(panel);
@@ -193,15 +266,17 @@
       (p?.points&&p.points<10?'<small>10-point pick · '+esc(alt.name)+' · '+line(alt.hits[0],q)+'</small>':'')+'</div>';
     const head='<div class="sl-player">'+(image?'<img alt="" src="'+esc(image)+'">':'<span class="sl-pos">'+q.slot+'</span>')+
       '<div><b>'+title+(pick.captain?' ★':'')+'</b><small>'+(best?(pick.score?'':'Best · ')+line(best,q):q.goal)+'</small></div>'+
-      '<strong class="'+(pick.score?'':'sl-bad')+'">+'+pick.score+'</strong></div>';
+      '<strong class="'+(pick.score?'':'sl-bad')+'">+'+pick.score+'</strong></div>'+
+      (p&&!state.practice?'<small data-sl-rate="'+i+'"></small>':'');
     return expanded?head+detail:'<details><summary>'+head+'</summary><small>'+q.slot+' · '+q.goal+' · '+q.start+'–'+q.end+'</small>'+detail+'</details>';
   }
   function reveal(panel){
     const i=state.picks.length-1,q=board[i],pick=state.picks[i];
     panel.innerHTML='<small>'+q.slot+' · '+q.start+'–'+q.end+' · '+q.goal+'</small>'+
       '<h3>'+(pick.score?(pick.score/(pick.captain?2:1)===10?'Top sleeper!':'Good pick!'):pick.name?'Missed the mark':'Slot passed')+'</h3>'+
-      info(i,true)+'<div class="sl-actions">'+action('next','Next pick · '+slots[i+1]+' →',true)+'</div>'+
+      info(i,true)+(state.practice?'':'<small data-sl-count></small>')+'<div class="sl-actions">'+action('next','Next pick · '+slots[i+1]+' →',true)+'</div>'+
       '<small>'+(state.practice?'Untimed practice':'Clock paused · '+Math.ceil(state.time/1000)+'s left')+'</small>';
+    if(!state.practice){updateRates();loadRates();}
     if(visible())qs('[data-sl=next]').focus({preventScroll:true});
   }
   function finish(){
@@ -215,9 +290,17 @@
   function summary(panel){
     panel.innerHTML='<small>'+(state.practice?'Practice · no XP':'Today’s lineup')+'</small><h3>'+
       (score()===60?'Perfect lineup!':score()>=35?'Winning lineup!':'You scored '+score()+' / 60')+'</h3>'+
+      (state.practice?'':'<div class="sl-ranklinks"><button type="button" data-sl-board data-sl-result>Sleepers leaderboard →</button>'+
+        '<button type="button" data-sl-board="rates" hidden>All pick rates</button></div><small data-sl-count></small>')+
       '<p>Tap a pick for its target and scoring.</p>'+state.picks.map((_,i)=>info(i,false)).join('')+
       '<div class="sl-actions">'+(!state.practice?action('copy','Copy score',true):action('daily',savedResult?'Daily result':'Back to daily',true))+
       action('practice','Practice again')+'</div><div class="sl-message" role="status"></div>';
+    if(!state.practice){
+      updateRates();
+      if(!state.queued&&window.MffDailyRanks){
+        state.queued=true;persist();loadRates(true);
+      }else if(!ranking)loadRates();
+    }
   }
   function startPick(){
     state.stage='pick';
@@ -242,8 +325,11 @@
     switch(btn.dataset.sl){
       case 'start':state=fresh(false);startPick();break;
       case 'next':startPick();break;
-      case 'practice':state=fresh(true);startPick();break;
-      case 'daily':state=savedResult||fresh(false);display();break;
+      case 'practice':
+        // Warmups must not reveal today's targets. Finished players can replay them.
+        board=savedResult||arc.profile().daily.sleepers===arc.day?dailyBoard:draw(ALL_PLAYERS_DB,Math.random,dailyBoard);
+        state=fresh(true);startPick();break;
+      case 'daily':board=dailyBoard;state=savedResult||fresh(false);display();break;
       case 'hint':hint();break;
       case 'pass':submit(true);break;
       case 'copy':copy();break;
@@ -263,7 +349,7 @@
     try{
       await window._loadRetiredData();
       window._loadLegendHeadshots?.()?.catch(()=>{});
-      board=draw(ALL_PLAYERS_DB,arc.randomFor('sleepers',arc.day));
+      dailyBoard=board=draw(ALL_PLAYERS_DB,arc.randomFor('sleepers',arc.day));
       key='mff_sleepers_v1_'+arc.day;
       try{
         const prev=JSON.parse(sessionStorage.getItem(key));
@@ -278,6 +364,6 @@
       root.innerHTML='<p>Player stats are unavailable. Your daily attempt is safe.</p>'+action('reload','Reload game',true);
     }finally{loading=false;}
   }
-  window.MffSleepers={open};
+  window.MffSleepers={open,received,accountChanged,completed,pickTable,distribution};
   if(visible())open();
 })();

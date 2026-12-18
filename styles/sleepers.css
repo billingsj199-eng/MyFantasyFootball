@@ -80,3 +80,17 @@
  .sl-slot {transition:border-color .18s,background-color .18s}
  @keyframes sl-entry {from {opacity:0;transform:translateY(6px)}}
 }
+.sl-ranklinks {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}
+#gamesSleepers .sl-ranklinks button {flex:1 1 auto;min-height:44px;color:var(--sea);border-color:color-mix(in srgb,var(--sea) 35%,var(--border));font-size:.86rem;background:linear-gradient(115deg,#12bb9521,transparent),var(--surface2)}
+#gamesSleepers .sl-ranklinks [hidden] {display:none}
+#gamesSleepers [data-sl-rate]:not(:empty) {display:block;color:var(--sea);font-size:.8rem;font-weight:750;margin:-3px 0 11px;line-height:1.4}
+#gamesSleepers [data-sl-count] {margin:8px 0;font-size:.78rem}
+.five-board .sl-dist {border:1px solid var(--border);background:var(--surface2);border-radius:12px;padding:6px 12px}
+.five-board .sl-dist summary {color:var(--mint);font-size:.9rem}
+.sl-dist label {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:.84rem}
+.sl-dist ul {list-style:none;margin:4px 0 8px;padding:0;max-height:min(33dvh,320px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;font-variant-numeric:tabular-nums}
+.sl-dist li {position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 4.1em;align-items:center;gap:4px;padding:10px 2px;border-bottom:2px solid var(--border);font-size:.85rem;font-weight:700;overflow-wrap:anywhere}
+.sl-dist li span small {display:inline;color:var(--mint)}
+.sl-dist li b {text-align:right;color:var(--mint)}
+.sl-dist li i {position:absolute;bottom:-2px;left:0;border-bottom:2px solid var(--mint)}
+@media(max-width:390px){.five-board .sl-dist{padding:6px 8px}.sl-dist li,.sl-dist li small{font-size:.76rem}}

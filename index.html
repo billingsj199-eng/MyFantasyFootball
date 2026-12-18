@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-18-matchups1" as="script">
+<link rel="preload" href="app.js?v=2026-12-18-sleep1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -127,6 +127,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-totals1">
 <link rel="stylesheet" href="styles/community.css?v=2026-12-18-tradevotes">
 <link rel="stylesheet" href="styles/home-daily.css?v=2026-12-18-stats1">
+<link rel="stylesheet" href="styles/sleepers.css?v=2026-12-18-sleep1">
 <link rel="stylesheet" href="styles/quiz-polls.css?v=2026-12-18-play1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
@@ -2404,6 +2405,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
   <strong>NFL Trivia</strong><span>Fantasy quizzes &amp; friend challenges</span><em>Play</em>
   <i class="arc-faces" aria-hidden="true"><img loading="lazy" src="headshots/96/dan-marino-MIA.webp" alt=""><img loading="lazy" src="headshots/96/jerry-rice-SF.webp" alt=""><img loading="lazy" src="headshots/96/barry-sanders-DET.webp" alt=""></i>
 </button>
+<button class="games-tab" data-games-tab="sleepers" data-group="lineups" style="--tint:99 233 204"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 6l4-3h10l4 3 2 6-5 2v7H6v-7l-5-2zM9 3a3 3 0 0 0 6 0M10 12l2-1v6"/></svg><strong>Daily Sleepers</strong><span>Rare picks score more</span><em>Play</em><small>New</small></button>
 <button class="games-tab" data-games-tab="startsit" data-group="lineups" style="--tint:68 222 175"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="m3 6 3 3 5-6M4 15l6 6m0-6-6 6M15 6h6m-6 12h6"/></svg><strong>Start or Sit</strong><span>Make five weekly calls</span><em>Play</em><small>New</small></button>
 <button class="games-tab" data-games-tab="cap" data-group="lineups" style="--tint:117 180 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M20 9V5H5a2 2 0 0 0 0 4h16v11H5a2 2 0 0 1-2-2V7m18 5h-5a2.5 2.5 0 0 0 0 5h5"/></svg><strong>Cap Challenge</strong><span>Build the best $100 lineup</span><em>Play</em><small>New</small></button>
 <button class="games-tab" data-games-tab="draftbattle" data-group="lineups" style="--tint:245 138 67"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 4h6v9H3zM15 11h6v9h-6zM13 5h7l-2-2m2 2-2 2M11 19H4l2 2m-2-2 2-2"/></svg><strong>Draft Battles</strong><span>Draft against a friend</span><em>Play</em></button>
@@ -2610,6 +2612,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="games-subpage archive-game" id="gamesDraftbattle" aria-label="Draft Battles"></div>
 <div class="games-subpage archive-game" id="gamesConnections" aria-label="Connections"></div>
 <div class="games-subpage archive-game" id="gamesClock" aria-label="Beat the Clock"></div>
+<div class="games-subpage" id="gamesSleepers" aria-label="Daily Sleepers"></div>
 <div class="games-subpage archive-game" id="gamesTrivia" aria-label="NFL Trivia"></div>
 <section class="games-subpage" id="gamesTriviastats" aria-labelledby="ts-title">
   <header class="ts-header"><div><small>Daily Fantasy Trivia</small><h1 id="ts-title">My trivia stats</h1></div>
@@ -6393,7 +6396,8 @@ window.addEventListener('load', function() {
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
 <script defer src="community-format.js?v=2026-12-18-tradevotes"></script>
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
-<script defer src="app.js?v=2026-12-18-matchups1"></script>
+<script defer src="app.js?v=2026-12-18-sleep1"></script>
+<script defer src="daily-sleepers.js?v=2026-12-18-sleep1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-18-totals1"></script>
 <script defer src="daily-leaderboard.js?v=2026-12-18-stats1"></script>

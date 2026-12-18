@@ -198,6 +198,7 @@ test('Trivia stats charts signed-in rank changes, filters friends, pages back an
   await page.selectOption('[data-ts-room]',room2);
   await expect(root.locator('tbody tr').nth(1)).toContainText('#3 of 9');
   await page.click('[data-ts=older]');
+  await expect(root.locator('tbody tr')).toHaveCount(1);
   await expect(root.locator('tbody tr')).toContainText('Private');
   await page.click('[data-ts=newer]');
   await expect(root.locator('tbody tr')).toHaveCount(2);

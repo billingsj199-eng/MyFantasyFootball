@@ -17,7 +17,7 @@ test('Game room and guesses fit a narrow screen and link back to fantasy tools',
   await page.goto('/#games');
   await page.waitForFunction(()=>window.MffArcade);
   await expect(page.locator('#arcLobby')).toBeVisible();
-  for(const key of ['startsit','cap','trivia','guesswho','elitepull','daily','blindrank','connections','draftbattle','careerpath','clock','higherlower','fantasygame','leaderboard']){
+  for(const key of ['sleepers','startsit','cap','trivia','guesswho','elitepull','daily','blindrank','connections','draftbattle','careerpath','clock','higherlower','fantasygame','leaderboard']){
     await page.tap('[data-games-tab="'+key+'"]');
     await expect(page.locator('.games-subpage.active')).toBeVisible();
     await page.waitForTimeout(300);
@@ -35,7 +35,7 @@ test('Game room and guesses fit a narrow screen and link back to fantasy tools',
 
 test('Game room shuffle respects filters and rules match each game at phone width',async({page})=>{
   await page.goto('/#games');
-  await expect(page.locator('#arcCount')).toHaveText('0 / 9');
+  await expect(page.locator('#arcCount')).toHaveText('0 / 10');
   const toolbar=page.locator('.arc-tools button:visible');
   expect(await toolbar.evaluateAll(buttons=>new Set(buttons.map(b=>b.offsetTop)).size)).toBe(1);
   await page.tap('[data-category=stats]');
@@ -51,7 +51,7 @@ test('Game room shuffle respects filters and rules match each game at phone widt
   }
   await page.tap('[data-category=all]');
   const guide=page.locator('dialog.arc-guide');
-  for(const id of ['startsit','cap','trivia','guesswho','elitepull','daily','blindrank','connections','draftbattle','careerpath','clock','higherlower','fantasygame']){
+  for(const id of ['sleepers','startsit','cap','trivia','guesswho','elitepull','daily','blindrank','connections','draftbattle','careerpath','clock','higherlower','fantasygame']){
     const tab=page.locator('[data-games-tab="'+id+'"]');
     await tab.tap();
     await page.tap('#arcRules');
@@ -66,7 +66,7 @@ test('Game room shuffle respects filters and rules match each game at phone widt
     await page.tap('#arcBack');
   }
   await page.tap('[data-games-tab=daily]');
-  await expect(page.locator('#arcDailyList a')).toHaveCount(9);
+  await expect(page.locator('#arcDailyList a')).toHaveCount(10);
 });
 
 test('Trivia close calls grades five rounds, reviews misses and offers another game',async({page})=>{
@@ -187,23 +187,23 @@ test('Mock account retains high score and records new daily and weekly bests',as
   await expect(page.locator('#arcBlindList')).toContainText('7.0 PTS');
 });
 
-test('Game room filter narrows choices and links to both new daily games',async({page})=>{
+test('Game room filter narrows choices and links to the daily games',async({page})=>{
   await page.goto('/#games');
-  await expect(page.locator('#arcCount')).toHaveText('0 / 9');
+  await expect(page.locator('#arcCount')).toHaveText('0 / 10');
   await page.tap('[data-category=lineups]');
   const visible=page.locator('#arcLobby .games-tab:visible');
-  await expect(visible.locator('strong')).toHaveText(['Start or Sit','Cap Challenge','Draft Battles','Fantasy Game']);
+  await expect(visible.locator('strong')).toHaveText(['Daily Sleepers','Start or Sit','Cap Challenge','Draft Battles','Fantasy Game']);
   await page.tap('[data-games-tab=cap]');
   await expect(page.locator('#gamesCap [data-salary]')).toHaveCount(12);
   await page.tap('#arcBack');
-  await expect(visible).toHaveCount(4);
+  await expect(visible).toHaveCount(5);
   await page.tap('[data-category=stats]');
   await expect(visible).toHaveCount(4);
   await page.tap('[data-category=players]');
   await expect(visible).toHaveCount(4);
   await page.tap('[data-category=all]');
   await page.tap('[data-games-tab=daily]');
-  for(const id of ['startsit','cap','trivia']) {
+  for(const id of ['sleepers','startsit','cap','trivia']) {
     await expect(page.locator('#arcDailyList a[href="?gday='+id+'#games-'+id+'"]')).toBeVisible();
     await expect(page.locator('#gameLinks a[href="#games-'+id+'"]')).toHaveCount(1);
   }
@@ -250,7 +250,7 @@ test('Start or Sit grades five distinct weekly pairs from game logs and guards d
   await expect(game.locator('.arc-result')).toContainText('Practice');
   await page.tap('#arcBack');
   await expect(page.locator('#arcXp')).toHaveText('40 XP');
-  await expect(page.locator('#arcCount')).toHaveText('1 / 9');
+  await expect(page.locator('#arcCount')).toHaveText('1 / 10');
   await expect(page.locator('[data-games-tab=startsit] em')).toHaveText('Best 5/5');
 });
 

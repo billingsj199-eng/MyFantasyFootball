@@ -1,0 +1,82 @@
+/* Daily Sleepers */
+#gamesSleepers {--sea:#6ce6c6;--loss:#ff9b93;width:min(100%,650px);flex:none;margin:8px auto 36px;text-align:left;color:var(--text);font:500 .96rem/1.45 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+[data-theme=light] #gamesSleepers {--sea:#026959;--loss:#ad3235}
+#gamesSleepers :is(h2,h3,p) {margin:0}
+#gamesSleepers .sl-header,.sl-line,.sl-player,.sl-actions,.sl-options {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#gamesSleepers .sl-header h2 {font:400 clamp(2.1rem,6vw,3.2rem)/1.03 'Bebas Neue',Impact,sans-serif;letter-spacing:.01em}
+.sl-score {text-align:right;white-space:nowrap}
+.sl-score b {color:var(--accent);font-size:1.65rem}
+#gamesSleepers :is(small,p,label) {color:var(--text2)}
+#gamesSleepers small {display:block;font-size:.82rem}
+#gamesSleepers p b,#gamesSleepers label.sl-captain {color:var(--text)}
+#gamesSleepers :is(.sl-header>div:first-child,.sl-line,.sl-player)>small,#gamesSleepers .sl-panel>small:first-child {color:var(--sea);font-weight:800;font-size:.78rem;letter-spacing:.07em;text-transform:uppercase}
+.sl-slots {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:16px 0 12px}
+.sl-slot {border:1px solid var(--border);border-radius:12px;background:var(--surface);text-align:center;padding:10px 1px}
+.sl-slot b,.sl-pos {font-size:.86rem;font-weight:800}
+.sl-slot span {display:block;color:var(--text2);font-size:.8rem}
+.sl-slot.live {background:#18cba519;border-color:var(--sea)}
+.sl-slot.live b,.sl-slot.hit span,.sl-player strong {color:var(--sea)}
+.sl-panel {background:linear-gradient(135deg,#639cee0b,transparent),var(--surface);border:1px solid var(--border-strong);border-radius:20px;padding:clamp(14px,3vw,25px)}
+#gamesSleepers h3 {font-size:clamp(1.4rem,4vw,1.95rem);line-height:1.1;letter-spacing:-.035em;margin:10px 0}
+.sl-intro {position:relative;isolation:isolate;overflow:hidden;padding-bottom:12px}
+.sl-intro h3,.sl-intro p {max-width:78%}
+.sl-intro svg {position:absolute;right:0;top:10px;width:23%;color:var(--sea);opacity:.75;z-index:-1}
+.sl-rules {border-block:1px solid var(--border);padding:12px 0;font-size:.89rem}
+.sl-rules p+p {padding-top:8px}
+#gamesSleepers :is(button,input[type=text]) {font:700 .93rem 'DM Sans',sans-serif;min-height:44px;padding:11px 14px;border-radius:11px;background:var(--surface2);color:var(--text);border:1px solid var(--border-strong);min-width:0}
+#gamesSleepers button {cursor:pointer}
+#gamesSleepers button:disabled {opacity:.52}
+#gamesSleepers button:not(:disabled):hover {border-color:var(--sea)}
+#gamesSleepers button.sl-main {background:var(--accent);color:var(--accent-ink);border-color:transparent}
+#gamesSleepers input[type=text] {width:100%;font-size:16px;margin-top:5px}
+#gamesSleepers :focus-visible {outline:2px solid var(--sea);outline-offset:2px}
+.sl-actions,.sl-options {flex-wrap:wrap;margin:16px 0 8px}
+.sl-actions button,.sl-options button {flex:1 1 auto}
+.sl-options:empty,.sl-message:empty {display:none}
+.sl-message {margin-top:8px;color:var(--accent);font-size:.88rem}
+#gamesSleepers label {display:block;margin-top:15px;font-size:.86rem}
+.sl-captain {cursor:pointer;font-weight:700}
+.sl-captain input {width:18px;height:18px;vertical-align:middle;margin:0 5px 2px 0;accent-color:var(--accent)}
+#sl-time {font-size:1.15rem;color:var(--sea)}
+.sl-track {height:5px;background:var(--border);border-radius:6px;margin:9px 0 17px;overflow:hidden}
+.sl-track i {display:block;height:100%;background:var(--sea)}
+.sl-player {padding:14px 0;overflow-wrap:anywhere}
+.sl-player img {height:54px;width:54px;object-fit:cover;border:1px solid var(--border);border-radius:14px;background:var(--surface2)}
+.sl-player div {flex:1;min-width:0}
+.sl-player strong {font-size:1.4rem;white-space:nowrap}
+.sl-pos {display:grid;place-items:center;color:var(--sea);font-size:.73rem;width:44px;height:44px;border:1px solid var(--border);border-radius:12px;background:#19c69b10}
+#gamesSleepers .sl-bad,.sl-slot.miss span {color:var(--loss)}
+.sl-break {background:var(--surface2);padding:12px;border-radius:10px;font-size:.9rem}
+.sl-break small {margin-bottom:6px}
+#gamesSleepers details {border-bottom:1px solid var(--border)}
+#gamesSleepers summary {cursor:pointer;list-style:none}
+#gamesSleepers summary::-webkit-details-marker {display:none}
+#gamesSleepers details[open] .sl-break {margin:8px 0 14px}
+@media(max-width:440px){
+ #gamesSleepers {margin-top:0;font-size:.9rem}
+ .sl-slots {gap:4px;margin:10px 0}
+ .sl-slot {padding:6px 0}
+ .sl-slot b,.sl-slot span {font-size:.74rem}
+ #gamesSleepers small {font-size:.75rem}
+ #gamesSleepers .sl-header>div:first-child>small {font-size:.66rem}
+ #gamesSleepers button {font-size:.85rem;padding:10px}
+ .sl-actions,.sl-options {gap:6px}
+ .sl-intro svg {opacity:.16;width:34%}
+ .sl-intro h3,.sl-intro p {max-width:none}
+ .sl-player img {width:41px;height:41px}
+ .sl-pos {width:36px;height:38px;font-size:.69rem}
+ .sl-player {gap:8px}
+ .sl-rules {font-size:.82rem}
+}
+@media(max-width:365px) {
+ .sl-intro {padding-bottom:8px}
+ #gamesSleepers .sl-intro h3 {font-size:1.24rem}
+ .sl-rules {font-size:.79rem;padding:9px 0}
+ .sl-rules p+p {padding-top:6px}
+ .sl-actions {margin-top:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .sl-player {animation:sl-entry .22s ease-out}
+ .sl-slot {transition:border-color .18s,background-color .18s}
+ @keyframes sl-entry {from {opacity:0;transform:translateY(6px)}}
+}

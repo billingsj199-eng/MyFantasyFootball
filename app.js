@@ -28186,9 +28186,9 @@ window.MffArcade = (() => {
   const keyFor = game => 'mff_played_'+game;
   const entries = [...document.querySelectorAll('.games-tab')];
   const names = Object.fromEntries(entries.map(b=>[b.dataset.gamesTab,b.querySelector('strong').textContent]));
-  const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower','startsit','cap','trivia'];
-  const summaries={blindrank:'Rank five seasons',careerpath:'Follow five routes',draftbattle:'Draft five starters',connections:'Find four groups',clock:'60-second sprint',higherlower:'Build a streak',startsit:'Five lineup calls',cap:'Spend up to $100',trivia:'Five questions'};
-  const related={trivia:'careerpath',careerpath:'connections',connections:'guesswho',guesswho:'elitepull',elitepull:'trivia',startsit:'cap',cap:'draftbattle',draftbattle:'fantasygame',fantasygame:'startsit',blindrank:'higherlower',higherlower:'clock',clock:'blindrank'};
+  const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower','startsit','cap','trivia','sleepers'];
+  const summaries={blindrank:'Rank five seasons',careerpath:'Follow five routes',draftbattle:'Draft five starters',connections:'Find four groups',clock:'60-second sprint',higherlower:'Build a streak',startsit:'Five lineup calls',cap:'Spend up to $100',trivia:'Five questions',sleepers:'Find five sleepers'};
+  const related={trivia:'careerpath',careerpath:'connections',connections:'guesswho',guesswho:'elitepull',elitepull:'trivia',startsit:'cap',cap:'sleepers',sleepers:'draftbattle',draftbattle:'fantasygame',fantasygame:'startsit',blindrank:'higherlower',higherlower:'clock',clock:'blindrank'};
   let lastShuffle='';
   $('arcShuffle').onclick=()=>{
     const pool=entries.filter(b=>!b.hidden && related[b.dataset.gamesTab] && b.dataset.gamesTab!==lastShuffle);
@@ -28209,7 +28209,7 @@ window.MffArcade = (() => {
   });
   const read = (key,fallback='')=>{try{return localStorage.getItem(key)||fallback;}catch(_){return fallback;}};
   const save = (key,val)=>{try{localStorage.setItem(key,val);}catch(_){}};
-  const daily = id=>dailyGames.includes(id) && dailyKey===id;
+  const daily = id=>id==='sleepers' || dailyGames.includes(id) && dailyKey===id;
   function randomFor(id,seedDay) {
     if (!seedDay && !daily(id)) return Math.random;
     let state=5381;
@@ -28482,7 +28482,7 @@ window.MffArcade = (() => {
       const k=b.dataset.gamesTab;
       const legacy=!account && existing[k] ? Number(read(existing[k]))||0 : 0;
       const high=Math.max(Number(p.best[k])||0,legacy);
-      const unit=k==='startsit' || k==='trivia'?'/5':k==='cap'?'%':'';
+      const unit=k==='startsit' || k==='trivia'?'/5':k==='sleepers'?'/60':k==='cap'?'%':'';
       b.querySelector('em').textContent=k==='leaderboard'?'View ranks':k==='daily'?
         (done.length===dailyGames.length?'Complete · Practice':done.length?'Keep playing':'Play today'):
         high || (unit && Object.hasOwn(p.best,k))?'Best '+high+unit:'Play';
@@ -28563,7 +28563,7 @@ window.MffArcade = (() => {
       if(!replay && field && score>0) window._mffArcSave?.(field,score);
     }
     paint();
-    if(daily(id)) paintMode(id);
+    if(daily(id) && $('arcRules').dataset.game===id) paintMode(id);
     const result=document.createElement('div');result.className='arc-result';
     const line=document.createElement('span');line.textContent=(replay?'Practice':('+'+xp+' XP'))+' · '+detail;
     const download=document.createElement('button');download.type='button';download.textContent='Save scorecard';
@@ -28607,7 +28607,7 @@ window.MffArcade = (() => {
   }
   function paintMode(id) {
     const banner=$('arcMode');
-    banner.hidden=!dailyGames.includes(id) || (id==='trivia' && !!document.querySelector('#gamesTrivia .tq-custom:not([hidden])'));
+    banner.hidden=id==='sleepers' || !dailyGames.includes(id) || (id==='trivia' && !!document.querySelector('#gamesTrivia .tq-custom:not([hidden])'));
     if(!banner.hidden) {
       const done=profile().daily[id]===day;
       banner.innerHTML=daily(id)?
@@ -28669,7 +28669,8 @@ window.MffArcade.watch();
     higherlower:['Higher / Lower','Compare the challenger with the shown total for the same season. The players can play different positions.','Three straight wins the round. Ten earns a perfect game. One miss ends the run.','Watch the stat and year on each matchup. Scrimmage yards are rushing plus receiving yards.'],
     guesswho:['Elite Pull','Guess a player to reveal team, division, position and scoring clues. Use the arrows to narrow your next guess.','In NFL free play, start with 60 points on Rookie, 80 on Classic or 100 on Pro. Extra guesses cost 10 each and a hint costs 15.','SZN HIGH and WK HIGH show season and week highs. Open the question mark for the full clue key.'],
     elitepull:['Guess Who','Identify the player in the picture. Select the matching name and submit your guess.','Classic gives you a single try per photo. Build a streak by getting successive players right.','Focus starts blurred. You have three attempts, worth 3, 2 or 1 point as the photo clears.'],
-    daily:['Daily challenges','Choose a daily game. Everyone gets the same draw for the day. Opening a daily link starts a new session.','Only your first finish for each daily game counts. You can replay for practice. The nine challenges reset at midnight Eastern.','Sign in to sync results. The bonus games below the grid keep their own scores.']
+    sleepers:['Daily Sleepers','Fill QB, RB, WR, TE and FLEX with five different players. Name someone who hit each target in a single regular season. You have 90 seconds across all five picks.','Earn 6 points for one qualifying season, down to 2 for five. Add up to 4 for a lower five-year PPR total than other qualifiers. One captain scores double. Reach 35 to win.','Use a full name or a unique surname. Hints cap a pick at 5 before doubling. The timer pauses on reveals. Only your first daily finish earns XP.'],
+    daily:['Daily challenges','Choose a daily game. Everyone gets the same draw for the day.','Only your first finish for each daily game counts. You can replay for practice. Challenges reset at midnight Eastern.','Sign in to sync results. The bonus games below the grid keep their own scores.']
   };
   const button=document.getElementById('arcRules');
   const dialog=document.createElement('dialog');
@@ -50660,6 +50661,7 @@ function gameDocFields(doc,keys) {
     const target = document.getElementById('games' + key.charAt(0).toUpperCase() + key.slice(1));
     if (target) target.classList.add('active');
     if (key==='triviastats') window.MffTriviaStats?.show();
+    if (key==='sleepers') window.MffSleepers?.open();
     // Opening LEADERBOARD shows fresh scores (it used to load once at startup).
     if (key === 'leaderboard' && Date.now() - _lbLastLoad > 15000) {
       loadLeaderboards();

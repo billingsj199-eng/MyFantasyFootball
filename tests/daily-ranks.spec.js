@@ -85,3 +85,54 @@ test('Daily Trivia keeps the first guest answers through sign-in and displays pe
   await page.click('[data-fb=close]');
   await expect(root.locator('[data-five-result]')).toContainText('rank #77');
 });
+test('Trivia weekly and season standings keep the audience, show the points gap and never replace daily rank',async({page})=>{
+  await page.clock.setFixedTime(new Date(today+'T17:00Z'));
+  const groups=[{id:room,name:'Our league',owner:true}];
+  const group={...groups[0],joined:true,size:2};
+  const champ={name:'LongNameWithNoBreaksHere',score:14,rank:1,days:3};
+  const viewer={...me,score:12,days:3};
+  await service(page,d=>{
+    const season=d.period==='season';
+    const period=d.period==='day'?null:{unit:d.period,previous:d.previous,
+      start:season?'2026-03-01':d.previous?'2026-12-08':'2026-12-15',
+      end:season?'2027-02-28':d.previous?'2026-12-14':'2026-12-21'};
+    const overall=!period?{count:2,rows:[row,me],mine:me}:d.previous?empty:{
+      count:190,rows:[champ],mine:{...viewer,rank:85}};
+    return {...base,day:d.day,period,name:'Kickoff',groups,posted:true,overall,
+      ...(d.room===room?{group,friends:d.previous?empty:{count:2,rows:[champ,viewer],mine:viewer}}:{})};
+  });
+  await page.goto(start);
+  await page.waitForSelector('.five-play .tq-card');
+  await page.evaluate(()=>{
+    window._whenFirebaseReady=fn=>fn();
+    window.firebase={auth:()=>({onAuthStateChanged:cb=>cb({uid:'demo',getIdToken:async()=>'test-only'})})};
+  });
+  const root=page.locator('#gamesTrivia');
+  for(let i=0;i<5;i++){
+    await root.locator('.tq-card').first().click();
+    await root.locator('[data-answer=next]').click();
+  }
+  await root.locator('[data-five-result]').click();
+  await page.click('[data-period=week]');
+  await expect(page.locator('.fb-line span')).toHaveText('Dec 15 – Dec 21 ET');
+  await expect(page.locator('.fb-summary strong')).toHaveText(['#85','12','190']);
+  await expect(page.locator('.fb-pace')).toContainText('3 days · 80% correct');
+  await expect(page.locator('.fb-pace')).toContainText('2 pts behind first');
+  await expect(page.locator('.fb-record')).toHaveText('3 days · 93% correct');
+  await expect(page.locator('[data-fb=play]')).toHaveCount(0);
+  await page.click('[data-fb=friends]');
+  await expect(page.locator('.fb-summary strong')).toHaveText(['#2','12','2']);
+  await page.selectOption('[data-date]','previous');
+  await expect(page.locator('.fb-line span')).toHaveText('Dec 8 – Dec 14 ET');
+  await expect(page.locator('.fb-empty')).toHaveText('No scores for this week.');
+  await page.click('[data-period=season]');
+  await expect(page.locator('.fb-line span')).toHaveText('Mar 2026 – Feb 2027 ET');
+  await expect(page.locator('[data-fb=friends]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.fb-list .fb-me strong')).toHaveText('12 pts');
+  await expect(page.locator('.fb-list .fb-me .fb-record')).toHaveText('3 days · 80% correct');
+  await expect(page.locator('.fb-list .fb-me .fb-record')).toHaveCSS('display','block');
+  expect(await page.locator('.five-board').evaluate(el=>el.scrollWidth<=el.clientWidth&&
+    [...el.querySelectorAll('li,select')].every(n=>n.scrollWidth<=n.clientWidth+1))).toBe(true);
+  await page.click('[data-fb=close]');
+  await expect(root.locator('[data-five-result]')).toContainText('rank #2 of 2 · 4/5');
+});

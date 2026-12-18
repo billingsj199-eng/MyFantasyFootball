@@ -21,6 +21,9 @@
   document.body.append(dialog);
   const pending=new Map(),syncing=new Map();
   let user,authReady,auth,revision=0,view,day=today(),tab='overall',room='',resume=false;
+  let period='day',previous=false;
+  const current=()=>day===today()&&!previous;
+  const posted=()=>view.period?view.posted:!!view.overall.mine;
   const actions={};
   function ready(){
     if(!authReady)authReady=new Promise(resolve=>window._whenFirebaseReady(()=>{
@@ -80,7 +83,7 @@
     return p;
   }
   function report(data){
-    if(data.day!==today())return;
+    if(data.day!==today()||data.period)return;
     const mine=data.overall.mine;
     const text=mine?'You rank #'+mine.rank+' of '+data.overall.count+' · '+mine.score+'/5 →':
       data.pending!=null?'Rank your '+data.pending+'/5 · Choose a nickname →':'See today’s rankings →';
@@ -110,51 +113,71 @@
       (room&&!groups.some(g=>g.id===room)?'<option value="" selected>Group invitation</option>':'')+
       groups.map(g=>'<option value="'+esc(g.id)+'" '+(room===g.id?'selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></label>':'';
     if(!view.group?.joined&&!groups.length)html+='<p>Start a group and share its link. Everyone plays the same five questions each day.</p>';
-    if(!groups.some(g=>g.owner)&&day===today()){
+    if(!groups.some(g=>g.owner)&&current()){
       const create=form('create','Group name','Sunday crew','Create','Anyone with the link can join. Up to 50 players.');
       html+=groups.length?'<details><summary>Create my own group</summary>'+create+'</details>':create;
     }
     return html;
   }
   function table(data){
-    const mine=data.mine;
-    const rows=data.rows;
+    const {mine,rows}=data,span=view.period;
+    const detail=r=>r.days?r.days+(r.days===1?' day':' days')+' · '+Math.round(r.score*20/r.days)+'% correct':'';
+    const score=r=>r.score+(span?(r.score===1?' pt':' pts'):'/5');
+    const gap=mine&&span?rows[0].score-mine.score:0;
+    const standings=gap?gap+(gap===1?' pt':' pts')+' behind first':rows[1]?.rank===1?'Tied for first':'In first place';
+    const empty=current()?'No ranked scores yet. Be the first to post.':'No scores for this '+period+'.';
+    const rule=span?'1 point per correct answer. Your first ranked round each day counts. Ties share a place.':
+      'Ties share a place. First finish counts. Resets at midnight ET.';
     return '<div class="fb-summary"><div><small>Your rank</small><strong>'+(mine?'#'+mine.rank:'—')+
-      '</strong></div><div><small>Your score</small><strong>'+(mine?mine.score+'/5':'—')+
+      '</strong></div><div><small>'+(span?'Points':'Your score')+'</small><strong>'+(mine?(span?mine.score:score(mine)):'—')+
       '</strong></div><div><small>Ranked</small><strong>'+data.count+'</strong></div></div>'+
+      (mine&&span?'<div class="fb-pace"><span>'+detail(mine)+'</span><b>'+standings+'</b></div>':'')+
       (rows.length?'<ol class="fb-list">'+rows.map(r=>'<li class="'+(r.me?'fb-me':'')+'"><b>#'+r.rank+'</b><span>'+esc(r.name)+
-        (r.me?' <small>You</small>':'')+'</span><strong>'+r.score+'/5</strong></li>').join('')+'</ol>':
-        '<p class="fb-empty">'+(day===today()?'No ranked scores yet. Be the first to post.':'No scores for this day.')+'</p>')+
-      '<p class="fb-foot">'+(data.count>rows.length?'Top 50 shown. ':'')+'Ties share a place. First finish counts. Resets at midnight ET.</p>';
+        (r.me?' <small>You</small>':'')+(span?'<small class="fb-record">'+detail(r)+'</small>':'')+
+        '</span><strong>'+score(r)+'</strong></li>').join('')+'</ol>':'<p class="fb-empty">'+empty+'</p>')+
+      '<p class="fb-foot">'+(data.count>rows.length?'Top 50 shown. ':'')+rule+'</p>';
   }
   function membership(){
     if(!user)return b('signin',read(storageKey(today()))?'Sign in to rank your score':'Sign in to compete','fb-primary fb-wide');
-    if(day!==today())return '';
+    if(!current())return '';
     const guest=read(storageKey(today()));
     const score=view.pending;
-    if(guest&&score==null&&!view.overall.mine)return b('claim','Use my guest result','fb-primary fb-wide')+
+    if(guest&&score==null&&!posted())return b('claim','Use my guest result','fb-primary fb-wide')+
       '<small>This will count as your first finish today.</small>';
-    if(!view.name&&!view.overall.mine)return form('register','Public nickname','Nickname',score!=null?'Post '+score+'/5':'Join rankings',
+    if(!view.name&&!posted())return form('register','Public nickname','Nickname',score!=null?'Post '+score+'/5':'Join rankings',
       'Your nickname and score will appear on the public board and in your groups today and on future days you play.');
-    const message=score==null&&!view.overall.mine?'Play today’s five to get ranked.':'';
+    const message=score==null&&!posted()&&!view.overall.mine?'Play today’s five to get ranked.':'';
     return (message?'<p>'+message+'</p>':'')+(view.name?'<details><summary>Ranking as '+esc(view.name)+'</summary><p>New daily scores post automatically. Published scores stay on the board.</p>'+b('pause','Pause future posts')+'</details>':'<small>Future posts paused.</small>');
   }
   function groupPanel(){
     const g=view.group;
     if(g&&!g.joined){
       return '<div class="fb-invite"><small>FRIENDS INVITE</small><h3>'+esc(g.name)+'</h3><p>'+g.size+' member'+(g.size===1?'':'s')+' · Your daily score counts here too.</p>'+
-        (user&&day===today()?b('join','Join group','fb-primary fb-wide'):'')+'</div>';
+        (user&&current()?b('join','Join group','fb-primary fb-wide'):'')+'</div>';
     }
     return members()+(g?'<div class="fb-actions"><span>'+g.size+' member'+(g.size===1?'':'s')+'</span>'+
       b('copy','Copy invite link')+(navigator.share?b('share','Share'):'')+'</div>':'');
   }
+  function dateLine(){
+    const p=view.period;
+    const short=d=>new Date(d+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+    const range=!p?short(day):period==='week'?short(p.start)+' – '+short(p.end):
+      'Mar '+p.start.slice(0,4)+' – Feb '+p.end.slice(0,4);
+    const options=p?[['current','This '+period],['previous','Last '+period]]:[[view.today,'Today'],[view.yesterday,'Yesterday']];
+    return '<div class="fb-periods" role="group" aria-label="Leaderboard period">'+
+      [['day','Daily'],['week','Weekly'],['season','Season']].map(([id,title])=>
+        '<button type="button" data-period="'+id+'" aria-pressed="'+(id===period)+'">'+title+'</button>').join('')+'</div>'+
+      '<div class="fb-line"><select aria-label="Standings date" data-date>'+
+      options.map(([value,title],i)=>'<option value="'+value+'" '+((i===0)===current()?'selected':'')+'>'+title+'</option>').join('')+
+      '</select><span>'+range+' ET</span><button type="button" data-fb="refresh" aria-label="Refresh standings" title="Refresh standings">'+
+      '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+
+      '<path d="M3 12a9 9 0 0 1 15-6.7L21 8m0-5v5h-5M21 12a9 9 0 0 1-15 6.7L3 16m0 5v-5h5"/></svg></button></div>';
+  }
   function render(){
-    const global=tab==='overall',current=day===today();
+    const global=tab==='overall';
     const data=global?view.overall:view.friends;
-    const canPlay=current&&!view.overall.mine&&view.pending==null;
-    dialog.innerHTML=bar()+
-      '<div class="fb-line"><label><select aria-label="Standings date" data-date><option value="'+view.today+'">Today</option><option value="'+view.yesterday+'" '+(current?'':'selected')+'>Yesterday</option></select></label>'+
-      '<span>'+new Date(day+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})+' · ET</span>'+b('refresh','Refresh')+'</div>'+
+    const canPlay=current()&&!posted()&&view.pending==null;
+    dialog.innerHTML=bar()+dateLine()+
       '<div class="fb-tabs"><button type="button" data-fb="overall" aria-pressed="'+global+'">Everyone</button>'+
       '<button type="button" data-fb="friends" aria-pressed="'+!global+'">Friends</button></div>'+
       (global?'':groupPanel())+
@@ -162,7 +185,7 @@
       (global||view.group?.joined||!user?membership():'')+
       (canPlay&&(global||view.group?.joined)?b('play','Play today’s five →','fb-wide'):'')+
       (data?table(data):'')+
-      (!global&&view.group?.joined&&!view.group.owner&&current?'<details><summary>Group options</summary>'+b('leave','Leave group')+'</details>':'');
+      (!global&&view.group?.joined&&!view.group.owner&&current()?'<details><summary>Group options</summary>'+b('leave','Leave group')+'</details>':'');
     dialog.scrollTop=0;
   }
   const message=s=>{if($('[role=status]'))$('[role=status]').textContent=s;};
@@ -186,8 +209,9 @@
         await send(storageKey(today()));
         action='view';
       }
-      const result=await call(action,{day,room:tab==='friends'?room:'',...extra});
+      const result=await call(action,{day,period,previous,room:tab==='friends'?room:'',...extra});
       if(token!==revision)return;
+      if(period!=='day'&&result.period?.unit!==period)throw new Error('Period unavailable');
       view=result;
       if(tab==='friends'){
         room=view.group?.id||'';
@@ -207,7 +231,7 @@
     }
   }
   function open(id=''){
-    day=today();room=id;tab=id?'friends':'overall';resume=false;
+    day=today();period='day';previous=false;room=id;tab=id?'friends':'overall';resume=false;
     if(!dialog.open)dialog.showModal();
     update();
   }
@@ -240,11 +264,19 @@
       .catch(e=>{if(e.name!=='AbortError')message('Use Copy invite link to share.');})
   });
   dialog.onclick=e=>{
+    const scope=e.target.closest('[data-period]')?.dataset.period;
+    if(scope&&scope!==period){
+      period=scope;previous=false;day=today();
+      return update();
+    }
     const btn=e.target.closest('[data-fb]');
     if(btn)actions[btn.dataset.fb]?.();
   };
   dialog.onchange=e=>{
-    if(e.target.matches('[data-date]'))day=e.target.value;
+    if(e.target.matches('[data-date]')){
+      if(period==='day')day=e.target.value;
+      else previous=e.target.value==='previous';
+    }
     else if(e.target.matches('.fb-select select'))room=e.target.value;
     else return;
     update();

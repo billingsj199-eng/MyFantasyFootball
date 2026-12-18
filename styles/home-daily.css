@@ -200,6 +200,16 @@ html[data-theme=light] #homeDaily :is(.hd-field,.hd-info small,.hd-prompt){color
 .fb-head small,.fb-invite small {color:var(--mint);letter-spacing:.1em;font-weight:800;font-size:.7rem}
 .fb-head h2,.fb-invite h3 {font:400 2rem/1.1 'Bebas Neue',Impact,sans-serif;letter-spacing:.04em;margin:4px 0}
 .fb-head button {font-size:1.3rem;min-width:42px}
+.fb-periods {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.fb-periods button {background:transparent;color:var(--text2);border:0;border-radius:0;border-bottom:2px solid var(--border);font-size:.93rem}
+.fb-periods button[aria-pressed=true] {color:var(--mint);border-color:var(--mint);background:linear-gradient(transparent,#12be9f10)}
+.fb-line span {text-align:center;font-variant-numeric:tabular-nums}
+.fb-line select {width:auto;flex:none}
+.fb-line [data-fb=refresh] {display:grid;place-items:center;padding:0;flex:0 0 42px}
+.fb-pace {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px 8px;padding:0 4px 8px;color:var(--text2);font-size:.8rem}
+.fb-pace b {color:var(--mint)}
+.fb-list li .fb-record {display:block;color:var(--text2);font-size:.75rem;font-weight:500;margin-top:2px}
+.fb-list li strong {white-space:nowrap}
 .fb-tabs {display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);border-radius:12px;padding:4px;margin-bottom:14px}
 .fb-tabs button[aria-pressed=true] {background:var(--surface);border-color:var(--border-strong);color:var(--mint)}
 .fb-summary {display:grid;grid-template-columns:repeat(3,1fr);gap:5px;text-align:center;margin:14px 0}
@@ -216,12 +226,16 @@ html[data-theme=light] #homeDaily :is(.hd-field,.hd-info small,.hd-prompt){color
 .fb-list li b {color:var(--text2)}
 .fb-list li:first-child b {color:var(--accent)}
 .fb-list .fb-me {background:#11bf981a;color:var(--mint);border-radius:10px}
-.fb-list .fb-me small {display:inline;color:var(--mint)}
+.fb-list .fb-me small:not(.fb-record) {display:inline;color:var(--mint)}
 @media(max-width:390px){
  .five-board {padding:14px}
  .fb-line {gap:4px}
  .five-board :is(select,button) {padding:8px}
  .five-board form button {flex-grow:1}
  .fb-line span {font-size:.74rem;text-align:center}
- .fb-line select {width:104px}
+ .fb-line select {font-size:.87rem;padding:5px}
+ .fb-line span {text-wrap:balance}
+ .fb-line [data-fb=refresh] {flex-basis:38px}
+ .fb-list li {grid-template-columns:32px minmax(0,1fr) auto;padding:10px 5px}
+ .fb-summary strong {font-size:1.18rem}
 }

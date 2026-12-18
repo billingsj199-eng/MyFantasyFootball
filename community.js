@@ -54,7 +54,11 @@
     const uid=user()?.uid;
     let ballot,busy=false;
     function renderBallot() {
-      ballot=fmt.build(input,new Set((window.D||[]).map(p=>p.n)));
+      const roster=new Map((window.D||[]).filter(p=>!p._isFuturePick).map(p=>[p.n,{
+        s:p.s,t:p.t,logo:window._NFL_LOGO_MAP?.[p.t]||window.TEAM_LOGO_IDS?.[p.t],
+        photo:/headshots\/nfl\/players\/full\/(\d+)\.png/.exec(p._slImg)?.[1]||window.BAKED_ESPN_IDS?.[p.n]
+      }]));
+      ballot=fmt.build(input,roster);
       preview.replaceChildren();
       const meta=el('div','dc-meta');
       meta.append(el('b','','#'+ballot.channel),el('span','',ballot.context));
@@ -63,11 +67,36 @@
         preview.append(el('strong','dc-score',ballot.score));
         return;
       }
-      ballot.answers.forEach((answer,i)=>{
+      if(ballot.url){
+        const nav=el('div','dc-meta');
+        nav.append(el('span','',ballot.source || 'Personal values hidden'),link('Open trade ↗',ballot.url));
+        preview.append(nav);
+      }
+      ballot.groups.forEach(({letter,items,total})=>{
         const row=el('div','dc-choice');
-        row.append(el('span','dc-circle'),el('span','',ballot.packages ? (i?'B · ':'A · ')+ballot.packages[i] : answer));
+        if(ballot.packages){
+          const summary=el('div','dc-side','Side '+letter);
+          if(total!=null)summary.append(el('span','',total+' total'));
+          row.append(summary);
+        }
+        for(const item of items){
+          const line=el('div','dc-asset'),copy=el('div');
+          const photo=el('span','dc-photo');
+          for(const src of [item.image,item.icon].filter(Boolean)){
+            const img=el('img');
+            img.alt='';img.onerror=()=>img.remove();img.src=src;photo.append(img);
+          }
+          if(item.url)copy.append(link(item.name,item.url));
+          else copy.append(el('span','',item.name));
+          if(item.detail||item.pos)copy.append(el('small','',item.detail||[item.pos,item.team].filter(Boolean).join(' · ')));
+          if(photo.childElementCount)line.append(photo);
+          line.append(copy);
+          if(item.value!=null)line.append(el('b','',item.value));
+          row.append(line);
+        }
         preview.append(row);
       });
+      if(ballot.groups.some(g=>g.total!=null&&g.items.length>1))preview.append(el('small','dc-adjust','Totals include the package adjustment.'));
       const duration=el('label','dc-hours','Voting closes in');
       const select=el('select');
       [1,4,8,24].forEach(h=>select.add(new Option(h+' hour'+(h===1?'':'s'),h,false,input.hours===h)));

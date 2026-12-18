@@ -334,6 +334,17 @@ function main() {
     fs.writeFileSync(path.join(outDir, `app-chunk-${name}.js`), `// app-chunk-${name}.js — generated from app.js by scripts/split_app.js; edit app.js, not this file.\n` + code + '\n');
   }
   const lazyData = transformIndex(path.join(outDir, 'index.html'), src);
+  // Public, data-only roster for the Discord bot. Rebuilt on every deploy so
+  // a trade or a new headshot needs no bot release or remote JS evaluation.
+  const data = name => fs.readFileSync(path.join(ROOT, 'data', name), 'utf8');
+  const raw = data('d.js');
+  const players = JSON.parse(raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1));
+  const ids = JSON.parse(data('headshot_espn_ids.js').match(/BAKED_ESPN_IDS\s*=\s*(\{[^}]*\})/)?.[1] || '{}');
+  const logos = Object.fromEntries(Array.from(data('nfl_logo_map.js').matchAll(/'([^']+)'\s*:\s*'(\d+)'/g), m => [m[1],m[2]]));
+  const roster = players.map(({n,s,t,_slImg}) => ({
+    n,s,t,logo:logos[t],photo:/headshots\/nfl\/players\/full\/(\d+)\.png/.exec(_slImg)?.[1] || ids[n]
+  }));
+  fs.writeFileSync(path.join(outDir, 'data', 'discord-players.json'), JSON.stringify(roster));
   const kb = s => Math.round(Buffer.byteLength(s) / 1024);
   console.log(`split_app: core ${kb(core)} KB` + Object.entries(parts).map(([n, c]) => `, ${n} ${kb(c)} KB`).join('') + ` → ${outDir}`);
   if (Object.keys(lazyData).length) console.log('split_app: index.html lazy data → ' + JSON.stringify(lazyData));

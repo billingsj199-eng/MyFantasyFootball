@@ -38759,9 +38759,14 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     const cards = names.map(lookup).filter(Boolean).map(build);
     const poll = document.getElementById('sstDiscord');
     if (poll) {
-      const players = cards.filter(c => !c.baseline).map(c => c.d.n);
+      const choices = cards.filter(c => !c.baseline);
+      const players = choices.map(c => c.d.n);
       poll.hidden = players.length < 2 || !window.MffCommunity;
-      poll.onclick = () => window.MffCommunity.open({kind:'start',players,week:Number(wk),format:fmt,hours:4});
+      poll.onclick = () => window.MffCommunity.open({kind:'start',players,week:Number(wk),format:fmt,hours:4,
+        stats:choices.map(c => ({
+          proj:c.proj ?? null, rank:c.projRk?.rank ?? null,
+          status:c.bye ? 'bye' : c.locked ? 'locked' : c.out ? 'out' : 'active'
+        }))});
     }
     window.MffHome?.startSit(names, fmt);
     if (!cards.length) {
@@ -42098,7 +42103,16 @@ function gameDocFields(doc,keys) {
       const assets = side => side.players.map(i => D[i]?.n).filter(Boolean)
         .concat(side.picks.map(p => p.year + ' ' + (p._pickNum || slotLabel(p.slot) + ' ' + p.round)));
       poll.hidden = !window.MffCommunity || !assets(sideA).length || !assets(sideB).length;
-      poll.onclick = () => window.MffCommunity.open({kind:'trade',format:tradeMode,a:assets(sideA),b:assets(sideB),hours:24});
+      poll.onclick = () => {
+        // Personal rankings stay private. Shared links reopen on a public board.
+        const ratings = side => side.players.map(i => {
+          const d = D[i], season = _tradeStatParts(d).find(x => x.lbl !== 'PROJ');
+          return {value:getPlayerValue(d),ppg:season?.v ?? null,rank:season?.r?.rank ?? null};
+        }).concat(side.picks.map(p => ({value:getPickValue(p.round,p.year,p.slot,p._pickNum)})));
+        window.MffCommunity.open({kind:'trade',format:tradeMode,a:assets(sideA),b:assets(sideB),hours:24,
+          ...(tradeSource === 'mine' ? {} : {stats:{source:tradeSource,scoring:rankingScoringFmt,year:2000+Number(_seasonPpgYear()),
+            totals:[totalA,totalB],sides:[ratings(sideA),ratings(sideB)]}})});
+      };
     }
     if (sum === 0) {
       barA.style.width = '50%'; barB.style.width = '50%';
@@ -42579,12 +42593,12 @@ function gameDocFields(doc,keys) {
   function _buildTradeShareUrl() {
     const sideToObj = (side) => ({
       p: side.players.map(idx => D[idx] && D[idx].n).filter(Boolean),
-      k: side.picks.map(p => [p.round, p.year, p.slot])
+      k: side.picks.map(p => p._pickNum ? [p.round,p.year,p.slot,p._pickNum] : [p.round,p.year,p.slot])
     });
     const state = { m: tradeMode, s: tradeSource, a: sideToObj(sideA), b: sideToObj(sideB) };
     const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
     const base = window.location.origin + window.location.pathname;
-    return base + '?trade=' + encoded;
+    return base + '?trade=' + encodeURIComponent(encoded) + '#trade';
   }
 
   // SHARE CARD (2026-10-08, Jack: improve the trade calc): the trade as a 1200x675 PNG - both sides as what each team RECEIVES,
@@ -42720,18 +42734,19 @@ function gameDocFields(doc,keys) {
       if (!raw) return;
       let state;
       try {
-        state = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        state = JSON.parse(decodeURIComponent(escape(atob(raw.replace(/ /g,'+')))));
       } catch (_e) { return; }
       if (!state || typeof state !== 'object') return;
 
       // Mode
-      if (state.m) {
+      if (['dynasty','dynastysf','redraft','superflex'].includes(state.m)) {
         const mTab = document.querySelector('.trade-mode-tab[data-tmode="' + state.m + '"]');
         if (mTab) mTab.click();
       }
       // Source
       if (state.s) {
-        if (state.s && ['consensus', 'jacks', 'mine'].indexOf(state.s) < 0) state.s = 'consensus';   // 2026-10-08: ADP / KTC sources left the trade page; old share links fall back to consensus
+        if (!['consensus','jacks','mine','mff','espn','cbs','yahoo'].includes(state.s) ||
+            (!['consensus','mine'].includes(state.s) && !hasPremium())) state.s = 'consensus';
         const sTab = document.querySelector('.trade-src-tab[data-tsrc="' + state.s + '"]');
         if (sTab && !sTab.classList.contains('locked')) sTab.click();
       }
@@ -42746,8 +42761,11 @@ function gameDocFields(doc,keys) {
           if (idx !== undefined) side.players.push(idx);
         });
         (saved.k || []).forEach(triple => {
-          if (Array.isArray(triple) && triple.length === 3) {
-            side.picks.push({ round: triple[0], year: triple[1], slot: triple[2] });
+          if (Array.isArray(triple) && /^(1st|2nd|3rd|[4-9]th)$/.test(triple[0]) &&
+              /^20\d\d$/.test(triple[1]) && ['early','mid','late'].includes(triple[2])) {
+            const pick = {round:String(triple[0]), year:Number(triple[1]), slot:triple[2]};
+            if (typeof triple[3] === 'string' && /^[1-9]\.\d{2}$/.test(triple[3])) pick._pickNum = triple[3];
+            side.picks.push(pick);
           }
         });
       };

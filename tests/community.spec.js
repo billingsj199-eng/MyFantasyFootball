@@ -36,6 +36,8 @@ test('Start polls refresh the choices, exclude baselines and require confirmatio
   await button.click();
   await expect(page.locator('.dc-meta')).toContainText('Half PPR');
   await expect(page.locator('.dc-choice')).toHaveCount(2);
+  await expect(page.locator('.dc-choice a[href*="?player="]')).toHaveCount(2);
+  await expect(page.locator('.dc-choice small').first()).toContainText(/projected pts|Bye week|Out/);
   await expect(page.locator('.dc-who')).toContainText('footballfan');
   await fits(page);
   await page.keyboard.press('Escape');
@@ -75,7 +77,30 @@ test('Trade polls include full packages and no private data',async({page})=>{
   await fits(page);
   await page.getByRole('button',{name:'Post poll'}).click();
   await expect(page.locator('.dc-main')).toHaveAttribute('href',/1583461645211013140\/123456789012345678$/);
-  expect(await page.evaluate(()=>Object.keys(calls.at(-1).input).sort())).toEqual(['a','b','format','hours','kind']);
+  const input=await page.evaluate(()=>calls.at(-1).input);
+  expect(Object.keys(input).sort()).toEqual(['a','b','format','hours','kind','stats']);
+  expect(input.stats.totals.every(Number.isInteger)).toBe(true);
+  expect(input.stats.sides[1][1].value).toBeGreaterThan(0);
+  expect(JSON.stringify(input)).not.toMatch(/leagueId|teamName|rosterId|original/);
+});
+test('Discord links open the player and restore the exact trade for a guest',async({page})=>{
+  const {build}=require('../community-format');
+  const name="Ja'Marr Chase";
+  const trade=build({kind:'trade',format:'dynasty',a:[name,'2027 Mid 1st','2027 1.04'],b:['Drake London'],hours:1,
+    stats:{source:'mff',totals:[210,140],sides:[[{value:110},{value:60},{value:50}],[{value:140}]]}
+  },new Set([name,'Drake London']));
+  const local=url=>url.replace('https://www.myfantasyfootball.co/','/');
+  await page.goto(local(trade.groups[0].items[0].url));
+  await expect(page.locator('#playerCard')).toBeVisible();
+  await expect(page.locator('#playerCard')).toContainText(name);
+  await page.goto(local(trade.url));
+  await expect(page.locator('#pageTrade')).toHaveClass(/active/);
+  await expect(page.locator('#tradePlayersA')).toContainText(name);
+  await expect(page.locator('#tradePlayersA')).toContainText('2027 Mid 1st');
+  await expect(page.locator('#tradePlayersA')).toContainText('2027 1.04');
+  await expect(page.locator('#tradePlayersB')).toContainText('Drake London');
+  await expect(page.locator('[data-tmode=dynasty]')).toHaveClass(/active/);
+  await expect(page.locator('[data-tsrc=consensus]')).toHaveClass(/active/);
 });
 test('Game score lets a guest preview, then pair without publishing',async({page})=>{
   const preview=()=>page.evaluate(()=>MffCommunity.open({kind:'score',game:'blindrank',score:8}));

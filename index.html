@@ -107,12 +107,12 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-17-teams2" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-18-lineups" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-17-teams2" as="script">
+<link rel="preload" href="app.js?v=2026-12-18-lineups" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -123,7 +123,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-17" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-17" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-17-teams2">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-18-lineups">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-16-tools1">
 <link rel="stylesheet" href="styles/home-daily.css?v=2026-12-17-inline1">
 
@@ -2346,7 +2346,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 </div>
 </div>
 
-<!-- GAMES PAGE (Fantasy Game + Elite Pull + Guess Who) -->
+<!-- Game room -->
 <div class="page page-games" id="pageGames">
 <div class="auth-anchor" id="authAnchorGames"></div>
 <div class="arc-tools">
@@ -2361,18 +2361,28 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="arc-return"><button data-tool="rankings">Rankings ↗</button><button data-tool="myteams">My Teams ↗</button></div></div>
 <details id="arcProfile"><summary><b id="arcXp">… XP</b><progress id="arcProgress" max="100" aria-label="XP toward next level"></progress><span id="arcUnlocks">Badges</span></summary>
 <div id="arcBadges"></div><p>+5 XP for finishing, +20 for a win or +40 for a perfect game. Level up every 100 XP. Signed-in players sync XP, badges and game room records across devices. Guest progress joins the next account that signs in here.</p></details>
+<div class="arc-browse">
 <button id="arcSync" type="button" aria-live="polite">Checking account…</button>
+<div id="arcFilters" role="group" aria-label="Filter games">
+<button type="button" data-category="all" aria-pressed="true">All games</button>
+<button type="button" data-category="lineups" aria-pressed="false">Lineups</button>
+<button type="button" data-category="stats" aria-pressed="false">Stats</button>
+<button type="button" data-category="players" aria-pressed="false">Players</button>
+</div>
+</div>
 <div class="games-tabs" aria-label="Choose a game" role="group">
-<button class="games-tab" data-games-tab="daily" style="--tint:255 193 73"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4"/></svg><strong>Daily challenges</strong><span>Same puzzles for everyone</span><em>Play</em></button>
-<button class="games-tab" data-games-tab="draftbattle" style="--tint:245 138 67"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 4h6v9H3zM15 11h6v9h-6zM13 5h7l-2-2m2 2-2 2M11 19H4l2 2m-2-2 2-2"/></svg><strong>Draft Battles</strong><span>Draft against a friend</span><em>Play</em></button>
-<button class="games-tab" data-games-tab="fantasygame" style="--tint:43 201 158"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 20Q0 1 20 4Q23 23 4 20ZM8 16l8-8m-6 1 5 5m-7-3 5 5"/></svg><strong>Fantasy Game</strong><span>Build an all-star lineup</span><em>Play</em></button>
-<button class="games-tab" data-games-tab="blindrank" style="--tint:88 224 216"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 20V10h6v10M9 20V4h6v16M15 20v-7h6v7M2 20h20"/></svg><strong>Blind Rank</strong><span>Lock in five seasons</span><em>Play</em></button>
-<button class="games-tab" data-games-tab="careerpath" style="--tint:151 190 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M6 11a3 3 0 1 0 0-6 3 3 0 1 0 0 6Zm12 8a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM9 8h8a4 4 0 0 1 0 8H6m0 0 3-3m-3 3 3 3"/></svg><strong>Career Path</strong><span>Trace a player’s teams</span><em>Play</em></button>
-<button class="games-tab" data-games-tab="connections" style="--tint:188 151 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 14h7v7h-7zM14 7h4v4M6 14v4h4M17 3l4 4-4 4"/></svg><strong>Connections</strong><span>Find four hidden groups</span><em>Play</em></button>
-<button class="games-tab" data-games-tab="clock" style="--tint:90 187 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M12 6a8 8 0 1 0 0 16 8 8 0 1 0 0-16Zm0 0V2M9 2h6m-3 12 3-4m3-2 2-2"/></svg><strong>Beat the Clock</strong><span>Race through NFL stats</span><em>Play</em></button>
-<button class="games-tab" data-games-tab="higherlower" style="--tint:255 143 102"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg><strong>Higher / Lower</strong><span>Keep your streak alive</span><em>Play</em></button>
-<button class="games-tab" data-games-tab="guesswho" style="--tint:98 212 155"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM15 17l2 2 5-6"/></svg><strong>Elite Pull</strong><span>Crack the clue grid</span><em>Play</em></button>
-<button class="games-tab" data-games-tab="elitepull" style="--tint:239 172 252"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M5 21a7 6 0 0 1 14 0M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9"/></svg><strong>Guess Who</strong><span>Recognize the photo</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="daily" style="--tint:255 193 73"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4"/></svg><strong>Daily challenges</strong><span>New games at midnight ET</span><em>Play today</em><i id="arcCount" hidden></i></button>
+<button class="games-tab" data-games-tab="startsit" data-group="lineups" style="--tint:68 222 175"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="m3 6 3 3 5-6M4 15l6 6m0-6-6 6M15 6h6m-6 12h6"/></svg><strong>Start or Sit</strong><span>Make five weekly calls</span><em>Play</em><small>New</small></button>
+<button class="games-tab" data-games-tab="cap" data-group="lineups" style="--tint:117 180 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M20 9V5H5a2 2 0 0 0 0 4h16v11H5a2 2 0 0 1-2-2V7m18 5h-5a2.5 2.5 0 0 0 0 5h5"/></svg><strong>Cap Challenge</strong><span>Build the best $100 lineup</span><em>Play</em><small>New</small></button>
+<button class="games-tab" data-games-tab="draftbattle" data-group="lineups" style="--tint:245 138 67"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 4h6v9H3zM15 11h6v9h-6zM13 5h7l-2-2m2 2-2 2M11 19H4l2 2m-2-2 2-2"/></svg><strong>Draft Battles</strong><span>Draft against a friend</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="fantasygame" data-group="lineups" style="--tint:43 201 158"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 20Q0 1 20 4Q23 23 4 20ZM8 16l8-8m-6 1 5 5m-7-3 5 5"/></svg><strong>Fantasy Game</strong><span>Build an all-star lineup</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="blindrank" data-group="stats" style="--tint:88 224 216"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 20V10h6v10M9 20V4h6v16M15 20v-7h6v7M2 20h20"/></svg><strong>Blind Rank</strong><span>Lock in five seasons</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="careerpath" data-group="players" style="--tint:151 190 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M6 11a3 3 0 1 0 0-6 3 3 0 1 0 0 6Zm12 8a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM9 8h8a4 4 0 0 1 0 8H6m0 0 3-3m-3 3 3 3"/></svg><strong>Career Path</strong><span>Trace a player’s teams</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="connections" data-group="players" style="--tint:188 151 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 14h7v7h-7zM14 7h4v4M6 14v4h4M17 3l4 4-4 4"/></svg><strong>Connections</strong><span>Find four hidden groups</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="clock" data-group="stats" style="--tint:90 187 255"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M12 6a8 8 0 1 0 0 16 8 8 0 1 0 0-16Zm0 0V2M9 2h6m-3 12 3-4m3-2 2-2"/></svg><strong>Beat the Clock</strong><span>Race through NFL stats</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="higherlower" data-group="stats" style="--tint:255 143 102"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg><strong>Higher / Lower</strong><span>Keep your streak alive</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="guesswho" data-group="players" style="--tint:98 212 155"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM15 17l2 2 5-6"/></svg><strong>Elite Pull</strong><span>Crack the clue grid</span><em>Play</em></button>
+<button class="games-tab" data-games-tab="elitepull" data-group="players" style="--tint:239 172 252"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M5 21a7 6 0 0 1 14 0M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9"/></svg><strong>Guess Who</strong><span>Recognize the photo</span><em>Play</em></button>
 <button class="games-tab" data-games-tab="leaderboard" style="--tint:245 191 75"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 7 5 7m9-7h4q0 7-5 7m-4 2v6m-4 1h8"/></svg><strong>Leaderboard</strong><span>Compare top scores</span><em>Play</em></button>
 <!-- Tab data-attribute "guesswho" targets #gamesGuesswho (Elite Pull clue game); "elitepull" targets #gamesElitepull (Guess Who picture game). Names are swapped from the data attributes because of a pre-swap legacy in the IDs. -->
 </div>
@@ -2561,6 +2571,8 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <!-- HIGHER / LOWER (2026-10-29, trivia-site survey G6): two same-season, same-position
      players; tap the higher PPR total. One miss ends the run; best streak posts to
      leaderboard/{uid}.higherLower. Logic: app.js games chunk (_mffHigherLower). -->
+<div class="games-subpage archive-game" id="gamesStartsit" aria-label="Start or Sit"></div>
+<div class="games-subpage archive-game" id="gamesCap" aria-label="Cap Challenge"></div>
 <div class="games-subpage archive-game" id="gamesCareerpath" aria-label="Career Path"></div>
 <div class="games-subpage archive-game" id="gamesDraftbattle" aria-label="Draft Battles"></div>
 <div class="games-subpage archive-game" id="gamesConnections" aria-label="Connections"></div>
@@ -6333,7 +6345,7 @@ window.addEventListener('load', function() {
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
-<script defer src="app.js?v=2026-12-17-teams2"></script>
+<script defer src="app.js?v=2026-12-18-lineups"></script>
 <script defer src="week-hub.js?v=2026-12-16-load3"></script>
 <script defer src="home-daily.js?v=2026-12-17-streak1"></script>
 

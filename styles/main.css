@@ -4832,12 +4832,27 @@ body.mff-embed .season-dock,#pageGames [hidden]:is(#arcBack,#arcBoard,#arcMode){
 #pageGames #arcLobby .games-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;max-width:none;gap:12px;margin:0 auto 45px}
 #pageGames #arcLobby .games-tabs > button.games-tab:nth-child(n) {
   position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;
-  grid-column:span 1;justify-content:flex-start;padding:17px;min-height:162px;gap:6px;text-align:left;
+  grid-column:span 1;justify-content:flex-start;padding:14px;min-height:140px;gap:5px;text-align:left;
   background:linear-gradient(135deg,rgb(var(--tint) / .17),transparent 88%),var(--surface);
   border:1px solid rgb(var(--tint) / .3);border-radius:16px;color:var(--text);text-transform:none;
   font:normal .82rem 'DM Sans',sans-serif;letter-spacing:0;transition:transform .18s,border-color .18s
 }
-#pageGames #arcLobby .games-tab:first-child:nth-child(n){grid-column:span 2}
+.arc-browse,#arcFilters {display:flex;align-items:center;justify-content:space-between;gap:5px}
+.arc-browse {flex-wrap:wrap;margin:-8px 0 12px}
+#pageGames .arc-browse #arcSync {margin:0}
+#arcFilters button {
+  background:none;border:1px solid transparent;color:var(--text2);font:700 .8rem 'DM Sans',sans-serif;
+  border-radius:8px;min-height:38px;padding:6px 12px;cursor:pointer
+}
+#arcFilters button:hover {color:var(--text);border-color:var(--border-strong)}
+#arcFilters button[aria-pressed=true] {background:var(--chip-active-bg);border-color:var(--accent);color:var(--accent)}
+#pageGames #arcLobby .games-tabs > button.games-tab[hidden] {display:none}
+#pageGames #arcLobby .games-tab small {
+  position:absolute;right:14px;top:14px;text-transform:uppercase;letter-spacing:1px;
+  font-weight:800;font-size:.63rem;color:rgb(var(--tint));background:rgb(var(--tint)/.12);
+  border-radius:5px;padding:3px 7px
+}
+:root[data-theme="light"] #pageGames #arcLobby .games-tab :is(small,svg) {color:color-mix(in srgb,rgb(var(--tint)) 42%,var(--text))}
 #pageGames #arcLobby .games-tab:before {
   content:'';position:absolute;inset:0;z-index:-2;opacity:.45;
   background:repeating-linear-gradient(108deg,transparent 0 23px,rgb(var(--tint)/.28) 24px,transparent 25px);
@@ -4910,8 +4925,8 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
 @media(max-width:650px){
   #pageGames #arcLobby .games-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   #pageGames #arcLobby .games-tabs > button.games-tab:nth-child(n){padding:12px;min-height:135px;border-radius:12px}
-  #pageGames #arcLobby .games-tabs > button.games-tab:first-child{min-height:96px;grid-column:span 2;padding-left:68px;justify-content:center}
-  #pageGames #arcLobby .games-tab:first-child svg{position:absolute;left:18px;top:29px;width:36px;height:36px}
+  #arcFilters {width:100%;gap:4px}
+  #arcFilters button {font-size:.75rem;flex:1 0 auto;padding:6px;min-height:40px}
   #pageGames #arcLobby .games-tab svg{width:24px;height:24px}
   #pageGames #arcLobby .games-tab strong{font-size:.96rem}
   #pageGames #arcLobby .games-tab span{font-size:.73rem}
@@ -4927,7 +4942,18 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
 
 
 #pageGames > #authAnchorGames {position:relative;display:flex;top:auto;right:auto;align-self:flex-end;flex:none;margin-bottom:10px}
-#pageGames #arcLobby .games-tabs > button.games-tab:first-child {grid-column:span 2}
+#pageGames #arcLobby .games-tabs > button.games-tab:first-child {
+  grid-column:1/-1;min-height:90px;justify-content:center;gap:4px;padding:12px 84px 12px 72px
+}
+#pageGames #arcLobby .games-tab:first-child svg {position:absolute;left:18px;top:50%;transform:translateY(-50%);width:36px;height:36px}
+#pageGames #arcLobby .games-tab:first-child:after {content:none}
+#pageGames #arcLobby .games-tab:first-child :is(strong,em) {margin:0}
+#arcCount:not([hidden]) {
+  display:grid;place-items:center;position:absolute;right:18px;top:50%;transform:translateY(-50%);
+  border-radius:50%;width:60px;height:60px;color:var(--text);font:800 .8rem 'DM Sans',sans-serif;
+  background:radial-gradient(closest-side,var(--surface) 84%,transparent 88%),
+    conic-gradient(var(--accent) var(--completed),rgb(var(--tint)/.22) 0)
+}
 #gamesHigherlower .elite-pull-title {font-size:clamp(1.28rem,5.6vw,1.9rem);letter-spacing:1.6px}
 #pageGames .games-subpage {max-width:100%;min-width:0;flex-shrink:0}
 #pageGames .games-subpage :is(.elite-pull-section,.gw-section,.fg-draft-panel,.fg-roster-panel) {max-width:100%;min-width:0}
@@ -4968,7 +4994,9 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   #pageGames .arc-control select {max-width:60vw}
   #gamesGuesswho .arc-control select {max-width:40vw}
   #pageGames #arcLobby .games-tabs > button.games-tab:nth-child(n) {min-height:124px;padding:10px}
-  #pageGames #arcLobby .games-tabs > button.games-tab:first-child {min-height:85px;padding-left:65px}
+  #pageGames #arcLobby .games-tabs > button.games-tab:first-child {min-height:85px;padding-inline:52px 66px}
+  #pageGames #arcLobby .games-tab:first-child svg {left:12px;width:28px;height:28px}
+  #arcCount:not([hidden]) {width:48px;height:48px;right:12px;font-size:.72rem}
   #pageGames .br-slot {padding:4px 6px;font-size:.8rem}
   .archive-game .br-title h2 {font-size:1.2rem}
 }
@@ -4977,6 +5005,87 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   #pageGames {padding-top:8px}
   #pageGames #authAnchorGames {margin:0}
   #pageGames .arc-tools {margin-bottom:4px}
+}
+
+/* Weekly start/sit and season salary cap */
+#gamesStartsit,#gamesCap {width:min(100%,600px);font-variant-numeric:tabular-nums}
+.ss-drive,.ss-pair,.ss-recent,.lineup-review>div,.cap-row,.cap-bar,.cap-actions {display:grid;gap:8px}
+.ss-drive {grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.ss-drive span {
+  background:var(--surface2);color:var(--text2);border-bottom:3px solid var(--border-strong);
+  text-align:center;padding:7px 0;font-size:.75rem;font-weight:800;border-radius:6px 6px 2px 2px
+}
+.ss-drive .current {color:var(--accent);border-color:currentColor}
+.ss-drive .made,.lineup-review .made {color:var(--green);border-color:currentColor}
+.ss-drive .missed,.cap-bar.over div:first-child b {color:var(--red);border-color:currentColor}
+.ss-pair {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#gamesStartsit .ss-card {
+  display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 12px 12px;
+  border-radius:16px;overflow-wrap:anywhere;position:relative;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--club) 42%,var(--surface2)),var(--surface) 64%)
+}
+#gamesStartsit .ss-card:is(:hover:enabled,:focus-visible) {border-color:var(--accent)}
+.ss-card small {font-size:.73rem;letter-spacing:.45px}
+#gamesStartsit .ss-card .hl-photo {
+  width:clamp(80px,25vw,130px);height:clamp(80px,25vw,130px);
+  border:2px solid #ffffff42;background:radial-gradient(ellipse at bottom,var(--club),#121a2a)
+}
+.ss-card strong {font-size:1.13rem;line-height:1.15}
+.ss-card>b {margin-top:auto;font-size:1.56rem}
+.ss-card>b small,.ss-line {color:var(--text2)}
+.ss-recent,.ss-line {width:100%;font-size:.8rem}
+.ss-recent {grid-template-columns:repeat(3,1fr);gap:4px}
+.ss-recent span {padding:6px 0;border-radius:5px;background:var(--surface2)}
+.ss-call {width:100%;line-height:42px;border-radius:8px;background:var(--surface2);font-weight:800}
+.ss-card:enabled .ss-call {background:var(--accent);color:var(--accent-ink)}
+#gamesStartsit .ss-winner {border-color:var(--green)}
+.ss-winner .ss-call {background:var(--rb-bg);color:var(--green)}
+.ss-status {margin:12px 0;text-align:center;font-weight:700;font-size:.9rem}
+.lineup-review {overflow-wrap:anywhere;font-size:.79rem;margin-bottom:12px}
+.lineup-review .made {border-color:var(--border)}
+.lineup-review>div {grid-template-columns:40px repeat(2,minmax(0,1fr));padding:10px 6px;border-bottom:1px solid var(--border)}
+.lineup-review>div:first-child {background:var(--surface2);border-radius:8px 8px 0 0}
+.lineup-review span b {display:block;margin-top:3px}
+#gamesCap {--ag-bg:#173972;--ag-glow:#8db8ff}
+.cap-summary strong {font-size:1.35rem}
+#gamesCap .cap-summary {margin-inline:0}
+.cap-bar {
+  position:sticky;top:0;z-index:1;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;
+  text-align:center;background:var(--surface2);border-radius:12px;padding:10px 0;
+  color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.5px;font-size:.68rem
+}
+.cap-bar>div+div {border-left:1px solid var(--border-strong)}
+.cap-bar b {display:block;letter-spacing:0;color:var(--text);font-size:1.25rem;text-transform:none}
+.cap-bar div:first-child b {color:var(--accent)}
+.cap-board {margin:10px 0;display:grid;gap:8px}
+.cap-row {grid-template-columns:28px repeat(3,minmax(0,1fr))}
+.cap-row small {align-self:center}
+#gamesCap .cap-row button {display:flex;flex-direction:column;position:relative;gap:4px;text-align:left;overflow-wrap:anywhere}
+.cap-row button span {font-size:.77rem;color:var(--text2)}
+.cap-row button b {font-size:.9rem;color:var(--accent);margin-right:3px}
+.cap-row button span:last-child {margin-top:auto;font-weight:700}
+#gamesCap .cap-row button[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 11%,var(--surface));border-color:var(--accent)}
+.cap-row [aria-pressed=true]:before {content:'✓';position:absolute;right:7px;top:6px;color:var(--accent);font-weight:900}
+.cap-actions {grid-template-columns:1fr 2fr}
+.cap-actions button:disabled {opacity:.5}
+@media(max-width:540px) {
+  .ss-pair,.cap-board,.cap-row {gap:5px}
+  #gamesStartsit .ss-card {gap:8px;padding:12px 7px 7px}
+  .ss-card small {font-size:.65rem}
+  .ss-card strong {font-size:1rem}
+  .ss-card>b {font-size:1.25rem}
+  .ss-call,.ss-line {font-size:.76rem}
+  .ss-recent {font-size:.72rem;gap:3px}
+  .lineup-review>div {grid-template-columns:32px repeat(2,minmax(0,1fr));padding:8px 2px;gap:5px}
+  .lineup-review {font-size:.74rem}
+  .cap-row {grid-template-columns:22px repeat(3,minmax(0,1fr))}
+  .cap-row small {font-size:.65rem}
+  .cap-bar b {font-size:1.05rem}
+  #gamesCap .cap-row button {font-size:.79rem;gap:2px;line-height:1.2;padding:7px 5px}
+  .cap-row button b {font-size:.79rem;margin-right:0}
+  .cap-row button span {font-size:.69rem}
+  .cap-row [aria-pressed=true]:before {right:3px;top:6px}
+  .cap-row button span:first-child {padding-right:10px}
 }
 
 /* Keep the player finder useful alongside sign-in on narrow screens. */

@@ -17,7 +17,7 @@ test('Game room and guesses fit a narrow screen and link back to fantasy tools',
   await page.goto('/#games');
   await page.waitForFunction(()=>window.MffArcade);
   await expect(page.locator('#arcLobby')).toBeVisible();
-  for(const key of ['guesswho','elitepull','daily','blindrank','connections','draftbattle','careerpath','clock','higherlower','fantasygame','leaderboard']){
+  for(const key of ['startsit','cap','guesswho','elitepull','daily','blindrank','connections','draftbattle','careerpath','clock','higherlower','fantasygame','leaderboard']){
     await page.tap('[data-games-tab="'+key+'"]');
     await expect(page.locator('.games-subpage.active')).toBeVisible();
     await page.waitForTimeout(300);
@@ -82,4 +82,108 @@ test('Mock account retains high score and records new daily and weekly bests',as
   await expect(page.locator('#arcBlindList')).toContainText('10.0 PTS');
   await page.click('[data-lbt=today]');
   await expect(page.locator('#arcBlindList')).toContainText('7.0 PTS');
+});
+
+test('Game room filter narrows choices and links to both new daily games',async({page})=>{
+  await page.goto('/#games');
+  await expect(page.locator('#arcCount')).toHaveText('0 / 8');
+  await page.tap('[data-category=lineups]');
+  const visible=page.locator('#arcLobby .games-tab:visible');
+  await expect(visible.locator('strong')).toHaveText(['Start or Sit','Cap Challenge','Draft Battles','Fantasy Game']);
+  await page.tap('[data-games-tab=cap]');
+  await expect(page.locator('#gamesCap [data-salary]')).toHaveCount(12);
+  await page.tap('#arcBack');
+  await expect(visible).toHaveCount(4);
+  await page.tap('[data-category=stats]');
+  await expect(visible).toHaveCount(3);
+  await page.tap('[data-category=players]');
+  await expect(visible).toHaveCount(4);
+  await page.tap('[data-category=all]');
+  await page.tap('[data-games-tab=daily]');
+  for(const id of ['startsit','cap']) {
+    await expect(page.locator('#arcDailyList a[href="?gday='+id+'#games-'+id+'"]')).toBeVisible();
+    await expect(page.locator('#gameLinks a[href="#games-'+id+'"]')).toHaveCount(1);
+  }
+});
+
+test('Start or Sit grades five distinct weekly pairs from game logs and guards daily XP',async({page})=>{
+  await page.goto('/?gday=startsit#games-startsit');
+  const game=page.locator('#gamesStartsit');
+  const cards=game.locator('[data-start]');
+  await expect(cards).toHaveCount(2);
+  const [year,week]=(await game.locator('.br-title span').textContent()).match(/\d+/g).map(Number);
+  const players=new Set();
+  const totals=[0,0];
+  for(let n=0;n<5;n++) {
+    const names=await cards.locator('strong').allTextContents();
+    names.forEach(name=>players.add(name));
+    const scores=await page.evaluate(({names,year,week})=>names.map(name=>{
+      const log=WEEKLY_STATS_ACTIVE[name] || Object.entries(WEEKLY_STATS_ACTIVE).find(([key])=>key.startsWith(name+' ('))[1];
+      const g=log.seasons[year].find(row=>row.wk===week);
+      return Math.round(10*g.fpts+5*(g.rec||0));
+    }),{names,year,week});
+    expect(scores[0]).not.toEqual(scores[1]);
+    const pick=Number(scores[1]>scores[0]);
+    totals[0]+=scores[pick];
+    totals[1]+=scores[1-pick];
+    await cards.nth(pick).tap();
+    await expect(cards.nth(pick)).toBeDisabled();
+    await expect(game.locator('.ss-winner b')).toContainText((scores[pick]/10).toFixed(1));
+    if(n<4) await game.locator('[data-act=next]').tap();
+  }
+  expect(players.size).toBe(10);
+  await expect(game.locator('.lineup-review>div').first().locator('b')).toHaveText([
+    '5/5','Starters · '+(totals[0]/10).toFixed(1),'Bench · '+(totals[1]/10).toFixed(1)
+  ]);
+  await expect(game.locator('.arc-result')).toContainText('+40 XP');
+  await game.locator('[data-act=again]').tap();
+  for(let n=0;n<5;n++) {
+    expect(await cards.locator('strong').allTextContents()).toEqual([...players].slice(2*n,2*n+2));
+    await cards.first().tap();
+    if(n<4) await game.locator('[data-act=next]').tap();
+  }
+  await expect(game.locator('.arc-result')).toContainText('Practice');
+  await page.tap('#arcBack');
+  await expect(page.locator('#arcXp')).toHaveText('40 XP');
+  await expect(page.locator('#arcCount')).toHaveText('1 / 8');
+  await expect(page.locator('[data-games-tab=startsit] em')).toHaveText('Best 5/5');
+});
+
+test('Cap Challenge enforces the budget and rewards the actual optimal roster',async({page})=>{
+  await page.goto('/?gday=cap#games-cap');
+  const game=page.locator('#gamesCap');
+  const picks=game.locator('[data-salary]');
+  await expect(picks).toHaveCount(12);
+  const lock=game.locator('[data-act=lock]');
+  const values=await picks.evaluateAll(els=>els.map(el=>({
+    price:Number(el.querySelector('b').textContent.slice(1)),
+    points:Math.round(10*parseFloat(el.lastElementChild.textContent))
+  })));
+  await expect(lock).toBeDisabled();
+  for(const i of [0,3,6,9]) await picks.nth(i).tap();
+  await expect(game.locator('.cap-bar')).toContainText('over');
+  await expect(lock).toBeDisabled();
+  await picks.nth(0).tap();
+  await expect(picks.nth(0)).toHaveAttribute('aria-pressed','false');
+  await game.locator('[data-act=clear]').tap();
+  await expect(game.locator('.cap-bar')).toContainText('$100 left');
+  let max=0,best;
+  for(let j=0;j<81;j++) {
+    const indices=[0,1,2,3].map(i=>3*i+Math.floor(j/3**i)%3);
+    const cost=indices.reduce((s,i)=>s+values[i].price,0);
+    const points=indices.reduce((s,i)=>s+values[i].points,0);
+    if(cost<=100 && points>max) { max=points; best=indices; }
+  }
+  await expect(game.locator('.cap-bar b').last()).toHaveText((max/10).toFixed(1));
+  for(const i of best) await picks.nth(i).tap();
+  await lock.tap();
+  await expect(game.locator('.arc-result')).toContainText('+40 XP · 100%');
+  await expect(game.locator('.lineup-review')).toContainText((max/10).toFixed(1)+' pts');
+  await page.reload();
+  for(const i of best) await picks.nth(i).tap();
+  await lock.tap();
+  await expect(game.locator('.arc-result')).toContainText('Practice');
+  await page.tap('#arcBack');
+  await expect(page.locator('#arcXp')).toHaveText('40 XP');
+  await expect(page.locator('[data-games-tab=cap] em')).toHaveText('Best 100%');
 });

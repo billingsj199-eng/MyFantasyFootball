@@ -27867,7 +27867,10 @@ for (const tab of document.querySelectorAll('#pageGames .games-tab')) {
   link.appendChild(label);
   gameLinks.insertBefore(link, document.getElementById('navTriviaBtn'));
 }
-gameLinks.querySelector('[data-page="games"]').addEventListener('click', () => window._gamesShowTab?.('hub'));
+gameLinks.querySelector('[data-page="games"]').addEventListener('click', () => {
+  document.querySelector('#arcFilters [data-category="all"]')?.click();
+  window._gamesShowTab?.('hub');
+});
 
 // Each dropdown supports touch, outside clicks, arrow keys and Escape.
 document.querySelectorAll('.mff-top .toolbox').forEach(box => {
@@ -28107,7 +28110,15 @@ window.MffArcade = (() => {
   const entries = [...document.querySelectorAll('.games-tab')];
   const names = Object.fromEntries(entries.map(b=>[b.dataset.gamesTab,b.querySelector('strong').textContent]));
   names.trivia='NFL Trivia';
-  const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower'];
+  const dailyGames = ['blindrank','careerpath','draftbattle','connections','clock','higherlower','startsit','cap'];
+  const filters=$('arcFilters');
+  filters.addEventListener('click',e=>{
+    const selected=e.target.closest('[data-category]');
+    if(!selected) return;
+    const category=selected.dataset.category;
+    for(const btn of filters.children) btn.setAttribute('aria-pressed',String(btn===selected));
+    for(const tab of entries) tab.hidden=category!=='all' && tab.dataset.group!==category;
+  });
   const read = (key,fallback='')=>{try{return localStorage.getItem(key)||fallback;}catch(_){return fallback;}};
   const save = (key,val)=>{try{localStorage.setItem(key,val);}catch(_){}};
   const daily = id=>dailyGames.includes(id) && dailyKey===id;
@@ -28334,7 +28345,13 @@ window.MffArcade = (() => {
     const checking=!authKnown || (account && !account.ready && !account.pending.size &&
       !account.timer && navigator.onLine);
     const p=checking ? clean() : profile();
-    $('arcDailyList').innerHTML=dailyGames.map(k=>`<a href="?gday=${k}#games-${k}">${names[k]} <b>${p.daily[k]===day?'✓':'→'}</b></a>`).join('');
+    const done=dailyGames.filter(k=>p.daily[k]===day);
+    const count=$('arcCount');
+    count.hidden=checking;
+    count.textContent=done.length+' / '+dailyGames.length;
+    count.style.setProperty('--completed',(100*done.length/dailyGames.length)+'%');
+    count.setAttribute('aria-label',done.length+' of '+dailyGames.length+' complete');
+    $('arcDailyList').innerHTML=dailyGames.map(k=>`<a href="?gday=${k}#games-${k}">${names[k]} <b aria-label="${done.includes(k)?'Complete':'Play'}">${done.includes(k)?'✓':'→'}</b></a>`).join('');
     if (checking) {
       $('arcLevel').textContent='Level …';
       $('arcXp').textContent='… XP';
@@ -28360,8 +28377,12 @@ window.MffArcade = (() => {
     const existing={blindrank:'mff_blind_best',higherlower:'hl_best_streak',elitepull:'epu_best_streak',fantasygame:'fg_highscore',careerpath:'mff_path_best'};
     entries.forEach(b=>{
       const k=b.dataset.gamesTab;
-      const high=Math.max(Number(p.best[k])||0,account?0:Number(read(existing[k]))||0);
-      b.querySelector('em').textContent=k==='leaderboard'?'View ranks':k==='daily'?'Play today':high?'Best '+high:'Play';
+      const legacy=!account && existing[k] ? Number(read(existing[k]))||0 : 0;
+      const high=Math.max(Number(p.best[k])||0,legacy);
+      const unit=k==='startsit'?'/5':k==='cap'?'%':'';
+      b.querySelector('em').textContent=k==='leaderboard'?'View ranks':k==='daily'?
+        (done.length===dailyGames.length?'Complete · Practice':done.length?'Keep playing':'Play today'):
+        high || (unit && Object.hasOwn(p.best,k))?'Best '+high+unit:'Play';
     });
   }
   let sound=read('mff_arc_sound')==='1', audio;
@@ -28479,7 +28500,12 @@ window.MffArcade = (() => {
     });
   }
   if (!$('homeDaily')) watch();
-  $('arcBack').onclick=()=>window._gamesShowTab('hub');
+  $('arcBack').onclick=()=>{
+    const previous=entries.find(b=>b.classList.contains('active'));
+    window._gamesShowTab('hub');
+    if(previous && !previous.hidden) previous.focus();
+    else filters.querySelector('[aria-pressed=true]').focus();
+  };
   $('arcBoard').onclick=()=>window._gamesShowTab('leaderboard');
   $('arcLevel').onclick=()=>{window._gamesShowTab('hub');$('arcProfile').open=true;};
   route(document.querySelector('.games-tab.active')?.dataset.gamesTab);
@@ -33793,6 +33819,209 @@ window.MffArcade.watch();
     return best;
   }
 
+  // Weekly logs store half-PPR. Keep the scores in tenths through the reveal
+  // so the totals on the two sides always add up to the displayed numbers.
+  const pointsText = n => (n/10).toFixed(1);
+  const nextDeal = id => arc.daily(id) ? 'Practice again' : 'Play again';
+  function startSitGame(root) {
+    const id='startsit', slots=['QB','RB','WR','TE','FLEX'];
+    const floor={QB:14,RB:9,WR:10,TE:7};
+    const score=g=>Math.round((g.fpts+(g.rec||0)/2)*10);
+    const logs=Object.entries(WEEKLY_STATS_ACTIVE).filter(([,p])=>floor[p.pos]);
+    // Use only the latest completed regular season in the small weekly bundle.
+    // Loading older player cards must not change the daily draw.
+    const years=[...new Set(logs.flatMap(([,p])=>Object.keys(p.seasons)))].sort().reverse();
+    const yr=Number(years.find(y=>logs.filter(([,p])=>p.seasons[y]?.some(g=>g.wk===18 && g.opp)).length>=100));
+    const players=logs.map(([name,p])=>({
+      name,pos:p.pos,yr,last:yr,
+      games:(p.seasons[yr]||[]).filter(g=>g.opp && Number.isFinite(g.fpts) && (g.pa || g.ra || g.tgt))
+        .sort((a,b)=>a.wk-b.wk)
+    })).filter(p=>p.games.length>=4);
+    let week, pairs, picks;
+    function deal() {
+      const random=arc.randomFor(id);
+      for(const wk of mix(Array.from({length:13},(_,i)=>i+5),random)) {
+        const pool=[];
+        for(const p of players) {
+          const i=p.games.findIndex(g=>g.wk===wk);
+          if(i<3 || !p.games[i].tm) continue;
+          const g=p.games[i], recent=p.games.slice(i-3,i).map(score);
+          const avg=Math.round(recent.reduce((n,v)=>n+v,0)/3);
+          if(avg>=floor[p.pos]*10) pool.push({...p,g,tm:g.tm,recent,avg,pts:score(g)});
+        }
+        const used=new Set(), draft=[];
+        for(const slot of slots) {
+          const options=mix(pool.filter(p=>!used.has(p.name) && (slot==='FLEX'?p.pos!=='QB':p.pos===slot)),random);
+          // Similar recent form makes this a real decision. Never grade a tie.
+          if(options.length<2) break;
+          const first=options[0];
+          const other=options.find(p=>Math.abs(first.avg-p.avg)<=50 && first.pts!==p.pts);
+          if(!other) break;
+          draft.push(mix([first,other],random));
+          used.add(first.name);
+          used.add(other.name);
+        }
+        if(draft.length===slots.length) {
+          week=wk; pairs=draft; picks=[];
+          return play();
+        }
+      }
+      throw new Error('No complete week available');
+    }
+    const hit=i=>pairs[i][picks[i]].pts>pairs[i][1-picks[i]].pts;
+    const total=bench=>picks.reduce((sum,pick,i)=>sum+pairs[i][bench?1-pick:pick].pts,0);
+    function line(p) {
+      const g=p.g;
+      const yards=p.pos==='QB' ? (g.py||0)+' pass · '+(g.ry||0)+' rush yds' :
+        (g.rec||0)+' rec · '+((g.ry||0)+(g.rcy||0))+' yds';
+      return yards+' · '+((g.ptd||0)+(g.rtd||0)+(g.rctd||0))+' TD';
+    }
+    function play(reveal=false) {
+      const i=picks.length-Number(reveal), pair=pairs[i], final=picks.length===slots.length;
+      const correct=picks.filter((_,j)=>hit(j)).length;
+      const margin=Math.abs(pair[0].pts-pair[1].pts);
+      const verdict=reveal ? (hit(i)?'Starter won by ':'Bench won by ')+pointsText(margin)+' pts.' : '';
+      const cards=pair.map((p,k)=>{
+        const winner=reveal && p.pts>pair[1-k].pts;
+        const role=k===picks[i]?'Starter':'Bench';
+        const color=_faceTeamColors(p.tm,yr)?.p||'#225293';
+        return `<button type="button" class="ss-card ${winner?'ss-winner':''}" data-start="${k}" style="--club:${color}" ${reveal?'disabled':''}>
+          <small>${esc(p.tm)} · ${p.pos} vs ${esc(p.g.opp)}</small>
+          ${helmet}<strong>${label(p)}</strong>
+          ${reveal ? `<b>${pointsText(p.pts)} <small>PTS</small></b><span class="ss-line">${line(p)}</span><span class="ss-call">${role}${winner?' · Winner':''}</span>` :
+            `<b>${pointsText(p.avg)} <small>AVG</small></b>
+            <span class="ss-recent">${p.recent.map(n=>'<span>'+pointsText(n)+'</span>').join('')}</span>
+            <span class="ss-call">Start</span>`}
+        </button>`;
+      });
+      root.innerHTML=title('Start or Sit',yr+' · Week '+week)+
+        `<div class="ss-drive" aria-label="Lineup progress">${slots.map((slot,j)=>
+          `<span class="${j<picks.length?hit(j)?'made':'missed':j===i?'current':''}">${j<picks.length?hit(j)?'✓ ':'✕ ':''}${slot}</span>`).join('')}</div>
+        <p>${reveal?'Full PPR · '+correct+' of '+picks.length+' correct':'Start the higher PPR scorer. Last 3 games run oldest to newest. Get 3 of 5 to win.'}</p>
+        <div class="ss-pair">${cards.join('')}</div>
+        <div class="ss-status" role="status">${reveal?verdict:'Pick your '+slots[i]+' · '+(i+1)+' of 5'}</div>`;
+      root.querySelectorAll('.ss-card').forEach((el,j)=>paintPhoto(el,pair[j]));
+      if(final) {
+        root.insertAdjacentHTML('beforeend',`<div class="lineup-review">
+          <div><b>${correct}/5</b><b>Starters · ${pointsText(total(false))}</b><b>Bench · ${pointsText(total(true))}</b></div>
+          ${pairs.map((duo,j)=>`<div><b>${slots[j]}</b>${[picks[j],1-picks[j]].map(k=>
+            `<span class="${duo[k].pts>duo[1-k].pts?'made':''}">${label(duo[k])}<b>${pointsText(duo[k].pts)}</b></span>`).join('')}</div>`).join('')}
+        </div>`+action('again',nextDeal(id),true));
+        arc.finish(root,id,correct,correct+'/5 correct · Week '+week+' of '+yr,correct>=3,correct===5);
+      } else if(reveal) {
+        arc.tone(hit(i)?'hit':'miss');
+        root.insertAdjacentHTML('beforeend',action('next','Next up · '+slots[i+1]+' →',true));
+      }
+    }
+    root.onclick=e=>{
+      const btn=e.target.closest('button:enabled');
+      if(!btn) return;
+      if(btn.dataset.act==='again') deal();
+      else if(btn.dataset.act==='next') play();
+      else if(btn.hasAttribute('data-start')) {
+        picks.push(Number(btn.dataset.start));
+        play(true);
+      } else return;
+      root.querySelector('button:enabled')?.focus();
+      if(btn.dataset.act==='again') $('pageGames').scrollTop=0;
+    };
+    deal();
+  }
+
+  // Cap Challenge is an open-book puzzle. Prices are game currency, points
+  // are full-season PPR. Exhaust all 3^4 lineups for an exact, attainable goal.
+  function capGame(root) {
+    const id='cap', budget=100, slots=['QB','RB','WR','TE'];
+    const sum=(roster,key)=>roster.reduce((n,p)=>n+(p?.[key]||0),0);
+    let year, rows, picks, best;
+    function deal() {
+      const random=arc.randomFor(id);
+      year=archiveYears[Math.floor(random()*archiveYears.length)];
+      const pool=seasonRows(year);
+      rows=slots.map(pos=>{
+        const group=pool.filter(p=>p.pos===pos);
+        const tier=Math.floor(group.length/4);
+        if(!tier) throw new Error('Missing '+pos+' seasons');
+        // One premium, mid-price and budget option per position. Even the
+        // most expensive set of budget options fits, four stars never do.
+        return [[32,11],[21,8],[12,8]].map(([price,range],i)=>{
+          const player=group[i*tier+Math.floor(random()*tier)];
+          const team=canonTm(player.tm);
+          const tm=team==='LAC' && year<2017?'SD':team==='LAR' && year<2016?'STL':team==='LV' && year<2020?'OAK':team;
+          return {...player,tm,price:price+Math.floor(random()*range),score:Math.round(player.pts*10)};
+        });
+      });
+      let legal=[[]];
+      for(const row of rows) {
+        legal=legal.flatMap(roster=>row.map(p=>[...roster,p]))
+          .filter(roster=>sum(roster,'price')<=budget);
+      }
+      best=legal.reduce((a,b)=>sum(a,'score')>=sum(b,'score')?a:b);
+      picks=slots.map(()=>null);
+      root.innerHTML=title('Cap Challenge',year+' · Full PPR')+
+        `<p>Pick one player per row. Spend up to $100. Reach 95% of the best possible total to win, or find the perfect lineup.</p>
+        <div class="cap-bar" role="status"></div>
+        <div class="cap-board">${rows.map((row,i)=>`<div class="cap-row" role="group" aria-label="${slots[i]}">
+          <small>${slots[i]}</small>
+          ${row.map((p,j)=>`<button type="button" data-salary="${i*3+j}" aria-pressed="false">
+            <span><b>$${p.price}</b> ${esc(p.tm)}</span>
+            <strong>${label(p)}</strong><span>${pointsText(p.score)} pts</span>
+          </button>`).join('')}
+        </div>`).join('')}</div>
+        <div class="cap-actions">${action('clear','Clear')}${action('lock','Lock lineup',true)}</div>`;
+      update();
+    }
+    function update() {
+      const left=budget-sum(picks,'price'), n=picks.filter(Boolean).length;
+      const bar=root.querySelector('.cap-bar');
+      bar.classList.toggle('over',left<0);
+      bar.innerHTML=`<div>Budget<b>${left<0?'$'+(-left)+' over':'$'+left+' left'}</b></div>
+        <div>Your PPR<b>${pointsText(sum(picks,'score'))}</b></div>
+        <div>Perfect<b>${pointsText(sum(best,'score'))}</b></div>`;
+      root.querySelectorAll('[data-salary]').forEach((el,k)=>{
+        const i=Math.floor(k/3);
+        el.setAttribute('aria-pressed',String(picks[i]===rows[i][k%3]));
+      });
+      const lock=root.querySelector('[data-act=lock]');
+      lock.disabled=left<0 || n<slots.length;
+      lock.textContent=left<0?'Cut $'+(-left)+' to stay under cap':n<slots.length?n+' / 4 picked':'Lock lineup';
+      root.querySelector('[data-act=clear]').disabled=!n;
+    }
+    function finish() {
+      const actual=sum(picks,'score'), max=sum(best,'score'), perfect=actual===max;
+      const percent=Math.floor(actual*100/max), won=percent>=95;
+      const result=perfect?'Perfect lineup!':won?'You win!':'Just short';
+      const cell=p=>`<span>${label(p)}<b>$${p.price} · ${pointsText(p.score)} pts</b></span>`;
+      root.innerHTML=title('Cap Challenge',year+' · Full PPR')+
+        `<div class="ag-panel cap-summary"><strong>${percent}% · ${result}</strong>
+        <p>${perfect?'You scored the maximum under $100.':pointsText(max-actual)+' points left on the table.'}</p></div>
+        <div class="lineup-review">
+          <div><b>POS</b><b>Your lineup</b><b>Best lineup</b></div>
+          ${slots.map((slot,i)=>`<div class="${picks[i]===best[i]?'made':''}"><b>${slot}</b>${cell(picks[i])}${cell(best[i])}</div>`).join('')}
+          <div><b>Total</b><b>$${sum(picks,'price')} · ${pointsText(actual)} pts</b><b>$${sum(best,'price')} · ${pointsText(max)} pts</b></div>
+        </div>`+action('again',nextDeal(id),true);
+      arc.finish(root,id,percent,percent+'% of optimal · '+year+' · '+pointsText(actual)+' PPR',won,perfect);
+    }
+    root.onclick=e=>{
+      const btn=e.target.closest('button:enabled');
+      if(!btn) return;
+      const act=btn.dataset.act;
+      if(act==='again') deal();
+      else if(act==='lock') finish();
+      else if(act==='clear') { picks.fill(null); update(); }
+      else if(btn.hasAttribute('data-salary')) {
+        const k=Number(btn.dataset.salary), i=Math.floor(k/3), p=rows[i][k%3];
+        picks[i]=picks[i]===p?null:p;
+        arc.tone('tick');
+        update();
+        return;
+      } else return;
+      root.querySelector('button:enabled')?.focus({preventScroll:true});
+      $('pageGames').scrollTop=0;
+    };
+    deal();
+  }
+
   // Career Path: one recorded team per season. Build runs before choosing
   // distractors, so two answers with identical visible clues never compete.
   function careerGame(root,arc=window.MffArcade) {
@@ -34295,6 +34524,7 @@ window.MffArcade.watch();
 
   // The games chunk may load before or after a permalink activates a panel.
   for (const [id, init] of Object.entries({
+    gamesStartsit:startSitGame, gamesCap:capGame,
     gamesCareerpath:careerGame, gamesDraftbattle:battleGame,
     gamesConnections:connectionsGame, gamesClock:clockGame
   })) {
@@ -34307,7 +34537,8 @@ window.MffArcade.watch();
       observer.disconnect();
       panel.innerHTML = '<p>Loading the archive…</p>';
       try {
-        if (!await ensurePool()) throw new Error('Season data unavailable');
+        if (init===startSitGame) await window._loadWeeklyCore();
+        else if (!await ensurePool()) throw new Error('Season data unavailable');
         init(panel);
       } catch (err) {
         console.warn('Game unavailable',id,err);

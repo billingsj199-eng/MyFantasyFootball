@@ -478,6 +478,72 @@ test('finished weeks count exactly once in ROS and weekly points keep the origin
   expect(result.next.sum).toBeCloseTo(result.all[0].sum-28.2,1);
 });
 
+test('last receiver down two in PPR responds to possession, usage and a late lead',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-20T21:03:00Z')});
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  await page.route('https://api.sleeper.com/stats/**',r=>r.fulfill({json:[]}));
+  let ball='MIN', lead=false, targets=9, snaps=51, final=false;
+  await page.route('**/liveNfl',async route=>{
+    const at=await page.evaluate(()=>Date.now());
+    const game=(home,away,state)=>({competitions:[{
+      competitors:[{homeAway:'home',team:{abbreviation:home},score:lead?24:20},
+        {homeAway:'away',team:{abbreviation:away},score:lead?20:24}],
+      situation:{possession:ball,down:1,distance:10,isGoalToGo:false,awayTimeouts:1,homeTimeouts:1},
+      status:{type:{state},period:4,displayClock:state==='post'?'0:00':'4:00'}
+    }]});
+    await route.fulfill({json:{at,year:2026,week:{number:15},pointsAt:at,
+      events:[game('MIN','DET',final?'post':'in'),game('CAR','CIN','post')],
+      points:[{name:'Justin Jefferson',team:'MIN',ppr:14,half:11,std:8,
+        usage:{rec_tgt:targets,off_snp:snaps,tm_off_snp:56}},
+        {name:"Ja'Marr Chase",team:'CIN',ppr:16,half:14,std:12}]}});
+  });
+  await home(page,1440);
+  await savedLeagues(page);
+  await page.evaluate(async()=>{
+    await window._loadWeeklyCore();
+    const lg=window._mtSavedLeagues[0];
+    lg.format={...lg.format,starters:1,rosterPositions:['WR']};
+    lg.teams.forEach((t,i)=>{t.players=t.starters=[i?"Ja'Marr Chase":'Justin Jefferson'];});
+    window._weeklyAdjustPpg=d=>d.n==='Justin Jefferson'?19:10;
+    window._mtSavedLeagues=[lg];
+    window.MffHome.leagues();
+  });
+  await page.waitForFunction(()=>window.MFF_SITUATIONS?.win);
+  const homeScore=page.locator('#homeTeamLabel .home-contest');
+  const pct=async()=>parseInt(await homeScore.locator('.home-odds b').first().innerText());
+  const score=page.locator('#homeGamePreview [data-hub="player:Justin Jefferson"] .home-game-score');
+  await expect(homeScore.locator('.home-total .scored')).toHaveText('14.0');
+  await expect(homeScore.locator('.home-rival strong')).toHaveText('16.0');
+  await expect(score.locator('.home-actual')).toHaveText('14.0');
+  const trailing=await pct(), forecast=await score.innerText();
+  expect(trailing).toBeGreaterThan(20);
+  expect(trailing).toBeLessThan(80);
+  ball='DET';
+  await page.clock.fastForward(32000);
+  await expect.poll(pct).toBeLessThan(trailing);
+  expect(await score.innerText()).not.toBe(forecast);
+  ball='MIN'; lead=true;
+  await page.clock.fastForward(32000);
+  await expect.poll(()=>page.evaluate(()=>window._liveWeekState.games.MIN.margin)).toBe(4);
+  await expect.poll(pct).toBeLessThan(trailing-10);
+  const leading=await pct();
+  expect(leading).toBeLessThan(trailing);
+  lead=false; targets=2; snaps=16;
+  await page.clock.fastForward(32000);
+  await expect.poll(()=>page.evaluate(()=>window._liveWeekState.games.MIN.margin)).toBe(-4);
+  await expect.poll(pct).not.toBe(leading);
+  expect(await pct()).toBeLessThan(trailing);
+  expect(await score.innerText()).not.toBe(forecast);
+  const latest=await pct();
+  await homeScore.click();
+  const odds=page.locator('#mtMatchups .mt-duel[open] .mt-duel-odds');
+  await expect(odds).toHaveAttribute('title',/Last player/);
+  await expect(odds.locator('b')).toHaveText([latest+'%',100-latest+'%']);
+  final=true;
+  await page.clock.fastForward(32000);
+  await expect(odds.locator('b')).toHaveText(['0%','100%']);
+});
+
 test('live projected finishes respond to team margin and keep the correct scoring baseline',async({page})=>{
   await home(page,1440);
   const values=await page.evaluate(()=>{

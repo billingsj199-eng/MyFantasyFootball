@@ -18687,7 +18687,7 @@ window._rankWeekScore = _rankWeekScore;
 // Same remaining-points model as scripts/live_tracker/live_tracker.py.
 // Interpolate by game clock, using the player's own team's score margin.
 // Always start from the frozen pregame estimate, never the last live forecast.
-function _liveProjectedPoints(d, game, actual, pregame, league) {
+function _liveProjectedPoints(d, game, actual, pregame, league, situation) {
   if (game?.st === 'post') return actual;
   if (game?.st !== 'in' || !Number.isFinite(actual) || !Number.isFinite(game.f) || !Number.isFinite(pregame)) return pregame;
   const f = Math.min(1, Math.max(0, game.f));
@@ -18714,7 +18714,43 @@ function _liveProjectedPoints(d, game, actual, pregame, league) {
   // Ease in over the first six minutes so kickoff doesn't cause a jump.
   const blend = Math.min(1, f / grid[0]);
   const remaining = (1 - f) * (baseline + blend * (rate - baseline));
-  return actual + Math.max(defense ? -4 - actual : 0, remaining);
+  const prior = Math.max(defense ? -4 - actual : 0, remaining);
+  const modelData = window.MFF_SITUATIONS;
+  if (modelData && ['WR','TE','RB','QB'].includes(d.s) && pregame >= 3 &&
+      game.secs > 0 && game.secs <= 3300 && Number.isFinite(game.margin)) {
+    const stats = window._liveUsageFor?.(d);
+    const plays = stats?.tm_off_snp;
+    const valid = plays > 0 && stats.off_snp > 0 && stats.off_snp <= plays;
+    if (stats) {
+      const ppr = league ? (league.format?.ppr ?? league.scoring?.rec ?? .5) :
+        rankingScoringFmt === 'ppr' ? 1 : rankingScoringFmt === 'std' ? 0 : .5;
+      const {secs,margin,ball,down,dist,goal,otos,dtos} = game;
+      const tgt = stats.rec_tgt || 0, rush = stats.rush_att || 0;
+      // Feature order and missing values must match fit_situations.py.
+      const x = ['QB','RB','WR','TE'].map(pos => +(d.s === pos)).concat([
+        secs,pregame,actual,prior,ppr,margin,ball,ball*margin,down,dist,goal,otos,dtos,
+        tgt,rush,stats.pass_att || 0,tgt+rush,valid?plays:NaN,valid?stats.off_snp/plays:NaN,
+        valid?tgt/plays:NaN,valid?rush/plays:NaN
+      ]);
+      if (situation && secs <= 900) situation.features = x;
+      // Snap data can be late. For part-time players a quiet box score
+      // without participation was less informative than the existing prior.
+      if (valid || pregame >= 10) return actual + Math.max(0,prior + _liveTrees(modelData.points,x));
+    }
+  }
+  return actual + prior;
+}
+function _liveTrees([bias,trees],x) {
+  for (const tree of trees) {
+    let i = 0;
+    while (Array.isArray(tree[i])) {
+      const [index,threshold,right] = tree[i], v = x[index];
+      const left = Number.isFinite(v) ? v <= threshold : right < 0;
+      i = left ? i+1 : Math.abs(right);
+    }
+    bias += tree[i];
+  }
+  return bias;
 }
 function _rankPointsDisplay(d, wk, original) {
   const score = _rankWeekScore(d,wk);
@@ -21843,8 +21879,33 @@ window._seasonStripRefresh = _seasonStrip;
       const h = abbr(home), a = abbr(away);
       const tag = s === 'in' ? (half ? 'HALF' : period >= 5 ? 'OT ' + clock : 'Q' + period + ' ' + clock) : s === 'post' ? 'FINAL' : '';
       const kl = kickLbl(ev.date);
-      if (h) out[h] = { st: s, f, tag, opp: a, home: true, pts: sc(home), oppPts: sc(away), kick: ev.date || null, kickLbl: kl };
-      if (a) out[a] = { st: s, f, tag, opp: h, home: false, pts: sc(away), oppPts: sc(home), kick: ev.date || null, kickLbl: kl };
+      const sit = c.situation;
+      // The site feed supplies the abbreviation, raw ESPN supplies the team ID.
+      const owner = sit?.possession == null ? null : comps.find(x =>
+        String(x.id ?? x.team?.id) === String(sit.possession) || x.team?.abbreviation === sit.possession);
+      const offense = abbr(owner);
+      const mm = c.status?.displayClock?.match(/^(\d+):(\d+)/);
+      const secs = half ? 1800 : mm && period >= 1 && period <= 4 ?
+        (4-period)*900 + Number(mm[1])*60 + Number(mm[2]) : undefined;
+      function side(team,opp,own,other) {
+        const pts = sc(own), oppPts = sc(other);
+        const game = {st:s,f,tag,opp,home:own===home,pts,oppPts,kick:ev.date || null,kickLbl:kl};
+        if (s === 'in' && Number.isFinite(secs) && pts!=null && oppPts!=null) {
+          game.secs = secs;
+          game.margin = pts - oppPts;
+          if (offense && !half) {
+            game.ball = +(team === offense);
+            game.down = sit.down;
+            game.dist = sit.distance;
+            game.goal = typeof sit.isGoalToGo === 'boolean' ? +sit.isGoalToGo : undefined;
+            game.otos = offense===h ? sit.homeTimeouts : sit.awayTimeouts;
+            game.dtos = offense===h ? sit.awayTimeouts : sit.homeTimeouts;
+          }
+        }
+        return game;
+      }
+      if (h) out[h] = side(h,a,home,away);
+      if (a) out[a] = side(a,h,away,home);
     }
     return out;
   }
@@ -21862,6 +21923,16 @@ window._seasonStripRefresh = _seasonStrip;
       if (!res.ok) throw new Error('Scoreboard unavailable');
       return await res.json();
     } finally { clearTimeout(timeout); }
+  }
+  let modelRequested = false;
+  function requestSituations() {
+    if (window.MFF_SITUATIONS || modelRequested) return;
+    modelRequested = true;
+    const script = document.createElement('script');
+    script.src = 'data/live_situations.js?v=2026-12-18-situations1';
+    script.onerror = () => { modelRequested = false; };
+    script.onload = () => { S.modelAt = Date.now(); tick(false); };
+    document.head.appendChild(script);
   }
   async function refreshScoreboard(force) {
     const now = Date.now();
@@ -21883,6 +21954,7 @@ window._seasonStripRefresh = _seasonStrip;
       S.at=Number(sb.at) || now;
       const vals=Object.values(games);
       const active=vals.some(g=>g.st==='in');
+      if (active) requestSituations();
       const soon=vals.some(g=>g.st==='pre' && g.kick && Date.parse(g.kick)-now < 1200000);
       if(!active && !soon) S.nextAt=now+300000;
       if (Array.isArray(sb.points) && sb.points.length && (S.actWeek!==wk || sb.pointsAt>=S.actAt)) {
@@ -21890,7 +21962,7 @@ window._seasonStripRefresh = _seasonStrip;
         for (const p of sb.points) {
           if (typeof p?.name!=='string') continue;
           const key=p.name.startsWith('DEF:') ? p.name : norm(p.name);
-          map[key]={ppr:+p.ppr || 0,half:+p.half || 0,std:+p.std || 0,team:p.team};
+          map[key]={ppr:+p.ppr || 0,half:+p.half || 0,std:+p.std || 0,team:p.team,usage:p.usage};
         }
         S.act=map;
         S.actWeek=wk;
@@ -21967,12 +22039,22 @@ window._seasonStripRefresh = _seasonStrip;
     const ab = abbrOf(d);
     return (ab && S.games[ab]) || null;
   };
-  window._liveActualFor = function(d, fmt) {
+  function statEntry(d) {
     const g = window._liveGameFor(d);
     if (!g || g.st === 'pre' || !S.act || S.actWeek !== activeWeek()) return null;
     const key = d.s === 'DST' ? ('DEF:' + abbrOf(d)) : norm(d.n);
     const e = S.act[key];
     if (!e || (e.team && (FIX[e.team] || e.team) !== abbrOf(d))) return null;
+    return e;
+  }
+  window._liveUsageFor = function(d) {
+    const e = statEntry(d);
+    const u = e?.usage || e?.stats;
+    return u && [u.off_snp,u.rec_tgt,u.rush_att,u.pass_att].some(Number.isFinite) ? u : null;
+  };
+  window._liveActualFor = function(d, fmt) {
+    const e = statEntry(d);
+    if (!e) return null;
     const f = fmt || (typeof rankingScoringFmt !== 'undefined' ? rankingScoringFmt : 'half');
     return f === 'ppr' ? e.ppr : f === 'std' ? e.std : e.half;
   };
@@ -21996,7 +22078,7 @@ window._seasonStripRefresh = _seasonStrip;
   };
   let boardPhase='', pendingBoard=false;
   const phaseKey=()=>activeWeek()+'|'+S.sbWeek+'|'+Object.keys(S.games).sort().map(k=>k+S.games[k].st).join('|')+
-    (typeof rnkStatMode !== 'undefined' && rnkStatMode === 'fantasy' ? '|'+S.actAt : '');
+    (typeof rnkStatMode !== 'undefined' && rnkStatMode === 'fantasy' ? '|'+S.actAt+'|'+S.modelAt : '');
   window._weeklyBoardRendered=()=>{boardPhase=phaseKey();};
   window._weeklyBoardShown=()=>{if(currentMode==='weekly' || rosOpen())refreshWeekRows();};
   function refreshWeekRows() {
@@ -22035,7 +22117,10 @@ window._seasonStripRefresh = _seasonStrip;
   };
   function signature() {
     const g = S.games, keys = Object.keys(g).sort();
-    return S.sbWeek + '|' + keys.map(k => k + g[k].st + g[k].tag + g[k].pts).join(',') + '|' + S.actAt;
+    return S.sbWeek + '|' + keys.map(k => {
+      const t=g[k];
+      return [k,t.st,t.tag,t.pts,t.ball,t.down,t.dist,t.goal,t.otos,t.dtos].join('/');
+    }).join(',') + '|' + S.actAt + '|' + S.modelAt;
   }
   async function tick(force) {
     if (S.busy) return;
@@ -72156,7 +72241,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const done = !left && !note;
     // Compare final scores before display rounding (e.g. two QBs a hundredth apart).
     const finish = done ? active.reduce((sum,p) => sum + (p.live?.actual || 0), 0) : a.actualPts;
-    return { team, rows, slots:a.lineup.slots, note, done, finish,
+    const playing = active.filter(p=>p.live?.st==='in');
+    const lastFeatures = playing.length===1 && active.every(p=>p.live || p.out==='BYE') ? playing[0].live.features : null;
+    return { team, rows, slots:a.lineup.slots, note, done, finish, lastFeatures,
+      earned: active.reduce((sum,p) => sum + (p.live?.actual || 0), 0),
       scored:total ? total.scored : unknown ? null : 0,
       projected:done ? null : total?.projected,
       remaining:left / Math.max(1, a.lineup.slotCount) };
@@ -72166,6 +72254,17 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (a.note || b.note) return null;
     const diff = a.finish - b.finish;
     if (a.done && b.done) return Math.abs(diff) < 1e-6 ? 'Tie' : diff > 0 ? 100 : 0;
+    // One player left in regulation: learn the probability of clearing
+    // the actual deficit, including scoreless drives and ties (half each).
+    const liveSide = b.done && a.lastFeatures ? a : a.done && b.lastFeatures ? b : null;
+    if (liveSide && window.MFF_SITUATIONS?.win) {
+      const need = +((liveSide===a ? b : a).earned - liveSide.earned).toFixed(4);
+      if (Number.isFinite(need)) {
+        const z = _liveTrees(window.MFF_SITUATIONS.win, liveSide.lastFeatures.concat(need));
+        const pct = Math.max(1,Math.min(99,Math.round(100/(1+Math.exp(-z)))));
+        return liveSide===a ? pct : 100-pct;
+      }
+    }
     // Same weekly 28-point team deviation as before. Scale variance by
     // the fraction of starter time still to play, including live clocks.
     const sd = 28 * Math.sqrt(a.remaining + b.remaining);
@@ -72215,7 +72314,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const pct = _mtMatchupOdds(a,b);
     const final = a.done && b.done;
     const label = pct === 'Tie' ? 'Final · Tie' : final ? 'Final' : 'Win probability';
-    const odds = typeof pct === 'number' ? `<span class="mt-duel-odds" title="Estimated from the projected margin and playing time left">
+    const method = (b.done && a.lastFeatures || a.done && b.lastFeatures) ? 'Last player · Game situation and points needed · Ties count half' : 'Projected margin and playing time left';
+    const odds = typeof pct === 'number' ? `<span class="mt-duel-odds" title="${method}">
       <b>${pct}%</b><span class="mt-duel-track"><span style="width:${pct}%"></span></span><b>${100-pct}%</b>
     </span>` : '';
     const summary = `<summary>
@@ -74242,7 +74342,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           const act = _mtGameScore(d, opts.league, log, opts.scores?.[id]);
           live = { st: g.st, tag: g.tag, slotIdx: si >= 0 ? si : null, actual: act };
           if (g.st === 'in') {
-            ppg = _liveProjectedPoints(d, g, act, ppg, opts.league);
+            ppg = _liveProjectedPoints(d, g, act, ppg, opts.league, live);
             live.projected = Math.round(ppg * 10) / 10; // keep full precision for the lineup sum
           } else if (g.st === 'post') {
             ppg = act ?? 0;

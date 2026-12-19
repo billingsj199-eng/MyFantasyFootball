@@ -52208,6 +52208,9 @@ function gameDocFields(doc,keys) {
   // their late breakout is less concerning (production was suppressed, not absent).
   function jmBreakout(breakoutAge, age, pos, breakoutPpg, boThresh, preBreakoutTm) {
     if (breakoutAge == null) {
+      // A qualifying production season can be observed without a verified birthday.
+      // Omit the age component and let the normal available-weight calculation run.
+      if (breakoutPpg != null) return null;
       // No breakout — but if pre-breakout teammate score was high (>7), they had real
       // competition. Give partial credit instead of the harsh 20 baseline.
       if (preBreakoutTm != null && preBreakoutTm > 7.0) {
@@ -53553,7 +53556,7 @@ function gameDocFields(doc,keys) {
     // Sep 30 2026: age is in the key too - the Firestore bio birth date lands AFTER the first
     // build (rankings DEVY board), and a stale entry kept the old draft-age score (Lacy 23.1 -> 1)
     // while the table already showed the corrected age.
-    const cacheKey = p.name + '::' + p.pos + '::' + (p.dr == null ? '' : String(p.dr)) + '::' + (p.age == null ? '' : p.age) + (_skipClassBonus ? '::base' : '');
+    const cacheKey = p.name + '::' + p.pos + '::' + (p.dr == null ? '' : String(p.dr)) + '::' + (p.age == null ? '' : p.age) + '::' + (p.breakoutAge ?? '') + '::' + (p.breakoutPpg ?? '') + (_skipClassBonus ? '::base' : '');
     if (_jmCache[cacheKey]) return _jmCache[cacheKey];
 
     // Devy players use devy weight tables (no DC component) — BUT once a DC is
@@ -53844,7 +53847,7 @@ function gameDocFields(doc,keys) {
     // Derived from Section 12 analysis of Rd 1-2 busts vs hits (2010-2022).
     let bustAdj = 0;
 
-    const hasBo = p.breakoutAge != null;
+    const hasBo = p.breakoutAge != null || p.breakoutPpg != null;
     const boAge = p.breakoutAge;
     const isOld = p.age != null && p.age >= 22;
 
@@ -53852,8 +53855,8 @@ function gameDocFields(doc,keys) {
       // QB: No breakout = 43% bust rate vs 18% for those with breakout (25% gap)
       if (!hasBo) bustAdj -= 5;
       // Late breakout compounds the risk
-      if (hasBo && boAge >= 22.5) bustAdj -= 5;
-      else if (hasBo && boAge >= 21.5) bustAdj -= 3;
+      if (boAge != null && boAge >= 22.5) bustAdj -= 5;
+      else if (boAge != null && boAge >= 21.5) bustAdj -= 3;
       // Old + no breakout is the worst combo (21% of busts vs 12% of hits)
       if (isOld && !hasBo) bustAdj -= 4;
       // PFF Film Risk: low final grade, regression, or one-year wonder
@@ -53915,12 +53918,12 @@ function gameDocFields(doc,keys) {
     if (p.pos === 'WR') {
       // WR: No breakout = 26% bust vs 13% hit; late breakout ≥21.5 = 38% bust vs 19% hit
       if (!hasBo) bustAdj -= 5;
-      if (hasBo && boAge >= 22.5) bustAdj -= 6;
-      else if (hasBo && boAge >= 21.5) bustAdj -= 4;
-      else if (hasBo && boAge >= 20.5) bustAdj -= 2;  // NEW: borderline late (Top-50 busts avg BO 20.0 vs hits 19.1)
+      if (boAge != null && boAge >= 22.5) bustAdj -= 6;
+      else if (boAge != null && boAge >= 21.5) bustAdj -= 4;
+      else if (boAge != null && boAge >= 20.5) bustAdj -= 2;  // NEW: borderline late (Top-50 busts avg BO 20.0 vs hits 19.1)
       // "Athletic freak trap": high RAS + late/no breakout (Perriman, Kevin White, etc.)
       // Busts averaged 7.8 RAS vs hits 7.5 — busts are MORE athletic but can't produce
-      if (p.ras != null && p.ras >= 9.0 && (!hasBo || boAge >= 21.5)) bustAdj -= 3;
+      if (p.ras != null && p.ras >= 9.0 && (!hasBo || (boAge != null && boAge >= 21.5))) bustAdj -= 3;
       // Old + no breakout
       if (isOld && !hasBo) bustAdj -= 3;
       // Day-2 WR with sub-threshold college production is a clean bust signal
@@ -53948,8 +53951,8 @@ function gameDocFields(doc,keys) {
       // TE: No breakout is the #1 signal — 38% of busts vs 0% of hits (37.5% gap!)
       if (!hasBo) bustAdj -= 8;
       // Late breakout
-      if (hasBo && boAge >= 22.5) bustAdj -= 5;
-      else if (hasBo && boAge >= 21.5) bustAdj -= 3;
+      if (boAge != null && boAge >= 22.5) bustAdj -= 5;
+      else if (boAge != null && boAge >= 21.5) bustAdj -= 3;
       // Low RAS for TE is significant (7.7 busts vs 8.5 hits, 9.2% gap)
       if (p.ras != null && p.ras < 5.0) bustAdj -= 3;
       // Old + no breakout
@@ -54002,9 +54005,9 @@ function gameDocFields(doc,keys) {
       if (p.pos === 'RB') {
         // RB: Has breakout is #1 (23.1% gap!) — 93% of hits vs 70% of misses
         // Use best-of combo logic: pick the strongest signal, don't stack everything
-        if (hasBo && boAge <= 20.5 && p.age != null && p.age <= 22) {
+        if (boAge != null && boAge <= 20.5 && p.age != null && p.age <= 22) {
           sleeperAdj += 4; // Young + early breakout = strongest combo
-        } else if (hasBo && boAge <= 20.5) {
+        } else if (boAge != null && boAge <= 20.5) {
           sleeperAdj += 3; // Early breakout alone
         } else if (hasBo) {
           sleeperAdj += 2; // Has breakout but not early
@@ -54016,9 +54019,9 @@ function gameDocFields(doc,keys) {
       if (p.pos === 'WR') {
         // WR: Has breakout = 84% hits vs 65% misses (19.3% gap)
         // Best-of combo logic
-        if (hasBo && boAge <= 20.5 && p.age != null && p.age <= 21.5) {
+        if (boAge != null && boAge <= 20.5 && p.age != null && p.age <= 21.5) {
           sleeperAdj += 4; // Young + early breakout = strongest (18% hits vs 5% misses)
-        } else if (hasBo && boAge <= 20.5) {
+        } else if (boAge != null && boAge <= 20.5) {
           sleeperAdj += 3; // Early breakout
         } else if (hasBo && p.age != null && p.age <= 22) {
           sleeperAdj += 2; // Young + breakout
@@ -54029,9 +54032,9 @@ function gameDocFields(doc,keys) {
 
       if (p.pos === 'TE') {
         // TE: RAS + breakout combo is the killer signal (29% vs 3%, nearly 10x)
-        if (p.ras != null && p.ras >= 7.0 && hasBo && boAge <= 21) {
+        if (p.ras != null && p.ras >= 7.0 && boAge != null && boAge <= 21) {
           sleeperAdj += 4; // RAS + early breakout = strongest TE combo
-        } else if (hasBo && boAge <= 20.5) {
+        } else if (boAge != null && boAge <= 20.5) {
           sleeperAdj += 3; // Early breakout (29% vs 7%, 4x)
         } else if (p.ras != null && p.ras >= 8.0 && p.age != null && p.age <= 22) {
           sleeperAdj += 3; // High RAS + young (19% vs 4%, 4.8x)
@@ -59054,12 +59057,8 @@ function gameDocFields(doc,keys) {
       data.sort((a, b) => {
         let av, bv;
         if (pmSort.col === 'dc') {
-          const a2026 = a.draftYr === 2026;
-          const b2026 = b.draftYr === 2026;
-          const aVal = a2026 ? (_dcCache[a.name] || '') : (a.dr != null ? String(a.dr) : '');
-          const bVal = b2026 ? (_dcCache[b.name] || '') : (b.dr != null ? String(b.dr) : '');
-          av = _dcSortVal(aVal);
-          bv = _dcSortVal(bVal);
+          av = _dcSortVal(a.dr == null ? '' : String(a.dr));
+          bv = _dcSortVal(b.dr == null ? '' : String(b.dr));
         } else if (pmSort.col === 'risk') {
           av = (a.bustAdj || 0) + (a.sleeperAdj || 0);
           bv = (b.bustAdj || 0) + (b.sleeperAdj || 0);
@@ -59301,12 +59300,18 @@ function gameDocFields(doc,keys) {
             break;
           }
           case 'dc': {
-            const is2026 = p.draftYr === 2026;
-            const fsVal = _dcCache[p.name] || '';
-            // Apr 24 2026: 2026 column used to only read Firestore cache (admin workflow).
-            // Now falls back to p.dr (from combine_data.js draft/draftProj) so picks
-            // loaded from the data file display correctly without needing admin Bulk DC.
-            const dcVal = fsVal || (p.dr != null ? String(p.dr) : '');
+            // Use the resolved pick that actually went into calcJM, including bio edits.
+            const dcVal = p.dr != null ? String(p.dr) : '';
+            const meta = window.DRAFT_PROJ_SOURCE;
+            const src = meta && meta.year === p.draftYr && meta.players[p.name];
+            const cb = typeof COMBINE_DATA !== 'undefined' && COMBINE_DATA[p.name];
+            let dcHint = '';
+            if (src && cb && cb.draft == null && String(cb.draftProj) === dcVal) {
+              const labels = {weekly:'weekly consensus mock', official:'official seven-round mock', consensus:'consensus big board', outside:'outside projected draft range', unlisted:'no draftable pick on file'};
+              dcHint = 'Projected · NFL Mock Draft Database · ' + labels[src[0]] +
+                (src[1] ? ' · board #' + src[1] : '') + ' · snapshot ' + meta.asOf;
+            }
+            const dcTitle = dcHint ? ' title="' + _devyEsc(dcHint) + '"' : '';
             const admin = _dcIsAdmin();
             // Format label: "U" -> "UDFA", number -> "#24"
             function dcLabel(v) {
@@ -59316,10 +59321,10 @@ function gameDocFields(doc,keys) {
             }
             if (admin) {
               const cls = dcVal ? _dcRoundClass(dcVal) : '';
-              rows += `<td class="pm-dc"><span class="pm-dc-edit" data-dcname="${p.name}" title="Click to edit draft capital">${dcVal ? `<span class="pm-dc-badge ${cls}">${dcLabel(dcVal)}</span>` : '<span style="color:var(--text2);opacity:.4">—</span>'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span></td>`;
+              rows += `<td class="pm-dc"${dcTitle}><span class="pm-dc-edit" data-dcname="${p.name}" title="${dcHint ? _devyEsc(dcHint) + ' · ' : ''}Click to edit draft capital">${dcVal ? `<span class="pm-dc-badge ${cls}">${dcLabel(dcVal)}</span>` : '<span style="color:var(--text2);opacity:.4">—</span>'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span></td>`;
             } else if (dcVal) {
               const cls = _dcRoundClass(dcVal);
-              rows += `<td class="pm-dc"><span class="pm-dc-badge ${cls}">${dcLabel(dcVal)}</span></td>`;
+              rows += `<td class="pm-dc"${dcTitle}><span class="pm-dc-badge ${cls}">${dcLabel(dcVal)}</span></td>`;
             } else {
               rows += `<td class="pm-dc" style="color:var(--text2);opacity:.4">—</td>`;
             }
@@ -59334,7 +59339,7 @@ function gameDocFields(doc,keys) {
             }
             break;
           case 'breakoutAge':
-            rows += `<td${p.breakoutAge != null ? '' : ' style="color:var(--text2);opacity:.4"'}>${p.breakoutAge != null ? p.breakoutAge.toFixed(1) : '—'}</td>`;
+            rows += `<td${p.breakoutAge != null ? '' : p.breakoutPpg != null ? ' title="Qualifying season recorded. Age unavailable and excluded from the grade." style="color:var(--text2)"' : ' style="color:var(--text2);opacity:.4"'}>${p.breakoutAge != null ? p.breakoutAge.toFixed(1) : '—'}</td>`;
             break;
           case 'draftYr':
             if (_pmIsAdmin) {

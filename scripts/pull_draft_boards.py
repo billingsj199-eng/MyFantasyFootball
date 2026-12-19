@@ -21,12 +21,9 @@ Writes scripts/draft_boards_<yr>.json (per-player ranks from each source,
 for the audit) and patches data/combine_data.js:
 
   * draftProj for every skill-position (QB/RB/WR/TE) entry in the class
-    (yr == <draft year>): consensus MOCK pick when the player is in the mock
-    (rounds 1-2); otherwise his Official MDDB 7-round mock pick (Site Rankings/
-    official_mock_<yr>.csv), floored at the pick after the consensus mock's last;
-    otherwise max(last mock pick + 1, big-board rank) while the big-board rank is
-    a draftable slot (<= 262); otherwise projected UDFA.
-    If the mock page can't be read, the big-board rank is used unfloored.
+    (yr == <draft year>): current weekly mock, then Official MDDB seven-round
+    pick, then draftable consensus rank. Omission from a partial mock carries
+    no lower bound. Older windows do not override the current board.
     Entries with a real `draft` pick are never touched.
   * Universe = the RUNTIME devy board (combine_data.js + the stubs/overrides in
    data/combine_d_patches.js, via refresh_devy_stats.load_combine()). Stub entries
@@ -68,11 +65,8 @@ INDEX_HTML = "index.html"
 SKILL = {"QB", "RB", "HB", "WR", "TE"}
 CONS_URL = "https://www.nflmockdraftdatabase.com/big-boards/%d/consensus-big-board-%d"
 MOCK_URL = "https://www.nflmockdraftdatabase.com/mock-drafts/%d/consensus-mock-draft-%d"
-# Primary window first. The page shows one player per pick and each player once, so a
-# round-1 player can vanish when he loses a slot (10-17: Moore/Mensah both at pick 6 -
-# Moore only shows in the 2-week window). Players missing from the primary window take
-# their pick from the next window that has them.
-MOCK_PERIODS = ["1_week", "2_weeks", "1_month", "all_time"]
+# Older aggregate mocks can include a single stale outlier (e.g. #4 vs board #290).
+MOCK_PERIOD = "1_week"
 LAST_PICK = 262   # big-board rank past the last draft slot -> projected UDFA
 
 # mock-site school spelling -> combine_data.js spelling
@@ -269,6 +263,19 @@ def bump_tag(html, fname):
     return pat.sub(lambda mm: mm.group(1) + new, html)
 
 
+def projected_capital(row):
+    """Return an overall estimate and its source, never an invented vacant slot."""
+    if row.get("mock_window") == MOCK_PERIOD:
+        pick = row.get("mock")
+        if type(pick) is int and 1 <= pick <= LAST_PICK:
+            return pick, "weekly"
+    for key in ("official", "consensus"):
+        pick = row.get(key)
+        if type(pick) is int and 1 <= pick <= LAST_PICK:
+            return pick, key
+    return None, "outside" if row.get("consensus") else "unlisted"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--year", type=int, help="draft class year (default: next April's draft)")
@@ -325,29 +332,12 @@ def main():
             return dict(rows), picks, n
         return live
 
-    mock, mock_picks, n_mocks = mock_window(MOCK_PERIODS[0], attempts=3)
+    mock, mock_picks, n_mocks = mock_window(MOCK_PERIOD, attempts=3)
     if mock_picks < 20:
-        # Without the mock, keep the old big-board behaviour rather than flooring
-        # every big-board player to pick 33.
-        log("consensus mock unavailable (%d picks parsed) - big-board ranks only this run" % mock_picks)
+        log("weekly mock unavailable - using official picks and board ranks")
         mock, mock_picks = {}, 0
     else:
-        log("consensus mock (%s): %d picks from %s mocks, %d skill players" % (MOCK_PERIODS[0], mock_picks, n_mocks, len(mock)))
-        # The primary window owns its slots: a fill-in whose pick a skill player already
-        # holds slides to the next free pick (10-17: Moore 6 in the 2-week window, but
-        # Mensah holds 6 in the 1-week one -> Moore 7, not a tie at 6).
-        taken = {v["pick"] for v in mock.values()}
-        for per in MOCK_PERIODS[1:]:
-            extra, _, n_ex = mock_window(per)
-            for n, v in sorted(extra.items(), key=lambda kv: kv[1]["pick"]):
-                if n not in mock:
-                    pick = v["pick"]
-                    while pick in taken:
-                        pick += 1
-                    taken.add(pick)
-                    mock[n] = dict(v, pick=pick, window=per)
-                    log("  mock fill-in (%s, %s mocks): %s pick %d (%d%%)%s" % (
-                        per, n_ex, n, pick, v["pct"], "" if pick == v["pick"] else " - slot %d taken" % v["pick"]))
+        log("weekly mock: %d picks from %s mocks, %d skill players" % (mock_picks, n_mocks, len(mock)))
 
     with open(COMBINE_JS, encoding="utf-8", newline="") as f:
         raw = f.read()
@@ -365,33 +355,33 @@ def main():
 
     snapshot = {"year": year, "pulled": today.isoformat(), "consensus_updated": cons_upd,
                 "mock_picks": mock_picks, "mock_n": n_mocks, "official_date": off_date, "players": {}}
-    for n in set(cons) | set(mock):
-        info = cons.get(n) or mock.get(n)
+    for n in set(cons) | set(mock) | set(official):
+        info = cons.get(n) or mock.get(n) or cb.get(site_name(n), {})
         snapshot["players"][n] = {"mock": mock.get(n, {}).get("pick"), "mock_pct": mock.get(n, {}).get("pct"),
-                                  "mock_window": mock.get(n, {}).get("window", MOCK_PERIODS[0]) if n in mock else None,
+                                  "mock_window": MOCK_PERIOD if n in mock else None,
                                   "official": official.get(n), "consensus": cons.get(n, {}).get("rank"),
-                                  "pos": info["pos"], "school": info.get("school", ""), "site": site_name(n)}
+                                  "pos": info.get("pos"), "school": info.get("school", ""), "site": site_name(n)}
 
     changes, added = [], []
 
     def proj_for(n):
-        k = mock.get(n, {}).get("pick")
-        o = official.get(n)
-        c = cons.get(n, {}).get("rank")
-        if k:
-            return k
-        if o:
-            # Official 7-round mock fills the rounds the consensus mock doesn't cover.
-            return max(mock_picks + 1, o) if mock_picks else o
-        if c and c <= LAST_PICK:
-            # Not in the mock's rounds -> no earlier than the next pick.
-            return max(mock_picks + 1, c) if mock_picks else c
-        return None   # ranked past the last pick -> projected UDFA
+        return projected_capital(snapshot["players"][n])[0]
 
+    # Resolve spelling variants before choosing a source.
+    by_site = {}
+    for row in snapshot["players"].values():
+        if row["site"]:
+            target = by_site.setdefault(row["site"], {})
+            for key in ("mock", "mock_window", "official", "consensus"):
+                if row.get(key) is not None:
+                    target[key] = row[key]
+
+    sources = {}
     def proj_site(name):
-        """consensus mock -> official 7-round mock -> big board -> None (UDFA), for one site name."""
-        src = next((n for n in list(mock) + list(official) + list(cons) if site_name(n) == name), None)
-        return proj_for(src) if src else None
+        row = by_site.get(name, {})
+        pick, source = projected_capital(row)
+        sources[name] = [source, row.get("consensus")]
+        return pick
 
     # 1) draftProj for the whole runtime class (combine_data.js entries edited in
     #    place, stub entries through data/draft_proj.js). No source -> CLEAR.
@@ -444,7 +434,8 @@ def main():
                 continue
             school = SCHOOL_FIX.get(info["school"], info["school"])
             ent = {"yr": year, "devy": True, "eligYr": year, "school": school, "pos": info["pos"]}
-            ent["draftProj"] = proj_for(n) or "U"
+            by_site[n] = snapshot["players"][n]
+            ent["draftProj"] = proj_map[n] = proj_site(n) or "U"
             cb[n] = ent
             added.append((n, ent))
 
@@ -462,9 +453,10 @@ def main():
     # data/draft_proj.js - self-applying map for the runtime board (covers the stubs).
     # Loaded after combine_d_patches.js; never touches a real `draft`.
     dp_lines = ["// GENERATED by scripts/pull_draft_boards.py - projected draft capital for the runtime devy board",
-                "// source: NFL Mock Draft Database only - consensus mock pick -> consensus big board rank (after the last mock pick, <= 262) -> projected UDFA",
-                "// 'U' = on no board (projected UDFA, scores as pick 300); null = beyond the draft year (draftProj removed). Generated %s for the %d class." % (today.isoformat(), year),
+                "// source: NFL Mock Draft Database only - weekly mock -> official mock -> consensus rank (<= 262) -> projected UDFA",
+                "// 'U' = outside projected draft (projected UDFA, scores as pick 300); null = beyond the draft year (draftProj removed). Generated %s for the %d class." % (today.isoformat(), year),
                 "window.DRAFT_PROJ = " + json.dumps(dict(sorted(proj_map.items())), ensure_ascii=False, separators=(",", ":")) + ";",
+                "window.DRAFT_PROJ_SOURCE = " + json.dumps({"year": year, "asOf": today.isoformat(), "players": sources}, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + ";",
                 "(function () {",
                 "  if (typeof COMBINE_DATA === 'undefined') return;",
                 "  Object.keys(window.DRAFT_PROJ).forEach(function (n) {",

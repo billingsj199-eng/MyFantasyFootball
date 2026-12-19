@@ -18722,7 +18722,8 @@ function _liveProjectedPoints(d, game, actual, pregame, league, situation) {
     const plays = stats?.tm_off_snp;
     const valid = plays > 0 && stats.off_snp > 0 && stats.off_snp <= plays;
     if (stats) {
-      const ppr = league ? (league.format?.ppr ?? league.scoring?.rec ?? .5) :
+      const ppr = league ? Number(league.scoring?.rec ?? league.format?.ppr ?? .5) +
+        Number(league.scoring?.['bonus_rec_'+d.s.toLowerCase()] ?? (d.s==='TE'?league.format?.tep:0) ?? 0) :
         rankingScoringFmt === 'ppr' ? 1 : rankingScoringFmt === 'std' ? 0 : .5;
       const {secs,margin,ball,down,dist,goal,otos,dtos} = game;
       const tgt = stats.rec_tgt || 0, rush = stats.rush_att || 0;
@@ -22157,6 +22158,7 @@ window._seasonStripRefresh = _seasonStrip;
     if (!g || g.st === 'pre') return null;
     statLines(activeWeek()).catch(() => {});
     const line = details[d.s === 'DST' ? 'DEF:' + abbrOf(d) : norm(d.n)];
+    if (Date.now()-S.detailAt>120000 && g.st==='in') return null;
     return line && (!line.team || (FIX[line.team] || line.team) === abbrOf(d)) ? line.stats : null;
   };
   async function refreshActuals(force) {
@@ -22282,7 +22284,8 @@ window._seasonStripRefresh = _seasonStrip;
     window.MffHome?.refresh();
     if (sig === S.sig) {
       // League points can change during a timeout, even with a frozen clock.
-      window._mtRefreshMatchups?.();
+      if (document.querySelector("#pageMyTeams.active #mtSrcScores.active")) window._mtLiveRefresh?.();
+      else window._mtRefreshMatchups?.();
       return;
     }
     S.sig = sig;
@@ -27831,6 +27834,10 @@ function switchPage(page) {
 // chunk for the page lands.
 function _pageEnterHooks(page) {
   if (page==='myteams') {
+    if (window._mtSwitchSource && !window._mtScoresLinkOpened && new URLSearchParams(location.search).get('scores')==='1') {
+      window._mtScoresLinkOpened=true;
+      window._mtSwitchSource('scores');
+    } else if (document.getElementById('mtSrcScores')?.classList.contains('active')) window._mtLiveRefresh?.();
     window._udEnsurePortfolio?.();
     window._udShowPendingDashboard?.();
     window._renderJacksTeams?.();
@@ -70442,12 +70449,28 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // My Teams is now publicly available — nav button is visible to everyone by default.
   // (Prior admin-only gate has been removed.)
 
-  // Source toggle: Sleeper vs Underdog
+  // League tools, personal matchups and Underdog portfolio
   window._mtSwitchSource = function(src) {
     const sleeper = document.getElementById('mtSectionSleeper');
     const underdog = document.getElementById('mtSectionUnderdog');
     const btnS = document.getElementById('mtSrcSleeper');
     const btnU = document.getElementById('mtSrcUnderdog');
+    const scores = document.getElementById('mtSectionScores');
+    const btnM = document.getElementById('mtSrcScores');
+    const personal = src === 'scores' && !!scores;
+    if (scores) scores.hidden = !personal;
+    for (const [btn,on] of [[btnM,personal],[btnS,!personal&&src!=='underdog'],[btnU,src==='underdog']]) {
+      btn?.classList.toggle('active',on);
+      btn?.setAttribute('aria-selected',String(on));
+    }
+    if (personal) {
+      if (sleeper) sleeper.style.display='none';
+      if (underdog) underdog.style.display='none';
+      window._liveWeekPoke?.();
+      _mtRefreshScores();
+      Promise.resolve(window._loadWeeklyCore?.()).then(_mtRefreshScores).catch(()=>{});
+      return;
+    }
     if (src === 'underdog') {
       if (sleeper) sleeper.style.display = 'none';
       if (underdog) underdog.style.display = '';
@@ -70894,7 +70917,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const sf = rp.includes('SUPER_FLEX') || rp.filter(p => p === 'QB').length >= 2;
     const type = league.settings && league.settings.type === 2 ? 'dynasty' : (league.settings && league.settings.type === 1 ? 'keeper' : 'redraft');
     const ss = league.scoring_settings || {};
-    const ppr = league.scoring_settings ? (ss.rec || 0) : 1;
+    const ppr = league.scoring_settings ? Number(ss.rec || 0) : 1;
     const starters = rp.filter(_mtStarterSlot).length;
     const bestBall = !!(league.settings && league.settings.best_ball);
     // Scoring-aware projections (Jack 2026-09-02): TE premium (Sleeper
@@ -71260,7 +71283,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         league.playoffTeams = +lgSet.playoff_teams || 6;
         league.playoffReseed = +lgSet.playoff_seed_type === 1; // 1 = re-seed each round
         const ssc = league.scoring_settings || {}, sd = {};
-        ['rec', 'pass_td', 'pass_yd', 'pass_int', 'fum_lost', 'rush_yd', 'rush_td', 'rec_yd', 'rec_td', 'bonus_rec_te', 'pts_allow_0'].forEach(k => {
+        ['rec', 'pass_td', 'pass_yd', 'pass_int', 'fum_lost', 'rush_yd', 'rush_td', 'rec_yd', 'rec_td', 'bonus_rec_te', 'pts_allow_0', 'bonus_rec_rb', 'bonus_rec_wr',
+          'pass_cmp', 'pass_att', 'rush_att', 'pass_2pt', 'rush_2pt', 'rec_2pt'].forEach(k => {
           if (typeof ssc[k] === 'number') sd[k] = ssc[k];
         });
         league.scoringDetail = Object.keys(sd).length ? sd : null;
@@ -72332,7 +72356,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // scores from the current league and clock, never a cached score.
     const entry = {week, phase, rival:prev?.week === week ? prev.rival : null,
       next:Date.now() + (phase.includes(':in') ? 29000 : 900000)};
-    entry.request = _mtFetchMatchupPairs(week, league).then(pairs => {
+    entry.request = _mtFetchMatchupPairs(week, league,entry).then(pairs => {
       const rival = pairs.find(pair => pair.some(t => t.isMyTeam))?.find(t => !t.isMyTeam)?.id ?? null;
       if (entry.rival !== rival && _mtMatchupReads.get(league) === entry) {
         entry.rival = rival;
@@ -72375,9 +72399,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   }
 
   // A saved-league lookup must not disturb the open My Teams page.
-  async function _mtFetchMatchupPairs(wkNum, league) {
+  async function _mtFetchMatchupPairs(wkNum, league,entry) {
     const id = String(league.leagueId || '');
-    const src = id.startsWith('espn_') ? 'espn' : id.startsWith('yahoo_') ? 'yahoo' : 'sleeper';
+    const src = id.startsWith('espn_') ? 'espn' : /^\d+$/.test(id) ? 'sleeper' : 'import';
     const teams = league.teams || [];
     const byId = {};
     teams.forEach(t => { byId[String(t.id)] = t; });
@@ -72388,11 +72412,16 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const resp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${wkNum}`, {cache:'no-store',signal:AbortSignal.timeout(14000)});
       if (!resp.ok) throw new Error('Sleeper returned ' + resp.status);
       const rows = (await resp.json()) || [];
-      if (phase === window._liveScorePhase(wkNum)) {
+      if (phase === window._liveScorePhase(wkNum) && _mtMatchupReads.get(league)===entry) {
         const scores = new Map(rows.filter(r => r.players_points).map(r => [String(r.roster_id), r.players_points]));
+        const totals = new Map();
+        for (const r of rows) {
+          const n = r.custom_points ?? r.points;
+          if (Number.isFinite(n)) totals.set(String(r.roster_id),n);
+        }
         const lineups = _mtWeekLineups(rows, byId);
-        if ((phase && scores.size) || lineups.size || _mtWeekScores.has(league)) {
-          _mtWeekScores.set(league, { week: wkNum, phase, scores, lineups, at: Date.now() });
+        if ((phase && (scores.size||totals.size)) || lineups.size || _mtWeekScores.has(league)) {
+          _mtWeekScores.set(league, { week: wkNum, phase, scores, totals, lineups, at: Date.now() });
           window.MffHome?.refresh();
           if (_mtLineupCheckOpen && _mtActiveSavedLeague() === league && document.querySelector('#pageMyTeams.active')) _mtRenderLineupCheck();
         }
@@ -72403,14 +72432,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         (groups[r.matchup_id] = groups[r.matchup_id] || []).push(byId[String(r.roster_id)]);
       });
       const pairs = Object.values(groups).filter(g => g.length === 2 && g[0] && g[1]);
-      if (!pairs.length) throw new Error('no matchups posted for week ' + wkNum + ' yet');
+      if (!pairs.length && !rows.length) throw new Error('no matchups posted for week ' + wkNum + ' yet');
       return pairs;
     }
     if (src === 'espn') {
       const leagueId = id.slice(5);
       if (!leagueId) throw new Error('no ESPN league loaded');
       const extLg = _mtEspnLeagues && _mtEspnLeagues[String(leagueId)];
-      let sched = (extLg && extLg.schedule) || _mtSavedSchedule(leagueId);
+      let sched = (extLg && extLg.schedule) || league.schedule || _mtSavedSchedule(leagueId);
       if (!sched) {
         const resp = await fetch('https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/' + _mtEspnSeason() +
           '/segments/0/leagues/' + leagueId + '?view=mMatchup');
@@ -72422,13 +72451,15 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           week: g.matchupPeriodId, home: g.home ? g.home.teamId : null, away: g.away ? g.away.teamId : null
         })).filter(g => g.week && g.home != null && g.away != null);
       }
-      const pairs = sched.filter(g => g.week === wkNum)
+      const pairs = sched.filter(g => Number(g.week) === Number(wkNum))
         .map(g => [byId[String(g.home)], byId[String(g.away)]])
         .filter(p => p[0] && p[1]);
       if (!pairs.length) throw new Error('no matchups found for week ' + wkNum);
       return pairs;
     }
-    throw new Error('matchups aren\'t available for Yahoo leagues yet');
+    return (league.schedule||[]).filter(g=>Number(g.week)===Number(wkNum))
+      .map(g=>[byId[String(g.home)],byId[String(g.away)]])
+      .filter(([a,b])=>a&&b);
   }
 
   window._mtToggleMatchups = function () {
@@ -72445,7 +72476,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   };
 
   window._mtRefreshMatchups = async function () {
-    if (!_mtMatchupsOpen || !document.querySelector('#pageMyTeams.active')) return;
+    if (_mtMyScoresOpen() || !_mtMatchupsOpen || !document.querySelector('#pageMyTeams.active')) return;
     const box = document.getElementById('mtMatchups');
     const week = _mtLineupWeek();
     if (!week) { box.textContent = 'Matchups unlock in-season.'; return; }
@@ -72475,7 +72506,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   };
 
   function _mtMatchupSide(team, league, a = _mtLineupAnalysis(team, league)) {
-    if (!a?.actual.length) return { team, rows:[], note:'Lineup unavailable' };
+    if (!a?.actual.length) {
+      const saved=_mtWeekScores.get(league);
+      const scored=_mtFreshScores(saved,_mtLineupWeek()) ? saved.totals?.get(String(team.id)) : null;
+      return {team, rows:[], scored, note:'Lineup unavailable'};
+    }
     const rows = a.actual.map(name => name ? a.entry(name) : null);
     const total = _mtStarterTotals(a);
     const active = rows.filter(p => p?.d);
@@ -72498,11 +72533,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     }
     const done = !left && !note;
     // Compare final scores before display rounding (e.g. two QBs a hundredth apart).
-    const finish = done ? active.reduce((sum,p) => sum + (p.live?.actual || 0), 0) : a.actualPts;
+    const earned = total?.scored ?? active.reduce((sum,p)=>sum+(p.live?.actual||0),0);
+    const finish = done ? earned : total?.projected ?? a.actualPts;
     const playing = active.filter(p=>p.live?.st==='in');
     const lastFeatures = playing.length===1 && risks.length===1 ? playing[0].live.features : null;
     return { team, rows, slots:a.lineup.slots, note, done, finish, lastFeatures, risks,
-      earned: active.reduce((sum,p) => sum + (p.live?.actual || 0), 0),
+      earned,
       scored:total ? total.scored : unknown ? null : 0,
       projected:done ? null : total?.projected,
       remaining:left / Math.max(1, a.lineup.slotCount) };
@@ -72544,7 +72580,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     </span>`;
   }
 
-  function _mtMatchupPlayer(side,i,slot) {
+  function _mtMatchupPlayer(side,i,slot,personal) {
     const p = side.rows[i];
     if (!p) return '<span class="mt-duel-empty">'+(side.slots ? 'Empty slot' : 'Unavailable')+'</span>';
     const {d,live} = p;
@@ -72557,7 +72593,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const meta = [slot.includes('FLEX') && p.pos, team, opp].filter(Boolean).join(' · ');
     const img = d && ([d._slImg,d._hsOrig].find(u => u?.includes('espncdn.com/')) || d._slImg);
     const name = d?.s === 'DST' ? _shortName(d.n) : p.name;
-    const value = live ? '<strong>'+_mtPointsText(live.actual)+'</strong>'+_mtEstimate(live.projected)
+    const value = live ? '<strong>'+(personal&&Number.isFinite(live.actual)?live.actual.toFixed(2):_mtPointsText(live.actual))+'</strong>'+_mtEstimate(live.projected)
       : d ? _mtEstimate(p.ppg) : '—';
     const tag = d ? 'button' : 'span';
     const action = d ? `type="button" data-name="${_esc(d.n).replace(/"/g,'&quot;')}" onclick="window._mtOpenCardByName(this.dataset.name,true)"` : '';
@@ -72585,15 +72621,132 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       <span class="mt-duel-sides">${_mtMatchupHeader(a)}<span class="mt-duel-vs">VS</span>${_mtMatchupHeader(b)}</span>
       <span class="mt-duel-label">${pct == null ? 'Odds pending' : label}</span>${odds}
     </summary>`;
+    const sync = !a.slots || !b.slots ? '<p>Sync this league again to load missing starting lineups.</p>' : '';
+    return summary + sync + _mtStarterRows(a,b);
+  }
+  function _mtStarterRows(a,b,personal=false) {
     const slots = a.slots || b.slots || [];
     const compact = {SUPER_FLEX:'SF',REC_FLEX:'W/T',WRRB_FLEX:'W/R',DEF:'D/ST',DST:'D/ST',IDP_FLEX:'IDP'};
     let rows = '';
     for (let i=0; i<Math.max(slots.length,a.rows.length,b.rows.length); i++) {
       const slot = slots[i]?.slot || '—';
-      rows += `<div class="mt-duel-row">${_mtMatchupPlayer(a,i,slot)}<span class="mt-duel-slot">${_esc(compact[slot] || slot)}</span>${_mtMatchupPlayer(b,i,slot)}</div>`;
+      rows += `<div class="mt-duel-row">${_mtMatchupPlayer(a,i,slot,personal)}<span class="mt-duel-slot">${_esc(compact[slot] || slot)}</span>${_mtMatchupPlayer(b,i,slot,personal)}</div>`;
     }
-    const sync = !a.slots || !b.slots ? '<p>Sync this league again to load missing starting lineups.</p>' : '';
-    return summary + sync + rows;
+    return rows;
+  }
+
+  // Personal score strip. No league selection, roster writes or season grades.
+  const _mtScoreViews = new WeakMap();
+  function _mtFreshScores(saved,week) {
+    return saved?.week===week && saved.phase && saved.phase===window._liveScorePhase(week) &&
+      Date.now()-saved.at < (saved.phase.includes(':in') ? 95000 : 16*60000);
+  }
+  function _mtMyScoresOpen(){
+    return !!document.querySelector('#pageMyTeams.active #mtSrcScores.active');
+  }
+  function _mtScoreLeagues(){
+    return (window._mtSavedLeagues || []).filter(lg=>lg && !lg.format?.bestBall &&
+      !lg.bestBall && !/^ud_|^underdog/i.test(lg.leagueId) && (!lg.season || Number(lg.season)===2026));
+  }
+  function _mtScoreSource(lg){
+    const id=String(lg.leagueId);
+    return id.startsWith('espn_')?'ESPN':id.startsWith('yahoo_')?'Yahoo':/^\d+$/.test(id)?'Sleeper':'Imported';
+  }
+  function _mtLiveScoreRow(lg,week,view) {
+    const source=_mtScoreSource(lg),fmt=_mtLeagueFormat(lg);
+    const me=lg.teams?.find(t=>t.isMyTeam);
+    const opponent=view.pairs?.find(pair=>pair.some(t=>t.isMyTeam))?.find(t=>!t.isMyTeam);
+    const settings=[source,fmt.sf?'Superflex':'',fmt.ppr===1?'PPR':fmt.ppr===.5?'Half PPR':fmt.ppr?fmt.ppr+' PPR':'Standard',
+      fmt.tep?'TE +'+fmt.tep:'',fmt.passTd+' pt pass TD'].filter(Boolean).join(' · ');
+    const title='<span class="mt-score-title"><b>'+_esc(lg.name||'League')+'</b><small>'+_esc(settings)+'</small></span>';
+    if (!me) return '<summary>'+title+'<span class="mt-score-note">Choose your team in Leagues</span></summary><p>Open Leagues and select My team for this league.</p>';
+    // Scope the legacy season-PPG and roster helpers to this league only.
+    // No network or asynchronous work occurs within the format swap.
+    const prev=_mtFormat;
+    let a,b;
+    try {
+      _mtFormat=fmt;
+      const side=t=>_mtMatchupSide({...t,starters:_mtOrderedStarters(lg,t.starters)},lg);
+      a=side(me);
+      b=opponent?side(opponent):null;
+    } finally { _mtFormat=prev; }
+    const saved=_mtWeekScores.get(lg);
+    const official=_mtFreshScores(saved,week) &&
+      saved.totals?.has(String(me.id)) && (!opponent || saved.totals.has(String(opponent.id)));
+    const live=[a,b].some(x=>x?.rows.some(p=>p?.live?.st==='in'));
+    const done=a.done && (!b || b.done);
+    const status=done?'Final':live?'Live':window._liveScorePhase(week)?'Week '+week:'Pregame';
+    const sub=view.failed?'Refresh delayed':view.pending&&!view.pairs?'Checking matchup':
+      official?'Sleeper points':source==='Sleeper'?'Calculated from stats':'Stats · saved lineup';
+    const pts=x=>Number.isFinite(x)?x.toFixed(2):'—';
+    function team(side,own){
+      if (!side) return '<span class="mt-score-team"><small>'+(view.pending?'Checking opponent…':'No opponent available')+'</small></span>';
+      return '<span class="mt-score-team"><span class="mt-score-owner">'+(own?'<em>You</em> ':'')+_esc(side.team.owner||'Team')+'</span>'+
+        '<span class="mt-score-values"><strong>'+pts(side.scored)+'</strong>'+
+        (Number.isFinite(side.projected)?'<span>Proj '+side.projected.toFixed(1)+'</span>':'')+'</span></span>';
+    }
+    const time=stamp=>stamp?new Date(stamp).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'}):'';
+    const last=official?saved.at:Math.max(window._liveWeekState?.actAt||0,window._liveWeekState?.detailAt||0);
+    const tag=a.note || b?.note || ((view.failed && !view.pairs)?'Opponent unavailable':sub);
+    const summary='<summary>'+title+team(a,true)+'<span class="mt-score-vs">vs</span>'+team(b,false)+
+      '<span class="mt-score-note"><b class="'+(live?'is-live':'')+'">'+status+'</b><small>'+_esc(tag)+'</small></span></summary>';
+    const notes=[official?'Official team totals from Sleeper':'Calculated from live player stats and imported scoring',
+      last?'Points feed '+time(last):'Waiting for scoring feed',
+      source!=='Sleeper'&&lg.savedAt?'Lineup synced '+_mtRelTime(lg.savedAt):'',
+      !b&&!view.pending?'No current pairing from '+source:'',
+      !a.slots?'Sync this league to load starters':''].filter(Boolean);
+    return summary+'<p class="mt-score-meta">'+_esc(notes.join(' · '))+'</p>'+
+      _mtStarterRows(a,b||{rows:[]},true);
+  }
+
+  function _mtRefreshScores(){
+    if (!_mtMyScoresOpen()) return;
+    const root=document.getElementById('mtScoreList'),week=_mtLineupWeek(),leagues=_mtScoreLeagues();
+    if (!root) return;
+    document.getElementById('mtScoreWeek').textContent=week?'Week '+week+' · '+leagues.length+' regular leagues':'My matchups';
+    const when=window._liveWeekState?.at;
+    const stale=when && Date.now()-when>180000 && Object.values(window._liveWeekState.games).some(g=>g.st==='in');
+    document.getElementById('mtScoreUpdated').textContent=!when?'Waiting for scoreboard':(stale?'Scoreboard delayed · ':'Checked ')+new Date(when).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});
+    if (!week||!leagues.length){
+      root.innerHTML='<p class="mt-score-meta">'+(!week?'Scores are available during the season.':'Connect a regular league in Leagues to see your weekly scores here.')+'</p>';
+      return;
+    }
+    if (!root.querySelector('details')) root.replaceChildren();
+    leagues.forEach((lg,i)=>{
+      let view=_mtScoreViews.get(lg);
+      if (!view||view.week!==week) {
+        view={week};
+        _mtScoreViews.set(lg,view);
+      }
+      let card=root.children[i];
+      if (!card || card.dataset.league!==String(lg.leagueId)) {
+        const next=document.createElement('details');
+        next.className='mt-duel mt-score-card';next.dataset.league=String(lg.leagueId);
+        if(card)card.replaceWith(next);else root.appendChild(next);
+        card=next;
+      }
+      function draw(){
+        if (!_mtMyScoresOpen()||!card.isConnected||_mtScoreViews.get(lg)!==view||_mtScoreLeagues()[i]!==lg) return;
+        let html;
+        try { html=_mtLiveScoreRow(lg,week,view); }
+        catch(error) { console.warn('[My Scores] Could not read lineup',error);html='<summary>'+_esc(lg.name)+' · Lineup unavailable</summary>'; }
+        if (view.card===card && view.html===html)return;
+        const focus=card.contains(document.activeElement)?[...card.querySelectorAll('summary,button')].indexOf(document.activeElement):-1;
+        card.innerHTML=html;view.card=card;view.html=html;
+        if(focus>=0)card.querySelectorAll('summary,button')[focus]?.focus({preventScroll:true});
+      }
+      if (_mtScoreSource(lg)==='Sleeper'||_mtScoreSource(lg)==='ESPN'||lg.schedule?.length){
+        const req=_mtReadMatchup(lg,week);
+        if (view.req!==req){
+          view.req=req;view.pending=true;
+          req.then(pairs=>{if(view.req===req){view.pairs=pairs;view.failed=false;}},()=>{
+            if(view.req===req)view.failed=true;
+          }).then(()=>{if(view.req===req){view.pending=false;draw();}});
+        }
+      }
+      draw();
+    });
+    while(root.children.length>leagues.length)root.lastElementChild.remove();
   }
 
   function _mtDrawMatchups(box,view,stale=false) {
@@ -73479,7 +73632,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       let wkHtml = '';
       if (wkNum) {
         const out = { mt: true };
-        const wv = (typeof window._weeklyAdjustPpg === 'function') ? window._weeklyAdjustPpg(d, ppg, out) : null;
+        const wv = _mtWeeklyMean(d,ppg,_mtActiveSavedLeague(),out);
         const wkTxt = out.src === 'bye' ? 'BYE' : out.src === 'out' ? 'OUT' : (wv != null && isFinite(wv) ? wv : '—');
         const wkColor = out.src === 'bye' || out.src === 'out' ? '#ef4444' : 'var(--text)';
         const wkRk = (typeof wkTxt === 'number' && wkTxt > 0) ? _mtPosRankTag(d.s, wkTxt, true) : '';
@@ -74459,11 +74612,55 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
 
   // The shared totals and postgame logs use Sleeper half PPR. Adjust the
   // categories the league imports, retaining other plays (e.g. conversions).
+  // Never consult the currently selected rankings format for a saved lineup.
+  function _mtLeagueFormat(lg) {
+    const f = (lg ? lg.format : _mtFormat) || {}, s = lg?.scoring || {};
+    return {...f, ppr:Number(s.rec ?? f.ppr ?? .5), tep:Number(s.bonus_rec_te ?? f.tep ?? 0),
+      passTd:Number(s.pass_td ?? f.passTd ?? 4)};
+  }
+
+  function _mtPassAndRushRules(lg) {
+    const f=_mtLeagueFormat(lg), s=lg?.scoring || {};
+    return [
+      ['pass_td','ptd', f.passTd-4], ['pass_yd','py',(s.pass_yd ?? .04)-.04],
+      ['pass_int','int',(s.pass_int ?? (String(lg?.leagueId).startsWith('espn_') ? -2 : -1))+1],
+      ['rush_td','rtd',(s.rush_td ?? 6)-6], ['rush_yd','ry',(s.rush_yd ?? .1)-.1],
+      ['rec_td','rctd',(s.rec_td ?? 6)-6], ['rec_yd','rcy',(s.rec_yd ?? .1)-.1],
+      ['fum_lost','fl',(s.fum_lost ?? -2)+2], ['rush_att','ra',s.rush_att ?? 0],
+      ['pass_cmp','cmp',s.pass_cmp ?? 0], ['pass_att','att',s.pass_att ?? 0],
+      ['pass_2pt','p2',(s.pass_2pt ?? 2)-2], ['rush_2pt','r2',(s.rush_2pt ?? 2)-2],
+      ['rec_2pt','rc2',(s.rec_2pt ?? 2)-2]
+    ].filter(r=>r[2]!==0 && Number.isFinite(r[2]));
+  }
+  function _mtCatchRate(d,lg) {
+    const f=_mtLeagueFormat(lg);
+    return f.ppr + (d.s==='TE' ? f.tep : Number(lg?.scoring?.['bonus_rec_'+d.s.toLowerCase()] ?? 0));
+  }
+  // Translate this week's model mean to the league's reception rate and
+  // use the weekly stat forecast for scoring adjustments when available.
+  function _mtWeeklyMean(d,base,lg,out={}) {
+    if (typeof window._weeklyAdjustPpg!=='function') return base;
+    const delta=_mtScoringDelta(d), rate=_mtCatchRate(d,lg);
+    const weekly=scoringFmt=>window._weeklyAdjustPpg(d,Math.max(0,base-delta),Object.assign(out,{mt:true,scoringFmt}));
+    let mean;
+    if ([0,.5,1].includes(rate)) mean=weekly(rate===1?'ppr':rate===0?'std':'half');
+    else {
+      const std=weekly('std'),ppr=weekly('ppr');
+      mean=std+rate*(ppr-std);
+    }
+    if (!Number.isFinite(mean) || out.src==='bye' || out.src==='out' || mean===0) return 0;
+    const st=window._weeklyStatProjFor?.(d.n);
+    if (out.src==='base') return mean+delta;
+    for (const [key,short,change] of _mtPassAndRushRules(lg)) {
+      if (Number.isFinite(st?.[short])) mean+=st[short]*change;
+      else if (key==='pass_td' && d.s==='QB') mean+=delta;
+    }
+    return Math.round(mean*100)/100;
+  }
   function _mtGameScore(d, lg, log, official) {
     if (Number.isFinite(official)) return official;
     const half = window._liveActualFor?.(d, 'half') ?? log?.fpts;
-    const f = lg?.format || _mtFormat, s = lg?.scoring || {};
-    const rec = (f.ppr ?? s.rec ?? .5) + (d.s === 'TE' ? (f.tep ?? s.bonus_rec_te ?? 0) : 0);
+    const rec = _mtCatchRate(d,lg);
     const espn = String(lg?.leagueId || '').startsWith('espn_');
     if (d.s === 'K' || d.s === 'DST') {
       if (!espn) return half ?? null;
@@ -74481,21 +74678,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       return allowed + (st.sack || 0) + 2*((st.int || 0)+(st.fum_rec || 0)+(st.safe || 0)+(st.blk_kick || 0))
         + 6*((st.def_td || 0)+(st.def_st_td || 0));
     }
-    const changes = [
-      ['pass_td','ptd',(f.passTd ?? s.pass_td ?? 4) - 4],
-      ['pass_yd','py',(s.pass_yd ?? .04) - .04],
-      ['pass_int','int',(s.pass_int ?? (espn ? -2 : -1)) + 1],
-      ['rush_td','rtd',(s.rush_td ?? 6) - 6],
-      ['rush_yd','ry',(s.rush_yd ?? .1) - .1],
-      ['rec_td','rctd',(s.rec_td ?? 6) - 6],
-      ['rec_yd','rcy',(s.rec_yd ?? .1) - .1],
-      ['fum_lost','fl',(s.fum_lost ?? -2) + 2]
-    ].filter(([, , delta]) => delta !== 0);
-    const stats = !log && (changes.length || half == null) ? window._liveStatLine?.(d) : null;
+    const changes = _mtPassAndRushRules(lg);
+    const stats = window._liveStatLine?.(d);
     if (changes.length && !log && !stats) return null;
-    const base = stats?.pts_half_ppr ?? half ?? (stats?.gp ? 0 : null);
+    const base = stats?.pts_half_ppr ?? (Number.isFinite(stats?.pts_std) ?
+      stats.pts_std + .5*(stats.rec||0) : half ?? (stats?.gp ? 0 : null));
     if (!Number.isFinite(base)) return null;
-    const catches = stats?.rec ?? log?.rec ?? ((window._liveActualFor?.(d, 'ppr') ?? base) - (window._liveActualFor?.(d, 'std') ?? base));
+    const catches = stats ? (stats.rec || 0) : log?.rec ?? ((window._liveActualFor?.(d, 'ppr') ?? base) - (window._liveActualFor?.(d, 'std') ?? base));
     let pts = base + (rec - .5) * catches;
     for (const [key, short, delta] of changes) pts += (stats?.[key] ?? log?.[short] ?? 0) * delta;
     return Math.round(pts * 100) / 100;
@@ -74537,7 +74726,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     }
 
     // Get projected PPG for each player, adjusted for league scoring
-    const pprVal = _mtFormat.ppr != null ? _mtFormat.ppr : 0.5;
+    const league = opts?.league || (isWkBasis && _mtActiveSavedLeague()) || {format:_mtFormat};
 
     // Jack's weekly board rank lookup (name → 1-based rank), weekly basis only.
     // versionBoards.jacks.weekly is D indices in board order; follows Redraft
@@ -74575,21 +74764,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       // into K/DEF slots instead of a hardcoded 0 — lineup totals include
       // the whole starting lineup.
       let ppg = (typeof ppgOverride === 'function') ? (ppgOverride(name, d) || 0) : _mtGetPlayerPpg(name);
-      if (isWkBasis && ppg > 0 && typeof window._weeklyAdjustPpg === 'function') {
-        // Weekly sources price standard scoring — adjust the base, then
-        // re-add the league's TE-premium / pass-TD delta.
-        const sDelta = _mtScoringDelta(d);
-        const weekly = scoringFmt => window._weeklyAdjustPpg(d, Math.max(0,ppg-sDelta), {mt:true,scoringFmt});
-        let adj;
-        if ([0,0.5,1].includes(pprVal)) adj=weekly(pprVal===1?'ppr':pprVal===0?'std':'half');
-        else {
-          const std=weekly('std');
-          adj=std + pprVal*(weekly('ppr')-std);
-        }
-        // Adjusted 0 with a real season projection = the injury gate fired
-        // (IR/PUP/Out in-season) — bench them like a bye.
-        if (!adj && !out) out = 'OUT';
-        ppg = adj ? Math.round((adj + sDelta) * 10) / 10 : 0;
+      if (isWkBasis) {
+        const result={};
+        ppg = _mtWeeklyMean(d,ppg,league,result);
+        if (result.src==='bye') out='BYE';
+        if (result.src==='out') out='OUT';
+        if (out) ppg=0;
       }
       // Keep the slot locked from kickoff. Each player contributes exactly
       // one full-game estimate while playing, then just his final points.
@@ -74602,10 +74782,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           const si = lockStarters.indexOf(name);
           locked = si >= 0 ? 'start' : 'bench';
           const id = (si >= 0 && opts.team?.slStarters?.[si]) || d._slId || (d.s === 'DST' && teamAbbr(d.t));
-          const act = _mtGameScore(d, opts.league, log, opts.scores?.[id]);
+          const act = _mtGameScore(d, league, log, opts.scores?.[id]);
           live = { st: g.st, tag: g.tag, slotIdx: si >= 0 ? si : null, actual: act };
           if (g.st === 'in') {
-            ppg = _liveProjectedPoints(d, g, act, ppg, opts.league, live);
+            ppg = out ? (act ?? 0) : _liveProjectedPoints(d, g, act, ppg, league, live);
             live.projected = Math.round(ppg * 10) / 10; // keep full precision for the lineup sum
           } else if (g.st === 'post') {
             ppg = act ?? 0;
@@ -74700,7 +74880,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   function _mtPosRankPool(pos, weekly) {
     const wk = window._weeklyActiveWeek || window._weeklyPublishedWeek || 1;
     const f = _mtFormat || {};
-    const ck = [pos, weekly ? 'w' + wk : 's', f.ppr, f.bestBall ? 1 : 0, f.tep || 0, f.passTd != null ? f.passTd : 4].join('|');
+    const lg = weekly ? _mtActiveSavedLeague() : null;
+    const ck = [pos, lg?.leagueId, JSON.stringify(lg?.scoring), weekly ? 'w' + wk : 's', f.ppr, f.bestBall ? 1 : 0, f.tep || 0, f.passTd != null ? f.passTd : 4].join('|');
     let e = _mtPpgRankCache[ck];
     if (e && Date.now() - e.t < 60000) return e.vals;
     const vals = [];
@@ -74709,11 +74890,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       let v = 0;
       try {
         v = _mtGetPlayerPpg(d.n) || 0;
-        if (weekly && v > 0 && typeof window._weeklyAdjustPpg === 'function') {
-          const sDelta = _mtScoringDelta(d);
-          const adj = window._weeklyAdjustPpg(d, Math.max(0, v - sDelta), { mt: true });
-          v = adj ? Math.round((adj + sDelta) * 10) / 10 : 0;
-        }
+        if (weekly) v = _mtWeeklyMean(d,v,lg);
       } catch (_) { v = 0; }
       if (v > 0) vals.push(v);
     });
@@ -75415,7 +75592,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const p = [];
     if (f.type) p.push(f.type.charAt(0).toUpperCase() + f.type.slice(1));
     if (f.sf) p.push('SF');
-    p.push(f.ppr === 1 ? 'PPR' : f.ppr === 0.5 ? '.5 PPR' : 'STD');
+    p.push(f.ppr === 1 ? 'PPR' : f.ppr === 0.5 ? '.5 PPR' : f.ppr ? f.ppr+' PPR' : 'STD');
+    if (f.tep) p.push('TE +'+f.tep);
+    if (f.passTd!=null && f.passTd!==4) p.push(f.passTd+'pt pass TD');
     return p.join(' · ');
   }
   function _mtActiveSavedIdx() {
@@ -75601,6 +75780,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   let _mtOpenFirstPending = false;
   window._mtRenderSavedTeams = function(leagues) { return _mtRenderSavedTeams(leagues || window._mtSavedLeagues || []); }; // debug/harness hook
   function _mtRenderSavedTeams(leagues) {
+    if (!leagues?.length) document.getElementById('mtScoreList')?.replaceChildren();
+    if (_mtMyScoresOpen()) _mtRefreshScores();
     // Tier chips + lineup flags need the board — first auth render can beat
     // the data boot; re-render once it lands.
     if ((typeof D === 'undefined' || !D.length) && !_mtSavedTierRetry) {
@@ -75692,7 +75873,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const hit = _mtSavedTierCache.get(key);
       if (hit && hit.liveKey === liveKey && Date.now() - hit.ts < hit.ttl) return hit.info;
       const prevFormat = _mtFormat;
-      _mtFormat = { ...lg.format };
+      _mtFormat = _mtLeagueFormat(lg);
       let info = null;
       try {
         const teams = _mtScoreSnapshotTeams(lg);
@@ -75819,7 +76000,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const lg = leagues[idx];
 
     // Restore format
-    if (lg.format) _mtFormat = { ...lg.format };
+    if (lg.format) _mtFormat = _mtLeagueFormat(lg);
     // Yahoo saves made from a pre-0.9.38 extension export carry the glossary
     // slots (every league SUPERFLEX) - clean them on load (_mtYahooGlossaryFix).
     if (lg.format && String(lg.leagueId || '').indexOf('yahoo_') === 0) {
@@ -76288,7 +76469,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       t = { ...t, ...current, players: [...players] };
     }
     if (!Array.isArray(t.starters)) return null;
-    const scores = saved?.week === wk && saved.phase === window._liveScorePhase(wk) ? saved.scores.get(String(t.id)) : null;
+    const fresh = _mtFreshScores(saved,wk);
+    const scores = fresh ? saved.scores.get(String(t.id)) : null;
+    const official = fresh ? saved.totals?.get(String(t.id)) : null;
     const lu = _mtBestLineup(t.players || [], basis, null, { starters: t.starters, league, team: t, scores });
     if (!lu) return null;
     const info = new Map();
@@ -76329,23 +76512,24 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // Locked players (game kicked off) — starters stay, bench stays.
     const locked = [];
     info.forEach(p => { if (p.locked) locked.push(p); });
-    return { lineup: lu, basis, week: wk, actual, actualPts: r1(actualPts), optimalPts: r1(optimalPts), delta: r1(optimalPts - actualPts), shouldStart, shouldSit, moves, empty, flagged, entry, locked };
+    return { lineup: lu, basis, week: wk, actual, official, actualPts: r1(actualPts), optimalPts: r1(optimalPts), delta: r1(optimalPts - actualPts), shouldStart, shouldSit, moves, empty, flagged, entry, locked };
   }
   // actualPts is the expected finish of the lineup the manager actually set.
   // Only starters who have kicked off contribute to the score so far.
   function _mtStarterTotals(a) {
     if (!a.week) return null;
     const starters = a.actual.filter(Boolean).map(a.entry).filter(p => p.d);
-    if (!starters.length) return null;
+    if (!starters.length && !Number.isFinite(a.official)) return null;
     const started = starters.filter(p => p.live);
     const reported = started.filter(p => Number.isFinite(p.live.actual));
-    const pending = started.length !== reported.length;
-    const missingFinal = started.some(p => p.live.st === 'post' && !Number.isFinite(p.live.actual));
+    const missing = starters.length !== a.actual.filter(Boolean).length;
+    const pending = started.length !== reported.length || missing;
     const done = starters.every(p => p.live?.st === 'post');
     const points = reported.reduce((sum,p) => sum + p.live.actual, 0);
     return {
-      scored: pending && !reported.length ? null : Math.round(points * 10) / 10,
-      projected: done || missingFinal ? null : a.actualPts,
+      scored: Number.isFinite(a.official) ? a.official : pending && !reported.length ? null : Math.round(points * 100) / 100,
+      projected: done || pending ? null :
+        Number.isFinite(a.official) ? Math.round((a.actualPts+a.official-points)*10)/10 : a.actualPts,
       label: pending ? 'Updating' : done ? 'Final' : 'Scored (proj.)'
     };
   }
@@ -76360,6 +76544,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // Live-week module repaints here when a game kicks off / goes final while
   // My Teams is open (locks flip, actual points land).
   window._mtLiveRefresh = function () {
+    if (_mtMyScoresOpen()) { _mtRefreshScores(); return; }
     try {
       window._mtRefreshMatchups();
       if (_mtLineupCheckOpen) _mtRenderLineupCheck();

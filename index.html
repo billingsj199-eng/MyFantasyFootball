@@ -107,12 +107,12 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-18-scores1" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-19-myscores1" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-19-prospect1" as="script">
+<link rel="preload" href="app.js?v=2026-12-19-myscores1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -123,7 +123,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-19" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-19" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-18-scores1">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-19-myscores1">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-matchcard1">
 <link rel="stylesheet" href="styles/community.css?v=2026-12-18-tradevotes">
 <link rel="stylesheet" href="styles/home-daily.css?v=2026-12-18-stats1">
@@ -3666,12 +3666,18 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <div style="display:flex;align-items:center;gap:10px">
 <div class="mt-src-tabs" role="tablist">
 <button onclick="window._mtSwitchSource('sleeper')" id="mtSrcSleeper" class="mt-src-btn sc-label active" role="tab">Leagues</button>
+<button type="button" onclick="window._mtSwitchSource('scores')" id="mtSrcScores" class="mt-src-btn sc-label" role="tab" aria-controls="mtSectionScores" aria-selected="false">My Scores</button>
 <button onclick="window._mtSwitchSource('underdog')" id="mtSrcUnderdog" class="mt-src-btn sc-label" role="tab">Underdog</button>
 </div>
 <button class="help-btn" id="mtHelpBtn" title="How to read the My Teams dashboard">?</button>
 </div>
 </div>
 
+<section id="mtSectionScores" aria-labelledby="mtSrcScores" role="tabpanel" hidden>
+<div class="mt-score-heading"><h2 id="mtScoreWeek">My matchups</h2><span id="mtScoreUpdated"></span></div>
+<p class="mt-score-help">Points scored and projected finals for your starting lineups. Open a matchup for player scores. Private leagues use the last synced lineup.</p>
+<div id="mtScoreList"></div>
+</section>
 <!-- SLEEPER SECTION -->
 <div id="mtSectionSleeper">
 
@@ -6446,7 +6452,7 @@ window.addEventListener('load', function() {
 <script defer src="community-format.js?v=2026-12-18-tradevotes"></script>
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
 <script defer src="game-rewards.js?v=2026-12-18-locker1"></script>
-<script defer src="app.js?v=2026-12-19-prospect1"></script>
+<script defer src="app.js?v=2026-12-19-myscores1"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-18-matchcard1"></script>

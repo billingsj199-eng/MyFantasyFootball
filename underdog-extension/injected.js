@@ -921,12 +921,154 @@
     setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (_) {} }, 120000);
     return fname;
   }
+  // ==========================================================================
+  // v0.18.35 (Jack 12-15): PLAYOFF-GROUPS PULL — every best-ball tournament.
+  // For each tournament you have entries in, finds the LATEST round that
+  // holds your entries (Round 2+ = playoff groups once Underdog posts them;
+  // opts.minRound 1 takes Round-1 drafts too), then reads each of your groups
+  // with every entry's roster. Saves mff_ud_groups_<stamp>.json:
+  //   { kind:'mff_ud_groups', v:1, pulledAt, me, apps:[[name,pos,pts]],
+  //     groups:[{ tournament, tournamentId, round:{id,number,title}, draftId,
+  //               myEntryId, entries:[[entryId, [appIdx...], username]] }],
+  //     notes:[...] }
+  // A playoff group is a "draft" on Underdog's side; if its entries carry no
+  // picks the group is still listed (empty rosters) and a note says so, with
+  // the keys Underdog did send, so the parser can be fixed from one file.
+  // ==========================================================================
+  var _gp = { running: false };
+  function gpRosters(dd) {
+    var d = (dd && dd.draft) || dd || {}, byEntry = {}, order = [];
+    (d.picks || []).forEach(function (p) {
+      var k = p.draft_entry_id;
+      if (!k) return;
+      if (!byEntry[k]) { byEntry[k] = []; order.push(k); }
+      byEntry[k].push(p.appearance_id);
+    });
+    // a group's entries may carry their rosters directly instead of picks
+    (d.draft_entries || d.entries || []).forEach(function (e) {
+      var k = e.id || e.draft_entry_id;
+      if (!k) return;
+      var apps = e.appearance_ids || (e.picks || []).map(function (p) { return p.appearance_id; });
+      if (!byEntry[k]) { byEntry[k] = []; order.push(k); }
+      if (!byEntry[k].length && apps && apps.length) byEntry[k] = apps.slice();
+    });
+    var users = {};
+    (d.draft_entries || d.entries || []).forEach(function (e) {
+      var k = e.id || e.draft_entry_id;
+      users[k] = e.username || (e.user && e.user.username) || '';
+    });
+    return order.map(function (k) { return { id: k, apps: byEntry[k], user: users[k] || '' }; });
+  }
+  async function gpPull(opts) {
+    if (_gp.running || _lb.running) { lbStatus('Another pull is running.'); return null; }
+    var o = { delayMs: 450, minRound: 2 };
+    if (opts) for (var k in opts) o[k] = opts[k];
+    _gp.running = true; _lb.running = true; _lb.stop = false;
+    var t0 = Date.now(), reqs = 0, err = null;
+    var meUser = (lbCached(/^\/v1\/user$/) || {}).user || {};
+    var out = { kind: 'mff_ud_groups', v: 1, pulledAt: new Date().toISOString(),
+                me: { userId: meUser.id || null, username: meUser.username || null }, apps: [], groups: [], notes: [] };
+    var appIx = {}, appMaps = {}, slateTxt = {}, failed = 0;
+    try {
+      lbStatus('Looking up your live tournaments…');
+      var live = await lbGet(LB_API + '/v2/user/sports/nfl/live_slates?best_ball=true', o); reqs++;
+      var rounds = [], seen = {};
+      var slates = (live && live.slates) || [];
+      for (var i = 0; i < slates.length; i++) {
+        slateTxt[slates[i].id] = (slates[i].title || '') + ' ' + (slates[i].description || '');
+        var tr = await lbGet(LB_API + '/v1/user/slates/' + slates[i].id + '/tournament_rounds', o); reqs++;
+        ((tr && tr.tournament_rounds) || []).forEach(function (r) { if (r && r.id && !seen[r.id]) { seen[r.id] = 1; rounds.push(r); } });
+      }
+      // newest round first within each tournament
+      rounds.sort(function (a, b) { return (b.number || 0) - (a.number || 0); });
+      // STRUCTURE (Jack 12-15: "each format, how many pods and money per
+      // round/placement"): every round object Underdog sent, as is (group
+      // sizes, advance counts, payouts live in here), plus any payout/prize
+      // responses the Underdog app has loaded in this tab — open a
+      // tournament's Payouts screen before pulling and it comes along.
+      out.structure = { rounds: rounds.map(function (r) { return r; }), payouts: {} };
+      Object.keys(window.__mffUDCache || {}).forEach(function (key) {
+        if (/payout|prize|rules/i.test(key) && window.__mffUDCache[key] && window.__mffUDCache[key].data) out.structure.payouts[key] = window.__mffUDCache[key].data;
+      });
+      var doneTour = {};
+      for (var ri = 0; ri < rounds.length; ri++) {
+        var round = rounds[ri], tid = (round.tournament && round.tournament.id) || round.tournament_id || round.id;
+        var tName = (round.tournament && round.tournament.title) || round.title || 'tournament';
+        if (doneTour[tid] || (round.number || 1) < o.minRound) continue;
+        var myDrafts = [];
+        for (var pg = 1; pg && pg < 200; ) {
+          var dl = await lbGet(LB_API + '/v1/user/tournament_rounds/' + round.id + '/drafts?page=' + pg, o); reqs++;
+          myDrafts = myDrafts.concat((dl && dl.drafts) || []);
+          pg = dl && dl.meta && dl.meta.next ? dl.meta.next : 0;
+        }
+        if (!myDrafts.length) continue;
+        doneTour[tid] = 1;
+        var mapKey = round.slate_id + '|' + ((round.tournament && round.tournament.contest_style_id) || '');
+        if (!appMaps[mapKey]) appMaps[mapKey] = await lbAppearanceMap(round, o);
+        var amap = appMaps[mapKey];
+        var ix = function (id) {
+          if (appIx[id] === undefined) { appIx[id] = out.apps.length; out.apps.push(amap[id] || ['?' + id, '', null]); }
+          return appIx[id];
+        };
+        for (var d = 0; d < myDrafts.length; d++) {
+          var md = myDrafts[d];
+          // v0.18.36: one group that won't load no longer ends the whole pull
+          var dd = null;
+          try { dd = await lbGet(LB_API + '/v2/drafts/' + md.id, o); reqs++; } catch (eG) {
+            if (_lb.stop || /signed out/.test(String(eG && eG.message))) throw eG;
+            failed++; out.notes.unshift(tName + ' group ' + md.id + ' did not load: ' + ((eG && eG.message) || eG)); continue;
+          }
+          var ros = gpRosters(dd);
+          if (!ros.length || ros.every(function (r) { return !r.apps.length; })) {
+            if (out.notes.length < 5) out.notes.push(tName + ' round ' + (round.number || '?') + ' group ' + md.id + ': no rosters found; keys = ' +
+              Object.keys((dd && dd.draft) || dd || {}).join(','));
+          }
+          out.groups.push({
+            tournament: tName, tournamentId: tid, round: { id: round.id, number: round.number || null, title: round.title || null },
+            draftId: md.id, myEntryId: md.user_draft_entry_id || null,
+            sf: /super.?flex/i.test(JSON.stringify(round) + (slateTxt[round.slate_id] || '')),
+            entries: ros.map(function (r) { return [r.id, r.apps.map(ix), r.user]; })
+          });
+          if (d % 5 === 4 || d === myDrafts.length - 1) lbStatus(tName + ' round ' + (round.number || '?') + ': your groups ' + (d + 1) + '/' + myDrafts.length);
+        }
+      }
+    } catch (e) { err = (e && e.message) || String(e); }
+    _gp.running = false; _lb.running = false;
+    if (!out.groups.length && !(out.structure && out.structure.rounds.length)) {
+      lbStatus(err ? 'Nothing saved: ' + err : 'Nothing found to save.', { done: true });
+      return out;
+    }
+    if (!out.groups.length) out.notes.unshift('No playoff groups with your teams yet (Round ' + o.minRound + '+) — this file carries each tournament\'s structure only.');
+    out.failed = failed;
+    // v0.19.0: the sidebar's LIVE tab keeps the groups (chrome.storage) and sims them during games
+    try { window.postMessage({ source: 'mff-gp-result', out: out, err: err || null }, '*'); } catch (_) {}
+    if (o.noFile) {
+      lbStatus('Done — ' + out.groups.length + ' of your playoff groups loaded (' + reqs + ' requests in ' + Math.round((Date.now() - t0) / 1000) + 's).' +
+        (failed ? ' ' + failed + ' groups did not load, pull again.' : '') + (err ? ' (stopped early: ' + err + ')' : ''), { done: true, groups: out.groups.length });
+      return out;
+    }
+    var fname = 'mff_ud_groups_' + out.pulledAt.replace(/[-:]/g, '').replace('T', '_').slice(0, 13) + '.json';
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+    a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (_) {} }, 120000);
+    var perT = {};
+    out.groups.forEach(function (g) { var k = g.tournament + (g.sf ? ' [SF]' : '') + ' (groups of ' + g.entries.length + ')'; perT[k] = (perT[k] || 0) + 1; });
+    var perTxt = Object.keys(perT).sort().map(function (k) { return k + ': ' + perT[k]; }).join(' · ');
+    lbStatus('Done — ' + (perTxt ? perTxt + '. ' : '') + (failed ? '⚠ ' + failed + ' groups did not load, pull again. ' : '') + out.groups.length + ' of your groups + ' + out.structure.rounds.length + ' tournament rounds\' structure (' + reqs + ' requests in ' + Math.round((Date.now() - t0) / 1000) + 's) → ' + fname +
+      ' in Downloads. Load it in Sim Lab → BEST BALL → THIS WEEK.' + (out.notes.length ? ' ⚠ ' + out.notes[0] : '') + (err ? ' (stopped early: ' + err + ')' : ''), { done: true });
+    return out;
+  }
+  window.__mffPullGroups = gpPull;
+
   window.__mffPullLeaderboard = lbPull;
   window.__mffStopLeaderboard = function () { _lb.stop = true; };
   window.__mffSaveLeaderboard = lbSave;
   window.addEventListener('message', function (ev) {
     if (!ev.data || ev.data.source !== 'mff-lbpull') return;
     if (ev.data.cmd === 'stop') { _lb.stop = true; return; }
+    if (ev.data.cmd === 'start' && ev.data.mode === 'groups') { gpPull(ev.data.noFile ? { noFile: true } : null); return; }
     if (ev.data.cmd === 'start') lbPull(ev.data.mode === 'mypods' ? { mode: 'mypods' } : null);
   });
 

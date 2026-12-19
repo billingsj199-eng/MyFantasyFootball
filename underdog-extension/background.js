@@ -169,3 +169,133 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     .catch((e) => sendResponse({ ok: false, error: String(e) }));
   return true;
 });
+
+// --- LIVE tab: playoff-group chances during games (v0.19.0) -------------------------
+// Same public feeds the site's live layer reads when its own feed is out of reach:
+// the NFL scoreboard (site.api.espn.com) and per-player fantasy totals
+// (api.sleeper.com/stats). Both send CORS *, so no new host permission is needed.
+// The site export (sim_proj_2026.json) gives this week's pre-game projection per
+// player and the live model tables; data/live_situations.js is the site's late-game
+// model. Everything is slimmed here so the content script gets small messages.
+const MFF_LIVE_SB_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+const MFF_LIVE_STATS_URL = (yr, wk) => 'https://api.sleeper.com/stats/nfl/' + yr + '/' + wk +
+  '?season_type=regular&position[]=QB&position[]=RB&position[]=WR&position[]=TE';
+const MFF_LIVE_SIT_URL = 'https://www.myfantasyfootball.co/data/live_situations.js';
+function _mffLiveGet(url) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 15000);
+  return fetch(url, { cache: 'no-store', signal: ctl.signal, headers: { 'Accept': 'application/json' } })
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r; })
+    .finally(() => clearTimeout(t));
+}
+// Scoreboard: keep only what the live layer reads (status, clock, score, possession).
+function _mffLiveSlimBoard(sb) {
+  const ev = ((sb && sb.events) || []).map((e) => {
+    const c = e.competitions && e.competitions[0];
+    if (!c) return null;
+    const s = c.status || {};
+    const sit = c.situation || null;
+    return {
+      date: e.date,
+      competitions: [{
+        status: { period: s.period, displayClock: s.displayClock,
+                  type: { state: s.type && s.type.state, name: s.type && s.type.name, completed: !!(s.type && s.type.completed) } },
+        competitors: (c.competitors || []).map((t) => ({ id: t.id, homeAway: t.homeAway, score: t.score,
+          team: { id: t.team && t.team.id, abbreviation: t.team && t.team.abbreviation } })),
+        situation: sit ? { possession: sit.possession, down: sit.down, distance: sit.distance, isGoalToGo: sit.isGoalToGo,
+                           homeTimeouts: sit.homeTimeouts, awayTimeouts: sit.awayTimeouts } : null
+      }]
+    };
+  }).filter(Boolean);
+  return { season: sb && sb.season, week: sb && sb.week, events: ev };
+}
+// Player totals: [name, pos, team, halfPpr, usage|null] for anyone with a stat line.
+function _mffLiveSlimStats(rows) {
+  const out = [];
+  for (const row of rows || []) {
+    const p = row && row.player, st = row && row.stats;
+    if (!p || !st || (st.pts_half_ppr == null && st.pts_ppr == null && !st.gp)) continue;
+    const name = ((p.first_name || '') + ' ' + (p.last_name || '')).trim();
+    if (!name) continue;
+    let use = null;
+    for (const k of ['rec_tgt', 'rush_att', 'pass_att', 'off_snp', 'tm_off_snp']) {
+      if (Number.isFinite(st[k]) && st[k] >= 0) { if (!use) use = {}; use[k] = st[k]; }
+    }
+    out.push([name, p.position || '', row.team || p.team || '', +st.pts_half_ppr || 0, use]);
+  }
+  return out;
+}
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || (msg.type !== 'mff-live-board' && msg.type !== 'mff-live-stats' && msg.type !== 'mff-live-proj' && msg.type !== 'mff-live-sit')) return false;
+  if (msg.type === 'mff-live-board') {
+    _mffLiveGet(MFF_LIVE_SB_URL).then((r) => r.json())
+      .then((sb) => sendResponse({ ok: true, data: _mffLiveSlimBoard(sb), at: Date.now() }))
+      .catch((e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
+  if (msg.type === 'mff-live-stats') {
+    const yr = +msg.season || 2026, wk = +msg.week;
+    if (!(wk >= 1 && wk <= 18)) { sendResponse({ ok: false, error: 'bad week' }); return false; }
+    _mffLiveGet(MFF_LIVE_STATS_URL(yr, wk)).then((r) => r.json())
+      .then((rows) => sendResponse({ ok: true, data: _mffLiveSlimStats(rows), week: wk, at: Date.now() }))
+      .catch((e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
+  if (msg.type === 'mff-live-proj') {
+    // this week's projections + the live model tables, cached 15 min (the
+    // export refreshes daily and about 30 min before each kickoff window)
+    const KEY = 'mff_live_proj_cache', TTL = 15 * 60 * 1000;
+    chrome.storage.local.get([KEY], (got) => {
+      const c = got && got[KEY];
+      if (c && c.weeks && !msg.force && Date.now() - c.fetchedAt < TTL) { sendResponse({ ok: true, data: c }); return; }
+      _mffLiveGet(MFF_SIMPROJ_URL + '?t=' + Date.now()).then((r) => r.json())
+        .then((d) => {
+          const cw = +d.currentWeek || 1, weeks = {};
+          Object.keys(d.weeks || {}).forEach((w) => {
+            if (+w < cw || +w > 17) return;
+            const m = {};
+            Object.keys(d.weeks[w] || {}).forEach((n) => { const r = d.weeks[w][n]; if (r && typeof r[0] === 'number') m[n] = r[0]; });
+            weeks[w] = m;
+          });
+          const slim = { fetchedAt: Date.now(), updated: d.updated || null, currentWeek: cw, weeks,
+                         teamOf: d.teamOf || {}, liveModel: d.liveModel || null };
+          chrome.storage.local.set({ [KEY]: slim });
+          sendResponse({ ok: true, data: slim });
+        })
+        .catch((e) => {
+          if (c && c.weeks) sendResponse({ ok: true, data: c, stale: true });
+          else sendResponse({ ok: false, error: String(e) });
+        });
+    });
+    return true;
+  }
+  // msg.type === 'mff-live-sit': the site's late-game model file (window.X = {...};
+  // statements) parsed as JSON here, never evaluated. Cached 6 h.
+  const KEY = 'mff_live_sit_cache', TTL = 6 * 3600 * 1000;
+  chrome.storage.local.get([KEY], (got) => {
+    const c = got && got[KEY];
+    if (c && c.model && Date.now() - c.fetchedAt < TTL) { sendResponse({ ok: true, data: c.model }); return; }
+    _mffLiveGet(MFF_LIVE_SIT_URL + '?t=' + Date.now()).then((r) => r.text())
+      .then((txt) => {
+        let model = null;
+        const re = /window\.MFF_SITUATIONS(?:\.([A-Za-z_]\w*))?\s*=\s*/g;
+        const hits = [];
+        let m;
+        while ((m = re.exec(txt))) hits.push({ key: m[1] || null, from: re.lastIndex, at: m.index });
+        hits.forEach((h, i) => {
+          const end = i + 1 < hits.length ? hits[i + 1].at : txt.length;
+          const body = txt.slice(h.from, end).trim().replace(/;\s*$/, '');
+          const val = JSON.parse(body);
+          if (!h.key) model = val; else if (model) model[h.key] = val;
+        });
+        if (!model || !model.points) throw new Error('model file not understood');
+        chrome.storage.local.set({ [KEY]: { fetchedAt: Date.now(), model } });
+        sendResponse({ ok: true, data: model });
+      })
+      .catch((e) => {
+        if (c && c.model) sendResponse({ ok: true, data: c.model, stale: true });
+        else sendResponse({ ok: false, error: String(e) });
+      });
+  });
+  return true;
+});

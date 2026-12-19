@@ -171,6 +171,7 @@
       <button class="mff-tab active" data-tab="rankings">Rankings</button>
       <button class="mff-tab" data-tab="roster">Roster</button>
       <button class="mff-tab" data-tab="projections">Proj</button>
+      <button class="mff-tab" data-tab="live" title="Live chances for your playoff groups">Live</button>
       <button class="mff-tab" data-tab="settings">Settings</button>
     </div>
 
@@ -245,6 +246,9 @@
       <div id="mff-proj-roster" class="mff-proj-roster"></div>
     </div>
 
+    <!-- v0.19.0: LIVE tab (live-sim.js fills it): playoff-group chances during games -->
+    <div class="mff-section" id="mff-live-wrap" style="display:none"></div>
+
     <!-- Settings tab content — hidden by default, shown when Settings tab clicked -->
     <div class="mff-section" id="mff-settings-wrap" style="display:none">
       <h3>Account</h3>
@@ -294,6 +298,7 @@
 
       <h3 style="margin-top:8px">BBM Overall Leaderboard</h3>
       <button id="mff-lbq-btn" class="start-btn" style="margin-bottom:4px">Pull my draft groups (~2 min)</button>
+      <button id="mff-gp-btn" class="start-btn" style="margin-bottom:4px">Pull my playoff groups (all formats)</button>
       <button id="mff-lb-btn" class="start-btn" style="margin-bottom:4px">Pull full leaderboard (~3 hrs)</button>
       <div id="mff-lb-status" style="font-size:10px;color:#8a8d96;line-height:1.4">Every team's roster + points for the Sim Lab overall-standings sim. One request at a time; leave this tab open. Press again to stop and save.</div>
       <div class="mff-help-row"><button type="button" class="mff-help-link" data-mff-help="1">? What the tags and numbers mean</button></div>
@@ -815,6 +820,13 @@
         window.postMessage({ source: 'mff-lbpull', cmd: 'start', mode: 'mypods' }, '*');
       });
     }
+    // v0.18.35: real playoff groups, every best-ball tournament (Jack 12-15)
+    const gpBtn = document.getElementById("mff-gp-btn");
+    if (gpBtn) {
+      gpBtn.addEventListener("click", () => {
+        window.postMessage({ source: 'mff-lbpull', cmd: 'start', mode: 'groups' }, '*');
+      });
+    }
     if (lbBtn) {
       let lbRunning = false;
       lbBtn.addEventListener("click", () => {
@@ -862,6 +874,8 @@
         _show("mff-roster-wrap", tab === "roster");
         _show("mff-projections-wrap", tab === "projections");
         _show("mff-settings-wrap", tab === "settings");
+        _show("mff-live-wrap", tab === "live");
+        try { if (window.__mffLive && window.__mffLive.setVisible) window.__mffLive.setVisible(tab === "live"); } catch (_) {}
         if (tab === "projections") renderProjections();
       });
     });
@@ -6495,7 +6509,7 @@
 
     const hideWhenLocked = [
       'mff-setup', 'mff-tabs', 'mff-pick-line',
-      'mff-roster-wrap', 'mff-recs-wrap', 'mff-projections-wrap', 'mff-settings-wrap'
+      'mff-roster-wrap', 'mff-recs-wrap', 'mff-projections-wrap', 'mff-settings-wrap', 'mff-live-wrap'
     ];
 
     // Free portfolio sync: the Portfolio block lives on the lock screen while

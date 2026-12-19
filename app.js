@@ -72584,17 +72584,18 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const p = side.rows[i];
     if (!p) return '<span class="mt-duel-empty">'+(side.slots ? 'Empty slot' : 'Unavailable')+'</span>';
     const {d,live} = p;
-    const team = d && teamAbbr(d.t);
-    const game = d && window._liveGameFor(d);
+    const team = p.defTeam || (d && teamAbbr(d.t));
+    const game = p.defGame || (d && window._liveGameFor(d));
     const sched = game || (team && window.getNflScheduleForTeam?.(team)?.[_mtLineupWeek()]);
     const opp = sched?.opp ? (sched.home ? 'vs ' : '@') + sched.opp : '';
     const playing = live?.st === 'in';
-    const status = playing ? 'Live' : live ? 'Final' : sched?.bye ? 'Bye' : p.out || (d ? game?.kickLbl : 'Unavailable');
+    const status = playing ? 'Live' : live ? 'Final' : sched?.bye ? 'Bye' : p.out || (d || p.defTeam ? game?.kickLbl : Number.isFinite(p.defScore) ? 'Sleeper' : 'Unavailable');
     const meta = [slot.includes('FLEX') && p.pos, team, opp].filter(Boolean).join(' · ');
     const img = d && ([d._slImg,d._hsOrig].find(u => u?.includes('espncdn.com/')) || d._slImg);
     const name = d?.s === 'DST' ? _shortName(d.n) : p.name;
     const value = live ? '<strong>'+(personal&&Number.isFinite(live.actual)?live.actual.toFixed(2):_mtPointsText(live.actual))+'</strong>'+_mtEstimate(live.projected)
-      : d ? _mtEstimate(p.ppg) : '—';
+      : d || Number.isFinite(p.ppg) ? _mtEstimate(p.ppg) :
+        Number.isFinite(p.defScore) ? '<strong>'+p.defScore.toFixed(2)+'</strong>' : '—';
     const tag = d ? 'button' : 'span';
     const action = d ? `type="button" data-name="${_esc(d.n).replace(/"/g,'&quot;')}" onclick="window._mtOpenCardByName(this.dataset.name,true)"` : '';
     return `<${tag} class="mt-duel-player${playing?' is-live':''}" ${action}>
@@ -72635,6 +72636,89 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     return rows;
   }
 
+  // The offensive lineup optimizer intentionally skips defensive players.
+  // For submitted Sleeper lineups, use ID-based scoring without changing
+  // which players the optimizer ranks or putting them into offensive slots.
+  const _mtDefSlot = slot=>/^(IDP_FLEX|IDP|LB|DB|DL|DE|DT|CB|S)$/.test(slot);
+  let _mtDefFeed;
+  function _mtLoadDefenders(lg,week,view,draw) {
+    if (!/^\d+$/.test(lg.leagueId) || !lg.format?.rosterPositions?.some(_mtDefSlot) ||
+        view.defPending || Date.now() < (view.defNext||0)) return;
+    const read=async url=>{
+      const r=await fetch(url,{signal:AbortSignal.timeout(14000)});
+      if (!r.ok) throw new Error('Defender data unavailable');
+      return r.json();
+    };
+    if (!_mtDefFeed || _mtDefFeed.week!==week || Date.now()>=_mtDefFeed.next) {
+      const feed=_mtDefFeed={week,next:Date.now()+900000};
+      feed.request=read('https://api.sleeper.com/projections/nfl/2026/'+week+
+        '?season_type=regular&position[]=LB&position[]=DB&position[]=DL&position[]=CB&position[]=S&position[]=DE&position[]=DT')
+        .then(rows=>{
+          const projected=new Map();
+          for(const r of rows) {
+            if (r.season!='2026' || Number(r.week)!==Number(week) || !r.player_id || !r.team) continue;
+            projected.set(String(r.player_id),r);
+          }
+          if (!projected.size) throw new Error('No defender projections');
+          return projected;
+        }).catch(e=>{feed.next=Date.now()+60000;throw e;});
+    }
+    view.defPending=true;
+    Promise.all([_mtDefFeed.request,read('https://api.sleeper.app/v1/league/'+lg.leagueId)])
+      .then(([players,league])=>{
+        const rules=Object.entries(league.scoring_settings||{}).filter(([k,v])=>k.startsWith('idp_')&&Number.isFinite(v)&&v!==0);
+        if (!rules.length) throw new Error('No defensive scoring rules');
+        view.def={players,rules};
+        view.defNext=Date.now()+900000;
+      }).catch(()=>{view.defNext=Date.now()+60000;})
+      .finally(()=>{view.defPending=false;draw();});
+  }
+  function _mtScoreDefenders(side,lg,week,view) {
+    if (!side.slots?.some(s=>_mtDefSlot(s.slot)) || !/^\d+$/.test(lg.leagueId)) return side;
+    const saved=_mtWeekScores.get(lg),key=String(side.team.id);
+    const ids=(saved?.week===week && saved.lineups.get(key)?.slStarters) || side.team.slStarters || [];
+    const points=_mtFreshScores(saved,week) ? saved.scores.get(key) : null;
+    let missing=false,defenders=0;
+    for (let i=0;i<side.slots.length;i++) {
+      if (!_mtDefSlot(side.slots[i].slot)) continue;
+      const id=String(ids[i]||'0');
+      if (id==='0' && !side.rows[i]) continue;
+      defenders++;
+      const r=view.def?.players.get(id);
+      const name=r?.player?.last_name ? [r.player.first_name,r.player.last_name].filter(Boolean).join(' ') :
+        side.rows[i]?.name || 'Defender';
+      const official=points?.[id],pos=r?.player?.position || 'IDP';
+      const g=r && window._liveGameFor({s:pos,t:r.team,n:name});
+      const p=side.rows[i]={name,pos,defTeam:r?.team,defGame:g,defScore:official};
+      const scored=Number.isFinite(official);
+      const hasStats=r && view.def.rules.some(([k])=>Number.isFinite(r.stats?.[k]));
+      const pre=hasStats ? view.def.rules.reduce((sum,[k,v])=>sum+(r.stats[k]||0)*v,0) : null;
+      if (g?.st==='post' && scored) {
+        p.live={st:'post',tag:g.tag,actual:official};
+        p.ppg=official;
+      } else if (g?.st==='in' && scored) {
+        p.live={st:'in',tag:g.tag,actual:official};
+        if (Number.isFinite(g.f) && hasStats)
+          p.ppg=p.live.projected=official+pre*Math.max(0,Math.min(1,1-g.f));
+      } else if (g?.st==='pre' && hasStats) p.ppg=pre;
+      if (!Number.isFinite(p.ppg)) missing=true;
+    }
+    if (!defenders) return side;
+    const players=side.rows.filter(Boolean);
+    side.hasDefenders=true;
+    side.projected=null;
+    side.done=false;
+    if (missing || !Number.isFinite(side.scored) || players.some(p=>
+        (!p.d&&!p.defTeam) || (p.live&&!Number.isFinite(p.live.actual)))) {
+      side.note=view.defPending?'Checking IDP':'Projection incomplete';
+      return side;
+    }
+    side.note='';
+    side.done=players.every(p=>p.live?.st==='post'||p.out==='BYE'||(!p.live&&p.out==='OUT'));
+    if (!side.done) side.projected=side.scored+players.reduce((sum,p)=>sum+p.ppg-(p.live?.actual??0),0);
+    return side;
+  }
+
   // Personal score strip. No league selection, roster writes or season grades.
   const _mtScoreViews = new WeakMap();
   function _mtFreshScores(saved,week) {
@@ -72666,7 +72750,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     let a,b;
     try {
       _mtFormat=fmt;
-      const side=t=>_mtMatchupSide({...t,starters:_mtOrderedStarters(lg,t.starters)},lg);
+      const side=t=>_mtScoreDefenders(_mtMatchupSide({...t,starters:_mtOrderedStarters(lg,t.starters)},lg),lg,week,view);
       a=side(me);
       b=opponent?side(opponent):null;
     } finally { _mtFormat=prev; }
@@ -72693,6 +72777,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const notes=[official?'Official team totals from Sleeper':'Calculated from live player stats and imported scoring',
       last?'Points feed '+time(last):'Waiting for scoring feed',
       source!=='Sleeper'&&lg.savedAt?'Lineup synced '+_mtRelTime(lg.savedAt):'',
+      a.hasDefenders||b?.hasDefenders?'IDP estimates use Sleeper stats, league rules and time remaining':'',
       !b&&!view.pending?'No current pairing from '+source:'',
       !a.slots?'Sync this league to load starters':''].filter(Boolean);
     return summary+'<p class="mt-score-meta">'+_esc(notes.join(' · '))+'</p>'+
@@ -72735,6 +72820,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         card.innerHTML=html;view.card=card;view.html=html;
         if(focus>=0)card.querySelectorAll('summary,button')[focus]?.focus({preventScroll:true});
       }
+      _mtLoadDefenders(lg,week,view,draw);
       if (_mtScoreSource(lg)==='Sleeper'||_mtScoreSource(lg)==='ESPN'||lg.schedule?.length){
         const req=_mtReadMatchup(lg,week);
         if (view.req!==req){

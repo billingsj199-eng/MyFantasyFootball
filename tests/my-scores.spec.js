@@ -139,3 +139,35 @@ test('automatic refresh picks up stat corrections with a stationary clock',async
   await expect(matchup.locator('.mt-duel-points strong').first()).toHaveText('-1.25');
   await expect(matchup).toHaveAttribute('open','');
 });
+
+test('IDP slot scores by Sleeper ID and league rules without double counting finished players',async({page})=>{
+  await loadBoard(page);
+  await page.route('https://api.sleeper.com/projections/nfl/**',r=>r.fulfill({json:[
+    {player_id:'x',season:'2026',week:15,team:'LV',player:{first_name:'Nakobe',last_name:'Dean',position:'LB'},stats:{idp_tkl_solo:3,idp_tkl_ast:4}},
+    {player_id:'y',season:'2026',week:15,team:'SF',player:{first_name:'Fred',last_name:'Warner',position:'LB'},stats:{idp_tkl_solo:7}}
+  ]}));
+  await page.route('https://api.sleeper.app/v1/league/10001',r=>r.fulfill({json:{scoring_settings:{idp_tkl_solo:2,idp_tkl_ast:.5}}}));
+  await page.route('https://api.sleeper.app/v1/league/10001/matchups/15',r=>r.fulfill({json:[
+    {roster_id:1,matchup_id:1,points:12.25,starters:['a','x'],players_points:{a:10,x:2.25}},
+    {roster_id:2,matchup_id:1,points:9,starters:['c','y'],players_points:{c:0,y:9}}
+  ]}));
+  await page.evaluate(()=>{
+    const lg=structuredClone(window._mtSavedLeagues[0]);
+    lg.format.rosterPositions=['QB','IDP_FLEX'];
+    lg.teams.slice(0,2).forEach((t,i)=>{
+      t.starters[1]=i?'Fred Warner':'Nakobe Dean';
+      t.slStarters[1]=i?'y':'x';
+    });
+    window._liveGameFor=d=>d.t==='SF'?{st:'post',f:1,tag:'Final'}:d.t==='LV'||d.n==='Josh Allen'?{st:'in',f:.5,tag:'HALF'}:{st:'pre'};
+    window._mtSavedLeagues=[lg];
+    window._mtLiveRefresh();
+  });
+  const card=page.locator('#mtScoreList details');
+  await expect(card.locator('summary strong')).toHaveText(['12.25','9.00']);
+  await expect(card.locator('summary')).toContainText('Proj 26.3');
+  await expect(card.locator('summary')).toContainText('Proj 29.0');
+  await card.locator('summary').click();
+  await expect(card.locator('.mt-duel-row').last().locator('strong')).toHaveText(['2.25','9.00']);
+  await expect(card.locator('.mt-duel-row').last()).toContainText('6.3');
+  await expect(card.locator('.mt-duel-row').last()).not.toContainText('14.0');
+});

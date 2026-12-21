@@ -42,7 +42,14 @@
     //   beyond pick -.12, top-100 -.31). In-model with the data: all .738 -> .732, top-100 .703 -> .683. At 0 the
     //   backtest is unchanged by construction. FLOOR track.
     // (previous) QB: { dc: 0.2809, breakout: 0.12547, qbRush: 0.12547, prod: 0.11704, pff: 0.0721, ras: 0.0721, age: 0.06273, bigTime: 0.05431, qbAccuracy: 0.03558, turnoverRate: 0.02715, totalColFpts: 0.02715 }  // sum=1.00
-    QB:  { dc: 0.30581, breakout: 0.1366, qbRush: 0.1366, prod: 0.12742, pff: 0.07849, ras: 0.07849, age: 0.06829, qbAccuracy: 0.03874, totalColFpts: 0.02956 },  // sum=1.00
+    // v10.6 (Dec 21 2026): QB age x3 and career college fantasy points x4, others scaled down. Both add the most beyond
+    //   the pick for QBs (in-class partial +.33 and +.31). 2017-24, 73 QBs, vs graded career: all .738 -> .752, inside
+    //   draft classes .671 -> .688, picks 1-64 .587 -> .618, peak+longevity outcome .753 -> .766, tier hit rates hold.
+    //   Picked in 7 of 8 leave-one-year-out folds (held-out .748); 4 classes better, 0 worse; within-class shuffles
+    //   matched it 17/1000 overall, 99/1000 in-class (n is small). Larger multiples (x5 / x8: .760) inflate grades
+    //   enough to break the Starter tier (44% -> 26% starters) - not used. FLOOR track.
+    // (previous) QB: { dc: 0.30581, breakout: 0.1366, qbRush: 0.1366, prod: 0.12742, pff: 0.07849, ras: 0.07849, age: 0.06829, qbAccuracy: 0.03874, totalColFpts: 0.02956 }  // sum=1.00
+    QB:  { dc: 0.24959, age: 0.16721, breakout: 0.11149, qbRush: 0.11149, prod: 0.10399, totalColFpts: 0.0965, pff: 0.06406, ras: 0.06406, qbAccuracy: 0.03162 },  // sum=1.00
     // RB v6 (Apr 2026): regression-driven cleanup — dominator dead (raw 0.09, ridge -2.0), totalColFpts redundant, colTrajectory zero
     // Redistributed to rbRec (raw 0.29, ridge +6.8), breakout (raw 0.39, ridge +6.9), pffRecv (raw 0.26, ridge +5.3)
     // RB v8 (Apr 24 2026): further data-driven tuning from PFF metric correlations.

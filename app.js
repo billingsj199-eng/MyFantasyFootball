@@ -28507,6 +28507,7 @@ window.MffArcade = (() => {
   const keyFor = game => 'mff_played_'+game;
   const entries = [...document.querySelectorAll('.games-tab')];
   const names = Object.fromEntries(entries.map(b=>[b.dataset.gamesTab,b.querySelector('strong').textContent]));
+  names.leaguequiz='Your League Trivia';
   const rewards=window.MffGameRewards, dailyGames=rewards.games;
   const summaries={blindrank:'Rank five seasons',careerpath:'Follow five routes',draftbattle:'Draft five starters',connections:'Find four groups',clock:'60-second sprint',higherlower:'Build a streak',startsit:'Five lineup calls',cap:'Spend up to $100',trivia:'Five questions',sleepers:'Find five sleepers'};
   const related={trivia:'careerpath',careerpath:'connections',connections:'guesswho',guesswho:'elitepull',elitepull:'trivia',startsit:'cap',cap:'sleepers',sleepers:'draftbattle',draftbattle:'fantasygame',fantasygame:'startsit',blindrank:'higherlower',higherlower:'clock',clock:'blindrank'};
@@ -28725,11 +28726,12 @@ window.MffArcade = (() => {
     commitProgress({token:nonce(),challenge:challenge?id:'',
       data:{xp,wins:+win,perfect:+perfect,best:{[id]:score},last:stamp,daily:challenge?{[id]:stamp}:{},
         rounds:challenge?{[stamp]:rewards.entry(id,xp)}:{},
+        scores:challenge?{[id]:{day:stamp,score}}:{},
         featured:featuredDay?{[stamp]:{id,score,xp,detail}}:{}}});
   }
   function equip(key){
-    const p=profile(),jersey=rewards.styles.find(style=>style.key===key);
-    if(!jersey||jersey.level>rewards.level(p)||jersey.key===p.jersey)return;
+    const p=profile(),jersey=rewards.collection.find(style=>style.key===key);
+    if(!jersey||!rewards.eligible(p,jersey)||jersey.key===p.jersey)return;
     commitProgress({token:nonce(),data:{jersey:key,jerseyAt:Math.max(Date.now(),p.jerseyAt+1)}});
     paint();
   }
@@ -28764,6 +28766,7 @@ window.MffArcade = (() => {
     const locker=$('arcLocker'),kits=$('arcKits');
     const boosts=[$('arcDailyBoost'),$('arcDailyReward')];
     locker.hidden=!!checking;
+    window.MffGameExtras?.resetPrivateView(account?.uid);
     for(const el of boosts)el.hidden=!!checking;
     if(checking){
       $('arcKit').replaceChildren();kits.replaceChildren();
@@ -28771,7 +28774,7 @@ window.MffArcade = (() => {
       return;
     }
     const kit=rewards.equipped(p), level=rewards.level(p);
-    const run=rewards.streak(p,day), today=rewards.played(p,day);
+    const trail=rewards.trail(p,day),run=trail.run,today=rewards.played(p,day);
     const complete=done.length===dailyGames.length;
     const runText=run?run+' day streak':'Start a streak';
     for(const el of boosts){
@@ -28781,13 +28784,15 @@ window.MffArcade = (() => {
     }
     $('arcKit').innerHTML=rewards.shirt(kit,level);
     $('arcRunTitle').textContent=runText+(today?' · Today ✓':'');
-    const best=rewards.best(p);
+    const best=trail.record;
     $('arcRunBest').textContent='Best · '+best+(best===1?' day':' days');
     $('arcWeek').innerHTML=Array.from({length:7},(_,i)=>{
       const d=rewards.shift(day,i-6),yes=rewards.played(p,d);
       const label=i===6?'Today':new Date(d).toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'});
+      if(trail.frozen.has(d))return '<span class="ice" aria-label="'+d+' streak freeze"><b>❄</b>'+label+'</span>';
       return '<span class="'+(yes?'filled':'')+'" aria-label="'+d+(yes?' complete':' incomplete')+'"><b>'+(yes?'✓':'·')+'</b>'+label+'</span>';
     }).join('');
+    window.MffGameExtras?.paint({p,day,trail,kit,equip,names});
     const available=rewards.styles.filter(s=>s.level<=level);
     $('arcKitCount').textContent=available.length+' / '+rewards.styles.length+' unlocked';
     $('arcKitStatus').textContent='Wearing '+kit.name+' · Level '+level;
@@ -28980,8 +28985,8 @@ window.MffArcade = (() => {
     const download=document.createElement('button');download.type='button';download.textContent='Save scorecard';
     download.onclick=e=>{e.stopPropagation();poster(id,String(score),detail);};
     result.append(line,download);root.appendChild(result);
-    if (!featuredDay) window.MffCommunity?.score(result,id,score);
-    if(!featuredDay && related[id]){
+    if (!featuredDay && id!=='leaguequiz') window.MffCommunity?.score(result,id,score);
+    if(!featuredDay && (related[id]||id==='leaguequiz')){
       const now=profile(),level=Math.floor(now.xp/100);
       const next=daily(id)?dailyGames.find(k=>k!==id && now.daily[k]!==day):related[id];
       const caption=document.createElement('small');
@@ -29028,8 +29033,10 @@ window.MffArcade = (() => {
           }
           box.appendChild(status);
         }
+        window.MffGameExtras?.earned(box,before,now,day,equip);
         line.after(box);
       }
+      if(daily(id))window.MffGameExtras?.challenge(result,id,day,now,names);
       if(next){
         const more=document.createElement(daily(id)?'a':'button');
         more.className='arc-next-game';
@@ -29061,7 +29068,10 @@ window.MffArcade = (() => {
   }
   function paintMode(id) {
     const banner=$('arcMode');
-    banner.hidden=id==='sleepers' || !dailyGames.includes(id) || (id==='trivia' && !!document.querySelector('#gamesTrivia .tq-custom:not([hidden])'));
+    const personal=id==='trivia' && !!document.querySelector('#gamesTrivia .tq-league:not([hidden])');
+    window.MffGameExtras?.duel(id,day,profile(),personal||!!document.querySelector('#gamesTrivia .tq-custom:not([hidden])')&&id==='trivia');
+    if(id==='trivia')$('arcBoard').hidden=personal;
+    banner.hidden=id==='sleepers' || !dailyGames.includes(id) || personal || (id==='trivia' && !!document.querySelector('#gamesTrivia .tq-custom:not([hidden])'));
     if(!banner.hidden) {
       const done=profile().daily[id]===day;
       banner.innerHTML=daily(id)?
@@ -29135,9 +29145,10 @@ window.MffArcade.watch();
   document.body.appendChild(dialog);
   button.onclick=()=>{
     let key=button.dataset.game;
+    if(key==='trivia' && document.querySelector('#gamesTrivia .tq-league:not([hidden])'))key='leaguequiz';
     if(key==='trivia' && document.querySelector('#gamesTrivia .tq-custom:not([hidden])'))key='custom';
     if(key==='trivia'&&window.MffArcade.daily(key)&&window._SPLIT_LAZY_DATA?.five?.[window.MffArcade.day])key='five';
-    const [name,goal,score,tip]=tips[key]||tips.daily;
+    const [name,goal,score,tip]=key==='leaguequiz'?['Your League Trivia','Choose a saved league to play a private quiz about it.','Get a majority right to win. Sample rounds are practice.','Questions use the latest saved roster and any available draft and matchup history. Only your score and XP go into your Games profile.']:tips[key]||tips.daily;
     dialog.innerHTML='<form method="dialog"><div><small>HOW TO PLAY</small><button aria-label="Close rules" value="close">×</button></div>'+
       '<h2 id="arcGuideName">'+name+'</h2><p>'+goal+'</p><h3>Scoring</h3><p>'+score+'</p><h3>Good to know</h3><p>'+tip+'</p>'+
       '<button class="arc-guide-play" value="play">Got it</button></form>';
@@ -35178,18 +35189,27 @@ window.MffArcade.watch();
   for (const [id, init] of Object.entries({
     gamesStartsit:startSitGame, gamesCap:capGame,
     gamesTrivia:root=>{
-      root.innerHTML='<div class="tq-modes" role="group" aria-label="Trivia mode"><button type="button" aria-pressed="true">Quick quiz</button><button type="button" aria-pressed="false">Custom categories</button></div><div class="tq-standard"></div><div class="tq-custom" hidden></div>';
-      const [quick,custom]=root.querySelectorAll('.tq-modes button');
+      root.innerHTML='<div class="tq-modes" role="group" aria-label="Trivia mode"><button type="button" aria-pressed="true">Quick quiz</button><button type="button" aria-pressed="false">Custom categories</button><button type="button" aria-pressed="false">Your league</button></div><div class="tq-standard"></div><div class="tq-custom" hidden></div><div class="tq-league" hidden></div>';
+      const [quick,custom,league]=root.querySelectorAll('.tq-modes button'),personal=root.querySelector('.tq-league');
       if(arc.daily('trivia')&&window._SPLIT_LAZY_DATA?.five?.[arc.day])quick.textContent='Daily five';
       const game=root.querySelector('.tq-standard'), builder=root.querySelector('.tq-custom');
       window.MffHomeRound(game,'trivia',arc,{seasonRows,mix,paintPhoto,showName,esc,teamLabel});
       let started=false;
-      function switchMode(isCustom) {
-        game.hidden=isCustom;
+      function switchMode(isCustom,isLeague=false) {
+        game.hidden=isCustom||isLeague;
+        personal.hidden=!isLeague;
+        league.setAttribute('aria-pressed',String(isLeague));
         builder.hidden=!isCustom;
-        quick.setAttribute('aria-pressed',String(!isCustom));
+        quick.setAttribute('aria-pressed',String(!game.hidden));
         custom.setAttribute('aria-pressed',String(isCustom));
         arc.paintMode('trivia');
+        if(isLeague){
+          if(window.MffLeagueQuiz)return window.MffLeagueQuiz.mount(personal,arc);
+          personal.textContent='Opening your leagues…';
+          window._injectScripts(['league-trivia.js?v=2026-12-21-plays1'],'LeagueTrivia')
+            .then(()=>window.MffLeagueQuiz.mount(personal,arc))
+            .catch(()=>personal.textContent='Could not open your leagues. Tap Your league to retry.');
+        }
         if(!isCustom || started) return;
         started=true;
         builder.textContent='Opening categories…';
@@ -35199,8 +35219,10 @@ window.MffArcade.watch();
       }
       quick.onclick=()=>switchMode(false);
       custom.onclick=()=>switchMode(true);
+      league.onclick=()=>switchMode(false,true);
       const query=new URLSearchParams(location.search);
       if(query.get('categories')==='1' || query.has('challenge')) switchMode(true);
+      else if(query.get('leagueQuiz')==='1') switchMode(false,true);
     },
     gamesCareerpath:careerGame, gamesDraftbattle:battleGame,
     gamesConnections:connectionsGame, gamesClock:clockGame
@@ -72119,7 +72141,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   let _mtDraftBoardOpen = false;
   const _mtDraftCache = {};
 
-  async function _mtFetchSleeperDraft(leagueId) {
+  async function _mtFetchSleeperDraft(leagueId,selectedTeams) {
     const dResp = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/drafts`);
     if (!dResp.ok) throw new Error('Sleeper returned ' + dResp.status);
     const drafts = (await dResp.json()) || [];
@@ -72131,13 +72153,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (!pResp.ok) throw new Error('Sleeper returned ' + pResp.status);
     const raw = (await pResp.json()) || [];
     if (!raw.length) throw new Error('the draft has no picks');
-    const teams = window._mtTeams || [];
+    const teams = selectedTeams || window._mtTeams || [];
     const picks = raw.map(p => {
       const md = p.metadata || {};
       let pos = (md.position || '?').toUpperCase();
       if (pos === 'DEF') pos = 'DST';
       return {
         no: p.pick_no, round: p.round, slot: p.draft_slot,
+        playerId: p.player_id,
         name: ((md.first_name || '') + ' ' + (md.last_name || '')).trim() || 'Unknown', pos,
         team: teams.find(t => p.roster_id != null && String(t.id) === String(p.roster_id))
           || teams.find(t => p.picked_by && String(t.ownerId) === String(p.picked_by)) || null
@@ -72169,9 +72192,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       });
     } catch (_) { /* gap-filler only — unresolved picks stay neutral */ }
   }
-  async function _mtFetchEspnDraft(leagueId) {
+  async function _mtFetchEspnDraft(leagueId,selectedTeams) {
     const season = _mtEspnSeason();
-    const teams = window._mtTeams || [];
+    const teams = selectedTeams || window._mtTeams || [];
 
     // Extension-synced draft block (works for private leagues)
     const extLg = _mtEspnLeagues && _mtEspnLeagues[String(leagueId)];
@@ -72237,7 +72260,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // team cell whose title attr carries the UNtruncated team name]. Team
   // mapping is therefore by owner name. Rides yahooProxy (allowlist gained
   // /draftresults 2026-08-31); non-viewable leagues 403 → clear message.
-  async function _mtFetchYahooDraft(leagueId) {
+  async function _mtFetchYahooDraft(leagueId,selectedTeams) {
     const resp = await _mtYahooProxyFetch('https://football.fantasysports.yahoo.com/f1/' + leagueId + '/draftresults');
     const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
     const scope = doc.getElementById('drafttables') || doc;
@@ -72271,7 +72294,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     });
     if (!rows.length) throw new Error('no completed draft found for this league yet');
     if (dollarRows > rows.length / 2) return { auction: true };
-    const teams = window._mtTeams || [];
+    const teams = selectedTeams || window._mtTeams || [];
     const slotCount = teams.length || Math.max(...rows.filter(r => r.round === 1).map(r => r.inRound));
     const roundCount = Math.max(...rows.map(r => r.round));
     const findTeam = nm => teams.find(t => t.owner === nm)
@@ -72286,6 +72309,29 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     }));
     return { auction: false, slotCount, roundCount, picks };
   }
+
+  // Trivia reads a selected snapshot without switching leagues in My Teams.
+  window._mtQuizDraft=lg=>{
+    const key=String(lg.leagueId);
+    if(/^\d+$/.test(key))return _mtFetchSleeperDraft(key,lg.teams);
+    if(lg.season && String(lg.season)!==String(_mtEspnSeason()))return null;
+    if(/^espn_\d+$/.test(key))return _mtFetchEspnDraft(key.slice(5),lg.teams);
+    if(/^yahoo_\d+$/.test(key))return _mtFetchYahooDraft(key.slice(6),lg.teams);
+  };
+  window._mtQuizPlayers=(lg,rows,draft)=>{
+    const map=_mtSleeperNameMap(),positions={};
+    // Saved slIds are sorted independently of roster names. Join on platform
+    // IDs from the draft and player cache, never on array offsets.
+    for(const p of draft?.picks||[]){
+      if(!p.playerId||!p.name||p.name==='Unknown')continue;
+      map[p.playerId]=p.name;
+      if(p.pos!=='?')positions[p.playerId]=p.pos;
+    }
+    const me=lg.teams.find(t=>t.isMyTeam);
+    const row=me&&rows.find(r=>String(r.roster_id)===String(me.id));
+    for(const id of row?.players||[])if(map[id]&&!positions[id])positions[id]=_mtGetPlayerPos(map[id]);
+    return {map,positions};
+  };
 
   // ── Row-level availability flags + team playoff SOS ──────────────────
   // Season best-lineup starters for a team (basis 'ppg' — injuries ignored
@@ -75564,6 +75610,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       window._mtSavedOwner = user.uid;
       if (!doc.exists || !data.savedLeagues) {
         window._mtSavedLeagues = [];
+        window.MffLeagueQuiz?.refresh();
         if (before) _mtOpenFirstPending=true;
         _mtRenderSavedTeams([]);
         window.MffHome?.leagues();
@@ -75576,6 +75623,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       // leagues not in the order list fall to the end, newest first.
       leagues = _mtApplyLeagueOrder(leagues, data.savedLeagueOrder);
       window._mtSavedLeagues = leagues;
+      window.MffLeagueQuiz?.refresh();
       // Activity "seen" stamps from the cloud (merged with localStorage per read).
       if (data.leagueSeenAt && typeof data.leagueSeenAt === 'object') {
         window._mtLeagueSeenAt = Object.assign({}, window._mtLeagueSeenAt || {}, data.leagueSeenAt);
@@ -78072,6 +78120,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     try {
       if (Array.isArray(window._mtSavedLeagues)) {
         window._mtSavedLeagues = window._mtSavedLeagues.filter(l => String(l && l.leagueId) !== String(leagueId));
+        window.MffLeagueQuiz?.refresh();
         window.MffHome?.leagues();
         if (typeof _mtPopulateLeagueSwitch === 'function') _mtPopulateLeagueSwitch();
         if (typeof _mtRenderLeagueMenu === 'function') _mtRenderLeagueMenu();
@@ -78106,6 +78155,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           if (window._mtSavedOwner && window._mtSavedOwner !== user?.uid) {
             window._mtSavedLeagues = [];
             window._mtSavedOwner = null;
+            window.MffLeagueQuiz?.refresh();
             window._mtTeams = [];
             _mtSavedTierCache.clear();
             _mtAutoOpenedOnce = false;

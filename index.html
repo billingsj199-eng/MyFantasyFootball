@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-19-myscores2" as="script">
+<link rel="preload" href="app.js?v=2026-12-21-plays1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -130,6 +130,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="stylesheet" href="styles/sleepers.css?v=2026-12-18-slrank1">
 <link rel="stylesheet" href="styles/quiz-polls.css?v=2026-12-18-play1">
 <link rel="stylesheet" href="styles/game-room.css?v=2026-12-18-locker1">
+<link rel="stylesheet" href="styles/game-extras.css?v=2026-12-21-plays1">
 
 <!-- Apply persisted theme synchronously to avoid flash of dark before JS runs -->
 <script>try{var _t=localStorage.getItem('mff_theme');if(_t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
@@ -2381,6 +2382,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <button id="arcSound" aria-pressed="false">Sound off</button>
 </div>
 <div id="arcMode" hidden></div>
+<div id="arcDuel" role="status" hidden></div>
 <div id="arcLobby">
 <details id="arcProfile">
 <summary><span id="arcKit" aria-hidden="true"></span><b id="arcLevel">Level …</b><b id="arcXp">… XP</b><progress id="arcProgress" max="100" aria-label="XP toward next level"></progress><span id="arcUnlocks">Rewards</span>
@@ -2388,7 +2390,10 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <section id="arcLocker" hidden>
 <div class="arc-run-head"><b id="arcRunTitle"></b><span id="arcRunBest"></span></div>
 <div id="arcWeek"></div>
-<p>Finish any daily challenge here or on Home to keep your streak. You have until midnight Eastern each day. Wins are optional.</p>
+<p id="arcFreezes"></p>
+<p>Finish a daily here or on Home by midnight Eastern. Every seven consecutive days earns one freeze. A missed day automatically uses a freeze to protect your overall streak.</p>
+<div id="arcWeekly"></div>
+<details id="arcEvents"><summary></summary><div></div></details>
 <div class="arc-run-head"><b>Jersey locker</b><span id="arcKitCount"></span></div>
 <p id="arcKitHelp">Wear a jersey on your profile and saved scorecards. Its colors also change your celebration.</p>
 <div id="arcKits" role="group" aria-label="Choose a jersey" aria-describedby="arcKitHelp"></div>
@@ -2887,6 +2892,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div id="arcDailyReward" class="arc-boost" hidden></div>
 <p class="arc-help">First finish counts. A new set arrives at midnight Eastern.</p>
 <div id="arcDailyList"></div>
+<button type="button" class="arc-recap-link" data-open-recap hidden>My daily recap →</button>
 <div class="home-section-label" style="margin:18px 0 8px">Bonus games · separate scores</div>
 <style>
 .dc-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
@@ -6451,8 +6457,9 @@ window.addEventListener('load', function() {
 <script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
 <script defer src="community-format.js?v=2026-12-18-tradevotes"></script>
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
-<script defer src="game-rewards.js?v=2026-12-18-locker1"></script>
-<script defer src="app.js?v=2026-12-19-myscores2"></script>
+<script defer src="game-rewards.js?v=2026-12-21-plays1"></script>
+<script defer src="game-extras.js?v=2026-12-21-plays1"></script>
+<script defer src="app.js?v=2026-12-21-plays1"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-18-matchcard1"></script>

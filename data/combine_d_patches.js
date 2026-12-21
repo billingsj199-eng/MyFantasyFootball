@@ -63,7 +63,7 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (!COMBINE_DATA['Kewan Lacy']) COMBINE_DATA['Kewan Lacy'] = { school: 'Mississippi', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Justice Haynes']) COMBINE_DATA['Justice Haynes'] = { school: 'Georgia Tech', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Hollywood Smothers']) COMBINE_DATA['Hollywood Smothers'] = { school: 'Texas', pos: 'RB', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['Dante Moore']) COMBINE_DATA['Dante Moore'] = { school: 'Oregon', pos: 'QB', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['Dante Moore']) COMBINE_DATA['Dante Moore'] = { school: 'Oregon', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Arch Manning']) COMBINE_DATA['Arch Manning'] = { school: 'Texas', pos: 'QB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Isaac Brown']) COMBINE_DATA['Isaac Brown'] = { school: 'Louisville', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Mark Fletcher Jr.']) COMBINE_DATA['Mark Fletcher Jr.'] = { school: 'Miami (FL)', pos: 'RB', devy: true, eligYr: 2027 };
@@ -71,10 +71,10 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (!COMBINE_DATA['Ryan Wingo']) COMBINE_DATA['Ryan Wingo'] = { school: 'Texas', pos: 'WR', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['LJ Martin']) COMBINE_DATA['LJ Martin'] = { school: 'BYU', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Eugene Wilson III']) COMBINE_DATA['Eugene Wilson III'] = { school: 'LSU', pos: 'WR', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['LaNorris Sellers']) COMBINE_DATA['LaNorris Sellers'] = { school: 'South Carolina', pos: 'QB', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['LaNorris Sellers']) COMBINE_DATA['LaNorris Sellers'] = { school: 'South Carolina', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Ahmad Hardy']) COMBINE_DATA['Ahmad Hardy'] = { school: 'Missouri', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Dallas Wilson']) COMBINE_DATA['Dallas Wilson'] = { school: 'Florida', pos: 'WR', devy: true, eligYr: 2028 };
-  if (!COMBINE_DATA['Jayce Brown']) COMBINE_DATA['Jayce Brown'] = { school: 'LSU', pos: 'WR', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['Jayce Brown']) COMBINE_DATA['Jayce Brown'] = { school: 'LSU', pos: 'WR', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Dakorien Moore']) COMBINE_DATA['Dakorien Moore'] = { school: 'Oregon', pos: 'WR', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA["Trey'Dez Green"]) COMBINE_DATA["Trey'Dez Green"] = { school: 'LSU', pos: 'TE', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Nick Marsh']) COMBINE_DATA['Nick Marsh'] = { school: 'Indiana', pos: 'WR', devy: true, eligYr: 2027 };
@@ -84,14 +84,14 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (!COMBINE_DATA['Brendan Sorsby']) COMBINE_DATA['Brendan Sorsby'] = { school: 'Texas Tech', pos: 'QB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Terrance Carter Jr.']) COMBINE_DATA['Terrance Carter Jr.'] = { school: 'Texas Tech', pos: 'TE', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['CJ Baxter Jr.']) COMBINE_DATA['CJ Baxter Jr.'] = { school: 'Kentucky', pos: 'RB', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['Julian Sayin']) COMBINE_DATA['Julian Sayin'] = { school: 'Ohio St.', pos: 'QB', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['Julian Sayin']) COMBINE_DATA['Julian Sayin'] = { school: 'Ohio St.', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Jaron-Keawe Sagapolutele']) COMBINE_DATA['Jaron-Keawe Sagapolutele'] = { school: 'California', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Sam Leavitt']) COMBINE_DATA['Sam Leavitt'] = { school: 'LSU', pos: 'QB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Harlem Berry']) COMBINE_DATA['Harlem Berry'] = { school: 'LSU', pos: 'RB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Isaiah Sategna III']) COMBINE_DATA['Isaiah Sategna III'] = { school: 'Oklahoma', pos: 'WR', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['Dylan Raiola']) COMBINE_DATA['Dylan Raiola'] = { school: 'Oregon', pos: 'QB', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['Dylan Raiola']) COMBINE_DATA['Dylan Raiola'] = { school: 'Oregon', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Nate Sheppard']) COMBINE_DATA['Nate Sheppard'] = { school: 'Duke', pos: 'RB', devy: true, eligYr: 2028 };
-  if (!COMBINE_DATA['Luke Hasz']) COMBINE_DATA['Luke Hasz'] = { school: 'Mississippi', pos: 'TE', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['Luke Hasz']) COMBINE_DATA['Luke Hasz'] = { school: 'Mississippi', pos: 'TE', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Raleek Brown']) COMBINE_DATA['Raleek Brown'] = { school: 'Texas', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Marcel Reed']) COMBINE_DATA['Marcel Reed'] = { school: 'Texas A&M', pos: 'QB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Kaliq Lockett']) COMBINE_DATA['Kaliq Lockett'] = { school: 'Texas', pos: 'WR', devy: true, eligYr: 2028 };
@@ -109,9 +109,9 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (!COMBINE_DATA['Malik Washington']) COMBINE_DATA['Malik Washington'] = { school: 'Maryland', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Brandon Inniss']) COMBINE_DATA['Brandon Inniss'] = { school: 'Ohio St.', pos: 'WR', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Jadan Baugh']) COMBINE_DATA['Jadan Baugh'] = { school: 'Florida', pos: 'RB', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['Cam Edwards']) COMBINE_DATA['Cam Edwards'] = { school: 'Western Illinois', pos: 'WR', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['Cam Edwards']) COMBINE_DATA['Cam Edwards'] = { school: 'Michigan St.', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Isaiah Horton']) COMBINE_DATA['Isaiah Horton'] = { school: 'Texas A&M', pos: 'WR', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['DJ Lagway']) COMBINE_DATA['DJ Lagway'] = { school: 'Baylor', pos: 'QB', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['DJ Lagway']) COMBINE_DATA['DJ Lagway'] = { school: 'Baylor', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Eric Singleton Jr.']) COMBINE_DATA['Eric Singleton Jr.'] = { school: 'Auburn', pos: 'WR', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Caden Durham']) COMBINE_DATA['Caden Durham'] = { school: 'LSU', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Kaelan Chudzinski']) COMBINE_DATA['Kaelan Chudzinski'] = { school: 'Boston College', pos: 'TE', devy: true, eligYr: 2028 };
@@ -125,9 +125,9 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (!COMBINE_DATA['Jordan Marshall']) COMBINE_DATA['Jordan Marshall'] = { school: 'Michigan', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Danny Scudero']) COMBINE_DATA['Danny Scudero'] = { school: 'Colorado', pos: 'WR', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Talyn Taylor']) COMBINE_DATA['Talyn Taylor'] = { school: 'Georgia', pos: 'WR', devy: true, eligYr: 2028 };
-  if (!COMBINE_DATA['Nico Iamaleava']) COMBINE_DATA['Nico Iamaleava'] = { school: 'UCLA', pos: 'QB', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['Nico Iamaleava']) COMBINE_DATA['Nico Iamaleava'] = { school: 'UCLA', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Quinton Martin Jr.']) COMBINE_DATA['Quinton Martin Jr.'] = { school: 'Penn St.', pos: 'RB', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['Quinten Joyner']) COMBINE_DATA['Quinten Joyner'] = { school: 'Texas Tech', pos: 'RB', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['Quinten Joyner']) COMBINE_DATA['Quinten Joyner'] = { school: 'Texas Tech', pos: 'RB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Linkon Cure']) COMBINE_DATA['Linkon Cure'] = { school: 'Kansas St.', pos: 'TE', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Nic Anderson']) COMBINE_DATA['Nic Anderson'] = { school: 'Kentucky', pos: 'WR', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Naeem Burroughs']) COMBINE_DATA['Naeem Burroughs'] = { school: 'Clemson', pos: 'WR', devy: true, eligYr: 2028 };
@@ -138,15 +138,15 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (!COMBINE_DATA['Dilin Jones']) COMBINE_DATA['Dilin Jones'] = { school: 'LSU', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Ousmane Kromah']) COMBINE_DATA['Ousmane Kromah'] = { school: 'Florida St.', pos: 'RB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Kenny Johnson']) COMBINE_DATA['Kenny Johnson'] = { school: 'Texas Tech', pos: 'WR', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['Taylor Tatum']) COMBINE_DATA['Taylor Tatum'] = { school: 'Michigan', pos: 'RB', devy: true, eligYr: 2027 };
+  // 2026-12-21: Taylor Tatum left football for baseball (Michigan, Aug 2026) - retired stub: if (!COMBINE_DATA['Taylor Tatum']) COMBINE_DATA['Taylor Tatum'] = { school: 'Michigan', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Jerrick Gibson']) COMBINE_DATA['Jerrick Gibson'] = { school: 'Purdue', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Micah Hudson']) COMBINE_DATA['Micah Hudson'] = { school: 'Texas Tech', pos: 'WR', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['Demond Williams Jr.']) COMBINE_DATA['Demond Williams Jr.'] = { school: 'Washington', pos: 'QB', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['Demond Williams Jr.']) COMBINE_DATA['Demond Williams Jr.'] = { school: 'Washington', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Perry Thompson']) COMBINE_DATA['Perry Thompson'] = { school: 'Minnesota', pos: 'WR', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Nate Frazier']) COMBINE_DATA['Nate Frazier'] = { school: 'Georgia', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Kam Davis']) COMBINE_DATA['Kam Davis'] = { school: 'Liberty', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Joshisa Trader']) COMBINE_DATA['Joshisa Trader'] = { school: 'NC State', pos: 'WR', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['CJ Bailey']) COMBINE_DATA['CJ Bailey'] = { school: 'NC State', pos: 'QB', devy: true, eligYr: 2027 };
+  if (!COMBINE_DATA['CJ Bailey']) COMBINE_DATA['CJ Bailey'] = { school: 'NC State', pos: 'QB', devy: true, eligYr: 2028 };
   // === NFLDRAFTBUZZ 2027 DATA UPDATE ===
   // --- New 2027 devy prospects ---
   if (!COMBINE_DATA['Barion Brown']) COMBINE_DATA['Barion Brown'] = { school: 'Kentucky', pos: 'WR', devy: true, eligYr: 2027, ht: '5-11', wt: 177 };
@@ -189,8 +189,6 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (COMBINE_DATA["Trey'Dez Green"]) { COMBINE_DATA["Trey'Dez Green"].ht='6-7'; COMBINE_DATA["Trey'Dez Green"].wt=240; }
   // --- Projected draft capital (NFLDraftBuzz, Apr 2026) -> draftProj ONLY when nothing newer exists (2026-09-30: was writing .draft, overriding the weekly consensus draftProj) ---
   if (COMBINE_DATA['Jeremiah Smith'] && COMBINE_DATA['Jeremiah Smith'].draft == null && COMBINE_DATA['Jeremiah Smith'].draftProj == null) COMBINE_DATA['Jeremiah Smith'].draftProj = 3;
-  if (COMBINE_DATA['Julian Sayin'] && COMBINE_DATA['Julian Sayin'].draft == null && COMBINE_DATA['Julian Sayin'].draftProj == null) COMBINE_DATA['Julian Sayin'].draftProj = 3;
-  if (COMBINE_DATA['Dante Moore'] && COMBINE_DATA['Dante Moore'].draft == null && COMBINE_DATA['Dante Moore'].draftProj == null) COMBINE_DATA['Dante Moore'].draftProj = 3;
   if (COMBINE_DATA['Arch Manning'] && COMBINE_DATA['Arch Manning'].draft == null && COMBINE_DATA['Arch Manning'].draftProj == null) COMBINE_DATA['Arch Manning'].draftProj = 7;
   if (COMBINE_DATA['Nate Frazier'] && COMBINE_DATA['Nate Frazier'].draft == null && COMBINE_DATA['Nate Frazier'].draftProj == null) COMBINE_DATA['Nate Frazier'].draftProj = 7;
   if (COMBINE_DATA['Bryant Wesco Jr.'] && COMBINE_DATA['Bryant Wesco Jr.'].draft == null && COMBINE_DATA['Bryant Wesco Jr.'].draftProj == null) COMBINE_DATA['Bryant Wesco Jr.'].draftProj = 16;
@@ -203,7 +201,6 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (COMBINE_DATA['Kewan Lacy'] && COMBINE_DATA['Kewan Lacy'].draft == null && COMBINE_DATA['Kewan Lacy'].draftProj == null) COMBINE_DATA['Kewan Lacy'].draftProj = 48;
   if (COMBINE_DATA['Isaac Brown'] && COMBINE_DATA['Isaac Brown'].draft == null && COMBINE_DATA['Isaac Brown'].draftProj == null) COMBINE_DATA['Isaac Brown'].draftProj = 58;
   if (COMBINE_DATA['Braylon Staley'] && COMBINE_DATA['Braylon Staley'].draft == null && COMBINE_DATA['Braylon Staley'].draftProj == null) COMBINE_DATA['Braylon Staley'].draftProj = 58;
-  if (COMBINE_DATA['LaNorris Sellers'] && COMBINE_DATA['LaNorris Sellers'].draft == null && COMBINE_DATA['LaNorris Sellers'].draftProj == null) COMBINE_DATA['LaNorris Sellers'].draftProj = 58;
   if (COMBINE_DATA['Ian Strong'] && COMBINE_DATA['Ian Strong'].draft == null && COMBINE_DATA['Ian Strong'].draftProj == null) COMBINE_DATA['Ian Strong'].draftProj = 80;
   if (COMBINE_DATA['Jadan Baugh'] && COMBINE_DATA['Jadan Baugh'].draft == null && COMBINE_DATA['Jadan Baugh'].draftProj == null) COMBINE_DATA['Jadan Baugh'].draftProj = 80;
   if (COMBINE_DATA['John Mateer'] && COMBINE_DATA['John Mateer'].draft == null && COMBINE_DATA['John Mateer'].draftProj == null) COMBINE_DATA['John Mateer'].draftProj = 80;
@@ -214,11 +211,8 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (COMBINE_DATA['Eugene Wilson III'] && COMBINE_DATA['Eugene Wilson III'].draft == null && COMBINE_DATA['Eugene Wilson III'].draftProj == null) COMBINE_DATA['Eugene Wilson III'].draftProj = 112;
   if (COMBINE_DATA['Justice Haynes'] && COMBINE_DATA['Justice Haynes'].draft == null && COMBINE_DATA['Justice Haynes'].draftProj == null) COMBINE_DATA['Justice Haynes'].draftProj = 112;
   if (COMBINE_DATA['Nyck Harbor'] && COMBINE_DATA['Nyck Harbor'].draft == null && COMBINE_DATA['Nyck Harbor'].draftProj == null) COMBINE_DATA['Nyck Harbor'].draftProj = 112;
-  if (COMBINE_DATA['DJ Lagway'] && COMBINE_DATA['DJ Lagway'].draft == null && COMBINE_DATA['DJ Lagway'].draftProj == null) COMBINE_DATA['DJ Lagway'].draftProj = 144;
-  if (COMBINE_DATA['Dylan Raiola'] && COMBINE_DATA['Dylan Raiola'].draft == null && COMBINE_DATA['Dylan Raiola'].draftProj == null) COMBINE_DATA['Dylan Raiola'].draftProj = 144;
   if (COMBINE_DATA['Luke Reynolds'] && COMBINE_DATA['Luke Reynolds'].draft == null && COMBINE_DATA['Luke Reynolds'].draftProj == null) COMBINE_DATA['Luke Reynolds'].draftProj = 144;
   if (COMBINE_DATA['Nic Anderson'] && COMBINE_DATA['Nic Anderson'].draft == null && COMBINE_DATA['Nic Anderson'].draftProj == null) COMBINE_DATA['Nic Anderson'].draftProj = 144;
-  if (COMBINE_DATA['Nico Iamaleava'] && COMBINE_DATA['Nico Iamaleava'].draft == null && COMBINE_DATA['Nico Iamaleava'].draftProj == null) COMBINE_DATA['Nico Iamaleava'].draftProj = 144;
   if (COMBINE_DATA['Brandon Inniss'] && COMBINE_DATA['Brandon Inniss'].draft == null && COMBINE_DATA['Brandon Inniss'].draftProj == null) COMBINE_DATA['Brandon Inniss'].draftProj = 176;
   if (COMBINE_DATA['Corey Kiner'] && COMBINE_DATA['Corey Kiner'].draft == null && COMBINE_DATA['Corey Kiner'].draftProj == null) COMBINE_DATA['Corey Kiner'].draftProj = 208;
   // 2026-09-30 retired: Dane Key signed with DEN as a 2026 UDFA (Sleeper) - if (COMBINE_DATA['Dane Key'] && COMBINE_DATA['Dane Key'].draft == null && COMBINE_DATA['Dane Key'].draftProj =
@@ -282,6 +276,17 @@ if (typeof COMBINE_DATA !== 'undefined') {
   // Force devy:true, eligYr, and yr on ALL known devy players regardless of combine_data.js values.
   (function() {
     var cb;
+    // 2026-12-21 class update - moved from 2027 to 2028 (here, in the stubs above and in combine_data.js).
+    // yrAt = date of the move: app.js _bioLoad ignores a class year typed in on the site before it.
+    [// announced they are returning
+      'Dante Moore', 'LaNorris Sellers', 'Demond Williams Jr.', 'Julian Sayin', 'Lincoln Kienholz', 'Nico Iamaleava', 'Dylan Raiola',
+      'Fluff Bothwell', 'Caleb Komolafe', 'Griffin Wilde', "Que'Sean Brown", 'Luke Hasz', 'Caleb Odom', 'Benjamin Brahmer',
+      // entering the transfer portal
+      'DJ Lagway', 'Drake Lindsey', 'CJ Bailey', 'Quintrevion Wisner', 'Yannick Smith', 'Jayce Brown', 'Quinten Joyner',
+      // high school class of 2025, too young for the 2027 draft
+      'Tavien St. Clair', 'Caleb Hawkins', 'Dierre Hill Jr.', 'Ousmane Kromah'
+    ].forEach(function(n) { if (COMBINE_DATA[n]) COMBINE_DATA[n].yrAt = '2026-12-21'; });
+    // Cam Edwards is the Michigan St. RB (was the Western Illinois WR of the same name).
     cb=COMBINE_DATA['Jeremiah Smith']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Malachi Toney']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Cam Coleman']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
@@ -292,7 +297,7 @@ if (typeof COMBINE_DATA !== 'undefined') {
     cb=COMBINE_DATA['Kewan Lacy']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Justice Haynes']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Hollywood Smothers']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Dante Moore']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['Dante Moore']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Arch Manning']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Isaac Brown']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Mark Fletcher Jr.']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
@@ -300,11 +305,11 @@ if (typeof COMBINE_DATA !== 'undefined') {
     cb=COMBINE_DATA['Ryan Wingo']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['LJ Martin']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Eugene Wilson III']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['LaNorris Sellers']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['LaNorris Sellers']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Ahmad Hardy']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Dallas Wilson']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Kamario Taylor']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
-    cb=COMBINE_DATA['Jayce Brown']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['Jayce Brown']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Dakorien Moore']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA["Trey'Dez Green"]; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Nick Marsh']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
@@ -312,25 +317,25 @@ if (typeof COMBINE_DATA !== 'undefined') {
     cb=COMBINE_DATA['Brendan Sorsby']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Terrance Carter Jr.']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Micah Hudson']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Quinten Joyner']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['Quinten Joyner']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Jerrick Gibson']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Bryce Underwood']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Isaiah Sategna III']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Caden Durham']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Nate Frazier']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Luke Hasz']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['Luke Hasz']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Raleek Brown']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Marcel Reed']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Julian Sayin']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Dylan Raiola']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['Julian Sayin']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
+    cb=COMBINE_DATA['Dylan Raiola']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Cam Cook']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Nico Iamaleava']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['Nico Iamaleava']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Josh Hoover']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Byrum Brown']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['DJ Lagway']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;} // 2024 HS class, on the 2027 consensus board (fixed 2026-09-30)
+    cb=COMBINE_DATA['DJ Lagway']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['John Mateer']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['CJ Bailey']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Demond Williams Jr.']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['CJ Bailey']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
+    cb=COMBINE_DATA['Demond Williams Jr.']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Isaiah Horton']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Caleb Cunningham']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Eric Singleton Jr.']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
@@ -338,7 +343,7 @@ if (typeof COMBINE_DATA !== 'undefined') {
     cb=COMBINE_DATA['Darian Mensah']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['CJ Carr']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;} // 2024 HS class, on the 2027 consensus board (fixed 2026-09-30)
     cb=COMBINE_DATA['Julian Lewis']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
-    cb=COMBINE_DATA['Tavien St. Clair']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['Tavien St. Clair']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Keelon Russell']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['T.J. Moore']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Quincy Porter']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
@@ -346,13 +351,13 @@ if (typeof COMBINE_DATA !== 'undefined') {
     cb=COMBINE_DATA['Andrew Marsh']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Talyn Taylor']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Jordan Marshall']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Taylor Tatum']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    // 2026-12-21: Taylor Tatum left football for baseball (Michigan, Aug 2026) - retired stub: cb=COMBINE_DATA['Taylor Tatum']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Jadan Baugh']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Dierre Hill Jr.']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['Dierre Hill Jr.']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Harlem Berry']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Nate Sheppard']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
-    cb=COMBINE_DATA['Caleb Hawkins']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
-    cb=COMBINE_DATA['Ousmane Kromah']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
+    cb=COMBINE_DATA['Caleb Hawkins']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
+    cb=COMBINE_DATA['Ousmane Kromah']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Gideon Davidson']; if(cb){cb.devy=true;cb.eligYr=2028;cb.yr=2028;}
     cb=COMBINE_DATA['Sam Leavitt']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
     cb=COMBINE_DATA['Jayden Maiava']; if(cb){cb.devy=true;cb.eligYr=2027;cb.yr=2027;}
@@ -553,7 +558,7 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (COMBINE_DATA['Caleb Hawkins']) { COMBINE_DATA['Caleb Hawkins'].ht='6-2'; COMBINE_DATA['Caleb Hawkins'].wt=200; }
   if (COMBINE_DATA['Cam Coleman']) { COMBINE_DATA['Cam Coleman'].ht='6-3'; COMBINE_DATA['Cam Coleman'].wt=201; }
   if (COMBINE_DATA['Cam Cook']) { COMBINE_DATA['Cam Cook'].ht='5-11'; COMBINE_DATA['Cam Cook'].wt=195; }
-  if (COMBINE_DATA['Cam Edwards']) { COMBINE_DATA['Cam Edwards'].ht='6-4'; COMBINE_DATA['Cam Edwards'].wt=200; }
+  if (COMBINE_DATA['Cam Edwards']) { COMBINE_DATA['Cam Edwards'].ht='5-11'; COMBINE_DATA['Cam Edwards'].wt=206; }
   if (COMBINE_DATA['Dallas Wilson']) { COMBINE_DATA['Dallas Wilson'].ht='6-3'; COMBINE_DATA['Dallas Wilson'].wt=213; }
   if (COMBINE_DATA['Danny Scudero']) { COMBINE_DATA['Danny Scudero'].ht='5-9'; COMBINE_DATA['Danny Scudero'].wt=174; }
   if (COMBINE_DATA['Darian Mensah']) { COMBINE_DATA['Darian Mensah'].ht='6-3'; COMBINE_DATA['Darian Mensah'].wt=205; }

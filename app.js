@@ -51893,7 +51893,8 @@ function gameDocFields(doc,keys) {
           if (bio.school) { _snapOriginal(name,'school'); COMBINE_DATA[name].school = bio.school; }
           if (bio.conf)   { _snapOriginal(name,'conf');   COMBINE_DATA[name].conf = bio.conf; }
           if (bio.team)   { _snapOriginal(name,'team');   COMBINE_DATA[name].team = String(bio.team).toUpperCase(); }
-          if (bio.yr)     { const v=_safeInt(bio.yr);    if(v!=null){ _snapOriginal(name,'yr');    COMBINE_DATA[name].yr = v; } }
+          // A typed-in class year counts unless the data file moved the player to another class after it (yrAt)
+          if (bio.yr && !(COMBINE_DATA[name].yrAt > (bio.yrTs || ''))) { const v=_safeInt(bio.yr); if(v!=null){ _snapOriginal(name,'yr'); COMBINE_DATA[name].yr = v; } }
           if (bio.draft)  {
             _snapOriginal(name,'draft');
             if (bio.draft === 'U') COMBINE_DATA[name].draft = 'U';
@@ -51943,6 +51944,7 @@ function gameDocFields(doc,keys) {
     }
     if (!_bioCache[playerName]) _bioCache[playerName] = {};
     _bioCache[playerName][field] = clean;
+    if (field === 'yr') _bioCache[playerName].yrTs = new Date().toISOString();
     // Apply immediately to COMBINE_DATA
     if (typeof COMBINE_DATA !== 'undefined') {
       if (!COMBINE_DATA[playerName]) COMBINE_DATA[playerName] = {};

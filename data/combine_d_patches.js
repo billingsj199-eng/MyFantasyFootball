@@ -759,7 +759,7 @@ if (typeof COMBINE_DATA !== 'undefined') {
   _sd25('Matthew Golden', 23, 'GB', 'WR', 'Texas');
   _sd25('Jaxson Dart', 25, 'NYG', 'QB', 'Ole Miss');
   // Round 2
-  _sd25('Jaylin Noel', 34, 'HOU', 'WR', 'Iowa State');
+  _sd25("Jayden Higgins", 34, 'HOU', 'WR', 'Iowa State');  // was Jaylin Noel
   _sd25('Quinshon Judkins', 36, 'CLE', 'RB', 'Ohio State');
   _sd25('TreVeyon Henderson', 38, 'NE', 'RB', 'Ohio State');
   _sd25('Luther Burden III', 39, 'CHI', 'WR', 'Missouri');
@@ -778,9 +778,9 @@ if (typeof COMBINE_DATA !== 'undefined') {
   // Williams above). His college stats are patched separately in index.html _csPatch1.
   COMBINE_DATA['Kyle Williams'] = { yr: 2025, school: 'Washington State', pos: 'WR', ht: '5-11', wt: 190, forty: 4.40, draft: 69, ras: 8.24, dt: 'NWE' };
   _sd25('Kyle Williams', 69, 'NE', 'WR', 'Washington State');
-  _sd25('Andrew Armstrong', 70, 'DET', 'WR', 'Arkansas');
-  _sd25('Zakhari Franklin', 74, 'DEN', 'WR', 'Illinois');
-  _sd25('Jayden Higgins', 79, 'HOU', 'WR', 'Iowa State');
+  _sd25("Isaac TeSlaa", 70, 'DET', 'WR', 'Arkansas');  // was Andrew Armstrong
+  _sd25("Pat Bryant", 74, 'DEN', 'WR', 'Illinois');  // was Zakhari Franklin
+  _sd25("Jaylin Noel", 79, 'HOU', 'WR', 'Iowa State');  // was Jayden Higgins
   _sd25('Kaleb Johnson', 83, 'PIT', 'RB', 'Iowa');
   _sd25('Savion Williams', 87, 'GB', 'WR', 'TCU');
   _sd25('Jalen Milroe', 92, 'SEA', 'QB', 'Alabama');
@@ -791,22 +791,22 @@ if (typeof COMBINE_DATA !== 'undefined') {
   _sd25('Bhayshul Tuten', 104, 'JAX', 'RB', 'Virginia Tech');
   _sd25('Cam Skattebo', 105, 'NYG', 'RB', 'Arizona State');
   _sd25("Dont'e Thornton Jr.", 108, 'LV', 'WR', 'Tennessee');
-  _sd25('Dillon Bell', 110, 'NYJ', 'WR', 'Georgia');
-  _sd25('Nate Frazier', 114, 'CAR', 'RB', 'Georgia');
+  _sd25("Arian Smith", 110, 'NYJ', 'WR', 'Georgia');  // was Dillon Bell
+  _sd25("Trevor Etienne", 114, 'CAR', 'RB', 'Georgia');  // was Nate Frazier
   _sd25('Woody Marks', 116, 'HOU', 'RB', 'USC');
   _sd25('Jarquez Hunter', 117, 'LAR', 'RB', 'Auburn');
   _sd25('Gunnar Helm', 120, 'TEN', 'TE', 'Texas');
   _sd25('Dylan Sampson', 126, 'CLE', 'RB', 'Tennessee');
-  _sd25("Da'Quan Felton", 128, 'WAS', 'WR', 'Virginia Tech');
+  _sd25("Jaylin Lane", 128, 'WAS', 'WR', 'Virginia Tech');  // was Da'Quan Felton
   _sd25('Jalen Royals', 133, 'KC', 'WR', 'Utah State');
   _sd25('Elic Ayomanor', 136, 'TEN', 'WR', 'Stanford');
-  _sd25('Juice Wells', 138, 'SF', 'WR', 'Ole Miss');
+  _sd25("Jordan Watkins", 138, 'SF', 'WR', 'Ole Miss');  // was Juice Wells
   // Round 5
   _sd25('Shedeur Sanders', 144, 'CLE', 'QB', 'Colorado');
   _sd25('Jordan James', 147, 'SF', 'RB', 'Oregon');
   _sd25('Jaydon Blue', 149, 'DAL', 'RB', 'Texas');
   _sd25('DJ Giddens', 151, 'IND', 'RB', 'Kansas State');
-  _sd25('Camden Brown', 158, 'LAC', 'WR', 'Auburn');
+  _sd25("KeAndre Lambert-Smith", 158, 'LAC', 'WR', 'Auburn');  // was Camden Brown
   _sd25('Mitchell Evans', 163, 'CAR', 'TE', 'Notre Dame');
   _sd25('Oronde Gadsden II', 165, 'LAC', 'TE', 'Syracuse');
   _sd25('Tory Horton', 166, 'SEA', 'WR', 'Colorado State');
@@ -818,28 +818,34 @@ if (typeof COMBINE_DATA !== 'undefined') {
   _sd25('Kalel Mullings', 188, 'TEN', 'RB', 'Michigan');
   _sd25('Riley Leonard', 189, 'IND', 'QB', 'Notre Dame');
   _sd25('Tahj Brooks', 193, 'CIN', 'RB', 'Texas Tech');
-  _sd25('DJ Lagway', 197, 'HOU', 'QB', 'Florida');
+  _sd25('Graham Mertz', 197, 'HOU', 'QB', 'Florida');  // was typed as DJ Lagway (a 2027 prospect) - fixed Dec 21 2026
   _sd25('Gavin Bartholomew', 202, 'MIN', 'TE', 'Pittsburgh');
   _sd25('LaJohntay Wester', 203, 'BAL', 'WR', 'Colorado');
-  _sd25('Drelon Miller', 208, 'CAR', 'WR', 'Colorado');
-  _sd25('Ty Okada', 213, 'LV', 'WR', 'Montana State');
+  _sd25("Jimmy Horn Jr.", 208, 'CAR', 'WR', 'Colorado');  // was Drelon Miller
+  _sd25("Tommy Mellott", 213, 'LV', 'WR', 'Montana State');  // was Ty Okada
   _sd25('Cam Miller', 215, 'LV', 'QB', 'North Dakota State');
   // Round 7
   _sd25('Thomas Fidone II', 219, 'NYG', 'TE', 'Nebraska');
-  _sd25('Mark Fletcher Jr.', 223, 'SEA', 'RB', 'Miami (FL)');
+  _sd25("Damien Martinez", 223, 'SEA', 'RB', 'Miami (FL)');  // was Mark Fletcher Jr.
   _sd25('Brashard Smith', 228, 'KC', 'RB', 'SMU');
   _sd25('Quinn Ewers', 231, 'MIA', 'QB', 'Texas');
   _sd25('Kyle Monangai', 233, 'CHI', 'RB', 'Rutgers');
-  _sd25('Traeshon Holden', 235, 'TB', 'WR', 'Oregon');
+  _sd25("Tez Johnson", 235, 'TB', 'WR', 'Oregon');  // was Traeshon Holden
   _sd25('LeQuint Allen Jr.', 236, 'JAX', 'RB', 'Syracuse');
   _sd25('Ricky White III', 238, 'SEA', 'WR', 'UNLV');
   _sd25('Phil Mafah', 239, 'DAL', 'RB', 'Clemson');
-  _sd25('Brant Kuithe', 241, 'DEN', 'TE', 'Utah');
+  _sd25("Caleb Lohner", 241, 'DEN', 'TE', 'Utah');  // was Brant Kuithe
   _sd25('Konata Mumpfield', 242, 'LAR', 'WR', 'Pittsburgh');
   _sd25('Dominic Lovett', 244, 'DET', 'WR', 'Georgia');
   _sd25('Jacory Croskey-Merritt', 245, 'WAS', 'RB', 'Arizona');
   _sd25('Moliki Matavao', 248, 'NO', 'TE', 'UCLA');
-  _sd25('Aaron Fontes', 252, 'SF', 'WR', 'Montana');
+  _sd25("Junior Bergen", 252, 'SF', 'WR', 'Montana');  // was Aaron Fontes
+  _sd25("Tre' Harris", 55, 'LAC', 'WR', 'Ole Miss');  // the site's key has the apostrophe; combine_data had pick 22
+  // 2025 undrafted players that carried a projected or another player's pick (checked against the nflverse draft list, Dec 21 2026)
+  ['Andrew Armstrong', 'Zakhari Franklin', "Da'Quan Felton", 'Antwane Wells Jr.', 'Traeshon Holden', 'Brant Kuithe', 'Aaron Fontes',
+   'Isaiah Bond', 'Corey Kiner', 'Nathan Carter'].forEach(function (n) {
+    if (COMBINE_DATA[n]) COMBINE_DATA[n].draft = 'U';
+  });
   _sd25('Luke Lachey', 255, 'HOU', 'TE', 'Iowa');
 
   // === 2025 NOTABLE UDFAs — SKILL POSITIONS ===
@@ -876,7 +882,8 @@ if (typeof COMBINE_DATA !== 'undefined') {
   _udfa25('Keleki Latu', 'BUF', 'TE', 'Washington');
   _udfa25('Lan Larison', 'NE', 'RB', 'UC Davis');
   _udfa25('Marcus Yarns', 'NO', 'RB', 'Delaware');
-  _udfa25('Tanner Koziol', 'HOU', 'TE', 'Ball State');
+  // Tanner Koziol removed Dec 21 2026: he went back to school (Houston) and was a 2026 pick (164, JAX) - combine_data.js has the right row
+  if (COMBINE_DATA['Dallen Bentley']) { COMBINE_DATA['Dallen Bentley'].draft = 256; COMBINE_DATA['Dallen Bentley'].dt = 'DEN'; }  // was 'U'; official 2026 pick 256
 
   // Sync 2025 draft/UDFA teams from COMBINE_DATA.dt back to D[].t
   // d.js may have pre-draft teams (e.g., Gadsden as MIA instead of LAC)

@@ -120,7 +120,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" as="script" crossorigin="anonymous" media="(min-width:601px)">
 <link rel="preload" href="data/combine_data.js?v=2026-12-19-prospect1" as="script">
 <link rel="preload" href="data/ep_retired.js?v=2026-12-16-stats2" as="script" data-split-lazy="ep">
-<link rel="preload" href="data/_bundle_lookups.js?v=2026-12-21-qbw1" as="script">
+<link rel="preload" href="data/_bundle_lookups.js?v=2026-12-21-qbw2" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-21" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-21-drive1">
@@ -5521,7 +5521,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      bundled — they keep loading as separate script tags so the pipeline doesn't
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
-<script src="data/_bundle_lookups.js?v=2026-12-21-qbw1" defer></script>
+<script src="data/_bundle_lookups.js?v=2026-12-21-qbw2" defer></script>
 <script src="data/d.js?v=2026-12-21" defer></script>
 <script src="data/injury_updates.js?v=2026-12-21-11" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
@@ -5665,7 +5665,7 @@ window.clayLookup = clayLookup;
 <!-- COMBINE_DATA + D[] patch block extracted to data/combine_d_patches.js (2026-07-20) so the
      data scripts above can be defer'd — it was the only parse-time reader. defer keeps it
      executing after combine_data.js/d.js and before app.js (document order). -->
-<script src="data/combine_d_patches.js?v=2026-11-27harris" defer></script>
+<script src="data/combine_d_patches.js?v=2026-12-21-lagway1" defer></script>
 <script src="data/devy_headshots.js?v=2026-12-14" defer></script><!-- devy ESPN headshot ids + college team ids (weekly pull_devy_headshots.py) -->
 <script src="data/projected_testing.js?v=2026-12-14" defer></script>
 <script defer src="data/draft_proj.js?v=2026-12-19-prospect1"></script><!-- pre-draft projected forties -> fortyProj (weekly pull_projected_testing.py + apply_projected_testing.py) -->
@@ -5795,7 +5795,7 @@ window._ensureCollegeStatsData = (function() {
     // + the older COMBINE_DATA rows (deploy split, window._loadCombineOld) the prospect model reads
     const cbOld = (typeof window._loadCombineOld === 'function') ? window._loadCombineOld() : null;
     // _csPatch1/2/3 bodies (moved out of this page 2026-12-16; applied below once college_stats.js is in)
-    const csInline = _loadScript('data/college_stats_inline_patches.js?v=2026-12-16');
+    const csInline = _loadScript('data/college_stats_inline_patches.js?v=2026-12-21-fields1');
     return Promise.all([csChain, devy, devyCs, spz, cbOld, csInline]).then(function() {
       try { if (window._csPatch1) window._csPatch1(); } catch (e) { console.warn('[CS patch 1]', e); }
       try { if (window._csPatch2) window._csPatch2(); } catch (e) { console.warn('[CS patch 2]', e); }

@@ -45,7 +45,10 @@
     // v10.6 (Dec 21 2026): QB age x3 and career college fantasy points x4, others scaled down. Both add the most beyond
     //   the pick for QBs (in-class partial +.33 and +.31). 2017-24, 73 QBs, vs graded career: all .738 -> .752, inside
     //   draft classes .671 -> .688, picks 1-64 .587 -> .618, peak+longevity outcome .753 -> .766, tier hit rates hold.
-    //   Picked in 7 of 8 leave-one-year-out folds (held-out .748); 4 classes better, 0 worse; within-class shuffles
+    //   MODEST evidence (re-checked Dec 21): held-out gain depends on the pick rule - by accuracy .748, combined .741, in-class
+    //   .733, harness loss .730 (old weights .738); 9 of 12 grid/rule combinations gain. 2017-22 .711 -> .724, 2023-24 .823 -> .817.
+    //   No support yet from the untouched 2025-26 classes (.407 -> .394, 24 QBs, 1-2 NFL seasons, picks corrected Dec 21) -
+    //   re-check after 2027. In 2017-24: 4 classes better, 0 worse; within-class shuffles
     //   matched it 17/1000 overall, 99/1000 in-class (n is small). Larger multiples (x5 / x8: .760) inflate grades
     //   enough to break the Starter tier (44% -> 26% starters) - not used. FLOOR track.
     // (previous) QB: { dc: 0.30581, breakout: 0.1366, qbRush: 0.1366, prod: 0.12742, pff: 0.07849, ras: 0.07849, age: 0.06829, qbAccuracy: 0.03874, totalColFpts: 0.02956 }  // sum=1.00

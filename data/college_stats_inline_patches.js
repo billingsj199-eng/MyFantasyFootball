@@ -668,21 +668,17 @@ if (!COLLEGE_STATS['Benny Snell']) COLLEGE_STATS['Benny Snell'] = [];
   _csAdd('Antonio Williams',{yr:2024,tm:"Clemson",conf:"ACC",gp:13,py:62,ptd:1,int:0,pc:2,pa:2,ry:101,rtd:1,ra:7,rec:70,rcy:836,rctd:10,fl:1,fpts:192.7});
   _csAdd('Antonio Williams',{yr:2025,tm:"Clemson",conf:"ACC",gp:9,py:75,ptd:1,int:0,pc:1,pa:1,ry:78,rtd:1,ra:13,rec:55,rcy:604,rctd:4,fl:0,fpts:125.7});
 
-  // --- Roman Hemby: OVERWRITE — external file says Indiana, actually Maryland ---
+  // --- Roman Hemby: OVERWRITE — external file only has 2025 Indiana; Maryland 2022-24 added here ---
   _csSet('Roman Hemby', []);
   _csAdd('Roman Hemby',{yr:2022,tm:"Maryland",conf:"Big Ten",gp:12,py:0,ptd:0,int:0,pc:0,pa:0,ry:924,rtd:10,ra:164,rec:31,rcy:276,rctd:1,fl:0,fpts:201.5});
   _csAdd('Roman Hemby',{yr:2023,tm:"Maryland",conf:"Big Ten",gp:12,py:0,ptd:0,int:0,pc:0,pa:0,ry:663,rtd:4,ra:136,rec:37,rcy:288,rctd:3,fl:1,fpts:153.6});
   _csAdd('Roman Hemby',{yr:2024,tm:"Maryland",conf:"Big Ten",gp:12,py:0,ptd:0,int:0,pc:0,pa:0,ry:607,rtd:6,ra:134,rec:40,rcy:273,rctd:1,fl:0,fpts:150.0});
+  _csAdd('Roman Hemby',{yr:2025,tm:"Indiana",conf:"Big Ten",gp:16,py:0,ptd:0,int:0,pc:0,pa:0,ry:1120,rtd:7,ra:230,rec:17,rcy:165,rctd:0,fl:0,fpts:187.5});  // transfer season, was dropped
 
-  // --- Tanner Koziol: OVERWRITE — external file says Houston, actually Ball State ---
-  _csSet('Tanner Koziol', []);
-  _csAdd('Tanner Koziol',{yr:2022,tm:"Ball State",conf:"MAC",gp:10,py:0,ptd:0,int:0,pc:0,pa:0,ry:0,rtd:0,ra:0,rec:35,rcy:373,rctd:7,fl:0,fpts:96.8});
-  _csAdd('Tanner Koziol',{yr:2023,tm:"Ball State",conf:"MAC",gp:11,py:0,ptd:0,int:0,pc:0,pa:0,ry:0,rtd:0,ra:0,rec:34,rcy:295,rctd:3,fl:1,fpts:62.5});
-  _csAdd('Tanner Koziol',{yr:2024,tm:"Ball State",conf:"MAC",gp:12,py:0,ptd:0,int:0,pc:0,pa:0,ry:6,rtd:0,ra:1,rec:94,rcy:839,rctd:8,fl:0,fpts:179.5});
+  // Tanner Koziol: old overwrite removed Dec 21 2026 - it deleted his 2025 Houston season (74-727-6) from the full block above.
 
-  // --- Malachi Fields: OVERWRITE — external file says Notre Dame, actually Virginia Tech ---
-  _csSet('Malachi Fields', []);
-  // (CFBD didn't find VT or SC data — Fields not found. Manual placeholder if needed later.)
+  // Malachi Fields: the old overwrite blanked his record (it had him at Virginia Tech). college_stats.js is right:
+  // Virginia 2021-24, Notre Dame 2025, Giants pick 74 - removed Dec 21 2026 so he gets a grade.
 
   // --- Germie Bernard: OVERWRITE — external file has 2024 as Alabama but was actually Washington ---
   _csSet('Germie Bernard', []);

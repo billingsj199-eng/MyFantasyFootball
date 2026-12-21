@@ -229,6 +229,7 @@ const ACTIVE_TEAM_HISTORY = {
     'Jake Haener': [{t:'New York Giants',y1:2026,y2:2099}],
     'Jake Tonges': [{t:'Chicago Bears',y1:2022,y2:2022},{t:'San Francisco 49ers',y1:2023,y2:2099}],
     'Jakobi Meyers': [{t:'New England Patriots',y1:2019,y2:2022},{t:'Las Vegas Raiders',y1:2023,y2:2024},{t:'Jacksonville Jaguars',y1:2025,y2:2099}],
+    'Jaleel McLaughlin': [{t:'Los Angeles Chargers',y1:2026,y2:2099}],
     'Jalen Coker': [{t:'Carolina Panthers',y1:2024,y2:2099}],
     'Jalen Hurts': [{t:'Philadelphia Eagles',y1:2020,y2:2099}],
     'Jalen McMillan': [{t:'Tampa Bay Buccaneers',y1:2024,y2:2099}],

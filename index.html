@@ -6253,7 +6253,7 @@ window._loadWeeklyCore = function(opts) {
     'data/fpa_2026.js?v=2026-12-21-1754',
     // weekly_stats_active joined the lazy bundle 2026-07-20 (was eager defer); the ACTIVE
     // merge also still listens on mff:weeklydata (idempotent).
-    'data/weekly_stats_active.js?v=2026-12-21-1820'
+    'data/weekly_stats_active.js?v=2026-12-21-1835'
   ], 'WeeklyCore', opts).then(function() {
     try { _mergeWeeklyStatsActive(); } catch (e) { console.warn('[WeeklyCore] merge failed:', e); }
     // app.js repaints an open player card (its P-SOS boxes read fpa_2026)

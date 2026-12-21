@@ -54242,6 +54242,17 @@ function gameDocFields(doc,keys) {
           && window.JM_COMP_EXP.rbNfl[p.name] != null) {
         tmCompAdj += Math.max(-6, Math.min(6, Number(_exp.rbNfl) * (window.JM_COMP_EXP.rbNfl[p.name] - 0.5) * 100));
       }
+      // v10.4 (Dec 21 2026): RB BACKFIELD CONTEXT. College yards per carry against the other backs on his
+      // own team + best-season receiving yards per team pass attempt, ranked inside his draft class
+      // (data/jm_rb_backfield.js, scripts/build_rb_backfield.py). k*(pct - 0.5)*100 JM points, clamped +-6.
+      // Backtest 2017-24 (143 RBs), k picked on 7 classes and scored on the 8th: Spearman .639 -> .663,
+      // tier penalty .287 -> .238; no-pick model .486 -> .505; 0 of 250 within-class shuffles matched it.
+      // Harness switches: window._JM_EXP.noRbCtx = true (off), window._JM_EXP.rbCtxK = k (override).
+      const _rbCtx = (typeof window !== 'undefined') ? window.JM_RB_BACKFIELD : null;
+      if (p.pos === 'RB' && _rbCtx && _rbCtx.pct && _rbCtx.pct[p.name] != null && !(_exp && (_exp.noRbCtx || _exp.rbNfl))) {
+        const _rbK = (_exp && _exp.rbCtxK != null) ? Number(_exp.rbCtxK) : (Number(_rbCtx.k) || 0);
+        tmCompAdj += Math.max(-6, Math.min(6, _rbK * (_rbCtx.pct[p.name] - 0.5) * 100));
+      }
     }
     if (p.tm != null && p.tm > 0) {
       if (p.pos === 'WR') {

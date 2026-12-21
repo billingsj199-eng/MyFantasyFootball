@@ -54,6 +54,7 @@ BUNDLED_FILES = [
     "jm_ceiling_weights.js",
     "jm_devy_ceiling.js",
     "jm_devy_floor.js",
+    "jm_rb_backfield.js",
     "jm_weights.js",
     "pick_defs.js",
     "prod_ranges.js",

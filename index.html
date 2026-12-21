@@ -118,10 +118,10 @@ window.addEventListener('load',function(){setTimeout(function(){
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
      dynamic injection (crossOrigin='anonymous') so the preload cache is actually used. -->
 <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" as="script" crossorigin="anonymous" media="(min-width:601px)">
-<link rel="preload" href="data/combine_data.js?v=2026-12-21-class1" as="script">
+<link rel="preload" href="data/combine_data.js?v=2026-12-21-1820" as="script">
 <link rel="preload" href="data/ep_retired.js?v=2026-12-16-stats2" as="script" data-split-lazy="ep">
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-21-b28" as="script">
-<link rel="preload" href="data/d.js?v=2026-12-21" as="script">
+<link rel="preload" href="data/d.js?v=2026-12-21-1820" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-21-b28">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-matchcard1">
@@ -5524,7 +5524,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
 <script src="data/_bundle_lookups.js?v=2026-12-21-b28" defer></script>
-<script src="data/d.js?v=2026-12-21" defer></script>
+<script src="data/d.js?v=2026-12-21-1820" defer></script>
 <script src="data/injury_updates.js?v=2026-12-21-17" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
 <script src="data/practice_days_2026.js?v=2026-12-21-1810" defer></script>
@@ -5556,7 +5556,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <script src="data/player_team_history.js?v=2026-11-02" defer></script>
 <!-- ep_players_u.js removed: its global const EP_PLAYERS_U is shadowed by a local
      `let EP_PLAYERS_U` in the Unlimited Guess-Who IIFE and never read. Dead payload. -->
-<script src="data/active_team_history.js?v=2026-12-21-1100" defer></script>
+<script src="data/active_team_history.js?v=2026-12-21-1820" defer></script>
 <script src="data/daily_retired_pool.js?v=2026-10-13-lazyep" defer></script>
 <!-- weekly_stats_active.js (~2.4 MB) moved into the _loadWeeklyData lazy bundle (2026-07-20)
      — it only feeds the L4 PPG column (repaints on merge) + on-demand game logs. -->
@@ -5570,7 +5570,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      players are filtered out of it). _enrichFromAllPlayers + _applyRetiredBioTeam re-run on
      the 'mff:retireddata' event the loader dispatches. -->
 
-<script src="data/combine_data.js?v=2026-12-21-class1" defer></script>
+<script src="data/combine_data.js?v=2026-12-21-1820" defer></script>
 <!-- historical_draft_picks.js (~92 KB) LAZY since 2026-08-04 via window._ensureDraftPicksData()
      — HISTORICAL_DRAFT_PICKS is consumed only inside the prospect-model build
      (buildProspectData nflTeam fallback + _pmComputeRoomAdj) and admin console studies,
@@ -5600,7 +5600,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <script src="data/betting_lines_2026.js?v=2026-12-21d:" defer></script>
 <script src="data/future_totals_2026.js?v=2026-12-21-1803" defer></script>
 <script src="data/fpa_prior_2025.js?v=2026-10-05" defer></script>
-<script src="data/headshot_espn_ids.js?v=2026-12-18-slovis" defer></script>
+<script src="data/headshot_espn_ids.js?v=2026-12-21-1820" defer></script>
 <script src="data/headshot_framing.js?v=2026-09-03" defer></script>
 <script>
 // === Clay projection lookup (suffix-tolerant + nickname-aware) ===
@@ -6253,7 +6253,7 @@ window._loadWeeklyCore = function(opts) {
     'data/fpa_2026.js?v=2026-12-21-1754',
     // weekly_stats_active joined the lazy bundle 2026-07-20 (was eager defer); the ACTIVE
     // merge also still listens on mff:weeklydata (idempotent).
-    'data/weekly_stats_active.js?v=2026-12-21-1754'
+    'data/weekly_stats_active.js?v=2026-12-21-1820'
   ], 'WeeklyCore', opts).then(function() {
     try { _mergeWeeklyStatsActive(); } catch (e) { console.warn('[WeeklyCore] merge failed:', e); }
     // app.js repaints an open player card (its P-SOS boxes read fpa_2026)
@@ -6287,7 +6287,7 @@ window._loadWeeklyData = function(opts) {
     'data/all_players_weekly_4.js?v=2026-12-16-stats2',
     'data/all_players_weekly_5.js?v=2026-12-16-stats2',
     // Snap % for the player card career/game-log tables (nflverse, 2012+)
-    'data/snap_counts.js?v=2026-12-21-1754',
+    'data/snap_counts.js?v=2026-12-21-1820',
     // Route participation % (RT%) for the game log (scripts/pull_route_pct.py)
     'data/route_pct.js?v=2026-12-21-1754',
     // Team usage counts for the card TEAM tab (scripts/build_team_usage.py, nflverse pbp)

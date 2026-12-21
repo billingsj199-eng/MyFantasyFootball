@@ -19,11 +19,18 @@ college season) this builds data/college_stats_devy.js:
 Seasons: the CURRENT college season is refreshed every run (new weeks +
 stat corrections for weeks that ended < 8 days ago). Prior seasons are
 BACKFILLED once for any player whose on-disk college_stats.js entry lacks
-them (new 2027-class adds), going back --backfill-years (default 3).
+them (new 2027-class adds), going back --backfill-years (default 5, so a
+sixth-year player keeps his freshman season).
 
 CFBD: /roster + /player/search resolve ids per season (handles transfers),
-/games/players per (team, week) gives the box scores (cached per team-week
-in scripts/devy_refresh_cache.json; settled weeks are never re-fetched).
+/games/players gives the box scores (cached per team-game slot in
+scripts/devy_refresh_cache.json; settled games are never re-fetched).
+
+Every game counts once, bowls and playoffs included, the same as the season
+totals of drafted players in college_stats.js. CFBD files a week-0 opener,
+the week-1 game AND all postseason games under "week 1"; until 2026-12-21
+those were blended into one row (Charlie Becker 2025: 4 games in 1). Slots:
+0 = week-0 opener, 1-16 = CFBD week, 17, 18, ... = bowl / playoff games.
 
 PFF (optional, no browser here): reads the CSVs written by
 scripts/pull_pff_ncaa.py (pbp_cache/pff/ncaa). Weekly files add per-game
@@ -42,7 +49,7 @@ bytes change (current tag read from disk at bump time).
 Usage:
     python scripts/refresh_devy_stats.py            # write + bump
     python scripts/refresh_devy_stats.py --dry-run
-    python scripts/refresh_devy_stats.py --no-bump --backfill-years 3
+    python scripts/refresh_devy_stats.py --no-bump --backfill-years 5
 """
 import argparse
 import csv
@@ -72,8 +79,10 @@ AUDIT_JSON = "scripts/devy_audit.json"
 OUT_JS = "data/college_stats_devy.js"
 INDEX_HTML = "index.html"
 PFF_NCAA = r"E:\MyFantasyFootball\pbp_cache\pff\ncaa"
-MAX_WEEK = 15          # regular season incl. conference championships
-RECENT_DAYS = 8        # re-fetch weeks that ended within this many days
+MAX_WEEK = 16          # regular season incl. conference championships (16 = Army-Navy / FCS playoffs, some seasons)
+PFF_WEEKS = 15         # last weekly PFF file that lines up with the CFBD week
+POST_WK = 17           # first bowl / playoff game (then 18, 19, ...); the site's game log shows BOWL
+RECENT_DAYS = 8        # re-fetch weeks that ended within this many days (and any week last fetched before it was over)
 SLEEP = 0.25
 PFF_MIN = {"QB": ("attempts", 100), "RB": ("attempts", 30), "WR": ("targets", 15), "TE": ("targets", 15)}
 
@@ -375,27 +384,98 @@ def extract_team_week(games, team, wanted_ids):
     return out
 
 
-def fetch_team_weeks(team, wanted_ids, season, calendar, today, cache_games, settled_all):
-    weeks = {}
-    for wk in range(1, MAX_WEEK + 1):
-        cal = calendar.get(wk)
-        if cal and cal["start"] > today:
-            break
-        ckey = "%d|%s|%d" % (season, team, wk)
-        c = cache_games.get(ckey)
-        settled = settled_all or (bool(cal) and (today - cal["end"]).days > RECENT_DAYS)
-        if c and set(wanted_ids) <= set(c.get("ids", [])) and (settled or c.get("fetched") == today.isoformat()):
-            weeks[wk] = c["rows"]
-            continue
-        games = api_get("/games/players", {"year": season, "team": team, "week": wk, "classification": "fbs"})
-        if not games:
-            games = api_get("/games/players", {"year": season, "team": team, "week": wk})
+_post = {}  # season -> {team: [(start date, game id, CFBD week), ...]} finished bowl / playoff games, oldest first
+
+
+def postseason_games(season):
+    """None when the schedule call failed (callers then keep what is cached)."""
+    if season not in _post:
+        games = api_get("/games", {"year": season, "seasonType": "postseason"})
         time.sleep(SLEEP)
-        rows = extract_team_week(games, team, wanted_ids)
-        cache_games[ckey] = {"fetched": today.isoformat(), "ids": sorted(set(wanted_ids) | set(c.get("ids", []) if c else [])),
-                             "rows": {**(c["rows"] if c else {}), **rows}, "n_games": len(games or [])}
-        weeks[wk] = cache_games[ckey]["rows"]
-    return weeks
+        if games is None:
+            return None
+        by_team = {}
+        for g in games:
+            if g.get("completed"):
+                for side in ("homeTeam", "awayTeam"):
+                    by_team.setdefault((g.get(side) or "").lower(), []).append((g.get("startDate") or "", str(g.get("id")), g.get("week")))
+        _post[season] = {t: sorted(v) for t, v in by_team.items()}
+    return _post[season]
+
+
+def fetch_team_weeks(team, wanted_ids, season, calendar, today, cache_games, settled_all):
+    """{slot: {athlete id: row}} - one slot per game (see the module docstring)."""
+    want = set(wanted_ids)
+    key = lambda slot: "%d|%s|%d" % (season, team, slot)  # noqa: E731
+    post = (postseason_games(season) or {}).get(team.lower(), [])
+    post_weeks = {wk for _, _, wk in post}
+    weeks = [wk for wk in range(1, MAX_WEEK + 1) if wk in calendar or not calendar]
+
+    def one_game(slot):   # entries cached before 2026-12-21 (no "v") can hold a bowl, alone or blended with that week's game
+        c = cache_games.get(key(slot))
+        return bool(c) and (c.get("n_games") or 0) <= 1 and (c.get("v") == 2 or slot not in post_weeks)
+
+    def usable(slot):
+        return one_game(slot) and want <= set(cache_games[key(slot)].get("ids", []))
+
+    def put(slot, games):
+        old = cache_games[key(slot)] if one_game(slot) else {}
+        cache_games[key(slot)] = {"v": 2, "fetched": today.isoformat(), "ids": sorted(want | set(old.get("ids", []))),
+                                  "rows": {**old.get("rows", {}), **extract_team_week(games, team, want)}, "n_games": len(games)}
+
+    def pull(kind, **extra):
+        got = api_get("/games/players", {"year": season, "team": team, "seasonType": kind, **extra})
+        time.sleep(SLEEP)
+        return got
+
+    def when(kind, **extra):   # game id -> (CFBD week, start date)
+        sched = api_get("/games", {"year": season, "team": team, "seasonType": kind, **extra}) or []
+        time.sleep(SLEEP)
+        return {str(g.get("id")): (g.get("week"), g.get("startDate") or "") for g in sched}
+
+    def put_week(wk, games, dates):
+        games = sorted(games, key=lambda g: dates.get(str(g.get("id")), (wk, ""))[1])
+        if wk == 1 and len(games) > 1:
+            put(0, games[:1])
+            games = games[1:]
+        if len(games) > 1:
+            log("  WARN: %d games for %s in %d week %d, kept the last" % (len(games), team, season, wk))
+            games = games[-1:]
+        put(wk, games)
+
+    if settled_all:   # finished season: all of it in one go, unless every game is cached already
+        if not all(usable(wk) for wk in weeks):
+            games = pull("regular")
+            dates = when("regular") if games else {}
+            if games is None or (games and not dates):
+                log("  WARN: no box scores for %s %d this run, cached rows kept" % (team, season))
+            else:
+                for wk in weeks:
+                    put_week(wk, [g for g in games if dates.get(str(g.get("id")), (None,))[0] == wk], dates)
+    else:
+        for wk in weeks:
+            cal = calendar.get(wk)
+            if cal and cal["start"] > today:
+                break
+            fetched = cache_games.get(key(wk), {}).get("fetched") or ""
+            # over for a while AND fetched after it was over: a mid-week run stores a week whose games are still to come
+            settled = bool(cal) and (today - cal["end"]).days > RECENT_DAYS and fetched > cal["end"].isoformat()
+            if usable(wk) and (settled or fetched == today.isoformat()):
+                continue
+            games = pull("regular", week=wk, classification="fbs") or pull("regular", week=wk)
+            if games is None:
+                continue
+            put_week(wk, games, when("regular", week=wk) if len(games) > 1 else {})
+    regular = [s for s in range(0, MAX_WEEK + 1) if key(s) in cache_games]
+    bowls = [POST_WK + i for i in range(len(post))]
+    if not all(one_game(s) for s in regular):   # that pull failed: a blended row already holds the bowl
+        bowls = []
+    if bowls and not all(usable(s) and (settled_all or cache_games[key(s)]["fetched"] == today.isoformat()) for s in bowls):
+        order = {gid: POST_WK + i for i, (_, gid, _) in enumerate(post)}
+        for g in pull("postseason") or []:
+            if str(g.get("id")) in order:
+                put(order[str(g.get("id"))], [g])
+    return {s: cache_games[key(s)]["rows"] for s in regular + bowls if key(s) in cache_games}
 
 
 # ---------------------------------------------------------------- PFF files
@@ -615,7 +695,7 @@ def main():
     global _COLLEGE_TXT
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int)
-    ap.add_argument("--backfill-years", type=int, default=3, help="prior seasons to backfill for players missing them on disk")
+    ap.add_argument("--backfill-years", type=int, default=5, help="prior seasons to backfill for players missing them on disk")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-bump", action="store_true")
     ap.add_argument("--no-pff", action="store_true")
@@ -744,11 +824,12 @@ def main():
                 if not pff:
                     continue
                 team = r["season"]["tm"]
-                for w in r["log"]:
+                weekly = [w for w in r["log"] if 1 <= w["wk"] <= PFF_WEEKS]   # no weekly PFF files for week 0 / bowls
+                for w in weekly:
                     before = len(w)
                     enrich_week(w, pff, w["wk"], name, team, pos)
                     n_pff_weeks += len(w) > before
-                g, ru = season_pff(pff, name, team, pos, [w["wk"] for w in r["log"]])
+                g, ru = season_pff(pff, name, team, pos, [w["wk"] for w in weekly])
                 if g:
                     r["season"]["pff"] = g
                     n_pff_rows += 1

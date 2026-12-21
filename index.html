@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-21-nodevy1" as="script">
+<link rel="preload" href="app.js?v=2026-12-21-bowls1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -5792,7 +5792,7 @@ window._ensureCollegeStatsData = (function() {
     // In-season devy/future-class rows (weekly auto-refresh, scripts/refresh_devy_stats.py):
     // defines window._csPatchDevy (applied last, below) + this season's COLLEGE_WEEKLY game logs.
     const spz = _loadScript('data/sp_def_z.js?v=2026-09-30');  // SP+ defense z per team-season (RB schedule-adjusted production experiment)
-    const devyCs = _loadScript('data/college_stats_devy.js?v=2026-12-21-class1');
+    const devyCs = _loadScript('data/college_stats_devy.js?v=2026-12-21-bowls1');
     // + the older COMBINE_DATA rows (deploy split, window._loadCombineOld) the prospect model reads
     const cbOld = (typeof window._loadCombineOld === 'function') ? window._loadCombineOld() : null;
     // _csPatch1/2/3 bodies (moved out of this page 2026-12-16; applied below once college_stats.js is in)
@@ -6460,7 +6460,7 @@ window.addEventListener('load', function() {
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
 <script defer src="game-rewards.js?v=2026-12-21-plays1"></script>
 <script defer src="game-extras.js?v=2026-12-21-plays1"></script>
-<script defer src="app.js?v=2026-12-21-nodevy1"></script>
+<script defer src="app.js?v=2026-12-21-bowls1"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-21-roshide1"></script>

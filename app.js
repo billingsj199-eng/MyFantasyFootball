@@ -24341,7 +24341,7 @@ function buildCollegeWeeklyTable(d, season, scoringFormat) {
   let rows = withFpts.map(w => {
     const isBest = w.fpts === bestFpts && bestFpts > 0 ? ' class="best-yr"' : '';
     const fptsColor = (typeof posFptsColor === 'function') ? posFptsColor(w.fpts, pos) : null;
-    let r = '<tr><td style="font-weight:700;color:var(--accent)">' + w.wk + '</td>';
+    let r = '<tr><td style="font-weight:700;color:var(--accent)">' + (w.wk >= 17 ? 'BOWL' : w.wk) + '</td>';
     r += '<td style="color:var(--text2);font-size:.6875rem">' + (w.tm||'—') + '</td>';
     r += '<td style="color:var(--text2)">' + (w.opp||'—') + '</td>';
     if (fptsColor) r += '<td class="fpts-cell" style="color:'+fptsColor+';font-weight:700">'+w.fpts+'</td>';

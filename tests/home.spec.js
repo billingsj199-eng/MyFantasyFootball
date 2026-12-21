@@ -194,6 +194,8 @@ test('My Teams scores finished games in the selected league and projects the res
 
 test('My Teams refreshes actual points, remaining projection and total without a reload',async({page})=>{
   await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  // Don't mix the real week's stat lines into this simulated scoreboard.
+  await page.route('https://api.sleeper.com/stats/**',r=>r.fulfill({json:[]}));
   await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
   let stage=0;
   await page.route('**/liveNfl',async route=>{
@@ -547,6 +549,31 @@ test('close comeback probabilities are complementary and cannot rise as the defi
   expect(result.changed).toBeGreaterThan(100);
 });
 
+test('late game opportunities respond to field position, QB usage and overtime risk',async({page})=>{
+  await home(page,1440);
+  await page.addScriptTag({url:'/data/live_situations.js'});
+  const result=await page.evaluate(()=>{
+    const d={s:'WR',n:'Justin Jefferson'};
+    window._liveUsageFor=()=>({rec_tgt:8,off_snp:53,tm_off_snp:59,teamPass:27,qb:'J.J. McCarthy'});
+    function snapshot(margin,field){
+      const state={};
+      _liveProjectedPoints(d,{st:'in',f:.975,secs:90,margin,pts:21+margin,oppPts:21,ball:1,
+        down:1,dist:10,goal:0,otos:1,dtos:1,field},12,18,{format:{ppr:1}},state);
+      const x=state.features;
+      const odds=Array.from({length:101},(_,i)=>_singleWinProbability(x,i/10));
+      return {plays:x.drive[30],drives:x.drive[31],ot:x.drive[32],usage:x.drive[28],odds:odds[20],
+        monotone:odds.every((p,i)=>Number.isFinite(p) && (!i||p<=odds[i-1]+1e-9))};
+    }
+    return [snapshot(-4,80),snapshot(-4,10),snapshot(0,80),snapshot(-14,80)];
+  });
+  const [own,red,tied,down]=result;
+  expect(own.usage).toBeGreaterThan(0);
+  expect(own.drives).toBeGreaterThan(0);
+  expect(own.plays).not.toEqual(red.plays);
+  expect(tied.ot).toBeGreaterThan(down.ot);
+  expect(result.every(r=>r.monotone)).toBe(true);
+});
+
 test('two starters per side update win odds on possession alone across Home and My Teams',async({page})=>{
   await page.clock.install({time:new Date('2026-12-20T21:03:00Z')});
   await page.route('https://firestore.googleapis.com/**',r=>r.abort());
@@ -596,6 +623,12 @@ test('two starters per side update win odds on possession alone across Home and 
   const duel=page.locator('#mtMatchups .mt-duel[open]');
   const duelOdds=duel.locator('.mt-duel-odds b');
   await expect(duelOdds).toHaveText([defending+'%',100-defending+'%']);
+  const chart=duel.locator('.mt-curve');
+  await expect(chart.locator('svg')).toBeVisible();
+  await chart.locator('input').press('Home');
+  await expect(chart.locator('output')).toContainText(driving+'%');
+  await chart.locator('input').press('End');
+  await expect(chart.locator('output')).toContainText(defending+'%');
   await expect(duel.locator('.mt-duel-points .home-live-proj')).toHaveCount(4);
   ahead=true;ball='MIN';
   await page.clock.fastForward(32000);
@@ -603,25 +636,26 @@ test('two starters per side update win odds on possession alone across Home and 
   final=true;
   await page.clock.fastForward(32000);
   await expect(duelOdds).toHaveText(['0%','100%']);
+  await expect(chart.locator('b')).toHaveText('0%');
 });
 
 test('last receiver down two in PPR responds to possession, usage and a late lead',async({page})=>{
   await page.clock.install({time:new Date('2026-12-20T21:03:00Z')});
   await page.route('https://firestore.googleapis.com/**',r=>r.abort());
   await page.route('https://api.sleeper.com/stats/**',r=>r.fulfill({json:[]}));
-  let ball='MIN', lead=false, targets=9, snaps=51, final=false;
+  let ball='MIN', lead=false, targets=9, snaps=51, final=false, injured=false;
   await page.route('**/liveNfl',async route=>{
     const at=await page.evaluate(()=>Date.now());
     const game=(home,away,state)=>({competitions:[{
       competitors:[{homeAway:'home',team:{abbreviation:home},score:lead?24:20},
         {homeAway:'away',team:{abbreviation:away},score:lead?20:24}],
-      situation:{possession:ball,down:1,distance:10,isGoalToGo:false,awayTimeouts:1,homeTimeouts:1},
+      situation:{possession:ball,down:1,distance:10,isGoalToGo:false,awayTimeouts:1,homeTimeouts:1,yardsToGoal:72},
       status:{type:{state},period:4,displayClock:state==='post'?'0:00':'4:00'}
     }]});
     await route.fulfill({json:{at,year:2026,week:{number:15},pointsAt:at,
       events:[game('MIN','DET',final?'post':'in'),game('CAR','CIN','post')],
       points:[{name:'Justin Jefferson',team:'MIN',ppr:14,half:11,std:8,
-        usage:{rec_tgt:targets,off_snp:snaps,tm_off_snp:56}},
+        out:injured,usage:{rec_tgt:targets,off_snp:snaps,tm_off_snp:56,teamPass:34}},
         {name:"Ja'Marr Chase",team:'CIN',ppr:16,half:14,std:12}]}});
   });
   await home(page,1440);
@@ -665,6 +699,15 @@ test('last receiver down two in PPR responds to possession, usage and a late lea
   await homeScore.click();
   const odds=page.locator('#mtMatchups .mt-duel[open] .mt-duel-odds');
   await expect(odds).toHaveAttribute('title',/Last player/);
+  await expect(odds.locator('b')).toHaveText([latest+'%',100-latest+'%']);
+  expect(await page.evaluate(()=>window._liveWeekState.games.MIN.field)).toBe(72);
+  injured=true;
+  await page.clock.fastForward(32000);
+  await expect(page.locator('#mtMatchups .mt-duel[open] .mt-duel-id em').first()).toHaveText('Out');
+  await expect(odds.locator('b')).toHaveText(['1%','99%']);
+  await expect(page.locator('#mtMatchups .mt-duel[open] .mt-duel-points strong').first()).toHaveText('14.0');
+  injured=false;
+  await page.clock.fastForward(32000);
   await expect(odds.locator('b')).toHaveText([latest+'%',100-latest+'%']);
   final=true;
   await page.clock.fastForward(32000);

@@ -15,6 +15,9 @@ const {project,risk,inputs,probability,profile,single,trees} = new Function(src.
   '\nreturn {project:_liveProjectedPoints,risk:_matchupRisk,inputs:_matchupInputs,probability:_matchupProbability,'+
   'profile:_comebackSide,single:_singleWinProbability,trees:_liveTrees}')();
 const league={format:{ppr}};
+const drives=process.argv.includes('--drives');
+const models=window.MFF_SITUATIONS.drives;
+if(!drives)delete window.MFF_SITUATIONS.drives;
 // Grade a second draw of fantasy teams and score margins on the same plays.
 const resample=process.argv.includes('--resample');
 let seed=resample?20261218:12182026;
@@ -26,21 +29,29 @@ function read(line){
   const fields=line.split(',');
   const [year,week,game,,team,id,pos]=fields;
   const [, , ,secs, , , ,expect,rec,pts,caught,final,catches,margin,ball,down,dist,goal,otos,dtos,
-    rec_tgt,rush_att,pass_att,off_snp,tm_off_snp]=fields.map(Number);
+    rec_tgt,rush_att,pass_att,off_snp,tm_off_snp,field,pace,teamPass,clutch]=fields.map(Number);
   const pre=expect-(1-ppr)*rec, actual=pts-(1-ppr)*caught;
-  const d={s:pos,usage:{rec_tgt,rush_att,pass_att,off_snp,tm_off_snp}};
+  const d={s:pos,usage:{rec_tgt,rush_att,pass_att,off_snp,tm_off_snp,pace,teamPass,clutch}};
   const [, ,away,home]=game.split('_'), opp=team===home?away:home;
   const g={st:'in',f:Math.min(.99,1-secs/3600),pts:Math.max(0,margin),oppPts:Math.max(0,-margin),
-    secs,margin,ball,down,dist,goal,otos,dtos};
+    secs,margin,ball,down,dist,goal,otos,dtos,field};
   const live={};
   const remaining=project(d,g,actual,pre,league,live)-actual;
-  return {year,week,game,team,id,pos,secs,left:final-(1-ppr)*catches-actual,
+  let before;
+  if(drives && live.features){
+    delete window.MFF_SITUATIONS.drives;
+    const old={};
+    const left=project(d,g,actual,pre,league,old)-actual;
+    before=risk(team,opp,pos,g.f,left,old.features);
+    window.MFF_SITUATIONS.drives=models;
+  }
+  return {year,week,game,team,id,pos,secs,before,left:final-(1-ppr)*catches-actual,
     p:risk(team,opp,pos,g.f,remaining,live.features)};
 }
-const close=resample || process.argv.includes('--close');
+const close=resample || process.argv.includes('--close') || (drives && !process.argv.includes('--single'));
 const one=process.argv.includes('--single');
 if(one && close)throw Error('Choose a single replay mode');
-const name=one?'single':resample?'resampled':close?'close':'matchups';
+const name=(drives?'drives-':'')+(one?'single':resample?'resampled':close?'close':'matchups');
 const output=fs.createWriteStream(path.join(dir,name+'-'+ppr+'.csv'));
 const fields='beat quiet underTwo remaining sd2 seconds on off run pass protect chase red qb targets snaps lateLead size'.split(' ');
 if(one) output.write('year,game,pid,secs,pos,pre,ball,margin,need,result,new,current\n');
@@ -83,7 +94,7 @@ function pair(pool,other,n,m,label=other?'mixed':'same'){
     const old=1/(1+Math.exp(-1.702*expected/sd));
     const r=pool[0];
     output.write([r.year,r.week,r.game,r.secs,label,n,m,stack,cross,lead,result,
-      old,probability({z,x}),z,+!!x,...(x||Array(8).fill(0)),
+      old,drives?probability(inputs(a.map(t=>t.before),b.map(t=>t.before),lead)):probability({z,x}),z,+!!x,...(x||Array(8).fill(0)),
       ...(close?[probability(state),...profile(state.a,-lead),...profile(state.b,lead)]:[])].join(',')+'\n');
     return;
   }
@@ -121,19 +132,30 @@ function run(pools){
 async function main(){
   const lines=require('node:readline').createInterface({input:fs.createReadStream(path.join(dir,'players.csv')),crlfDelay:Infinity});
   const pools=new Map();
+  const misses=new Map();
   let wk;
   for await (const line of lines){
     if(line.startsWith('year,'))continue;
-    if((one || resample) && +line.slice(0,4)<2025)continue;
+    if((one || resample || drives) && +line.slice(0,4)<2025)continue;
     if(one && +line.split(',',4)[3]>900)continue;
     const player=read(line);
     if(one){
       const x=player.p?.features;
       if(!x)continue;
+      if(drives){
+        const stats=misses.get(player.year)||[0,0,0,0,0];
+        const old=player.before.remaining-player.left, updated=player.p.remaining-player.left;
+        stats[0]++;
+        stats[1]+=Math.abs(old);
+        stats[2]+=Math.abs(updated);
+        stats[3]+=old*old;
+        stats[4]+=updated*updated;
+        misses.set(player.year,stats);
+      }
       for(const need of [-1,0,.5,1,2,3,5]){
         const diff=player.left-need;
         const result=Math.abs(diff)<1e-6?.5:diff>0?1:0;
-        const before=1/(1+Math.exp(-trees(window.MFF_SITUATIONS.win,x.concat(need))));
+        const before=drives ? single(player.before.features,need) : 1/(1+Math.exp(-trees(window.MFF_SITUATIONS.win,x.concat(need))));
         output.write([player.year,player.game,player.id,player.secs,player.pos,x[5],x[10],x[9],
           need,result,before,single(x,need)].join(',')+'\n');
       }
@@ -147,5 +169,8 @@ async function main(){
   }
   run(pools);
   output.end();
+  for(const [year,[n,old,updated,s,t]] of misses) {
+    console.log(year,n,'Q4 points MAE',old/n,updated/n,'RMSE',Math.sqrt(s/n),Math.sqrt(t/n));
+  }
 }
 main().catch(err=>{console.error(err);process.exitCode=1;});

@@ -129,14 +129,15 @@ if __name__=='__main__':
     p.add_argument('--fit',action='store_true')
     p.add_argument('--fit-single',action='store_true')
     p.add_argument('--single',action='store_true',help='Grade the last-player replay')
+    p.add_argument('--drives',action='store_true',help='Compare drive model against close-game calibration')
     p.add_argument('--resample',action='store_true',help='Grade a second draw of teams and margins')
     p.add_argument('--cache',type=Path)
     p.set_defaults(prepare=False,check=2026)
     args=p.parse_args()
-    if args.single or args.resample:
+    if args.single or args.resample or args.drives:
         if args.fit or args.fit_single or (args.single and args.resample):
             p.error('Grade one replay mode at a time after fitting')
-        name='single' if args.single else 'resampled'
+        name=('drives-' if args.drives else '')+('single' if args.single else 'resampled' if args.resample else 'close')
         d=pd.read_csv(args.work/f'{name}-{args.format:g}.csv')
         report(d,d.current,single=args.single)
         raise SystemExit()

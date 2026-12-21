@@ -5796,7 +5796,7 @@ window._ensureCollegeStatsData = (function() {
     // + the older COMBINE_DATA rows (deploy split, window._loadCombineOld) the prospect model reads
     const cbOld = (typeof window._loadCombineOld === 'function') ? window._loadCombineOld() : null;
     // _csPatch1/2/3 bodies (moved out of this page 2026-12-16; applied below once college_stats.js is in)
-    const csInline = _loadScript('data/college_stats_inline_patches.js?v=2026-12-21-fields1');
+    const csInline = _loadScript('data/college_stats_inline_patches.js?v=2026-12-21-class1');
     return Promise.all([csChain, devy, devyCs, spz, cbOld, csInline]).then(function() {
       try { if (window._csPatch1) window._csPatch1(); } catch (e) { console.warn('[CS patch 1]', e); }
       try { if (window._csPatch2) window._csPatch2(); } catch (e) { console.warn('[CS patch 2]', e); }

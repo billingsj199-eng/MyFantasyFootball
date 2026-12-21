@@ -346,7 +346,6 @@ if (typeof COLLEGE_STATS !== 'undefined') {
   _mergeRush('LaNorris Sellers',111,593,5);_mergeRush('Marcel Reed',97,575,6);_mergeRush('Mark Fletcher Jr.',217,1184,12);
   _mergeRush('Nate Frazier',173,947,6);_mergeRush('Nate Sheppard',200,1132,11);_mergeRush('Nico Iamaleava',84,664,4);
   _mergeRush('Ousmane Kromah',72,405,0);_mergeRush('Quinton Martin Jr.',20,103,0);_mergeRush('Raleek Brown',185,1134,4);
-  _mergeRush('Taylor Tatum',1,-1,0);
   // Add rushing PFF grades
   function _addPffRush(n,g){var s=COLLEGE_STATS[n]&&COLLEGE_STATS[n].find(function(s){return s.yr===2025});if(s)s.pffRush=g;}
   _addPffRush('AK Dear',78.2);_addPffRush('Ahmad Hardy',92.5);_addPffRush('Bo Jackson',86.4);
@@ -358,7 +357,6 @@ if (typeof COLLEGE_STATS !== 'undefined') {
   _addPffRush('Kam Davis',68.1);_addPffRush('Kewan Lacy',91.6);_addPffRush('LJ Martin',87.9);
   _addPffRush('Mark Fletcher Jr.',92.0);_addPffRush('Nate Frazier',90.8);_addPffRush('Nate Sheppard',90.9);
   _addPffRush('Ousmane Kromah',80.5);_addPffRush('Quinton Martin Jr.',68.0);_addPffRush('Raleek Brown',88.0);
-  _addPffRush('Taylor Tatum',59.8);
   _addPffRush('Jerrick Gibson',69.2);
   // === ADDITIONAL DEVY STATS (players found in PFF but not yet in COLLEGE_STATS) ===
   if (!COLLEGE_STATS['Bryce Underwood']) COLLEGE_STATS['Bryce Underwood'] = [];
@@ -493,8 +491,6 @@ if (!COLLEGE_STATS['Antonio Gibson']) COLLEGE_STATS['Antonio Gibson'] = [];
   if (!COLLEGE_STATS['Corey Kiner']) COLLEGE_STATS['Corey Kiner'] = [];
   _csPush('Corey Kiner', {yr:2023,tm:"Cincinnati",conf:"Big 12",gp:12,py:0,ptd:0,int:0,pc:0,pa:0,ry:1047,rtd:5,ra:192,rec:12,rcy:49,rctd:0,fl:0,fpts:145.6,pff:81.7});
   _csPush('Corey Kiner', {yr:2024,tm:"Cincinnati",conf:"Big 12",gp:12,py:0,ptd:0,int:0,pc:0,pa:0,ry:1153,rtd:4,ra:204,rec:15,rcy:105,rctd:0,fl:2,fpts:153.3,pff:84.9});
-  if (!COLLEGE_STATS['Taylor Tatum']) COLLEGE_STATS['Taylor Tatum'] = [];
-  _csPush('Taylor Tatum', {yr:2024,tm:"Oklahoma",conf:"SEC",gp:11,py:16,ptd:1,int:0,pc:2,pa:2,ry:278,rtd:3,ra:56,rec:5,rcy:41,rctd:1,fl:3,fpts:57.0,pff:56.4});
   if (!COLLEGE_STATS['Quinten Joyner']) COLLEGE_STATS['Quinten Joyner'] = [];
   _csPush('Quinten Joyner', {yr:2024,tm:"USC",conf:"Big Ten",gp:12,py:0,ptd:0,int:0,pc:0,pa:0,ry:478,rtd:3,ra:63,rec:12,rcy:89,rctd:1,fl:1,fpts:84.7,pff:80.5});
   if (!COLLEGE_STATS['Quinton Martin Jr.']) COLLEGE_STATS['Quinton Martin Jr.'] = [];

@@ -1,11 +1,13 @@
 // Shared challenges live behind one callable. The practice library never
 // supplies leaderboard points and the ranked renderer never receives a key.
-window.createQuizFriends=function(root,{esc,mix,home,face}){
+window.createQuizFriends=function(root,{esc,mix,home,face,league=false,onOpen}){
   const $=sel=>root.querySelector(sel);
-  const urlFor=id=>{
+  const prefix='League trivia · ';
+  const isLeague=title=>title.startsWith(prefix);
+  const urlFor=(id,shared=league)=>{
     const link=new URL(location.pathname,location.origin);
-    if(id)link.searchParams.set('challenge',id);
-    else link.searchParams.set('categories','1');
+    if(id)link.searchParams.set(shared?'leagueChallenge':'challenge',id);
+    else link.searchParams.set(league?'leagueQuiz':'categories','1');
     link.hash='games-trivia';
     return link.href;
   };
@@ -47,13 +49,16 @@ window.createQuizFriends=function(root,{esc,mix,home,face}){
       FAILED_PRECONDITION:'The challenge has changed. Refresh the leaderboard to see your status.'})[e.status]||
       'Could not reach the challenge. Check your connection and try again.';
   }
-  function leave(){
+  function dispose(){
     ++screen;reopen=null;unsubscribe?.();unsubscribe=null;user=null;auth=null;loaded=null;
-    if(linkId || new URLSearchParams(location.search).has('challenge'))history.replaceState(history.state,'',urlFor());
+  }
+  function leave(){
+    dispose();
+    if(linkId || new URLSearchParams(location.search).has(league?'leagueChallenge':'challenge'))history.replaceState(history.state,'',urlFor());
     linkId=null;home();
   }
   function frame(title,html,back=leave){
-    root.innerHTML='<div class="tc-heading"><button data-out>‹ '+(back===leave?'My categories':'Leaderboard')+'</button><small>Friend challenge</small></div>'+
+    root.innerHTML='<div class="tc-heading"><button data-out>‹ '+(back===leave?(league?'Your league':'My categories'):'Leaderboard')+'</button><small>'+(league?'League challenge':'Friend challenge')+'</small></div>'+
       '<section class="qf"><h2>'+esc(title)+'</h2>'+html+'<div role="status" class="qf-status"></div></section>';
     $('[data-out]').onclick=back;
   }
@@ -92,28 +97,43 @@ window.createQuizFriends=function(root,{esc,mix,home,face}){
   }
   function share(quiz){
     load(quiz.title,()=>share(quiz),()=>{
-      frame(quiz.title,'<p class="qf-meta">'+count(quiz.questions.length)+' · One ranked attempt per account</p>'+
+      if(league){
+        frame('Challenge your league','<p class="qf-meta">'+count(quiz.questions.length)+' · One score per account</p>'+
+          '<p>Everyone gets the same questions and choices, even if rosters change. You can play too. Answers stay hidden until you submit.</p>'+
+          '<label class="tc-label">Round name<input data-round maxlength="42" value="'+esc(quiz.title)+'"></label>'+
+          '<p>Anyone with the link can see the round name, nicknames and scores. Signed-in players can see team or manager names, players, draft picks and results in the quiz. Only share with people you trust.</p>'+
+          (user?full('data-publish','Create challenge link'):full('data-signin','Sign in to share')));
+      }else frame(quiz.title,'<p class="qf-meta">'+count(quiz.questions.length)+' · One ranked attempt per account</p>'+
         '<h3>Challenge your friends</h3><p>Anyone with the link can see the leaderboard. Signed-in players can take this quiz and review answers after they finish.</p>'+
         '<p>Your local edits stay private. Sharing an edited version creates a separate link and leaderboard.</p>'+
         (user?full('data-publish','Get challenge link'):full('data-signin','Sign in to share')));
       signin();
       const btn=$('[data-publish]');
-      if(btn)btn.onclick=()=>action(btn,()=>call('share',{category:quiz.id,title:quiz.title,questions:quiz.questions}),r=>open(r.id));
+      if(btn)btn.onclick=()=>{
+        if(league&&!quiz.allowed(user?.uid)){message('Your league or account changed. Return to Your league and try again.');return}
+        const field=$('[data-round]');
+        const title=league?prefix+(field.value.trim()||quiz.title):quiz.title;
+        if(league&&title.includes('@')){message('Choose a round name without an email address.');return}
+        return action(btn,()=>call('share',{category:quiz.id,title,questions:quiz.questions}),r=>open(r.id));
+      };
     });
   }
   function historyList(){
     load('My challenges',historyList,async key=>{
       if(!user){frame('My challenges','<p>Sign in to find challenges you hosted or played.</p>'+full('data-signin','Sign in'));signin();return}
-      const {links}=await call('history');
+      const history=await call('history');
+      const links=history.links.filter(l=>!league||isLeague(l.title));
       if(key!==screen)return;
-      frame('My challenges',links.length?'<p>Your most recent shared quizzes and ranked attempts.</p>'+
+      frame(league?'League challenges':'My challenges',links.length?'<p>Your most recent shared quizzes and ranked attempts.</p>'+
         links.map((l,i)=>'<button class="qf-history" data-link="'+i+'"><span><strong>'+esc(l.title)+'</strong><small>'+
           (l.host?'Host · ':'')+count(l.size)+'</small></span><b>'+(l.score===null?'Open':l.score+'/'+l.size)+' →</b></button>').join(''):
+        league?'<p>Choose Challenge your league on a saved league or play a leaguemate’s link to get started.</p>':
         '<p>No challenges yet. Choose <strong>Challenge friends</strong> on a saved category, or play a friend’s link.</p>');
       root.querySelectorAll('[data-link]').forEach(btn=>btn.onclick=()=>open(links[+btn.dataset.link].id));
     });
   }
   function open(id){
+    onOpen?.();
     if(!/^[a-f0-9]{40}$/.test(id)){frame('Link unavailable','<p>Check the full challenge link and try again.</p>');return}
     linkId=id;
     history.replaceState(history.state,'',urlFor(id));
@@ -126,6 +146,8 @@ window.createQuizFriends=function(root,{esc,mix,home,face}){
     ++screen;
     reopen=()=>open(id);
     const {title,host,count:total,size,board:rows,mine,closed}=data;
+    const shared=league||isLeague(title);
+    const link=urlFor(id,shared);
     const primary=mine?
       '<div class="qf-result"><div><small>Your score</small><strong>'+mine.score+' / '+size+'</strong></div><div><small>Place</small><strong>#'+mine.rank+' of '+total+'</strong></div></div>'+full('data-review','Review answers'):
       closed?'<p>The host has closed this challenge.</p>':
@@ -136,8 +158,9 @@ window.createQuizFriends=function(root,{esc,mix,home,face}){
     const row=r=>'<li class="'+(r.me?'qf-me':'')+'"><b>#'+r.rank+'</b><span>'+esc(r.name)+
       (r.me?' <small>You</small>':'')+(r.host?' <small>Host</small>':'')+'</span><strong>'+r.score+'/'+size+'</strong></li>';
     frame(title,'<div class="qf-meta">'+count(size)+' · '+(closed?'Closed':total===1?'1 player':total+' players')+(host?' · You host':'')+'</div>'+
+      (shared&&!mine&&!closed?'<p>Same questions for everyone. No league import needed.</p>':'')+
       '<div class="qf-share"><button data-copy>Copy link</button>'+(navigator.share?'<button data-native>Share ↗</button>':'')+
-      '<input readonly hidden aria-label="Challenge link" value="'+esc(urlFor(id))+'"></div><div class="qf-notice" role="status"></div>'+
+      '<input readonly hidden aria-label="Challenge link" value="'+esc(link)+'"></div><div class="qf-notice" role="status"></div>'+
       primary+'<div class="tc-heading qf-board"><h3>Leaderboard</h3><button data-refresh>Refresh</button></div>'+
       (rows.length?'<ol class="qf-ranks">'+rows.map(row).join('')+'</ol>':'<p class="qf-empty">No scores yet. Share the link to get the first player on the board.</p>')+
       (total>rows.length?'<small>Showing the top 50. Ties share a place.</small>':'')+
@@ -145,11 +168,11 @@ window.createQuizFriends=function(root,{esc,mix,home,face}){
     signin();
     const notice=$('.qf-notice');
     $('[data-copy]').onclick=async()=>{
-      try{await navigator.clipboard.writeText(urlFor(id));notice.textContent='Link copied. Send it to your friends.';}
+      try{await navigator.clipboard.writeText(link);notice.textContent=shared?'Link copied. Send it to your leaguemates.':'Link copied. Send it to your friends.';}
       catch{const input=notice.previousElementSibling.querySelector('input');input.hidden=false;input.focus();input.select();notice.textContent='Select and copy this link.';}
     };
     const native=$('[data-native]');
-    if(native)native.onclick=()=>navigator.share({title,text:'Take my trivia challenge — '+title,url:urlFor(id)}).catch(e=>{if(e.name!=='AbortError')notice.textContent='Use Copy link to share.'});
+    if(native)native.onclick=()=>navigator.share({title,text:shared?'Who knows our league best? Play '+title:'Take my trivia challenge — '+title,url:link}).catch(e=>{if(e.name!=='AbortError')notice.textContent='Use Copy link to share.'});
     const form=$('.qf-start');
     const refresh=$('[data-refresh]');
     refresh.onclick=()=>action(refresh,()=>call('view',{id}),data=>{
@@ -175,7 +198,9 @@ window.createQuizFriends=function(root,{esc,mix,home,face}){
   function play(id,data,name,questions){
     ++screen;
     const answers=Array(questions.length).fill(null);
-    const rounds=mix(questions.map((q,i)=>({q,i,options:mix(q.choices.map((_,j)=>j))})));
+    // League hosts shuffle once before publishing. Preserve those indices for everyone.
+    const order=league||isLeague(data.title)?a=>a:mix;
+    const rounds=order(questions.map((q,i)=>({q,i,options:order(q.choices.map((_,j)=>j))})));
     let pos=0;
     function back(){
       if(answers.every(v=>v===null) || confirm('Leave without submitting? Your selections will be lost.'))open(id);
@@ -194,7 +219,7 @@ window.createQuizFriends=function(root,{esc,mix,home,face}){
       const buttons=Array.from(root.querySelectorAll('.qf .tq-card'));
       const next=$('[data-next]');
       buttons.forEach((btn,k)=>{
-        face(btn.querySelector('.tc-icon'),q.players?.[options[k]]);
+        face?.(btn.querySelector('.tc-icon'),q.players?.[options[k]]);
         btn.onclick=()=>{
           answers[i]=options[k];
           buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(k===j)));
@@ -231,5 +256,5 @@ window.createQuizFriends=function(root,{esc,mix,home,face}){
       }).join('')+full('data-board','Back to leaderboard'),()=>open(id));
     $('[data-board]').onclick=()=>open(id);
   }
-  return {open,share,history:historyList};
+  return {open,share,history:historyList,dispose};
 };

@@ -29215,7 +29215,7 @@ window.MffArcade.watch();
     if(key==='trivia' && document.querySelector('#gamesTrivia .tq-league:not([hidden])'))key='leaguequiz';
     if(key==='trivia' && document.querySelector('#gamesTrivia .tq-custom:not([hidden])'))key='custom';
     if(key==='trivia'&&window.MffArcade.daily(key)&&window._SPLIT_LAZY_DATA?.five?.[window.MffArcade.day])key='five';
-    const [name,goal,score,tip]=key==='leaguequiz'?['Your League Trivia','Choose a saved league to play a private quiz about it.','Get a majority right to win. Sample rounds are practice.','Questions use the latest saved roster and any available draft and matchup history. Only your score and XP go into your Games profile.']:tips[key]||tips.daily;
+    const [name,goal,score,tip]=key==='leaguequiz'?['Your League Trivia','Play solo or create a link so everyone gets the same questions about your league.','Solo rounds award XP. Shared rounds count one submission per signed-in player. Most correct wins and ties share a place.','Only share with people you trust. Anyone with the link can see the scores and signed-in players can play without importing the league.']:tips[key]||tips.daily;
     dialog.innerHTML='<form method="dialog"><div><small>HOW TO PLAY</small><button aria-label="Close rules" value="close">×</button></div>'+
       '<h2 id="arcGuideName">'+name+'</h2><p>'+goal+'</p><h3>Scoring</h3><p>'+score+'</p><h3>Good to know</h3><p>'+tip+'</p>'+
       '<button class="arc-guide-play" value="play">Got it</button></form>';
@@ -35273,14 +35273,14 @@ window.MffArcade.watch();
         if(isLeague){
           if(window.MffLeagueQuiz)return window.MffLeagueQuiz.mount(personal,arc);
           personal.textContent='Opening your leagues…';
-          window._injectScripts(['league-trivia.js?v=2026-12-21-plays1'],'LeagueTrivia')
+          window._injectScripts(['league-trivia.js?v=2026-12-21-league2','quiz-friends.js?v=2026-12-21-league2'],'LeagueTrivia')
             .then(()=>window.MffLeagueQuiz.mount(personal,arc))
             .catch(()=>personal.textContent='Could not open your leagues. Tap Your league to retry.');
         }
         if(!isCustom || started) return;
         started=true;
         builder.textContent='Opening categories…';
-        Promise.all([ensurePool(),window._injectScripts(['custom-trivia.js?v=2026-12-18-friends1','quiz-friends.js?v=2026-12-18-friends1'],'CustomTrivia')])
+        Promise.all([ensurePool(),window._injectScripts(['custom-trivia.js?v=2026-12-18-friends1','quiz-friends.js?v=2026-12-21-league2'],'CustomTrivia')])
           .then(([loaded])=>{if(!loaded)throw new Error('Season data unavailable');window.mountCustomTrivia(builder,{esc,mix,showName,seasonRows});})
           .catch(()=>{started=false;builder.textContent='Could not load categories. Tap Custom categories to retry.';});
       }
@@ -35288,8 +35288,8 @@ window.MffArcade.watch();
       custom.onclick=()=>switchMode(true);
       league.onclick=()=>switchMode(false,true);
       const query=new URLSearchParams(location.search);
-      if(query.get('categories')==='1' || query.has('challenge')) switchMode(true);
-      else if(query.get('leagueQuiz')==='1') switchMode(false,true);
+      if(query.has('leagueChallenge')||query.get('leagueQuiz')==='1')switchMode(false,true);
+      else if(query.get('categories')==='1' || query.has('challenge'))switchMode(true);
     },
     gamesCareerpath:careerGame, gamesDraftbattle:battleGame,
     gamesConnections:connectionsGame, gamesClock:clockGame

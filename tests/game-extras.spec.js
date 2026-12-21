@@ -87,6 +87,74 @@ test('League quiz reads a Sleeper draft and cached names through My Teams withou
   await expect(page.locator('.lq-card h3')).toContainText('you select at pick 1');
   expect(await page.evaluate(()=>window._mtTeams[0].owner)).toBe('Different league');
 });
+test('League quiz shares only a fixed set of neutral questions with no import identifiers',()=>{
+  const seed={...lg,teams:lg.teams.map(t=>({...t,ownerId:'owner-secret',slIds:['sleeper-secret']}))};
+  const questions=league.challengeQuestions(seed,{week:7,rows,draft,players});
+  expect(questions).toHaveLength(5);
+  expect(questions.find(q=>q.prompt.includes('bench')).prompt).toContain('Week 7 for North');
+  for(const q of questions){
+    expect(Object.keys(q).sort()).toEqual(['choices','correct','note','prompt']);
+    expect(q.choices[q.correct]).toBeTruthy();
+    expect(q.note.length).toBeLessThanOrEqual(200);
+  }
+  expect(JSON.stringify(questions)).not.toMatch(/Sunday crew|12345|owner-secret|sleeper-secret|\byou(r)?\b/i);
+  seed.teams[0].owner='hidden@example.com';
+  expect(JSON.stringify(league.challengeQuestions(seed,{week:7,rows,players}))).not.toContain('hidden@example.com');
+});
+test('League quiz confirms sharing, plays identical choices from a link and ranks without importing the league',async({page})=>{
+  const id='de'.repeat(20),calls=[];
+  let stored;
+  await page.route('**/quizChallenge',r=>{
+    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'POST,OPTIONS'};
+    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+    const {data}=r.request().postDataJSON();
+    calls.push(data);
+    if(data.action==='share')stored=data;
+    const board={title:stored.title,count:0,size:stored.questions.length,board:[],mine:null};
+    const mine={score:5,name:'Ace',rank:1,me:true};
+    const result={share:{id},view:board,start:{questions:stored.questions.map(({prompt,choices})=>({prompt,choices}))},
+      submit:{...board,count:1,board:[mine],mine}}[data.action];
+    return r.fulfill({headers,json:{result}});
+  });
+  await page.goto('/?leagueQuiz=1#games-trivia');
+  await page.waitForSelector('[data-lq-start]');
+  await page.evaluate(lg=>{
+    const user={uid:'creator',getIdToken:async()=>'test-only'};
+    window.firebase={auth:()=>({currentUser:user,onAuthStateChanged:cb=>{queueMicrotask(()=>cb(user));return ()=>{}}})};
+    window._whenFirebaseReady=cb=>cb();
+    window._mtSavedOwner='creator';
+    window._mtSavedLeagues=[{...lg,leagueId:'espn_12345'}];
+    window.MffLeagueQuiz.refresh();
+  },lg);
+  await page.click('[data-lq-share]');
+  await expect(page.locator('[data-publish]')).toBeVisible();
+  expect(calls).toEqual([]);
+  await page.fill('[data-round]','Playoff week');
+  await page.click('[data-publish]');
+  await page.waitForSelector('.qf-start');
+  const link=await page.locator('.qf-share input').inputValue();
+  expect(link).toMatch(/\?leagueChallenge=[a-f0-9]{40}#games-trivia$/);
+  expect(JSON.stringify(stored)).not.toMatch(/creator|Sunday crew|espn_12345|leagueId/);
+  expect(page.url()).toBe(link);
+  await page.route('**/quiz-friends.js*',async r=>{
+    const script=await r.fetch();
+    const setup='window._whenFirebaseReady=cb=>cb();window.firebase={auth:()=>({onAuthStateChanged:fn=>{queueMicrotask(()=>fn({uid:"guest",getIdToken:async()=>"guest"}));return ()=>{}}})};';
+    return r.fulfill({contentType:'application/javascript',body:setup+await script.text()});
+  });
+  await page.reload();
+  await expect(page.locator('.tq-league .qf-start')).toBeVisible();
+  await page.fill('.qf-start input','Ace');
+  await page.click('.qf-start button');
+  for(const q of stored.questions){
+    await expect(page.locator('.tq-league .tq-game h3')).toHaveText(q.prompt);
+    await expect(page.locator('.qf .tq-card strong')).toHaveText(q.choices);
+    await page.locator('.qf .tq-card').nth(q.correct).click();
+    await page.click('.qf [data-next]');
+  }
+  await expect(page.locator('.qf-result')).toContainText('#1 of 1');
+  expect(calls.at(-1)).toEqual({action:'submit',id,name:'Ace',answers:stored.questions.map(q=>q.correct)});
+  expect(await page.evaluate(()=>MffArcade.profile().xp)).toBe(0);
+});
 test('Weekly missions use first scores and merge without duplicating XP',()=>{
   const {entry,restore,weekStart,merge,missions,report}=rewards;
   const profile=(rounds,xp)=>{

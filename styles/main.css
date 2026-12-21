@@ -5144,7 +5144,7 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   #pageRankings :is(.pos-rank-cell,.pts-cell){font-weight:600}
   .sidebar .nav-btn[data-nav-tier="2"]:not(.active){opacity:.92}
   .sidebar .nav-divider span{color:var(--text2)}
-  body.rnk-readonly #pageRankings .table-wrap :is(thead th:first-child,tbody :is(tr[data-idx],tr.bye-row) td:first-child){display:none}
+  body.rnk-readonly #pageRankings .table-wrap :is(thead th:first-child,tbody :is(tr[data-idx],tr[data-devy-idx],tr.bye-row) td:first-child){display:none}
 }
 @media(min-width:601px) and (max-width:1330px){
   #pageRankings .table-wrap :is(th,td){padding-inline:4px}

@@ -982,8 +982,19 @@ D.forEach((d, i) => {
 const _dCollapseName = s => String(s || '').toLowerCase().replace(/[.\-'\s]/g, '');
 const _dCollapsedIdx = {};
 let _dCollapsedLen = 0;
-function _dHasPlayerName(name) {
+// pos + last (optional): also true when an ACTIVE row is the same man under a Jr. / II / III
+// name - the pools carry "Pierre Strong" 2022-24 while the roster fill added "Pierre Strong Jr."
+// (PIT), which would show him a second time as retired. Position must match and the pool row must
+// reach his first season, so a father stays: "Frank Gore" 2005-20 is not Frank Gore Jr. (2024-).
+function _dSuffixTwin(name, pos, last) {
+  const d = D[nameToIdx[name]];   // nameToIdx also maps the suffix-stripped name of every d.js row
+  if (!d || d._retired || d.n === name || d.s !== pos || !last) return false;
+  const first = (d.career && d.career.length) ? d.career[0].yr : (d.exp != null ? 2026 - d.exp : 2026);
+  return first <= last;
+}
+function _dHasPlayerName(name, pos, last) {
   if (!name) return false;
+  if (last && _dSuffixTwin(name, pos, last)) return true;
   for (; _dCollapsedLen < D.length; _dCollapsedLen++) {
     const k = _dCollapseName(D[_dCollapsedLen].n);
     if (k && _dCollapsedIdx[k] === undefined) _dCollapsedIdx[k] = _dCollapsedLen;
@@ -28507,7 +28518,7 @@ function _epAppendRetiredToD() {
   var _existingNames = new Set();
   for (var _i = 0; _i < D.length; _i++) _existingNames.add(D[_i].n);
   EP_RETIRED.forEach(p => {
-    if (!_existingNames.has(p.name) && !_dHasPlayerName(p.name)) {
+    if (!_existingNames.has(p.name) && !_dHasPlayerName(p.name, p.pos, p.last)) {
       const seasons = p.last - p.debut + 1;
       D.push({n:p.name,a:999,p:0,s:p.pos,r:p.pos+"\u2014",t:"Retired",p25:null,p24:null,p23:null,age:null,cyr:null,out:null,sal:null,dr:null,exp:seasons,role:null,inj:null,s25:null,career:p.career||[],da:999,sa:999,idx:D.length,myRank:D.length+1,round:99,notes:"",_retired:true,_debut:p.debut,_last:p.last});
       // Unified resolver (2026-12-16): rescued / StatMuse / cutout headshot when one exists.
@@ -30730,7 +30741,7 @@ window.MffArcade.watch();
         // shares a best-season year.
         const c = _byName[mJr[1]];
         if (c && c.pos === p.pos && c.bestSznYear != null && c.bestSznYear === p.bestSznYear) {
-          _toDelete.add(p.name);
+          _toDelete.add(p._active && !c._active ? c.name : p.name);   // keep the one on an NFL roster ("Pierre Strong Jr.")
         }
       }
     }
@@ -30861,6 +30872,7 @@ window.MffArcade.watch();
         var career = (ldb && ldb.seasons) ? ldb.seasons : [];
         var debut = career.length ? career[0].yr : null;
         var last = career.length ? career[career.length - 1].yr : null;
+        if (_dSuffixTwin(p.name, p.pos, last || p.bestSznYear)) return; // same man, active under a Jr. / II name
         var bestPpgVal = (ldb && ldb.best) ? ldb.best.ppg : null;
         D.push({
           n: p.name, a: 999, p: 0, s: p.pos, r: p.pos + '\u2014', t: p.team || 'Retired',
@@ -35590,7 +35602,7 @@ function _enrichFromAllPlayers() {
   const _dNames = new Set(D.map(d => d.n));
   let _apAdded = 0;
   ALL_PLAYERS_DB.forEach(p => {
-    if (_dNames.has(p.name) || _dHasPlayerName(p.name)) return;
+    if (_dNames.has(p.name) || _dHasPlayerName(p.name, p.pos, p.last)) return;
     if (p.pos === 'K' || p.pos === 'DST') return;
     // Only add players who are actually retired (last season before 2024)
     if (p.last >= 2024) return;
@@ -35768,7 +35780,7 @@ window._fixNameCollisions();
 if (typeof LEGEND_CAREERS !== 'undefined') HP.forEach(p => {
   if (!p.n || !p.s || p.s === 'K' || p.s === 'DST') return;
   if (!LEGEND_CAREERS[p.n]) return; // No career data available
-  if (_dHasPlayerName(p.n)) return; // Already in D (exact or punctuation variant)
+  if (_dHasPlayerName(p.n, p.s, +String(p._yrs || '').slice(-4) || 0)) return; // Already in D (exact, punctuation or Jr. / II variant)
   const career = LEGEND_CAREERS[p.n];
   const teams = (p._teams || []);
   const primaryTeam = teams.length ? teams[0] : 'Retired';
@@ -35817,7 +35829,7 @@ function _applyLegendCareerBindings() {
     HP.forEach(p => {
       if (!p.n || !p.s || p.s === 'K' || p.s === 'DST') return;
       if (!LEGEND_CAREERS[p.n]) return;
-      if (_dHasPlayerName(p.n)) return; // exact or punctuation variant already in D
+      if (_dHasPlayerName(p.n, p.s, +String(p._yrs || '').slice(-4) || 0)) return; // exact, punctuation or Jr. / II variant already in D
       const career = LEGEND_CAREERS[p.n];
       const teams = (p._teams || []);
       const primaryTeam = teams.length ? teams[0] : 'Retired';

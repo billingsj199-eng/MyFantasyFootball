@@ -8,8 +8,14 @@ PIT 2025-2099 while d.js (daily roster refresh) has him in Green Bay. Team-by-
 year lookups (_getTeamForPlayerYear, Compare splits, Fantasy Game team pools)
 read this file first.
 
-This touches ONLY the 2026 end of each history — past seasons are left
-exactly as they are. Per d.js fantasy player (QB/RB/WR/TE/FB), mirroring what
+Past ranges already on file are never changed. Seasons a player PLAYED that no
+range covers are filled in (2026-12-21): a veteran who joined d.js mid-season got
+a 2026-only history, and the Fantasy Game reads nothing but this file for him, so
+Andy Dalton was never a Bengal there. Teams come from his all_players.js season
+rows, then nflverse's season rosters (downloaded only for years still missing;
+offline = those years stay out until the next run).
+
+The 2026 end, per d.js fantasy player (QB/RB/WR/TE/FB), mirroring what
 the full builder would emit:
   - d.js team is a real team and differs from the range covering 2026:
       range started 2026  -> retarget it to the d.js team
@@ -27,17 +33,26 @@ Safe to re-run any time. Runs daily inside scripts/daily_consensus_adp.ps1,
 right after the roster sync rewrites d.js.
 """
 
+import csv
 import datetime
+import io
+import json
 import re
 import sys
+import urllib.request
+from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from build_active_team_history import D_JS, OUT_FILE, TEAM_FULL, FANTASY_POS, load_d_players  # noqa: E402
+from build_active_team_history import (D_JS, OUT_FILE, TEAM_FULL, FANTASY_POS, compress,  # noqa: E402
+                                       load_d_players, normalize)
+from update_rosters import baked_espn_ids  # noqa: E402
 
 SEASON = 2026
 OPEN = 2099
 VALID = set(TEAM_FULL.values())
+ALL_PLAYERS = OUT_FILE.parent / 'all_players.js'
+NFLVERSE_ROSTER = 'https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_{}.csv'
 LINE_RE = re.compile(r"""^(\s*)(?:'((?:[^'\\]|\\.)+)'|"([^"]+)"):\s*\[(.*)\](,?)\s*$""")
 RANGE_RE = re.compile(r"\{t:'((?:[^'\\]|\\.)+)',y1:(\d+),y2:(\d+)\}")
 
@@ -97,6 +112,65 @@ def sync_one(ranges, team):
     return fold(kept)
 
 
+def uncovered(info, ranges):
+    """Past seasons he played in that no range covers."""
+    return {c['yr'] for c in info['career'] if c.get('gp') and c.get('yr') and c['yr'] < SEASON
+            and not any(r['y1'] <= c['yr'] <= r['y2'] for r in ranges)}
+
+
+def past_teams(need, d_players):
+    """need = {name: {years}} -> {name: {(year, team)}}. A year two same-named players
+    of one position both played stays out unless the exact name settles it."""
+    found, left = defaultdict(set), {n: set(ys) for n, ys in need.items()}
+
+    def take(name, year, teams):
+        if len(teams) == 1:
+            found[name].add((year, teams.pop()))
+            left[name].discard(year)
+
+    text = ALL_PLAYERS.read_text(encoding='utf-8')
+    by = defaultdict(list)
+    for p in json.JSONDecoder().raw_decode(text[text.index('['):])[0]:
+        by[normalize(p['name']), p['pos']].append(p)
+    for name, years in need.items():
+        men = by[normalize(name), d_players[name]['s']]
+        for y in years:
+            rows = [(p['name'], TEAM_FULL.get(c.get('tm') or '')) for p in men for c in p['career'] if c['yr'] == y]
+            exact = {t for n, t in rows if n == name and t}
+            take(name, y, exact or {t for _, t in rows if t})
+
+    # nflverse by ESPN id first: it covers nicknames (Mitch / Mitchell Tinsley) and changed positions.
+    ids = baked_espn_ids()
+    by_id = {ids[n]: n for n in left if n in ids}
+    want = {(normalize(n), d_players[n]['s']): n for n in left}
+    for y in sorted({y for ys in left.values() for y in ys}):
+        try:
+            with urllib.request.urlopen(NFLVERSE_ROSTER.format(y), timeout=60) as r:
+                rows = list(csv.DictReader(io.TextIOWrapper(r, encoding='utf-8')))
+        except Exception as e:  # noqa: BLE001 - a second source; the year is tried again next run
+            print(f'  nflverse roster {y} unavailable ({e})')
+            continue
+        men = defaultdict(dict)
+        for row in rows:
+            pos = 'RB' if row.get('position') == 'FB' else row.get('position')
+            name = by_id.get(row.get('espn_id')) or want.get((normalize(row.get('full_name') or ''), pos))
+            team = TEAM_FULL.get(row.get('team') or '')
+            if name and team and y in left[name]:
+                men[name].setdefault(row.get('gsis_id') or row['full_name'], set()).add(team)
+        for name, ids in men.items():
+            if len(ids) == 1:              # one man (a mid-season move lists him under both teams)
+                found[name] |= {(y, t) for t in next(iter(ids.values()))}
+                left[name].discard(y)
+    # Last resort: the team on his own d.js season row.
+    for name, ys in left.items():
+        for y in sorted(ys):
+            take(name, y, {TEAM_FULL[c['tm']] for c in d_players[name]['career'] if c['yr'] == y and c.get('tm') in TEAM_FULL})
+    unknown = {n: sorted(ys) for n, ys in left.items() if ys}
+    if unknown:
+        print(f'  past team unknown: {", ".join(f"{n} {ys}" for n, ys in sorted(unknown.items()))}')
+    return found
+
+
 def main():
     write = '--write' in sys.argv
     d_players = load_d_players(D_JS.read_text(encoding='utf-8'))
@@ -121,7 +195,22 @@ def main():
             row[2] = new
             row[0] = None                  # re-emit
 
-    print(f'{len(idx)} entries; {len(moved)} corrected, {len(added)} added')
+    ranges_of = {r[1]: r[2] for r in rows if r[1]}
+    ranges_of.update(dict(added))
+    need = {n: ys for n, i in d_players.items() if i['s'] in FANTASY_POS and n in ranges_of
+            for ys in [uncovered(i, ranges_of[n])] if ys}
+    filled = past_teams(need, d_players) if need else {}
+    for name, seasons in filled.items():
+        full = fold(sorted(ranges_of[name] + compress(seasons), key=lambda r: (r['y1'], r['y2'])))
+        if name in idx:
+            row = rows[idx[name]]
+            if not any(m[0] == name for m in moved):
+                moved.append((name, row[2], full))
+            row[2], row[0] = full, None
+        else:
+            next(a for a in added if a[0] == name)[1][:] = full
+
+    print(f'{len(idx)} entries; {len(moved)} corrected, {len(added)} added, past seasons filled for {len(filled)}')
     for name, old, new in sorted(moved):
         print(f'  {name}: {fmt(old[-2:])}  =>  {fmt(new[-2:])}')
     for name, rs in sorted(added):

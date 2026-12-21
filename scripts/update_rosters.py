@@ -21,7 +21,16 @@ Safety rails:
   * aborts if the diff proposes more than --max-changes (default 25) moves
   * splices "t" values surgically into the raw d.js text (no re-serialize),
     then re-parses the result and verifies every change landed before writing
-  * unmatched / ambiguous players are logged and left untouched
+  * a player Sleeper files under another name (Bam / Zonovan Knight) is looked up
+    on ESPN's rosters by the ESPN id baked for him + the same last name
+    (2026-12-21: Nathan "Nate" Carter sat at FA while on KC's practice squad)
+  * still unmatched / ambiguous players are logged and left untouched
+
+Side output (2026-12-21): a validated dump is saved as sleeper_nfl.json in the
+repo root (git-excluded). export_sleeper_extension_data.py reads it for the draft
+helpers AND the Sim Lab player list; the file had not been refreshed since
+2026-07-16, so players cut in season (Aaron Rodgers PIT, Jauan Jennings MIN)
+kept their old team and kept getting projections there.
 
 Usage:
   python scripts/update_rosters.py            # fetch, diff, apply, bump ?v=
@@ -39,16 +48,21 @@ import json
 import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D_PATH = os.path.join(ROOT, 'data', 'd.js')
 INDEX_FILE = os.path.join(ROOT, 'index.html')
+ESPN_IDS_PATH = os.path.join(ROOT, 'data', 'headshot_espn_ids.js')
+SLEEPER_JSON = os.path.join(ROOT, 'sleeper_nfl.json')
 TODAY = datetime.date.today().isoformat()
 
 SLEEPER_URL = 'https://api.sleeper.app/v1/players/nfl'
 MIN_ROSTERED = 2500  # sanity floor: NFL offseason rosters carry ~2900 players
+ESPN_ROSTER_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/{}/roster'
+ESPN_TEAM_IDS = [*range(1, 31), 33, 34]
 
 TEAM_FULL = {
     'ARI': 'Arizona Cardinals', 'ATL': 'Atlanta Falcons',
@@ -76,6 +90,11 @@ NAME_ALIASES = {
     'Chip Trayanum': 'DeaMonte Trayanum',
     'Matthew Hibner': 'Matt Hibner',
     'Romelo Brinson': 'Romello Brinson',
+    'Nathan Carter': 'Nate Carter',
+    'Bam Knight': 'Zonovan Knight',
+    'Greg Desrosiers Jr.': 'Gregory Desrosiers',
+    'Irv Charles': 'Irvin Charles',
+    'Jalen Moreno-Cropper': 'Jalen Cropper',
 }
 
 FANTASY_POS = {'QB', 'RB', 'WR', 'TE', 'K', 'FB'}
@@ -169,6 +188,79 @@ def match_player(d, by_name, by_espn):
     return None, 'unmatched'
 
 
+def save_sleeper(players):
+    """Refresh sleeper_nfl.json (whole file or nothing: temp file + replace)."""
+    tmp = SLEEPER_JSON + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(players, f, separators=(',', ':'))
+    os.replace(tmp, SLEEPER_JSON)
+    print(f'  saved {os.path.basename(SLEEPER_JSON)} ({os.path.getsize(SLEEPER_JSON) // 1024} KB)')
+
+
+def fetch_espn_teams():
+    """{ESPN athlete id: (name, full team name)} from the 32 live rosters."""
+    def one(tid):
+        r = requests.get(ESPN_ROSTER_URL.format(tid), timeout=30)
+        r.raise_for_status()
+        j = r.json()
+        rows = [a for g in j.get('athletes') or [] for a in g.get('items') or []]
+        if len(rows) < 40:
+            raise RuntimeError(f'ESPN roster {tid} has only {len(rows)} players')
+        return [(str(a['id']), a.get('fullName') or '', j['team']['displayName']) for a in rows]
+    with ThreadPoolExecutor(8) as ex:
+        return {i: (n, t) for rows in ex.map(one, ESPN_TEAM_IDS) for i, n, t in rows}
+
+
+def baked_espn_ids():
+    """{d.js name: ESPN athlete id} from data/headshot_espn_ids.js."""
+    src = open(ESPN_IDS_PATH, encoding='utf-8').read()
+    return {json.loads('"%s"' % n): i for n, i in
+            re.findall(r'"((?:[^"\\]|\\.)*)":"(\d+)"', src[src.index('BAKED_ESPN_IDS'):])}
+
+
+def espn_fallback(unmatched, d_arr):
+    """Team moves for the rows Sleeper could not match. Returns (changes, still unmatched)."""
+    baked = baked_espn_ids()
+    rows = {(d.get('n'), d.get('s')): d for d in d_arr}
+    ids = {who: baked.get(who[0]) or espn_id_of(rows[(who[0], who[1])]) for who in unmatched}
+    if not any(ids.values()):
+        return [], unmatched
+    try:
+        teams = fetch_espn_teams()
+    except Exception as e:  # noqa: BLE001 - a second source: without it the rows stay as they are
+        print(f'  !! ESPN rosters unavailable ({e}) - unmatched players left as-is')
+        return [], unmatched
+    changes, left = [], []
+    for who in unmatched:
+        name, pos, team = who
+        hit = teams.get(ids[who] or '')
+        if hit and norm_name(hit[0]).split()[-1] == norm_name(name).split()[-1] and hit[1] in TEAM_FULL.values():
+            if hit[1] != team:
+                changes.append({'n': name, 's': pos, 'old': team, 'new': hit[1], 'how': f'espn roster as {hit[0]}'})
+        elif ids[who] and not hit and team in TEAM_FULL.values():
+            # Sleeper retires a man's record when he leaves the league; ESPN has him on none of the 32 rosters either.
+            changes.append({'n': name, 's': pos, 'old': team, 'new': 'FA', 'how': 'no active Sleeper record, on no ESPN roster'})
+        else:
+            left.append(who)
+    return changes, left
+
+
+def espn_agreement(d_arr, changes):
+    """(agree, checked): how many d.js players would be on the same team (or on none) as on ESPN's rosters
+    once `changes` are applied. Second opinion for a day with more moves than --max-changes."""
+    teams, baked = fetch_espn_teams(), baked_espn_ids()
+    new = {(c['n'], c['s']): c['new'] for c in changes}
+    agree = checked = 0
+    for d in d_arr:
+        i = baked.get(d.get('n')) or espn_id_of(d)
+        if d.get('s') == 'DST' or not i:
+            continue
+        team = new.get((d['n'], d['s']), d.get('t'))
+        checked += 1
+        agree += teams.get(i, ('', 'FA'))[1] == (team if team in TEAM_FULL.values() else 'FA')
+    return agree, checked
+
+
 def compute_changes(d_arr, by_name, by_espn):
     changes, unmatched, ambiguous = [], [], []
     for d in d_arr:
@@ -260,11 +352,9 @@ def bump_version(fname=r'data/d\.js'):
         print(f'  !! {fname} script tag not found in index.html — bump ?v= manually')
         return
     old = m.group(2)
-    if old.startswith(TODAY):
-        suffix = old[len(TODAY):]
-        new = TODAY + ('b' if not suffix else chr(ord(suffix[-1]) + 1))
-    else:
-        new = TODAY
+    # Minute stamp like every other job (2026-12-21): bumping the last character of today's tag turned
+    # "2026-12-21-1710" into "2026-12-211" every time, so a second change that day reused a cached tag.
+    new = datetime.datetime.now().strftime('%Y-%m-%d-%H%M')
     html = re.sub(pat, r'\g<1>' + new, html)
     open(INDEX_FILE, 'w', encoding='utf-8').write(html)
     print(f'  index.html: {fname} ?v={old} -> ?v={new}')
@@ -277,17 +367,22 @@ def main():
     ap.add_argument('--no-bump', action='store_true',
                     help='apply to d.js but skip the index.html ?v= bump')
     ap.add_argument('--max-changes', type=int, default=25,
-                    help='abort if the diff proposes more moves than this '
+                    help='more moves than this need ESPN\'s rosters to agree, else abort '
                          '(guards against a bad Sleeper payload; default 25)')
     args = ap.parse_args()
 
     print(f'Roster sync {TODAY} (Sleeper -> d.js)')
     players = fetch_sleeper()
+    if not args.dry_run:
+        save_sleeper(players)
     by_name, by_espn = build_indexes(players)
 
     src = open(D_PATH, encoding='utf-8').read()
     d_arr = parse_d(src)
     changes, unmatched, ambiguous = compute_changes(d_arr, by_name, by_espn)
+    if unmatched:
+        more, unmatched = espn_fallback(unmatched, d_arr)
+        changes += more
 
     for who in unmatched:
         print(f'  no Sleeper match (left as-is): {who[0]} {who[1]} [{who[2]}]')
@@ -302,9 +397,13 @@ def main():
         print(f"  {ch['n']} ({ch['s']}): {ch['old']} -> {ch['new']}  [{ch['how']}]")
 
     if len(changes) > args.max_changes:
-        raise RuntimeError(
-            f'{len(changes)} changes exceeds --max-changes={args.max_changes} '
-            f'— refusing to auto-apply (rerun with a higher limit if real)')
+        # Cut-down day and the first days of free agency beat any fixed limit, so ask ESPN (2026-12-21).
+        agree, checked = espn_agreement(d_arr, changes)
+        print(f'  more than --max-changes={args.max_changes}: ESPN rosters agree on {agree} of {checked} players')
+        if agree < 0.9 * checked or checked < 300:
+            raise RuntimeError(
+                f'{len(changes)} changes exceeds --max-changes={args.max_changes} and ESPN does not back them '
+                f'— refusing to auto-apply (rerun with a higher limit if real)')
     if args.dry_run:
         print('\nDry run — d.js not modified.')
         return

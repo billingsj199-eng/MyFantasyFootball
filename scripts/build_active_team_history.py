@@ -121,7 +121,7 @@ def load_d_players(d_text: str) -> dict:
         name = entry.get('n')
         if not name:
             continue
-        out[name] = {'t': entry.get('t', ''), 's': entry.get('s', '')}
+        out[name] = {'t': entry.get('t', ''), 's': entry.get('s', ''), 'career': entry.get('career') or []}
     return out
 
 

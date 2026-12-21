@@ -148,6 +148,33 @@ if ($kDirty) {
     }
 }
 
+# The rest of the site's rosters follow the NFL the same way (2026-12-21, Jack: "on the site it says
+# khalil herbert is retired make sure all rosters are always correct and cycling with the nfl").
+# sync_rosters.py: every d.js player's team from Sleeper (cut -> FA, signed -> team), every
+# QB/RB/WR/TE on an NFL team missing from d.js added at the bottom of the boards, the team history,
+# and a fresh sleeper_nfl.json for the helper export below. When a step fails it puts all files back
+# itself, so the kicker edits above survive - no git checkout here.
+$RFiles = $KFiles + 'data/active_team_history.js'
+$rChanged = $null
+$rNew = $false
+$rDirty = $kDirty
+if (-not $rDirty) { $rDirty = git status --porcelain -- data/active_team_history.js }
+if ($rDirty) {
+    Write-Log "roster sync SKIP: uncommitted edits present:`n$rDirty"
+} else {
+    $out = & $Python 'scripts\sync_rosters.py' 2>&1 | Out-String
+    $rExit = $LASTEXITCODE
+    $rLast = $out.Trim().Split("`n")[-1].Trim()
+    Write-Log ('roster sync: ' + $rLast)
+    if ($rExit -ne 0) {
+        Write-Log ('roster sync FAILED (exit ' + $rExit + '): ' + $out.Trim())
+        Send-MffAlert -Key 'roster-sync-failed' -Message ('sync_rosters.py failed (exit ' + $rExit + '), rosters not updated this run: ' + $rLast)
+    } else {
+        $rChanged = git status --porcelain -- @RFiles
+        $rNew = $rLast -match '\b[1-9]\d* players added'
+    }
+}
+
 # Game weather (ESPN roof/headline + Open-Meteo kickoff-hour forecast).
 # Bump its ?v= when changed - same read-from-disk rule as injuries.
 $out = & $Python 'scripts\pull_weather.py' 2>&1 | Out-String
@@ -161,16 +188,18 @@ if ($wxChanged) {
 }
 
 $changed = git status --porcelain -- @Files
-if (-not $changed -and -not $kChanged) {
-    Write-Log 'no line movement, no injury/practice/depth/weather/kicker change - nothing to commit'
+if (-not $changed -and -not $kChanged -and -not $rChanged) {
+    Write-Log 'no line movement, no injury/practice/depth/weather/kicker/roster change - nothing to commit'
 } else {
     git add @Files
     if ($kChanged) { git add @KFiles }
+    if ($rChanged) { git add @RFiles }
     $msg = ('Auto betting-lines scan {0} (game lines + UD season + weekly props)' -f (Get-Date -Format 'yyyy-MM-dd'))
     if ($injChanged) { $msg += ' + injuries' }
     if ($pracChanged) { $msg += ' + practice' }
     if ($depthChanged) { $msg += ' + depth' }
     if ($kChanged) { $msg += ' + kickers (chart K1 sync)' }
+    if ($rChanged) { $msg += ' + rosters' }
     if ($wxChanged) { $msg += ' + weather' }
     if ($recPosted) { $msg = 'SEASON RECEPTIONS POSTED - ' + $msg }
     git commit -m $msg
@@ -178,6 +207,10 @@ if (-not $changed -and -not $kChanged) {
         Write-Log "COMMIT FAILED (exit $LASTEXITCODE) - pre-commit guard or git error; nothing pushed"
     } elseif (Invoke-SafePullPush -Log { param($m) Write-Log $m } -What 'betting lines') {   # was a bare push (no pull) before 2026-10-14
         Write-Log 'pushed updated lines'
+        if ($rNew) {   # this season's game logs for the players just added (this step ran first, before they existed)
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Repo 'scripts\postgame_stats.ps1') 2>&1 | Out-Null
+            Write-Log ('postgame stats again for the added players: exit ' + $LASTEXITCODE)
+        }
     }
 }
 Exit-RepoTurn   # the export + Sim Lab deploy below never touch git (no-op when nested in sim proj)

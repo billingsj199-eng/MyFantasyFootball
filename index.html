@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-21-b28" as="script">
+<link rel="preload" href="app.js?v=2026-12-21-1819-rosters" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -6101,7 +6101,17 @@ document.addEventListener('mff:weeklydata', _mergeWeeklyStatsActive);
 function _mergeWeeklyStatsRetired() {
   if (typeof WEEKLY_STATS_RETIRED === 'undefined') return;
   for (const name in WEEKLY_STATS_RETIRED) {
-    if (!WEEKLY_STATS[name]) WEEKLY_STATS[name] = WEEKLY_STATS_RETIRED[name];
+    var act = WEEKLY_STATS[name], old = WEEKLY_STATS_RETIRED[name];
+    if (!act) { WEEKLY_STATS[name] = old; continue; }
+    // Back in the NFL (roster sync, 2026-12-21): the Tuesday job gives such a player his past seasons
+    // without team / opponent. Take those two from the same game here; his numbers stay as they are.
+    if (act.pos !== old.pos) continue;
+    for (const yr in old.seasons) {
+      (act.seasons[yr] || []).forEach(function(g) {
+        const o = !g.opp && old.seasons[yr].find(function(r) { return r.wk === g.wk && r.opp; });
+        if (o) { g.tm = g.tm || o.tm; g.opp = o.opp; }
+      });
+    }
   }
   // Retired weekly stats just merged — rebuild Elite Pull pools so the 2000s/
   // 2010s era pools pick up the legends. Without this, initGwPool's first
@@ -6462,7 +6472,7 @@ window.addEventListener('load', function() {
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
 <script defer src="game-rewards.js?v=2026-12-21-plays1"></script>
 <script defer src="game-extras.js?v=2026-12-21-plays1"></script>
-<script defer src="app.js?v=2026-12-21-b28"></script>
+<script defer src="app.js?v=2026-12-21-1819-rosters"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-21-roshide1"></script>

@@ -16284,6 +16284,18 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     const cur = kicks.find(w => now < wkEnd(w.kick));
     return cur ? cur.wk : null;
   };
+  // LATE SEASON = ROS BOARD HIDDEN (Jack 2026-12-21: "can we hide the 2026 rest of season
+  // ranking board with only 2 weeks left make weekly first its the only important one").
+  // From fantasy week 15 to the end of the season the REDRAFT (rest-of-season) tab is
+  // hidden, WEEKLY sits first and anyone on REDRAFT is moved to WEEKLY; the Home
+  // "Rest of season" button is hidden too (week-hub.js). Only while the WEEKLY tab is
+  // showing. Off-season (_weeklyScheduleWeek null) everything comes back by itself.
+  // The redraft data still feeds My Teams / trade calc / ROS cells; only the board tab goes.
+  window._ROS_HIDE_FROM_WEEK = 15;
+  window._rosBoardHidden = function () {
+    const w = window._weeklyScheduleWeek();
+    return w != null && w >= window._ROS_HIDE_FROM_WEEK;
+  };
   // Master switch for the automatic roll (active week + published week move
   // to the schedule week at Tuesday 07:00 ET). Set false to go back to
   // manual selector + PUBLISH only.
@@ -16305,6 +16317,15 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     // is currently published.
     const tabVisible = admin || (published != null);
     if (tab) tab.style.display = tabVisible ? '' : 'none';
+    // Late season: hide REDRAFT, put WEEKLY first, move anyone on REDRAFT to WEEKLY.
+    const rosHide = !!(tab && tabVisible && window._rosBoardHidden());
+    const redraftTab = document.querySelector('.mode-tab[data-mode="redraft"]');
+    if (redraftTab) redraftTab.style.display = rosHide ? 'none' : '';
+    if (rosHide && redraftTab && tab.nextElementSibling !== redraftTab) redraftTab.parentNode.insertBefore(tab, redraftTab);
+    if (rosHide && currentMode === 'redraft' && !document.body.classList.contains('mff-embed')) {
+      window._modeAutoPick = true;
+      try { tab.click(); } catch (_e) {} finally { window._modeAutoPick = false; }
+    }
     if (selWrap) selWrap.style.display = (admin && currentMode === 'weekly') ? 'inline-flex' : 'none';
     // Non-admin "LIVE — WEEK N" chip: shown when in weekly mode + a week is live.
     if (liveChip) {

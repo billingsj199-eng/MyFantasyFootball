@@ -470,6 +470,9 @@
   }
   function rankingPreview(board, pre) {
     const ros = period==='redraft' || pre;
+    // Late season (app.js _rosBoardHidden, Jack 12-21): no "Rest of season" button.
+    const rosBtn = $('homeRanks').querySelector('[data-hub="period:redraft"]');
+    if (rosBtn) rosBtn.hidden = !pre && !!(window._rosBoardHidden && window._rosBoardHidden());
     const players = board.filter(d=>position==='FLEX'?isFlex(d):d.s===position);
     const shown = players.slice(0,rankCount);
     const heading = $('homeRanks');
@@ -724,6 +727,7 @@
     // selected rankings version, personal order, filters and edits alone.
     const consensus=versionBoards.consensus;
     const weekly=(!pre && consensus.weekly?.length?consensus.weekly:consensus.redraft).map(i=>D[i]).filter(d=>d && playable(d) && (pre || !schedule(d)?.bye));
+    if(period==='redraft' && !pre && window._rosBoardHidden && window._rosBoardHidden()) period='weekly';
     const ros=period==='redraft' || pre;
     rankingPreview(ros ? consensus.redraft.map(i=>D[i]).filter(d=>d && playable(d)) : weekly,pre);
     teamPreview(lg,status);

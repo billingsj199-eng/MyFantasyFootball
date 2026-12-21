@@ -54537,8 +54537,20 @@ function gameDocFields(doc,keys) {
     //     (Gentry, Moreau, Ruckert, Calcaterra) but those stay in 25-45 JM —
     //     well below any tier line — while the hits/studs correctly cross into
     //     Top Prospect / Generational bands.
+    // ═══ v10.5 (Dec 21 2026): SITUATION GRADE BONUS REMOVED ═══
+    // The +7 scored a prospect's college teammates by their NFL careers, including teammates drafted
+    // after him - hindsight a draft-day grade cannot have. 51 backtest players had it (24 WR, 2 RB,
+    // 25 TE); counting only earlier-drafted teammates on the seasons played before his draft, 7 would
+    // (4 WR, 0 RB, 3 TE). Accuracy (Spearman vs career grade, 2017-24): WR .608 with or without, RB
+    // .663 -> .662, TE .542 with hindsight -> .529 draft-day -> .526 off. 36 draft-day variants
+    // (teammate threshold, +4/+7/+10, pick-64 gate or a smooth pick curve), picked on 7 classes and
+    // scored on the 8th, never beat no bonus; a pick curve on the hindsight bonus did not help either.
+    // window._JM_EXP.sgOld = true restores the old rule (harness comparisons only).
     let situationGradeBonus = 0;
-    if (p.pos === 'WR' && p.dr != null) {
+    const _sgOld = (typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.sgOld);
+    if (!_sgOld) {
+      // removed - see above
+    } else if (p.pos === 'WR' && p.dr != null) {
       const _sgPick = (typeof p.dr === 'number') ? p.dr : (p.dr === 'U' ? 999 : parseInt(p.dr));
       if (!isNaN(_sgPick) && _sgPick <= 64) {
         const _sg = computeSituationGrade(p.name, 'WR');

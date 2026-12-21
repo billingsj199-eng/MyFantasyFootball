@@ -49,6 +49,8 @@ FINDINGS 2026-12-21 (backtest 2017-2024, 143 RBs, real site code, career grade =
   position order and gap to the previous pick at the position, high-school recruiting rating (about zero
   beyond JM), NFL.com grade (redundant once a November board pick is in), TE team pass attempts (watch),
   WR production weight (half / equal / none: +.005 to +.01 all-players, top-100 picks worse; left alone).
+  College-teammate 'situation grade' +7 bonus: hindsight (teammates' later NFL careers); removed in v10.5
+  the same day - numbers in the calcJM comment in app.js.
   Landing spot: no drafting-team input reaches JM (room / block / vacate adjustments are zero for all 535
   backtest players); a draft-day-situation-neutral career grade (incumbent at the position, NFL QBs) moves
   grades about 2 points and leaves model accuracy unchanged.

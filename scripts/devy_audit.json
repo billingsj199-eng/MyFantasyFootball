@@ -41,6 +41,39 @@
     "2026": "Missouri"
    }
   },
+  "Aidan Chiles": {
+   "cfbd_id": "5075805",
+   "cfbd_team": "Northwestern",
+   "combine_school": "Northwestern",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2023": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2024": {
+     "pff": 64.8,
+     "pffRush": null
+    },
+    "2025": {
+     "pff": 56.6,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 86.4,
+     "pffRush": null
+    }
+   },
+   "pos": "QB",
+   "school_mismatch": false,
+   "seasons": {
+    "2023": "Oregon State",
+    "2024": "Michigan State",
+    "2025": "Michigan State",
+    "2026": "Northwestern"
+   }
+  },
   "Alex Honig": {
    "cfbd_id": "4569262",
    "cfbd_team": "Northwestern",
@@ -343,6 +376,29 @@
    "seasons": {
     "2025": "Ohio State",
     "2026": "Ohio State"
+   }
+  },
+  "Braden Atkinson": {
+   "cfbd_id": "5212654",
+   "cfbd_team": "Oregon State",
+   "combine_school": "Oregon St.",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 90.7,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 83.3,
+     "pffRush": null
+    }
+   },
+   "pos": "QB",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Mercer",
+    "2026": "Oregon State"
    }
   },
   "Braden Pegan": {
@@ -1291,6 +1347,29 @@
     "2026": "Iowa"
    }
   },
+  "DaSaahn Brame": {
+   "cfbd_id": "5141391",
+   "cfbd_team": "Tennessee",
+   "combine_school": "Tennessee",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 55.3,
+     "pffRush": null
+    }
+   },
+   "pos": "TE",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Tennessee",
+    "2026": "Tennessee"
+   }
+  },
   "Dakorien Moore": {
    "cfbd_id": "5141586",
    "cfbd_team": "Oregon",
@@ -1405,6 +1484,48 @@
     "2024": "Tulane",
     "2025": "Duke",
     "2026": "Miami"
+   }
+  },
+  "Daunte Bacheyie": {
+   "cfbd_id": "5210515",
+   "cfbd_team": "Syracuse",
+   "combine_school": "Syracuse",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 71.9,
+     "pffRush": null
+    }
+   },
+   "pos": "TE",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Syracuse",
+    "2026": "Syracuse"
+   }
+  },
+  "Davian Jackson": {
+   "cfbd_id": "5216509",
+   "cfbd_team": "Texas State",
+   "combine_school": "Texas State",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2026": {
+     "pff": 53.8,
+     "pffRush": 73.9
+    }
+   },
+   "pos": "RB",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Mississippi State",
+    "2026": "Texas State"
    }
   },
   "DeAndre Moore Jr.": {
@@ -1614,6 +1735,29 @@
     "2026": "Ohio State"
    }
   },
+  "Dezmen Roebuck": {
+   "cfbd_id": "5166797",
+   "cfbd_team": "Washington",
+   "combine_school": "Washington",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 70.1,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 73.8,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Washington",
+    "2026": "Washington"
+   }
+  },
   "Dierre Hill Jr.": {
    "cfbd_id": "5141499",
    "cfbd_team": "Oregon",
@@ -1663,6 +1807,29 @@
     "2024": "Wisconsin",
     "2025": "Wisconsin",
     "2026": "LSU"
+   }
+  },
+  "Donovan Olugbode": {
+   "cfbd_id": "5141582",
+   "cfbd_team": "Missouri",
+   "combine_school": "Missouri",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 75.5,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 73.3,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Missouri",
+    "2026": "Missouri"
    }
   },
   "Drake Lindsey": {
@@ -2024,6 +2191,39 @@
    "school_mismatch": false,
    "seasons": {
     "2026": "Florida"
+   }
+  },
+  "Ethan Davis": {
+   "cfbd_id": "4870683",
+   "cfbd_team": "Tennessee",
+   "combine_school": "Tennessee",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2023": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2024": {
+     "pff": 62.9,
+     "pffRush": null
+    },
+    "2025": {
+     "pff": 65.4,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": null,
+     "pffRush": null
+    }
+   },
+   "pos": "TE",
+   "school_mismatch": false,
+   "seasons": {
+    "2023": "Tennessee",
+    "2024": "Tennessee",
+    "2025": "Tennessee",
+    "2026": "Tennessee"
    }
   },
   "Eugene Wilson III": {
@@ -2551,6 +2751,29 @@
     "2026": "Texas Tech"
    }
   },
+  "JJ Buchanan": {
+   "cfbd_id": "5214557",
+   "cfbd_team": "Michigan",
+   "combine_school": "Michigan",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 64.2,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 83.6,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Utah",
+    "2026": "Michigan"
+   }
+  },
   "Jackson Harris": {
    "cfbd_id": "5114311",
    "cfbd_team": "LSU",
@@ -2603,6 +2826,25 @@
    "school_mismatch": false,
    "seasons": {
     "2026": "Jackson State"
+   }
+  },
+  "Jaime Ffrench Jr.": {
+   "cfbd_id": "5141435",
+   "cfbd_team": "Michigan",
+   "combine_school": "Michigan",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": null,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Texas",
+    "2026": "Michigan"
    }
   },
   "Jalen Buckley": {
@@ -2869,6 +3111,52 @@
    "seasons": {
     "2025": "Arkansas-Pine Bluff",
     "2026": "Arkansas-Pine Bluff"
+   }
+  },
+  "Jaylin Carter": {
+   "cfbd_id": "5222671",
+   "cfbd_team": "Memphis",
+   "combine_school": "Memphis",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 82.5,
+     "pffRush": 64.6
+    },
+    "2026": {
+     "pff": 62.8,
+     "pffRush": 90.3
+    }
+   },
+   "pos": "RB",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Southern Miss",
+    "2026": "Memphis"
+   }
+  },
+  "Jeffrey Overton Jr.": {
+   "cfbd_id": "5214409",
+   "cfbd_team": "Virginia Tech",
+   "combine_school": "Virginia Tech",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 57.3,
+     "pffRush": 82.7
+    }
+   },
+   "pos": "RB",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Virginia Tech",
+    "2026": "Virginia Tech"
    }
   },
   "Jelani Thurman": {
@@ -3466,6 +3754,29 @@
     "2026": "Boston College"
    }
   },
+  "Kaleb Edwards": {
+   "cfbd_id": "5142591",
+   "cfbd_team": "Alabama",
+   "combine_school": "Alabama",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 51.6,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 66.8,
+     "pffRush": null
+    }
+   },
+   "pos": "TE",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Alabama",
+    "2026": "Alabama"
+   }
+  },
   "Kaliq Lockett": {
    "cfbd_id": "5141524",
    "cfbd_team": "Texas",
@@ -3766,6 +4077,25 @@
     "2026": "Louisville"
    }
   },
+  "Kiotti Armstrong": {
+   "cfbd_id": "5141358",
+   "cfbd_team": "Texas A&M",
+   "combine_school": "Texas A&M",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2026": {
+     "pff": null,
+     "pffRush": null
+    }
+   },
+   "pos": "TE",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Texas A&M",
+    "2026": "Texas A&M"
+   }
+  },
   "LJ Martin": {
    "cfbd_id": "4918126",
    "cfbd_team": "BYU",
@@ -3973,6 +4303,29 @@
     "2026": "Georgia"
    }
   },
+  "Lotzeir Brooks": {
+   "cfbd_id": "5141394",
+   "cfbd_team": "Alabama",
+   "combine_school": "Alabama",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 68.1,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 73.4,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Alabama",
+    "2026": "Alabama"
+   }
+  },
   "Luke Hasz": {
    "cfbd_id": "4870797",
    "cfbd_team": "Ole Miss",
@@ -4119,6 +4472,24 @@
    "seasons": {
     "2025": "Miami",
     "2026": "Miami"
+   }
+  },
+  "Malik Washington (QB)": {
+   "cfbd_id": "5141695",
+   "cfbd_team": "Maryland",
+   "combine_school": "Maryland",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2026": {
+     "pff": 64.4,
+     "pffRush": null
+    }
+   },
+   "pos": "QB",
+   "school_mismatch": false,
+   "seasons": {
+    "2026": "Maryland"
    }
   },
   "Marcel Reed": {
@@ -4282,6 +4653,29 @@
     "2026": "Mississippi State"
    }
   },
+  "Marshall Pritchett": {
+   "cfbd_id": "5164343",
+   "cfbd_team": "Alabama",
+   "combine_school": "Alabama",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 76.5,
+     "pffRush": null
+    }
+   },
+   "pos": "TE",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Alabama",
+    "2026": "Alabama"
+   }
+  },
   "Micah Hudson": {
    "cfbd_id": "5079492",
    "cfbd_team": "Texas Tech",
@@ -4341,6 +4735,29 @@
     "2023": "Michigan State",
     "2024": "Michigan State",
     "2025": "Michigan State",
+    "2026": "Texas"
+   }
+  },
+  "Michael Terry III": {
+   "cfbd_id": "5141729",
+   "cfbd_team": "Texas",
+   "combine_school": "Texas",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 57.8,
+     "pffRush": 74.4
+    }
+   },
+   "pos": "RB",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Texas",
     "2026": "Texas"
    }
   },
@@ -4559,6 +4976,29 @@
     "2026": "Indiana"
    }
   },
+  "Nick Townsend": {
+   "cfbd_id": "5195299",
+   "cfbd_team": "Texas",
+   "combine_school": "Texas",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": null,
+     "pffRush": null
+    }
+   },
+   "pos": "TE",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Texas",
+    "2026": "Texas"
+   }
+  },
   "Nico Iamaleava": {
    "cfbd_id": "4870799",
    "cfbd_team": "UCLA",
@@ -4590,6 +5030,29 @@
     "2024": "Tennessee",
     "2025": "UCLA",
     "2026": "UCLA"
+   }
+  },
+  "Nolan James Jr.": {
+   "cfbd_id": "5189515",
+   "cfbd_team": "Notre Dame",
+   "combine_school": "Notre Dame",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 70.4,
+     "pffRush": 89.3
+    }
+   },
+   "pos": "RB",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Notre Dame",
+    "2026": "Notre Dame"
    }
   },
   "Nyck Harbor": {
@@ -5102,6 +5565,29 @@
     "2026": "LSU"
    }
   },
+  "Shekai Mills-Knight": {
+   "cfbd_id": "5214395",
+   "cfbd_team": "Ole Miss",
+   "combine_school": "Mississippi",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": null,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 60.7,
+     "pffRush": 77.4
+    }
+   },
+   "pos": "RB",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Ole Miss",
+    "2026": "Ole Miss"
+   }
+  },
   "T.J. Moore": {
    "cfbd_id": "5218753",
    "cfbd_team": "Clemson",
@@ -5177,6 +5663,29 @@
    "seasons": {
     "2025": "Georgia",
     "2026": "Georgia"
+   }
+  },
+  "Tanook Hines": {
+   "cfbd_id": "5141975",
+   "cfbd_team": "USC",
+   "combine_school": "USC",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 75.9,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 67.4,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "USC",
+    "2026": "USC"
    }
   },
   "Tavien St. Clair": {
@@ -5507,6 +6016,29 @@
     "2026": "Syracuse"
    }
   },
+  "Vernell Brown III": {
+   "cfbd_id": "5295811",
+   "cfbd_team": "Florida",
+   "combine_school": "Florida",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 65.1,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 87.7,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Florida",
+    "2026": "Florida"
+   }
+  },
   "Walker Eget": {
    "cfbd_id": "4694149",
    "cfbd_team": "Duke",
@@ -5638,6 +6170,29 @@
     "2024": "Kentucky",
     "2025": "Kentucky",
     "2026": "Kentucky"
+   }
+  },
+  "Winston Watkins Jr.": {
+   "cfbd_id": "5141697",
+   "cfbd_team": "LSU",
+   "combine_school": "LSU",
+   "draftProj": null,
+   "eligYr": 2028,
+   "pff": {
+    "2025": {
+     "pff": 66.9,
+     "pffRush": null
+    },
+    "2026": {
+     "pff": 66.8,
+     "pffRush": null
+    }
+   },
+   "pos": "WR",
+   "school_mismatch": false,
+   "seasons": {
+    "2025": "Ole Miss",
+    "2026": "LSU"
    }
   },
   "Wyatt Young": {

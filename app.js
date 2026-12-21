@@ -2751,7 +2751,8 @@ function _sleeperRank(d) {
 // but KTC stores "Michael Pittman").
 function _normalizeNameForLookup(name) {
   if (!name) return '';
-  return String(name).replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, '').trim().toLowerCase();
+  // "Malik Washington (QB)" = a college player who shares his name with an NFL player
+  return String(name).replace(/\s+\((QB|RB|WR|TE)\)$/, '').replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, '').trim().toLowerCase();
 }
 // Lookup value in a name-keyed map, falling back to suffix-stripped match.
 // Builds and caches a normalized-key index per map on first miss.
@@ -7881,6 +7882,29 @@ window._prospectCardEntry = function (name) {
 // _devyCols(d) is the one place the values come from (cells + header sort).
 // College season in the PPG column: the one in progress (Aug-Dec), else the last one played.
 function _devyPpgSeason() { const t = new Date(); return t.getMonth() >= 7 ? t.getFullYear() : t.getFullYear() - 1; }
+// Early boards for the devy class (data/devy_boards.js, weekly pull_devy_boards.py): big board rank and
+// mock pick, shown where the next draft class shows its projected pick. Context only: calcJM never reads
+// them (tested 2026-12-21, boards this early don't make the grade more accurate).
+function _devyBoard(name) {
+  const B = window.DEVY_BOARDS, r = B && B.players && B.players[name];
+  if (!r) return null;
+  const src = B.src || {};
+  const bit = (s, what) => s.name + ' ' + what + ' (updated ' + new Date(s.updated + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ')';
+  const bits = [];
+  if (r[0] != null && src.ndb) bits.push(bit(src.ndb, '#' + r[0]));
+  if (r[1] != null && src.wf) bits.push(bit(src.wf, 'pick ' + r[1]));
+  if (!bits.length) return null;
+  return { rank: r[0], mock: r[1], sort: r[0] != null ? r[0] : r[1], label: r[0] != null ? '#' + r[0] : 'Mock ' + r[1],
+    year: B.year, tip: 'Early ' + B.year + ' boards: ' + bits.join(' \u00b7 ') + '. Context only, not part of the JM score.' };
+}
+// Player card: the early boards in place of an empty Draft Pick line.
+function _devyBoardCardHtml(name) {
+  const cb = (typeof COMBINE_DATA !== 'undefined' && COMBINE_DATA[name]) || {};
+  const b = cb.devy && cb.draft == null && cb.draftProj == null ? _devyBoard(name) : null;
+  if (!b) return '';
+  const st = (lbl, v) => `<div class="card-stat" title="${_devyEsc(b.tip)}"><span class="card-stat-label">${lbl}</span><span class="card-stat-value">${v}</span></div>`;
+  return (b.rank != null ? st(b.year + ' Big Board', '#' + b.rank) : '') + (b.mock != null ? st(b.year + ' Mock Draft', 'Pick ' + b.mock) : '');
+}
 function _devyCols(d) {
   const cb = (typeof COMBINE_DATA !== 'undefined' && COMBINE_DATA[d.n]) || {};
   const pm = d._pm || {};
@@ -7911,7 +7935,7 @@ function _devyCols(d) {
   const rank = cls ? d._devyClsRank : d.myRank;
   const ktc = cls ? (d._devyKtcCls != null ? d._devyKtcCls : null) : ((k && k.devy) ? k.ovr : null);
   return {
-    pick, ppg, gp, yr, age: pm.age != null ? pm.age : null, draftYr: pm.draftYr || cb.eligYr || null,
+    pick, board: pick == null ? _devyBoard(d.n) : null, ppg, gp, yr, age: pm.age != null ? pm.age : null, draftYr: pm.draftYr || cb.eligYr || null,
     htIn, wt, ras: pm.ras != null ? pm.ras : null, rasProj: !!pm.rasProjected, ktc, rank,
     scope: _devyListOf(d._devyEligYr) === String(NEXT_CLASS) ? NEXT_CLASS + ' class' : 'Devy',
     diff: ktc != null ? ktc - rank : null
@@ -7925,7 +7949,7 @@ function _devySortVal(d, key) {
   if (key === 'jm') return d._pmJm;
   const c = _devyCols(d);
   if (key === 'adp') return c.ktc;
-  if (key === 'pts') return c.pick == null ? null : (c.pick === 'U' ? -300 : -c.pick); // best capital on top (header default = desc)
+  if (key === 'pts') return c.pick == null ? (c.board ? -c.board.sort : null) : (c.pick === 'U' ? -300 : -c.pick); // best capital / board rank on top (header default = desc)
   if (key === 'fpts25') return c.ppg;
   if (key === 'l4ppg') return c.age;
   if (key === 'age') return c.htIn != null ? c.htIn * 1000 + (c.wt || 0) : (c.wt || null);
@@ -7945,6 +7969,10 @@ function _devyStatCellsHtml(d) {
     const rd = Math.min(7, Math.ceil(c.pick / 32));
     const col = c.pick <= 32 ? '#22c55e' : c.pick <= 64 ? '#4ade80' : c.pick <= 105 ? '#facc15' : '#f59e0b';
     pickHtml = '<span style="color:' + col + ';font-weight:700;cursor:help" title="' + _devyEsc('Projected pick #' + c.pick + ' overall (Round ' + rd + ')' + (c.draftYr ? ', ' + c.draftYr + ' draft' : '') + ' — the draft capital the JM score uses') + '">#' + c.pick + '</span>';
+  }
+  else if (c.board) {
+    const b = c.board.sort, col = b <= 32 ? '#22c55e' : b <= 64 ? '#4ade80' : b <= 105 ? '#facc15' : '#f59e0b';
+    pickHtml = '<span style="color:' + col + ';font-weight:700;cursor:help" title="' + _devyEsc(c.board.tip) + '">' + c.board.label + '</span>';
   }
   // College PPG heat (position scale) so every value boxes like the other stat columns
   const _pT = { QB: [28, 23, 18], RB: [20, 16, 12], WR: [20, 16, 12], TE: [15, 11, 8] }[d.s] || [20, 16, 12];
@@ -7976,7 +8004,7 @@ function _devyStatCellsHtml(d) {
       : c.diff > 0 ? '<span class="diff-up" title="' + w + ' — ' + c.diff + ' higher than KTC">▲ ' + c.diff + '</span>'
       : '<span class="diff-down" title="' + w + ' — ' + (-c.diff) + ' lower than KTC">▼ ' + (-c.diff) + '</span>';
   }
-  return '<td class="pts-cell ppg-proj-cell">' + pickHtml + '</td>'
+  return '<td class="pts-cell ppg-proj-cell' + (c.scope === 'Devy' ? ' devy-board' : '') + '">' + pickHtml + '</td>'
     + '<td class="pts-cell ppg25-cell">' + ppgHtml + '</td>'
     + '<td class="simboom-cell weekly-only-cell" style="display:none">—</td><td class="simbust-cell weekly-only-cell" style="display:none">—</td><td class="opp-cell weekly-only-cell" style="display:none">—</td><td class="spread-cell weekly-only-cell" style="display:none">—</td><td class="teamtotal-cell weekly-only-cell" style="display:none">—</td><td class="oppppg-cell weekly-only-cell" style="display:none">—</td>'
     + '<td class="pts-cell l4ppg-cell">' + ageHtml + '</td>'
@@ -8023,6 +8051,10 @@ function _syncDevyHeaders() {
         const yr = _devyPpgSeason();
         label = '\'' + String(yr).slice(2) + ' PPG';
         gloss = 'College fantasy points per game in the ' + yr + ' season to date (' + (_lbl[rankingScoringFmt] || 'PPR') + ' scoring). Hover a value for games played.';
+      }
+      if (h[0] === '#ppgProjHeader' && !_devyIsNext()) {
+        label = 'Big Board';
+        gloss = 'Early ' + (NEXT_CLASS + 1) + ' big board rank from NFL Draft Buzz. Hover a rank for its date and Charlie Campbell\'s mock draft pick. Context only: the JM score doesn\'t use it.';
       }
       // Rewrite only when another header updater (stat view, scoring toggle) got there first
       const sp = th.querySelector('span[data-devy]');
@@ -25968,7 +26000,7 @@ function openPlayerCard(d, ctxMode) {
           <div class="card-stat"><span class="card-stat-label">School</span><span class="card-stat-value">${cb.school || d._college || '—'}</span></div>
           <div class="card-stat"><span class="card-stat-label">Height</span><span class="card-stat-value">${cb.ht || fmtHeight(d._height)}</span></div>
           <div class="card-stat"><span class="card-stat-label">Weight</span><span class="card-stat-value">${cb.wt ? cb.wt + ' lbs' : (d._weight ? d._weight + ' lbs' : '—')}</span></div>
-          <div class="card-stat"><span class="card-stat-label">Draft Pick</span><span class="card-stat-value">${cb.draft ? '#' + cb.draft + ' Overall' : cb.draftProj ? (cb.draftProj === 'U' ? 'Proj UDFA' : 'Proj #' + cb.draftProj) : (d.dr ? '#' + d.dr + ' Overall' : 'Undrafted')}</span></div>
+          ${_devyBoardCardHtml(d.n) || `<div class="card-stat"><span class="card-stat-label">Draft Pick</span><span class="card-stat-value">${cb.draft ? '#' + cb.draft + ' Overall' : cb.draftProj ? (cb.draftProj === 'U' ? 'Proj UDFA' : 'Proj #' + cb.draftProj) : (d.dr ? '#' + d.dr + ' Overall' : cb.devy ? '—' : 'Undrafted')}</span></div>`}
           <div class="card-stat"><span class="card-stat-label">Draft Team</span><span class="card-stat-value">${cb.dt || '—'}</span></div>
         </div>
       </div>
@@ -26007,7 +26039,7 @@ function openPlayerCard(d, ctxMode) {
           <div class="card-stat"><span class="card-stat-label">Height</span><span class="card-stat-value">${fmtHeight(d._height)}</span></div>
           <div class="card-stat"><span class="card-stat-label">Weight</span><span class="card-stat-value">${d._weight ? d._weight + ' lbs' : '—'}</span></div>
           <div class="card-stat"><span class="card-stat-label">College</span><span class="card-stat-value">${d._college || '—'}</span></div>
-          <div class="card-stat"><span class="card-stat-label">Draft Pick</span><span class="card-stat-value">${d.dr ? '#' + d.dr + ' Overall' : '—'}</span></div>
+          ${_devyBoardCardHtml(d.n) || `<div class="card-stat"><span class="card-stat-label">Draft Pick</span><span class="card-stat-value">${d.dr ? '#' + d.dr + ' Overall' : '—'}</span></div>`}
           <div class="card-stat"><span class="card-stat-label">Position</span><span class="card-stat-value">${d.s}</span></div>
         </div>
       </div>
@@ -59193,8 +59225,10 @@ function gameDocFields(doc,keys) {
       data.sort((a, b) => {
         let av, bv;
         if (pmSort.col === 'dc') {
-          av = _dcSortVal(a.dr == null ? '' : String(a.dr));
-          bv = _dcSortVal(b.dr == null ? '' : String(b.dr));
+          // No pick yet: by early board rank, after every real or projected pick
+          const dcv = p => { const v = _dcSortVal(p.dr == null ? '' : String(p.dr)), bd = v === 999 && p.isDevy ? _devyBoard(p.name) : null; return bd ? 900 + bd.sort / 1000 : v; };
+          av = dcv(a);
+          bv = dcv(b);
         } else if (pmSort.col === 'risk') {
           av = (a.bustAdj || 0) + (a.sleeperAdj || 0);
           bv = (b.bustAdj || 0) + (b.sleeperAdj || 0);
@@ -59449,6 +59483,8 @@ function gameDocFields(doc,keys) {
                 (src[1] ? ' · board #' + src[1] : '') + ' · snapshot ' + meta.asOf;
             }
             const dcTitle = dcHint ? ' title="' + _devyEsc(dcHint) + '"' : '';
+            const dcBoard = !dcVal && p.isDevy ? _devyBoard(p.name) : null;
+            const dcEmpty = dcBoard ? `<span class="pm-dc-board" title="${_devyEsc(dcBoard.tip)}">BOARD ${dcBoard.label}</span>` : '<span style="color:var(--text2);opacity:.4">—</span>';
             const admin = _dcIsAdmin();
             // Format label: "U" -> "UDFA", number -> "#24"
             function dcLabel(v) {
@@ -59458,12 +59494,12 @@ function gameDocFields(doc,keys) {
             }
             if (admin) {
               const cls = dcVal ? _dcRoundClass(dcVal) : '';
-              rows += `<td class="pm-dc"${dcTitle}><span class="pm-dc-edit" data-dcname="${p.name}" title="${dcHint ? _devyEsc(dcHint) + ' · ' : ''}Click to edit draft capital">${dcVal ? `<span class="pm-dc-badge ${cls}">${dcLabel(dcVal)}</span>` : '<span style="color:var(--text2);opacity:.4">—</span>'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span></td>`;
+              rows += `<td class="pm-dc"${dcTitle}><span class="pm-dc-edit" data-dcname="${p.name}" title="${dcHint ? _devyEsc(dcHint) + ' · ' : ''}Click to edit draft capital">${dcVal ? `<span class="pm-dc-badge ${cls}">${dcLabel(dcVal)}</span>` : dcEmpty}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span></td>`;
             } else if (dcVal) {
               const cls = _dcRoundClass(dcVal);
               rows += `<td class="pm-dc"${dcTitle}><span class="pm-dc-badge ${cls}">${dcLabel(dcVal)}</span></td>`;
             } else {
-              rows += `<td class="pm-dc" style="color:var(--text2);opacity:.4">—</td>`;
+              rows += `<td class="pm-dc">${dcEmpty}</td>`;
             }
             break;
           }

@@ -106,7 +106,7 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (!COMBINE_DATA['Joshua Moore']) COMBINE_DATA['Joshua Moore'] = { school: 'Miami (FL)', pos: 'WR', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Julian Lewis']) COMBINE_DATA['Julian Lewis'] = { school: 'Colorado', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Luke Reynolds']) COMBINE_DATA['Luke Reynolds'] = { school: 'Virginia Tech', pos: 'TE', devy: true, eligYr: 2027 };
-  if (!COMBINE_DATA['Malik Washington']) COMBINE_DATA['Malik Washington'] = { school: 'Maryland', pos: 'QB', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Malik Washington (QB)']) COMBINE_DATA['Malik Washington (QB)'] = { school: 'Maryland', pos: 'QB', devy: true, eligYr: 2028 }; // Maryland QB; the plain name is the Dolphins WR
   if (!COMBINE_DATA['Brandon Inniss']) COMBINE_DATA['Brandon Inniss'] = { school: 'Ohio St.', pos: 'WR', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Jadan Baugh']) COMBINE_DATA['Jadan Baugh'] = { school: 'Florida', pos: 'RB', devy: true, eligYr: 2027 };
   if (!COMBINE_DATA['Cam Edwards']) COMBINE_DATA['Cam Edwards'] = { school: 'Michigan St.', pos: 'RB', devy: true, eligYr: 2027 };
@@ -269,6 +269,30 @@ if (typeof COMBINE_DATA !== 'undefined') {
   // === END NFLDRAFTBUZZ UPDATE ===
   if (!COMBINE_DATA['Keelon Russell']) COMBINE_DATA['Keelon Russell'] = { school: 'Alabama', pos: 'QB', devy: true, eligYr: 2028 };
   if (!COMBINE_DATA['Kamario Taylor']) COMBINE_DATA['Kamario Taylor'] = { school: 'Mississippi St.', pos: 'QB', devy: true, eligYr: 2028 }; // 2026-09-30 (Jack): KTC devy #100, MSST true freshman 2025
+  // 2026-12-21: 2028 players the boards were missing - the 2028 big board's top 100 (NFL Draft Buzz) plus everyone it ranks who is on the KTC devy list.
+  if (!COMBINE_DATA['Kaleb Edwards']) COMBINE_DATA['Kaleb Edwards'] = { school: 'Alabama', pos: 'TE', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Nolan James Jr.']) COMBINE_DATA['Nolan James Jr.'] = { school: 'Notre Dame', pos: 'RB', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Donovan Olugbode']) COMBINE_DATA['Donovan Olugbode'] = { school: 'Missouri', pos: 'WR', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Marshall Pritchett']) COMBINE_DATA['Marshall Pritchett'] = { school: 'Alabama', pos: 'TE', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['JJ Buchanan']) COMBINE_DATA['JJ Buchanan'] = { school: 'Michigan', pos: 'WR', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Vernell Brown III']) COMBINE_DATA['Vernell Brown III'] = { school: 'Florida', pos: 'WR', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Daunte Bacheyie']) COMBINE_DATA['Daunte Bacheyie'] = { school: 'Syracuse', pos: 'TE', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Kiotti Armstrong']) COMBINE_DATA['Kiotti Armstrong'] = { school: 'Texas A&M', pos: 'TE', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Jeffrey Overton Jr.']) COMBINE_DATA['Jeffrey Overton Jr.'] = { school: 'Virginia Tech', pos: 'RB', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Nick Townsend']) COMBINE_DATA['Nick Townsend'] = { school: 'Texas', pos: 'TE', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['DaSaahn Brame']) COMBINE_DATA['DaSaahn Brame'] = { school: 'Tennessee', pos: 'TE', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Lotzeir Brooks']) COMBINE_DATA['Lotzeir Brooks'] = { school: 'Alabama', pos: 'WR', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Braden Atkinson']) COMBINE_DATA['Braden Atkinson'] = { school: 'Oregon St.', pos: 'QB', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Shekai Mills-Knight']) COMBINE_DATA['Shekai Mills-Knight'] = { school: 'Mississippi', pos: 'RB', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Tanook Hines']) COMBINE_DATA['Tanook Hines'] = { school: 'USC', pos: 'WR', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Davian Jackson']) COMBINE_DATA['Davian Jackson'] = { school: 'Texas State', pos: 'RB', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Jaylin Carter']) COMBINE_DATA['Jaylin Carter'] = { school: 'Memphis', pos: 'RB', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Winston Watkins Jr.']) COMBINE_DATA['Winston Watkins Jr.'] = { school: 'LSU', pos: 'WR', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Michael Terry III']) COMBINE_DATA['Michael Terry III'] = { school: 'Texas', pos: 'RB', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Aidan Chiles']) COMBINE_DATA['Aidan Chiles'] = { school: 'Northwestern', pos: 'QB', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Dezmen Roebuck']) COMBINE_DATA['Dezmen Roebuck'] = { school: 'Washington', pos: 'WR', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Jaime Ffrench Jr.']) COMBINE_DATA['Jaime Ffrench Jr.'] = { school: 'Michigan', pos: 'WR', devy: true, eligYr: 2028 };
+  if (!COMBINE_DATA['Ethan Davis']) COMBINE_DATA['Ethan Davis'] = { school: 'Tennessee', pos: 'TE', devy: true, eligYr: 2028 };
 
   // === DEVY DRAFT YEAR CLEANUP ===
   // 2026-09-30: 21 stubs still said eligYr 2026 although every one of them is on a 2026 college roster (CFBD) -> 2027.
@@ -534,7 +558,7 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (COMBINE_DATA['LaNorris Sellers']) { COMBINE_DATA['LaNorris Sellers'].ht='6-3'; COMBINE_DATA['LaNorris Sellers'].wt=240; }
   if (COMBINE_DATA['Linkon Cure']) { COMBINE_DATA['Linkon Cure'].ht='6-5'; COMBINE_DATA['Linkon Cure'].wt=230; }
   if (COMBINE_DATA['Luke Hasz']) { COMBINE_DATA['Luke Hasz'].ht='6-3'; COMBINE_DATA['Luke Hasz'].wt=240; }
-  if (COMBINE_DATA['Malik Washington']) { COMBINE_DATA['Malik Washington'].ht='6-5'; COMBINE_DATA['Malik Washington'].wt=231; }
+  if (COMBINE_DATA['Malik Washington (QB)']) { COMBINE_DATA['Malik Washington (QB)'].ht='6-5'; COMBINE_DATA['Malik Washington (QB)'].wt=231; }
   if (COMBINE_DATA['Marcel Reed']) { COMBINE_DATA['Marcel Reed'].ht='6-1'; COMBINE_DATA['Marcel Reed'].wt=185; }
   if (COMBINE_DATA['Mark Fletcher Jr.']) { COMBINE_DATA['Mark Fletcher Jr.'].ht='6-2'; COMBINE_DATA['Mark Fletcher Jr.'].wt=225; }
   if (COMBINE_DATA['Micah Hudson']) { COMBINE_DATA['Micah Hudson'].ht='6-0'; COMBINE_DATA['Micah Hudson'].wt=195; }

@@ -12,6 +12,8 @@
 #        (passing/rushing/receiving/offense) from the official PFF Developer API ->
 #        pbp_cache/pff/ncaa (git-ignored cache). Exit 2 = no key / key refused; the
 #        refresh below then keeps the previous PFF fields.
+#   2c. scripts/pull_devy_boards.py          early big board + mock for the devy class
+#        -> data/devy_boards.js (context on the site, not in the grade)
 #   3. scripts/refresh_devy_stats.py         CFBD box scores (current season +
 #        prior-season backfill for new adds) + PFF per-game / season grades ->
 #        data/college_stats_devy.js; ht/wt bio patches; scripts/devy_audit.json
@@ -104,7 +106,8 @@ if ($dirty) {
 $Files = @('data/college_stats_devy.js', 'data/combine_data.js', 'scripts/devy_refresh_cache.json',
            'scripts/devy_audit.json', 'scripts/draft_boards_2027.json', 'data/devy_headshots.js',
            'scripts/devy_headshots_cache.json', 'data/projected_testing.js', 'data/draft_proj.js', 'scripts/projected_testing_hits.json',
-           'data/legend_birth_years.js', 'data/_bundle_lookups.js', 'data/_bundle_bbm.js', 'scripts/devy_birthdays_cache.json')
+           'data/legend_birth_years.js', 'data/_bundle_lookups.js', 'data/_bundle_bbm.js', 'scripts/devy_birthdays_cache.json',
+           'data/devy_boards.js')
 $dirty = git status --porcelain -- @Files
 if ($dirty) {
     Send-DevyAlert 'skip' ("SKIPPED - no CFB stats this week: uncommitted changes in " + (($dirty | ForEach-Object { $_.Substring(3) }) -join ', ') + ' - commit or revert them, then rerun')
@@ -122,6 +125,13 @@ $out = & $Python 'scripts\pull_projected_testing.py' 2>&1 | Out-String
 Write-Log ('projected testing pull: ' + $out.Trim())
 $out = & $Python 'scripts\apply_projected_testing.py' 2>&1 | Out-String
 Write-Log ('projected testing apply: ' + $out.Trim())
+
+# 2c. Early big board + mock for the devy class (NFL Draft Buzz, Charlie Campbell) -> data/devy_boards.js.
+#     Context on the site only, the JM grade never reads it. Exit 1 = a site did not read right, file kept.
+$out = & $Python 'scripts\pull_devy_boards.py' 2>&1 | Out-String
+Write-Log ('devy boards: ' + $out.Trim())
+if ($LASTEXITCODE -ne 0) { Send-DevyAlert 'devy-boards' "early devy boards did not read right (exit $LASTEXITCODE) - last week's ranks stay up" }
+elseif ($out -match 'left out: not updated') { Send-DevyAlert 'devy-boards-stale' 'an early devy board has not been updated for 60+ days and was dropped from the site' }
 
 # 3. CFBD stats + PFF enrichment -> college_stats_devy.js
 $out = & $Python 'scripts\refresh_devy_stats.py' 2>&1 | Out-String

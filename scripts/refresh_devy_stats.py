@@ -148,7 +148,7 @@ def cfbd_school(s):
 
 
 def norm_name(n):
-    n = (n or "").lower().strip()
+    n = re.sub(r"\s+\((?:QB|RB|WR|TE)\)$", "", n or "").lower().strip()  # "Malik Washington (QB)": shares his name with an NFL player
     n = re.sub(r"\s+(jr\.?|sr\.?|ii|iii|iv|v)$", "", n)
     n = n.replace(".", "").replace("'", "").replace("\u2019", "").replace("-", " ")
     return re.sub(r"\s+", " ", n).strip()

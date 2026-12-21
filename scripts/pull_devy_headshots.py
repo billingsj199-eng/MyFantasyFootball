@@ -55,7 +55,7 @@ def log(*a):
 
 
 def norm(s):
-    s = (s or "").lower()
+    s = re.sub(r"\s+\((?:QB|RB|WR|TE)\)$", "", s or "").lower()
     s = re.sub(r"\b(jr\.?|sr\.?|ii|iii|iv|v)\b", "", s)
     return re.sub(r"[^a-z0-9]", "", s)
 

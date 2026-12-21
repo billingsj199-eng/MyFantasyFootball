@@ -1245,13 +1245,21 @@ const versionTierCounters = {
   sim27: { redraft: _mkPosTierCtrs(), bestball: _mkPosTierCtrs(), superflex: _mkPosTierCtrs(), dynasty: _mkPosTierCtrs(), dynastysf: _mkPosTierCtrs(), weekly: _mkPosTierCtrs() },
   jacks27: { redraft: _mkPosTierCtrs(), bestball: _mkPosTierCtrs(), superflex: _mkPosTierCtrs(), dynasty: _mkPosTierCtrs(), dynastysf: _mkPosTierCtrs(), weekly: _mkPosTierCtrs() }
 };
-// DEVY board tiers (2026-09-30): the devy list is one board shared by both
+// Next NFL draft class. It is a draft class, not devy (Jack 2026-12-21): its own CLASS list on
+// the dynasty boards and no DEVY label; DEVY = every class after it. Data files keep devy:true
+// ("still in college"). Moving on to the next class = this number + the 2027 labels in index.html.
+const NEXT_CLASS = 2027;
+window._NEXT_CLASS = NEXT_CLASS;
+// The list a class is ranked on: '2027' (next draft) or '2028' (devy, all later classes).
+function _devyListOf(yr) { return String(parseInt(yr, 10) > NEXT_CLASS ? NEXT_CLASS + 1 : NEXT_CLASS); }
+function _devyIsNext() { return window._devyClass === String(NEXT_CLASS); }
+// DEVY board tiers (2026-09-30): the college list is one board shared by both
 // dynasty formats, so its tiers live in their own `devy` slot per version
 // instead of a per-format position bucket — kept out of POS_TIER_KEYS so the
 // format serializers / position sync / mine seeding never touch it. Buckets:
-// DEVY (whole board, overall devy rank) + one per class view, DEVY_2027 /
-// DEVY_2028 (class rank — like the position views; created on demand by
-// _devyTierKey). Saved as `<ver>.devy` (see _devySerialize).
+// DEVY_2027 (CLASS list) / DEVY_2028 (DEVY list), ranked within the list and
+// created on demand by _devyTierKey; DEVY = the old all-classes view, no longer
+// shown but kept so saved tiers survive. Saved as `<ver>.devy` (see _devySerialize).
 ['consensus', 'jacks', 'mine', 'sims', 'mffv', 'sim27', 'jacks27'].forEach(v => { versionTiers[v].devy = { DEVY: [] }; versionTierCounters[v].devy = { DEVY: 0 }; });
 // MAIN-world content scripts read tier boundaries too (extension jacks-boards
 // bridge, board-gating Phase B) — attach like versionBoards above.
@@ -1623,7 +1631,7 @@ function setTiers(t) { versionTiers[currentVersion][_tierMode()][_tierPK()] = t;
 // the same scale or K/DST collapse into the last tier.
 function _tierRankIsPositional() {
   if (filter === 'QB' || filter === 'RB' || filter === 'WR' || filter === 'TE') return true;
-  if (filter === 'DEVY') return !!(window._devyClass && window._devyClass !== 'ALL'); // class view = class rank
+  if (filter === 'DEVY') return true; // rank within the list (2027 class / devy)
   return currentMode === 'weekly' && filter !== 'ALL' && filter !== 'ROOKIE';
 }
 
@@ -1638,11 +1646,9 @@ function _tierPK() {
 // shared `devy` slot (one devy board for Dynasty 1QB + SF), everything else
 // under the active format.
 function _isDevyPK(pk) { return typeof pk === 'string' && pk.indexOf('DEVY') === 0; }
-// DEVY bucket for the view on screen: DEVY (all classes) or DEVY_<class> on a
-// class pill. Makes sure the bucket exists for every version before use.
+// Bucket for the list on screen (2027 class / devy). Makes sure it exists for every version before use.
 function _devyTierKey() {
-  const c = window._devyClass;
-  const k = (c && c !== 'ALL') ? 'DEVY_' + c : 'DEVY';
+  const k = 'DEVY_' + window._devyClass;
   ['consensus', 'jacks', 'mine', 'sims', 'mffv', 'sim27', 'jacks27'].forEach(v => {
     if (!versionTiers[v].devy[k]) { versionTiers[v].devy[k] = []; versionTierCounters[v].devy[k] = 0; }
   });
@@ -2376,10 +2382,10 @@ function _devyMove(fromIdx, toPos) {
     if (fromRank > toRank) tierArr.forEach(t => { if (t.afterRank > toRank && t.afterRank <= fromRank) t.afterRank += 1; });
     else tierArr.forEach(t => { if (t.afterRank > fromRank && t.afterRank <= toRank) t.afterRank -= 1; });
   };
-  // Rank of list[idx] within his own class (the class buckets' rank space)
-  const _clsRank = idx => { const y = list[idx]._devyEligYr; let c = 0; for (let i = 0; i <= idx; i++) if (list[i]._devyEligYr === y) c++; return c; };
+  // Rank of list[idx] within his own list, 2027 class or devy (the buckets' rank space)
+  const _clsRank = idx => { const y = _devyListOf(list[idx]._devyEligYr); let c = 0; for (let i = 0; i <= idx; i++) if (_devyListOf(list[i]._devyEligYr) === y) c++; return c; };
   const dv = versionTiers[currentVersion].devy;
-  const clsKey = 'DEVY_' + list[fromIdx]._devyEligYr;
+  const clsKey = 'DEVY_' + _devyListOf(list[fromIdx]._devyEligYr);
   const clsFrom = _clsRank(fromIdx);
   const previous = beforeRankMove(list[fromIdx].n, true);
   const item = list.splice(fromIdx, 1)[0];
@@ -6686,7 +6692,7 @@ function _viewPresetDefaultName(s) {
   const mode = { redraft: 'Redraft', superflex: 'SFLEX', dynasty: 'Dyn 1QB', dynastysf: 'Dyn SF', weekly: 'Weekly', bestball: 'Best Ball' }[s.mode] || s.mode;
   const sc = { ppr: 'PPR', half: 'Half', std: 'STD' }[s.scoring] || s.scoring;
   const parts = [ver, mode, sc];
-  if (s.pos && s.pos !== 'ALL') parts.push(s.pos);
+  if (s.pos && s.pos !== 'ALL') parts.push(s.pos === 'CLASS' ? NEXT_CLASS + ' Class' : s.pos);
   if (s.topN) parts.push('Top ' + s.topN);
   if (Array.isArray(s.teams) && s.teams.length) parts.push(s.teams.length <= 3 ? s.teams.map(_tfAbbr).join('+') : s.teams.length + ' teams');
   if (s.inj) parts.push('Injured');
@@ -6695,7 +6701,7 @@ function _viewPresetDefaultName(s) {
 }
 window._saveViewPreset = function () {
   const s = {
-    version: currentVersion, mode: currentMode, pos: filter,
+    version: currentVersion, mode: currentMode, pos: filter === 'DEVY' && _devyIsNext() ? 'CLASS' : filter,
     scoring: rankingScoringFmt,
     stats: (typeof rnkStatMode !== 'undefined' ? rnkStatMode : 'fantasy'),
     adp: (typeof rnkAdpSrc !== 'undefined' ? rnkAdpSrc : 'consensus'),
@@ -7775,29 +7781,21 @@ window._watchToggleName = function (name) {
 };
 _watchBadge();
 
-// DEVY class sub-filter (2026-09-30): ALL / 2027 / 2028 by COMBINE_DATA eligYr. Pills live next to the
-// DEVY position button and only show while the DEVY filter is active.
-window._devyClass = (function () { try { return localStorage.getItem('devy_class') || 'ALL'; } catch (e) { return 'ALL'; } })();
-window._setDevyClass = function (c) {
-  window._devyClass = String(c || 'ALL');
-  try { localStorage.setItem('devy_class', window._devyClass); } catch (e) {}
-  document.querySelectorAll('.devy-class-btn').forEach(b => b.classList.toggle('active', b.dataset.devyClass === window._devyClass));
-  syncMode(); // each class view has its own tier bucket
-  render();
-};
+// Which list the DEVY filter shows: the CLASS button = next draft class, DEVY = the later ones
+// (set by the position-button handler).
+window._devyClass = String(NEXT_CLASS + 1);
 function _syncDevyClassBtns() {
   const wrap = document.getElementById('devyClassBtns');
   if (!wrap) return;
   wrap.style.display = (filter === 'DEVY') ? 'inline-flex' : 'none';
-  wrap.querySelectorAll('.devy-class-btn').forEach(b => b.classList.toggle('active', b.dataset.devyClass === window._devyClass));
-  // Editors: one-click re-sort of the whole devy board by JM score
+  // Editors: one-click re-sort of the list on screen by JM score
   let jb = document.getElementById('devyJmOrderBtn');
   if (!jb) {
     jb = document.createElement('button');
     jb.id = 'devyJmOrderBtn';
     jb.className = 'pos-btn';
     jb.textContent = 'JM ORDER';
-    jb.title = 'Re-sort the whole devy board by JM score (highest first) — a starting point to rank from. This replaces the current order.';
+    jb.title = 'Re-sort this list by JM score (highest first) — a starting point to rank from. This replaces the current order.';
     jb.style.marginLeft = '6px';
     jb.onclick = () => window._devyResetToJm();
     wrap.appendChild(jb);
@@ -7806,15 +7804,18 @@ function _syncDevyClassBtns() {
 }
 window._devyResetToJm = function () {
   if (!canEdit() || !window._devyList || !window._devyList.length) return;
-  const dv = versionTiers[_devySrcVer()].devy;
-  const hasTiers = Object.keys(dv).some(k => dv[k].length);
-  if (!_mffConfirm('Re-sort the devy board by JM score?\n\nThis replaces the current order for ' + (currentVersion === 'mine' ? 'My Rankings' : "Jack's") + '.' + (hasTiers ? ' Tier lines stay at the same rank numbers.' : ''))) return;
+  const hasTiers = !!(versionTiers[_devySrcVer()].devy[_devyTierKey()] || []).length;
+  const what = _devyIsNext() ? 'the ' + NEXT_CLASS + ' class' : 'the devy board';
+  if (!_mffConfirm('Re-sort ' + what + ' by JM score?\n\nThis replaces the current order for ' + (currentVersion === 'mine' ? 'My Rankings' : "Jack's") + '.' + (hasTiers ? ' Tier lines stay at the same rank numbers.' : ''))) return;
   _devyMaterializeMine();
-  const names = window._devyList.slice().sort((a, b) => (b._pmJm != null ? b._pmJm : -1) - (a._pmJm != null ? a._pmJm : -1) || (b._devyKtc - a._devyKtc)).map(p => p.n);
+  // Only this list moves: its players trade places among their own slots of the shared order
+  const onList = p => _devyListOf(p._devyEligYr) === window._devyClass;
+  const sorted = window._devyList.filter(onList).sort((a, b) => (b._pmJm != null ? b._pmJm : -1) - (a._pmJm != null ? a._pmJm : -1) || (b._devyKtc - a._devyKtc));
+  const names = window._devyList.map(p => (onList(p) ? sorted.shift() : p).n);
   _devyBoardSave(currentVersion, 'dynasty', names);
   saveLocal();
   render();
-  toast('Devy board sorted by JM score');
+  toast(what.charAt(0).toUpperCase() + what.slice(1) + ' sorted by JM score');
 };
 
 // Synthetic player-card entry for a prospect who isn't in D[] (devy / college
@@ -7903,8 +7904,8 @@ function _devyCols(d) {
   const hm = /^(\d)-(\d{1,2})$/.exec(String(cb.ht || ''));
   if (hm) htIn = +hm[1] * 12 + +hm[2]; else if (pm.ht > 0) htIn = pm.ht;
   const wt = cb.wt > 0 ? +cb.wt : (pm.wt > 0 ? +pm.wt : null);
-  // Rank + KTC rank in the scope on screen: within the class on a class
-  // view (2027 / 2028 pill), across the whole devy board otherwise.
+  // Rank + KTC rank within the list on screen (2027 class / devy); off the board
+  // (cards) they fall back to the overall order.
   const k = _ktcRankInfo(d.n);
   const cls = d._devyClsRank != null;
   const rank = cls ? d._devyClsRank : d.myRank;
@@ -7912,7 +7913,7 @@ function _devyCols(d) {
   return {
     pick, ppg, gp, yr, age: pm.age != null ? pm.age : null, draftYr: pm.draftYr || cb.eligYr || null,
     htIn, wt, ras: pm.ras != null ? pm.ras : null, rasProj: !!pm.rasProjected, ktc, rank,
-    scope: cls ? d._devyEligYr + ' ' : '',
+    scope: _devyListOf(d._devyEligYr) === String(NEXT_CLASS) ? NEXT_CLASS + ' class' : 'Devy',
     diff: ktc != null ? ktc - rank : null
   };
 }
@@ -7968,9 +7969,9 @@ function _devyStatCellsHtml(d) {
     const col = c.ras >= 9 ? '#22c55e' : c.ras >= 7 ? '#4ade80' : c.ras >= 5 ? '#facc15' : '#f97316';
     rasHtml = '<span style="color:' + col + ';font-weight:700;cursor:help" title="' + _devyEsc(c.rasProj ? 'Projected RAS — estimated from a projected forty + size; replaced by official testing' : 'Relative Athletic Score (0-10)') + '">' + c.ras.toFixed(2) + (c.rasProj ? '<span style="font-size:.6875rem;font-weight:600;opacity:.7"> P</span>' : '') + '</span>';
   }
-  let diffH = '<span class="diff-even" title="Not ranked by KTC devy">—</span>';
+  let diffH = '<span class="diff-even" title="Not ranked by KTC">—</span>';
   if (c.diff != null) {
-    const w = (c.scope ? c.scope + 'class rank' : 'Rank') + ' #' + c.rank + ' vs KTC ' + c.scope + 'devy #' + c.ktc;
+    const w = c.scope + ' rank #' + c.rank + ' vs KTC #' + c.ktc;
     diffH = c.diff === 0 ? '<span class="diff-even" title="' + w + ' — even with KTC">—</span>'
       : c.diff > 0 ? '<span class="diff-up" title="' + w + ' — ' + c.diff + ' higher than KTC">▲ ' + c.diff + '</span>'
       : '<span class="diff-down" title="' + w + ' — ' + (-c.diff) + ' lower than KTC">▼ ' + (-c.diff) + '</span>';
@@ -7996,14 +7997,14 @@ function _devyJmCellHtml(d) {
 // their own updaters, re-run on exit to restore whatever view is active.
 const _DEVY_HDRS = [
   ['th[data-sort="posRank"]', 'Class', 'Draft class — the first NFL draft the player is eligible for.'],
-  ['#adpHeader', 'KTC', 'KeepTradeCut devy rank (crowd-sourced, refreshed daily) for this format — the rank within the class on a 2027 / 2028 view. — = not on KTC\'s devy list or not valued yet.'],
+  ['#adpHeader', 'KTC', 'KeepTradeCut rank among the players on this list (crowd-sourced, refreshed daily) for this format. — = not ranked by KTC or not valued yet.'],
   ['#ppgProjHeader', 'Proj Pick', 'Projected draft capital — the overall pick the consensus boards project today (UDFA = not on the boards). Same number the JM score uses.'],
   ['#ppg25HeaderTh', '', ''],
   ['#l4ppgHeaderTh', 'Draft Age', 'Age on draft day of the player\'s class (same as the Prospect Model). Younger is better; hover a value for today\'s age.'],
   ['#ageHeader', 'Ht · Wt', 'Listed height and weight.'],
   ['#psosHeader', 'RAS', 'Relative Athletic Score (0-10). P = projected from a projected forty + size until official testing exists.'],
   ['#ppsosHeader', '', ''],
-  ['th[data-sort="diff"]', '+/-', 'This board\'s devy rank vs the KTC devy rank (both within the class on a 2027 / 2028 view). ▲ = ranked higher here than KTC.']
+  ['th[data-sort="diff"]', '+/-', 'This board\'s rank vs the KTC rank, both among the players on this list. ▲ = ranked higher here than KTC.']
 ];
 function _syncDevyHeaders() {
   const on = filter === 'DEVY';
@@ -8112,17 +8113,14 @@ function getFiltered(applyTopN) {
     devyPlayers.forEach((p, i) => { p.myRank = i + 1; p._devyIdx = i; });
     // Store on window for drag handler access
     window._devyList = devyPlayers;
-    // Class sub-filter (2027 / 2028): works like a position view (Jack
-    // 2026-09-30) — the rank, KTC and +/- columns renumber within the class
-    // (_devyClsRank / _devyKtcCls) and the view has its own tier bucket
-    // (DEVY_<class>). Drags still reorder the one overall devy board, and the
-    // free window stays on the overall rank (myRank).
-    if (window._devyClass && window._devyClass !== 'ALL') {
-      const _cls = parseInt(window._devyClass, 10);
-      devyPlayers = devyPlayers.filter(p => parseInt(p._devyEligYr, 10) === _cls);
-      devyPlayers.forEach((p, i) => { p._devyClsRank = i + 1; });
-      devyPlayers.filter(p => p._devyKtc > 0).sort((a, b) => b._devyKtc - a._devyKtc).forEach((p, i) => { p._devyKtcCls = i + 1; });
-    }
+    // 2027 class or devy (later classes): works like a position view (Jack
+    // 2026-09-30) — the rank, KTC and +/- columns renumber within the list
+    // (_devyClsRank / _devyKtcCls) and it has its own tier bucket. Drags still
+    // reorder the one shared order underneath, and the free window stays on
+    // the overall rank (myRank).
+    devyPlayers = devyPlayers.filter(p => _devyListOf(p._devyEligYr) === window._devyClass);
+    devyPlayers.forEach((p, i) => { p._devyClsRank = i + 1; });
+    devyPlayers.filter(p => p._devyKtc > 0).sort((a, b) => b._devyKtc - a._devyKtc).forEach((p, i) => { p._devyKtcCls = i + 1; });
     if (query) {
       const q = query.toLowerCase();
       devyPlayers = devyPlayers.filter(p => p.n.toLowerCase().includes(q) || p.t.toLowerCase().includes(q));
@@ -11508,7 +11506,7 @@ function _renderTierCardView(data, container) {
   ctx.style.cssText = 'font-family:\'Bebas Neue\',Impact,sans-serif;font-size:14px;color:var(--text1);letter-spacing:1.5px';
   const filterLabel = filter === 'ROOKIE' && rookiePosFilter && rookiePosFilter !== 'ALL'
     ? 'ROOKIE ' + rookiePosFilter
-    : filter;
+    : filter === 'DEVY' && _devyIsNext() ? NEXT_CLASS + ' CLASS' : filter;
   function _tcvHeaderText() {
     const n = (root.classList.contains('tcv-hide-cut') ? (data.length - _tcvCutCount) : data.length) + _tcvByeExtra;
     return 'TIER CARDS — ' + filterLabel + ' · ' + n + ' PLAYERS' + (window._tcvWall ? ' · TOP ' + window._tcvWall.cutoff + ' FREE' : '') + (_tcvBye ? ' · ' + _tcvBye.players.length + ' ON BYE' : '') + (_tcvCutCount && root.classList.contains('tcv-hide-cut') ? ' · ' + _tcvCutCount + ' CUT HIDDEN' : '');
@@ -11529,7 +11527,7 @@ function _renderTierCardView(data, container) {
     .filter(b => getComputedStyle(b).display !== 'none');   // FLEX shows via body.format-weekly CSS
   const _tcvPosHtml = _tcvPosPills.length
     ? '<span class="tcv-move-ctl tcv-pos-ctl" title="Switch position — same as the Position filter above the board">' +
-        _tcvPosPills.map(b => '<button class="tcv-reveal-btn tcv-zoom-btn' + (b.dataset.pos === filter ? ' tcv-primary' : '') + '" data-tcvaction="setPos" data-tcvpos="' + b.dataset.pos + '">' + b.textContent.trim() + '</button>').join('') +
+        _tcvPosPills.map(b => '<button class="tcv-reveal-btn tcv-zoom-btn' + (b.classList.contains('active') ? ' tcv-primary' : '') + '" data-tcvaction="setPos" data-tcvpos="' + b.dataset.pos + '">' + b.textContent.trim() + '</button>').join('') +
       '</span>'
     : '';
   controls.innerHTML = _tcvPosHtml +
@@ -12630,25 +12628,25 @@ function render() {
     // DEVY filter: custom row rendering — a full rankings row (tiers, blur,
     // card link, watch star) with the prospect columns from _devyStatCellsHtml.
     if (d._isDevy) {
-      // Rank space of the view: class rank on a class pill (own tier bucket), overall devy rank otherwise
-      const _dvRank = x => x._devyClsRank != null ? x._devyClsRank : x.myRank;
+      // Rank space of the view: his rank within the list (own tier bucket)
+      const _dvRank = x => x._devyClsRank;
       const _dRank = _dvRank(d);
       const _dTier = showTiers ? _tierLabelForRank(_dRank) : '';
       if (showTiers) html += _tierRowsHtml(i > 0 ? _dvRank(data[i - 1]) : 0, _dRank);
-      // Free window = top of the BOARD (rank-based, so the class pills can't
-      // slide it); sorted / searched views cap by row count like the regular rows.
+      // Free window = top of the shared order (rank-based, so switching lists
+      // can't slide it); sorted / searched views cap by row count like the regular rows.
       const _dBlur = shouldBlur && (showTiers ? d.myRank > blurCutoff : (i + 1) > blurCutoff);
       if (_dBlur && !_devyWallDone) { _devyWallDone = true; html += _premiumWallHtml(); }
       const _dn = d.n.replace(/"/g, '&quot;');
       const _dw = window._watchSet && window._watchSet.has(d.n);
       html += `<tr class="devy-row${_dBlur ? ' premium-blur' : ''}${_dTier ? ' tierband-' + tierColor(_dTier) : ''}" data-devy-idx="${d._devyIdx}" data-devy-name="${_dn}">
         <td>${editable ? '<div class="drag-handle devy-drag" tabindex="0" role="button" aria-label="Reorder ' + _dn + '. Press Space to grab, then arrow keys to move, Space to drop."><svg aria-hidden="true"><use href="#dragDots"/></svg></div>' : ''}</td>
-        <td class="myrank-cell"><span class="myrank-num tier-${tierColor(_dTier)}" title="${d._devyClsRank != null ? d._devyEligYr + ' class rank: ' + _dRank + ' · overall devy rank: ' + d.myRank : 'Devy rank: ' + _dRank}">${_dRank}</span></td>
+        <td class="myrank-cell"><span class="myrank-num tier-${tierColor(_dTier)}" title="${_devyIsNext() ? NEXT_CLASS + ' class' : 'Devy'} rank: ${_dRank}">${_dRank}</span></td>
         <td><div class="player-cell pc-row">${d._slImg ? `<img class="player-headshot-sm" src="${window._thumbHeadshotUrl(d._slImg)}" alt="" loading="lazy" decoding="async" fetchpriority="low" onerror="this.style.display='none'">` : ''}<div class="pc-namecol"><span class="player-name player-name-link" data-devy-card="${_dn}" data-name="${d.n}">${_shortNamesNow ? _shortName(d.n) : d.n}</span><span class="player-team">${_ptTeam(d.t)}${_kStarterBadge(d)}</span></div><span class="watch-star${_dw ? ' on' : ''}" data-watch="${_dn}" role="button" title="${_dw ? 'Remove from' : 'Add to'} watchlist">${_dw ? '★' : '☆'}</span></div></td>
         <td><span class="pos-badge ${d.s}">${d.s}</span></td>
         <td class="pos-rank-cell">${d._devyEligYr}</td>
         ${_devyJmCellHtml(d)}
-        <td class="adp-cell" data-lbl="KTC">${(() => { const k = _ktcRankInfo(d.n); return (k && k.devy) ? '<span style="cursor:help" title="' + ('KTC devy #' + k.ovr + (k.posRank != null ? ' · ' + k.pos + k.posRank : '') + ' · value ' + k.val.toLocaleString() + ' (' + (currentMode === 'dynastysf' ? 'Superflex' : '1QB') + ')' + (d._devyKtcCls != null ? ' · #' + d._devyKtcCls + ' in the ' + d._devyEligYr + ' class' : '')).replace(/"/g, '&quot;') + '">' + (d._devyKtcCls != null ? d._devyKtcCls : k.ovr) + '</span>' : '<span style="color:var(--text2);cursor:help" title="' + (_ktcGet(_ktcDevyMapFor(currentMode), d.n) != null ? 'On KTC\'s devy list but not yet valued in ' + (currentMode === 'dynastysf' ? 'Superflex' : '1QB') : 'Not on KTC\'s devy list') + '">—</span>'; })()}</td>
+        <td class="adp-cell" data-lbl="KTC">${(() => { const k = _ktcRankInfo(d.n); return (k && k.devy) ? '<span style="cursor:help" title="' + ('KTC devy #' + k.ovr + (k.posRank != null ? ' · ' + k.pos + k.posRank : '') + ' · value ' + k.val.toLocaleString() + ' (' + (currentMode === 'dynastysf' ? 'Superflex' : '1QB') + ')' + (d._devyKtcCls != null ? ' · #' + d._devyKtcCls + ' on this list' : '')).replace(/"/g, '&quot;') + '">' + (d._devyKtcCls != null ? d._devyKtcCls : k.ovr) + '</span>' : '<span style="color:var(--text2);cursor:help" title="' + (_ktcGet(_ktcDevyMapFor(currentMode), d.n) != null ? 'On KTC\'s devy list but not yet valued in ' + (currentMode === 'dynastysf' ? 'Superflex' : '1QB') : 'Not on KTC\'s devy list') + '">—</span>'; })()}</td>
         ${_devyStatCellsHtml(d)}
       </tr>`;
       // "Add tier" mini-button between rows (shows on hover via CSS)
@@ -14276,10 +14274,14 @@ document.querySelectorAll('.pos-btn[data-pos]').forEach(btn => {
     // A deep scroll offset on the previous position otherwise triggers the
     // next board's pager immediately, even if the user only needs its leaders.
     // Keep the offset on edits, sync refreshes and repeat taps.
-    if (filter!==btn.dataset.pos && rankWindow) document.getElementById('pageRankings').scrollTop=0;
+    // CLASS (next draft) and DEVY (later classes) are two lists of the DEVY filter.
+    const pos = btn.dataset.pos === 'CLASS' ? 'DEVY' : btn.dataset.pos;
+    const cls = pos !== 'DEVY' ? window._devyClass : String(btn.dataset.pos === 'CLASS' ? NEXT_CLASS : NEXT_CLASS + 1);
+    if ((filter!==pos || window._devyClass!==cls) && rankWindow) document.getElementById('pageRankings').scrollTop=0;
     document.querySelectorAll('.pos-btn[data-pos]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    filter = btn.dataset.pos;
+    filter = pos;
+    window._devyClass = cls;
     // Show/hide the rookie sub-position row
     const _rookieSub = document.getElementById('rookieSubPosFilter');
     if (_rookieSub) _rookieSub.style.display = (filter === 'ROOKIE') ? 'flex' : 'none';
@@ -17447,11 +17449,11 @@ document.querySelectorAll('.mode-tab[data-mode]').forEach(btn => {
     const rpToggle = document.getElementById('rookiePickToggle');
     if (rpToggle) rpToggle.style.display = 'none';
     window._rookiePickView = false;
-    // Show/hide DEVY position filter
+    // Show/hide the CLASS (next draft) + DEVY position filters
     const devyBtn = document.getElementById('devyPosBtn');
     if (devyBtn) {
       const isDyn = currentMode === 'dynasty' || currentMode === 'dynastysf';
-      devyBtn.style.display = isDyn ? '' : 'none';
+      devyBtn.style.display = document.getElementById('classPosBtn').style.display = isDyn ? '' : 'none';
       // If leaving dynasty mode while DEVY filter is active, reset to ALL
       if (!isDyn && filter === 'DEVY') {
         filter = 'ALL';
@@ -59027,7 +59029,7 @@ function gameDocFields(doc,keys) {
         const label = jmGradeLabel(gradeVal);
         const rank = i + 1;
         html += `<div class="pm-class-chip" data-classyr="${c.yr}" title="${label} — ${usePos ? c.positions[usePos].count + ' ' + usePos + 's' : c.playerCount + ' players'}">`;
-        html += `<span class="pm-class-chip-yr">${c.yr}${c.yr >= 2027 ? ' <span style="font-size:.6875rem;opacity:.7;letter-spacing:.04em">DEVY</span>' : ''}</span>`;
+        html += `<span class="pm-class-chip-yr">${c.yr}${c.yr > window._NEXT_CLASS ? ' <span style="font-size:.6875rem;opacity:.7;letter-spacing:.04em">DEVY</span>' : ''}</span>`;
         html += `<span class="pm-class-chip-grade" style="color:${color};background:${bg};padding:2px 8px;border-radius:5px">${gradeVal.toFixed(1)}</span>`;
         html += '</div>';
       });
@@ -59131,25 +59133,17 @@ function gameDocFields(doc,keys) {
       });
     } catch (_e) {}
     // Filter by position
-    // Devy prospects with eligYr for the upcoming draft class (2026 only) should appear in
-    // their draft-class tab (e.g. WR 2026) alongside the rest of that class — not be
-    // siloed into COLLEGE-only. Without this, a devy-flagged 2026 declarant (e.g. Omar
-    // Cooper Jr.) gets excluded from the WR 2026 view because isCollege=true.
-    // 2027+ devy players are kept out of the ALL and position tabs — they only show in COLLEGE.
-    // Devy classes (Sep 30 2026): picking "2027 (Devy)" / "2028 (Devy)" in the class
-    // dropdown shows that projected class on the ALL and position tabs, graded by the
-    // same JM path (draft age = age at the PROJECTED draft; DC = consensus draftProj).
+    // The next draft class (2027, not devy since 2026-12-21) shows on the ALL and position tabs
+    // with the drafted classes, though its players are still in college (isCollege=true).
+    // Later classes stay out - they only show in COLLEGE, or on the ALL and position tabs when
+    // "2028 (Devy)" is picked in the class dropdown. Same JM path for all of them (draft age =
+    // age at the PROJECTED draft; DC = consensus draftProj).
     function _isDevyClassPick(p) {
       const yr = parseInt(pmDraftClass);
       return !!(p.isDevy && yr >= 2027 && p.draftYr === yr);
     }
     function _isUpcomingDevy(p) {
-      // Devy / in-college players are excluded entirely from ALL and position tabs.
-      // Reasoning: 2027+ classes haven't declared. And after the 2026 draft passed,
-      // any player still flagged isDevy=true with eligYr=2026 is one who stayed in
-      // college rather than declaring — those should also be hidden from ALL.
-      // Devy players still appear in the COLLEGE tab.
-      return false;
+      return p.isDevy && p.draftYr === window._NEXT_CLASS;
     }
     let data;
     if (pmPos === 'COLLEGE') {
@@ -59350,10 +59344,11 @@ function gameDocFields(doc,keys) {
     function _pmCoverageChip(p) {
       const show2026 = (p.draftYr === 2026);
       const showDevy = !!p.isDevy;
+      const later = showDevy && p.draftYr > window._NEXT_CLASS;   // devy: no film grade expected yet
       if (!show2026 && !showDevy) return '';
       const miss = [];
       if (p.ras == null) miss.push(['R', 'RAS']);
-      if (p.pffGrade == null && !showDevy) miss.push(['P', 'PFF grade']);
+      if (p.pffGrade == null && !later) miss.push(['P', 'PFF grade']);
       if (p.age == null) miss.push(['B', 'Birthday']);
       // Only flag DC once at least one prospect has a DC assigned (post-draft)
       if (show2026 && _pmHasAnyDC && (p.dr == null || p.dr === 'U')) miss.push(['D', 'Draft capital']);
@@ -59485,13 +59480,13 @@ function gameDocFields(doc,keys) {
             break;
           case 'draftYr':
             if (_pmIsAdmin) {
-              if (p.isCollege && p.eligYr) {
+              if (p.isCollege && p.eligYr > window._NEXT_CLASS) {
                 rows += `<td style="color:var(--accent);cursor:pointer" class="pm-bio-edit" data-bioname="${p.name}" data-biofield="yr" title="Click to edit draft year">${p.eligYr}*</td>`;
               } else {
                 rows += `<td style="cursor:pointer" class="pm-bio-edit" data-bioname="${p.name}" data-biofield="yr" title="Click to edit draft year">${p.draftYr || '—'}</td>`;
               }
             } else {
-              if (p.isCollege && p.eligYr) {
+              if (p.isCollege && p.eligYr > window._NEXT_CLASS) {
                 rows += `<td style="color:var(--accent)">${p.eligYr}*</td>`;
               } else {
                 rows += `<td>${p.draftYr || '—'}</td>`;

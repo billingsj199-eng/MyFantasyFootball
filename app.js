@@ -24524,7 +24524,13 @@ function _injShowDetail(d, pillEl) {
       if (pop.style.display === 'block' && !pop.contains(e.target) && !e.target.closest('.inj-pill')) pop.style.display = 'none';
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') pop.style.display = 'none'; });
-    window.addEventListener('scroll', function () { pop.style.display = 'none'; }, true);
+    window.addEventListener('scroll', function () {
+      // A queued scroll that brought the pill into view may fire after its
+      // click. Dismiss only when the anchor actually moves or disappears.
+      if (pop.style.display!=='block') return;
+      const r=pop._anchor?.getBoundingClientRect();
+      if (!r || r.left!==pop._left || r.bottom!==pop._bottom) pop.style.display='none';
+    }, true);
   }
   if (pop.style.display === 'block' && pop._forName === d.n) { pop.style.display = 'none'; return; }
   var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
@@ -24594,6 +24600,9 @@ function _injShowDetail(d, pillEl) {
   pop._forName = d.n;
   pop.style.display = 'block';
   var r = pillEl.getBoundingClientRect();
+  pop._anchor=pillEl;
+  pop._left=r.left;
+  pop._bottom=r.bottom;
   var pw = pop.offsetWidth;
   var left = Math.min(Math.max(8, r.left + window.scrollX - 10), window.scrollX + document.documentElement.clientWidth - pw - 8);
   pop.style.left = left + 'px';

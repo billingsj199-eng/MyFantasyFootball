@@ -442,6 +442,41 @@ test('a missing final stays pending until the league can score the stat line',as
   await expect(page.locator('#homeTeamLabel .scored')).toHaveText('20.0');
 });
 
+test('a fumble won on kick coverage adds a live point only in a Sleeper league',async({page})=>{
+  // The shared feed is down (see beforeEach), so the page reads ESPN and Sleeper itself.
+  await page.route('**/nfl/scoreboard*',r=>r.fulfill({json:{season:{year:2026,type:2},week:{number:15},events:[
+    {date:'2026-12-20T18:00:00Z',competitions:[{status:{type:{state:'in'},period:3,displayClock:'15:00'},competitors:[
+      {homeAway:'home',team:{abbreviation:'MIN'},score:7},{homeAway:'away',team:{abbreviation:'DET'},score:14}]}]}]}}));
+  await page.route('https://api.sleeper.com/stats/**',r=>r.fulfill({json:[
+    {team:'DET',player:{first_name:'Jahmyr',last_name:'Gibbs',position:'RB'},
+      stats:{gp:1,pts_ppr:13.4,pts_half_ppr:12.4,pts_std:11.4,rec:2,st_ff:1}},
+    {team:'MIN',player:{first_name:'Justin',last_name:'Jefferson',position:'WR'},
+      stats:{gp:1,pts_ppr:9.7,pts_half_ppr:7.7,pts_std:5.7,rec:4}},
+    {player_id:'DET',player:{position:'DEF'},stats:{pts_ppr:7,pts_half_ppr:7,pts_std:7,st_ff:1}}]}));
+  await home(page,1440);
+  await savedLeagues(page);
+  await page.evaluate(()=>{
+    const lg=window._mtSavedLeagues[0],players=['Josh Allen','Jahmyr Gibbs','Justin Jefferson'];
+    lg.format={...lg.format,starters:3,rosterPositions:['QB','RB','WR']};
+    lg.teams[0]={...lg.teams[0],players,starters:players};
+    window._mtSavedLeagues=[lg,{...lg,leagueId:'espn_12345',name:'ESPN crew',schedule:[{week:15,home:1,away:2}]}];
+    window.MffHome.leagues();
+  });
+  const scored=page.locator('#homeTeamPreview .preview-starter .home-live-pair');
+  const board=page.locator('#homeRankPreview [data-hub="player:Jahmyr Gibbs"] .home-rank-score');
+  // Sleeper pays for it, and until its own league score arrives its raw total stands in.
+  await expect(scored).toHaveText([/^13\.4 /,/^9\.7 /]);
+  await expect(board).toContainText('12.4 (');
+  await page.selectOption('#homeSelect','1');
+  await expect(scored).toHaveText([/^12\.4 /,/^9\.7 /]);
+  await expect(board).toContainText('12.4 (');
+  // Each scoring format, and a D/ST keeps every point it was given.
+  expect(await page.evaluate(()=>['ppr','half','std'].map(f=>[
+    window._liveActualFor(D.find(d=>d.n==='Jahmyr Gibbs'),f),
+    window._liveActualFor(D.find(d=>d.s==='DST' && /Lions/.test(d.n)),f)
+  ]))).toEqual([[12.4,7],[11.4,7],[10.4,7]]);
+});
+
 test('ROS sums the same weekly numbers as the player card across scoring formats',async({page})=>{
   await home(page,1440);
   const result=await page.evaluate(()=>{

@@ -55395,7 +55395,8 @@ function gameDocFields(doc,keys) {
       const out = [];
       rows.forEach(r => {
         if (r.draftYr < 2017 || r.draftYr > 2024) return;
-        const _y = r.careerEnd != null ? r.careerEnd : r.curveScore;   // graded career outcome (curveScore only as a fallback)
+        // The grade so far, not careerEnd: half the careers stand at 0, and there careerEnd only tells the class and the position (0.7, 1.8, 4.1), which a rank comparison would count as real differences.
+        const _y = r.career != null ? r.career : r.curveScore;   // graded career outcome (curveScore only as a fallback)
         if (_y == null || r.jm == null) return;
         out.push({ pos: r.pos, x: r.jm, y: _y, year: r.draftYr, name: r.n, pick: r.pick, verdict: r.verdict });
       });
@@ -58108,7 +58109,7 @@ function gameDocFields(doc,keys) {
         const g = CG[pmName + '|' + yr] || CG[r.n + '|' + yr] || null;
         out.push({ name: r.n, pos: r.pos, draftYr: parseInt(yr), verdict: r.verdict, jm,
                    tierLabel: (tier ? tier.label : 'Long Shot'),
-                   career: g ? g[4] ?? g[0] : null, eliteYrs: g ? g[1] : 0, starterYrs: g ? g[2] : 0 });
+                   career: g ? g[4] ?? g[0] : null, soFar: g ? g[0] : null, eliteYrs: g ? g[1] : 0, starterYrs: g ? g[2] : 0 });
       });
     });
     return out;
@@ -58161,7 +58162,7 @@ function gameDocFields(doc,keys) {
     const top10 = g.slice().sort((a, b) => b.jm - a.jm).slice(0, 10);
     return {
       tiers, total: rows.length, graded: g.length,
-      rho: g.length >= 8 ? _pmWlSpearman(g.map(r => r.jm), g.map(r => r.career)) : null,
+      rho: g.length >= 8 ? _pmWlSpearman(g.map(r => r.jm), g.map(r => r.soFar)) : null,   // the grade so far, see _btCollectOutcomePairs
       top10: top10.length ? top10.reduce((a, r) => a + r.career, 0) / top10.length : null,
       topAvg: tn ? ts / tn : null,
       topEmpty: tn ? te / tn : null,

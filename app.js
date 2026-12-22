@@ -14564,14 +14564,23 @@ function _renderExtraRankViews() {
       cls: r.cls, total: _s27F(r).total, low: _s27F(r).p10, high: _s27F(r).p90,
       pick: r.pick, source: r.pickSource, jm: r.jm, skill: r.skill, risk: r.risk, upside: r.upside,
       vor: _s27Sf() ? r.sfVor : _s27F(r).vor, score: _s27Sf() ? r.sfScore : _s27F(r).score,
-      age: r.age, context: r.context, tilt: r.tilt,
+      age: r.age, context: r.context, tilt: r.tilt, games:r.games, formats:r.fmt,
+      // Prefer a player-specific passing rate. For new QBs use the 2023–25 pooled TD/point rate.
+      passTDs: r.pos === 'QB' ? (_vorPassTdRate(d) * r.games || .0844 * r.fmt.half.total) : 0,
       blend: currentVersion === 'sim27' ? (_s27Sf() ? r.sfBlend : _s27F(r).blend) : null,
       open: () => open(d) });
   }
   const model = currentVersion === 'sim27' ? 'Sim model' : "Jack’s ranks";
   const fmt = { half: 'Half PPR', ppr: 'PPR', std: 'Standard' }[_s27FmtUsed()];
   const order = _s27Sf() ? (currentVersion === 'sim27' ? 'Superflex · Half PPR order' : 'Superflex') : '1QB';
-  views.draft(host, rows, model + ' · ' + order + ' · ' + fmt + ' points', currentVersion === 'sim27');
+  const leagues = (window._mtSavedLeagues || []).filter(l => l?.leagueId != null);
+  const selected = _rnkLg() || _vorLeague();
+  const st = _vorState();
+  const custom = !selected && !st.league && ['teams','QB','RB','WR','TE','FLEX','SF','BN','tep','passTd']
+    .some(k => +st[k] !== +_VOR_DEFAULT[k]);
+  views.draft(host, rows, model + ' · ' + order + ' · ' + fmt + ' points', currentVersion === 'sim27', {
+    leagues, selected, custom:custom ? {...st} : null, sf:_s27Sf(), scoring:_s27FmtUsed()
+  });
 }
 function _s27Sf() { return currentMode === 'superflex' || currentMode === 'dynastysf'; }
 const _s27 = {
@@ -73220,6 +73229,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (typeof window._finderPopulateLeagueDropdown === 'function') window._finderPopulateLeagueDropdown();
       if (typeof window._qaRefreshLeagues === 'function') window._qaRefreshLeagues();
       if (typeof window._vorRefreshLeagues === 'function') window._vorRefreshLeagues();
+      if (currentVersion === 'sim27' && _sim2027IsAdmin()) _renderExtraRankViews();
       // Extension payload may have arrived before the saved list — commit now.
       _mtAutoCommitEspnLeagues();
       // Silently freshen every snapshot in the background (probe-guarded).

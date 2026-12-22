@@ -43181,6 +43181,8 @@ function gameDocFields(doc,keys) {
       clearTimeout(closeTimer);
       if (input.value.trim().length >= 2) input.dispatchEvent(new Event('input'));
     });
+    // The page shows before this code lands: search a name that is already being typed.
+    if (document.activeElement === input) input.dispatchEvent(new Event('input'));
   }
   setupSearch('tradeSearchA', 'tradeDropA', sideA);
   setupSearch('tradeSearchB', 'tradeDropB', sideB);
@@ -51641,7 +51643,7 @@ function gameDocFields(doc,keys) {
   let pmTotals = false; // false = per game, true = totals
   let pmScoring = 'ppr';
   let pmSort = { col: 'jm', dir: 'desc' };
-  let pmSearchVal = '';
+  let pmSearchVal = document.getElementById('pmSearch').value.trim(); // can be typed before this code lands
   let pmTmMin = 0;
   let pmBuiltData = [];
   window._pmBuiltData = function() { return pmBuiltData; };
@@ -86615,6 +86617,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     document.addEventListener('click', e => {
       if (!e.target.closest('.rs-search-row')) sug.style.display = 'none';
     });
+    // The page shows before this code lands: search a name that is already being typed.
+    if (document.activeElement === inp) inp.dispatchEvent(new Event('input'));
   }
 
   // ---- Explorer scatter (Jack 2026-09-16: "add a scatter to the players lookup too") ----

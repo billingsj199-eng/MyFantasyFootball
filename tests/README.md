@@ -35,7 +35,8 @@ node ../scripts/split_app.js --check   # just the marker + unguarded-reference g
 ```
 
 `chunks.spec.js` checks each chunked page loads its chunk on entry (nav, deep
-link, back/forward) and that first paint loads none.
+link, back/forward), that first paint loads none, and that a name typed before
+the chunk lands is still searched.
 
 ## Mobile performance
 

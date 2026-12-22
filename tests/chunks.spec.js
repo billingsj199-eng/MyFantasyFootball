@@ -184,6 +184,26 @@ test.describe('lazy app chunks', () => {
     expect(errors).toEqual([]);
   });
 
+  // A page shows before its code lands, so on a slow connection people can already type.
+  for (const [name, box, results] of [
+    ['trade', '#tradeSearchA', '#tradeDropA.show .trade-drop-item'],
+    ['prospect', '#pmSearch', '#pmTbody .pm-name'],
+    ['research', '#rsSearch', '#rsSuggest .rs-sug-item'],   // admin only
+  ]) test(name + ': a name typed before the code lands still searches', async ({ page }) => {
+    let land;
+    const landed = new Promise(r => { land = r; });
+    await page.route('**/app-chunk-*.js*', async r => { await landed; await r.continue(); });
+    const errors = await boot(page);
+    await page.evaluate(n => { if (n === 'research') window.isAdmin = () => true; window.switchPage(n); }, name);
+    await page.fill(box, 'Robinson');
+    if (SPLIT) expect(await page.evaluate(n => window._chunkLoaded(n), name)).toBe(false);
+    land();
+    const found = page.locator(results);
+    await expect(found.first()).toContainText('Robinson');
+    await expect(found.filter({ hasNotText: 'Robinson' })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('returning My Teams user: chunk auto-loads after first paint', async ({ page }) => {
     await page.addInitScript(() => { try { localStorage.setItem('mt_last_opened', String(Date.now())); } catch (e) {} });
     const errors = await boot(page);

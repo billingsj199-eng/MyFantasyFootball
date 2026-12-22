@@ -162,6 +162,55 @@ test('a one-week kicker elevation updates saved rankings and leaves the season b
   await expect(rows(page).filter({hasText:out})).toHaveCount(1);
 });
 
+test('weekly QB change updates a saved frozen board for one game and preserves subsequent edits', async ({page})=>{
+  const out='Josh Allen', name='Test Quarterback';
+  await page.route('**/data/sim_proj_2026.js*',async route=>{
+    const res=await route.fetch();
+    const body=(await res.text())+'\n'+
+      '(()=>{const s=window.SIM_PROJ_2026;s.currentWeek=16;s.weeklyQBs={week:16,teams:{BUF:'+JSON.stringify({name,out:out+' III'})+'}};'+
+      's.teamOf["Test Quarterback"]="BUF";s.weeks[16]["Test Quarterback"]=[18.3,18.3,18.3,15,18];'+
+      's.teamOf["Josh Allen III"]="BUF";s.weeks[16]["Josh Allen III"]=[0,0,0,null,null];})();';
+    await route.fulfill({response:res,body});
+  });
+  await page.reload();
+  await page.waitForFunction(()=>window.receiveWeek && window.SIM_PROJ_2026?.weeklyQBs?.teams?.BUF);
+  await page.evaluate(()=>{
+    window.isAdmin=()=>true;
+    window._weeklyScheduleWeek=()=>16;
+    window.receiveWeek({exists:true,metadata:{fromCache:false},data:()=>({week:16,publishedWeek:16,assumeOutFrozenWeek:16})});
+    const order=versionBoards.jacks.redraft.map(i=>D[i].n).filter(n=>n!=='Test Quarterback');
+    window._weeklySaved.jacks={_week:16,_ownedPos:['QB'],_order:[...order,'Test Quarterback']};
+    window._weeklyOwnedPos.jacks={16:{QB:true}};
+    window._weeklyReconcileBoard('jacks');
+  });
+  const click = sel=>page.locator(sel).first().evaluate(el=>el.click());
+  for(const ver of ['jacks','sims','consensus']){
+    await click('.version-tab[data-version="'+ver+'"]');
+    await click('.pos-btn[data-pos="QB"]');
+    await click('.rnk-statmode-btn[data-rnkstatmode="fantasy"]');
+    const board=await rows(page).evaluateAll(list=>list.map(tr=>({
+      n:D[+tr.dataset.idx].n,v:parseFloat(tr.querySelector('.ppg-proj-cell')?.innerText)
+    })));
+    expect(board.filter(r=>r.n===out),ver).toHaveLength(0);
+    expect(board.filter(r=>r.n===name),ver).toEqual([{n:name,v:18.3}]);
+    expect(board.findIndex(r=>r.n===name),ver).toBeLessThan(32);
+  }
+  const saved=await page.evaluate(()=>{
+    window._weeklySaved.jacks._qbStarts=['Test Quarterback'];
+    window._weeklyReconcileBoard('jacks');
+    return versionBoards.jacks.weekly.map(i=>D[i]).filter(d=>d.s==='QB').at(-1).n;
+  });
+  expect(saved).toBe(name);
+  await page.evaluate(()=>{
+    window._weeklyScheduleWeek=()=>17;
+    window.receiveWeek({exists:true,metadata:{fromCache:false},data:()=>({week:17,publishedWeek:17,assumeOutFrozenWeek:17})});
+  });
+  await click('.version-tab[data-version="jacks"]');
+  await click('.pos-btn[data-pos="QB"]');
+  await expect(rows(page).filter({hasText:name})).toHaveCount(0);
+  await expect(rows(page).filter({hasText:out})).toHaveCount(1);
+});
+
 test('weekly automatic injury list requires current confirmation for a stale K1 Out tag', async ({page})=>{
   await openWeekly(page);
   const result=await page.evaluate(()=>{

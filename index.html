@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-22-seasons" as="script">
+<link rel="preload" href="app.js?v=2026-12-22-qbweek1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -5545,7 +5545,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <script src="data/weather_2026.js?v=2026-12-22-09" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
 <script src="data/player_roles_2026.js?v=2026-12-22-1031" defer></script>
-<script src="data/sim_proj_2026.js?v=2026-12-22-1325" defer></script>
+<script src="data/sim_proj_2026.js?v=2026-12-22-qbweek1" defer></script>
 <!-- matchup_edges_2026 / site_projections / ownership_2026 load AFTER first paint via
      window._loadLateData() (2026-10-13 mobile perf) — card / Start/Sit only, all typeof-guarded. -->
 <script src="data/bye_weeks.js?v=2026-07-22" defer></script>
@@ -6440,7 +6440,7 @@ window.addEventListener('load', function() {
 <script defer src="data/te_start_ranks.js?v=2026-12-22-1"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-22-draftfit"></script>
-<script defer src="app.js?v=2026-12-22-seasons"></script>
+<script defer src="app.js?v=2026-12-22-qbweek1"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-21-roshide1"></script>

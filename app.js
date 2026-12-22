@@ -52034,6 +52034,7 @@ function gameDocFields(doc,keys) {
       // Bio edits change inputs (birth, ht/wt, forty, draft) - drop every cached grade so the
       // next build re-scores instead of reusing a pre-bio entry.
       if (typeof window._jmClearCache === 'function') window._jmClearCache();
+      window._bioReady = true;   // for the scripts that read the finished player list
     }).catch(function(e) { _bioLoaded = false; console.warn('[Bio] Load failed, will retry', e); });
   }
 
@@ -52340,7 +52341,7 @@ function gameDocFields(doc,keys) {
   // agreement over all classes / inside a class, v10.8 -> v11:
   //   with a pick   QB .625/.602 -> .689/.647   RB .612/.615 -> .643/.653   WR .538/.546 -> .559/.567   TE .587/.590 -> .621/.612
   //   no pick       QB .418/.381 -> .506/.517   RB .441/.448 -> .517/.522   WR .428/.440 -> .463/.475   TE .407/.388 -> .487/.503
-  //   no pick, a college season to go (where the devy class is)   QB .469/.454   RB .437/.434   WR .432/.440   TE .489/.505
+  //   no pick, a college season to go (where the devy class is)   QB .446/.435   RB .395/.400   WR .407/.418   TE .443/.437
   // The curves were also picked on one half of the classes and scored on the other: QB, RB and WR still gain (.01 to .07), TE is
   // even, and gains .01 more from its rebuilt yards per route and contested catches. The gain is in sorting the middle and late
   // rounds: the best three to five a class are about as good as v10.8's (RB a little better). An automatic search over every
@@ -56275,6 +56276,17 @@ function gameDocFields(doc,keys) {
       TE: [0.28, 0.22, 0.15, 0.11, 0.09, 0.07, 0.05, 0.03]              // top 8
     };
 
+    // A class with no picks yet. The best players can't grade as high without a pick as drafted ones do with it, so next to
+    // drafted classes every such class looks weak. It is ranked against the marks of the 2017-2026 classes at the same stage
+    // instead: no picks, no combine, the last college season still to come. The numbers are what this function gives for them
+    // (node scripts/jm_class_stage.js prints them; run it again after a model change and after a draft).
+    const STAGE_MARKS = {
+      QB: [74.3, 67.1, 46.8, 64.8, 72.5, 58.4, 58.8, 70.9, 60.1, 50.0],
+      RB: [74.8, 67.0, 58.1, 62.5, 70.1, 51.0, 60.5, 59.6, 72.8, 59.5],
+      WR: [66.3, 62.6, 60.6, 66.9, 66.5, 63.8, 69.5, 62.0, 61.5, 58.8],
+      TE: [55.3, 46.5, 55.1, 60.9, 59.3, 57.2, 58.1, 62.6, 63.3, 55.5]
+    };
+
     // Step 1: Compute raw weighted-average JM scores per position per class
     const rawResults = {};
     Object.keys(byYear).forEach(yr => {
@@ -56314,7 +56326,8 @@ function gameDocFields(doc,keys) {
       });
 
       // devy: a projected (undrafted) class - graded against the drafted classes but kept OUT of the reference scale
-      rawResults[yr] = { positions: posGrades, playerCount: players.length, devy: players.every(p => p.isDevy) };
+      rawResults[yr] = { positions: posGrades, playerCount: players.length, devy: players.every(p => p.isDevy),
+        noPicks: players.filter(p => p.dr == null).length > players.length / 2 };
     });
 
     // Step 2: Percentile-rank each position group against 2010+ classes only
@@ -56359,7 +56372,13 @@ function gameDocFields(doc,keys) {
       if (sortedArr.length <= 1) return 50;
       let below = 0;
       sortedArr.forEach(item => { if (item.raw < value) below++; });
-      return (below / (sortedArr.length - 1)) * 100;
+      return Math.min(100, (below / (sortedArr.length - 1)) * 100);
+    }
+
+    // The same for a class without picks: one position, or all it has together, against past classes at its stage
+    function getStagePctile(has, value) {
+      const weight = has.reduce((sum, pos) => sum + posWeights[pos], 0);
+      return getPctile(STAGE_MARKS.QB.map((_, i) => ({ raw: has.reduce((sum, pos) => sum + STAGE_MARKS[pos][i] * posWeights[pos], 0) / weight })), value);
     }
 
     // Step 3: Build final results with mapped grades
@@ -56372,17 +56391,7 @@ function gameDocFields(doc,keys) {
         if (!r.positions[pos]) { posGrades[pos] = null; return; }
         const rawG = r.positions[pos].rawGrade;
 
-        // Percentile against 2010+ reference classes
-        let grade;
-        if (parseInt(yr) >= MIN_YEAR && refGrades[pos].length >= 3) {
-          const pctile = getPctile(refGrades[pos], rawG);
-          grade = percentileToGrade(pctile);
-        } else {
-          // Pre-2010 classes: still show them but use overall ref to approximate
-          // These will naturally rank lower due to missing data — that's OK
-          const pctile = getPctile(refGrades[pos], rawG);
-          grade = percentileToGrade(pctile);
-        }
+        const grade = percentileToGrade(r.noPicks ? getStagePctile([pos], rawG) : getPctile(refGrades[pos], rawG));
 
         posGrades[pos] = {
           grade,
@@ -56405,18 +56414,21 @@ function gameDocFields(doc,keys) {
       });
       const rawOverall = oW > 0 ? oS / oW : 0;
       let overall;
-      if (refOverall.length >= 3) {
+      if (r.noPicks) {
+        overall = percentileToGrade(getStagePctile(positions.filter(pos => r.positions[pos]), rawOverall));
+      } else if (refOverall.length >= 3) {
         const pctile = getPctile(refOverall, rawOverall);
         overall = percentileToGrade(pctile);
       } else {
         overall = Math.round(rawOverall * 10) / 10;
       }
 
-      results[yr] = { overall, positions: posGrades, playerCount: r.playerCount };
+      results[yr] = { overall, positions: posGrades, playerCount: r.playerCount, noPicks: r.noPicks };
     });
 
     return results;
   }
+  window._pmClassGrades = computeClassGrades;
 
   function jmGradeColor(score) {
     if (score >= 90) return '#a855f7';
@@ -56448,6 +56460,7 @@ function gameDocFields(doc,keys) {
   }
 
   function renderClassGrade() {
+    const STAGE_NOTE = 'No picks yet: compared with past classes at the same point, before their last college season';
     const container = document.getElementById('pmClassGrade');
     if (!container) return;
 
@@ -56498,7 +56511,7 @@ function gameDocFields(doc,keys) {
         const bg = jmGradeBg(gradeVal);
         const label = jmGradeLabel(gradeVal);
         const rank = i + 1;
-        html += `<div class="pm-class-chip" data-classyr="${c.yr}" title="${label} — ${usePos ? c.positions[usePos].count + ' ' + usePos + 's' : c.playerCount + ' players'}">`;
+        html += `<div class="pm-class-chip" data-classyr="${c.yr}" title="${label} — ${usePos ? c.positions[usePos].count + ' ' + usePos + 's' : c.playerCount + ' players'}${c.noPicks ? '. ' + STAGE_NOTE : ''}">`;
         html += `<span class="pm-class-chip-yr">${c.yr}${c.yr > window._NEXT_CLASS ? ' <span style="font-size:.6875rem;opacity:.7;letter-spacing:.04em">DEVY</span>' : ''}</span>`;
         html += `<span class="pm-class-chip-grade" style="color:${color};background:${bg};padding:2px 8px;border-radius:5px">${gradeVal.toFixed(1)}</span>`;
         html += '</div>';
@@ -56547,7 +56560,7 @@ function gameDocFields(doc,keys) {
       let html = '<div class="pm-class-grade-header">';
       html += `<span class="pm-class-grade-title">${yr} ${usePos ? usePos + ' ' : ''}DRAFT CLASS</span>`;
       html += `<div style="display:flex;align-items:center;gap:10px">`;
-      html += `<span style="font-size:.7rem;color:var(--text2)">#${rank} of ${totalClasses} classes</span>`;
+      html += `<span style="font-size:.7rem;color:var(--text2)"${g.noPicks ? ` title="${STAGE_NOTE}"` : ''}>#${rank} of ${totalClasses} classes</span>`;
       html += `<span class="pm-class-grade-score" style="color:${color};background:${bg};padding:2px 12px;border-radius:6px">${headlineGrade.toFixed(1)}</span>`;
       html += `</div></div>`;
 

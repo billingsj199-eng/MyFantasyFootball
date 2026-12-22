@@ -128,6 +128,37 @@ test('Undrafted players sit in the class they left college with, not the year of
   expect(errors).toEqual([]);
 });
 
+test('A class without picks is ranked against past classes at the same stage', async ({page}) => {
+  const errors = await openProspects(page, 1440);
+  const got = await page.evaluate(() => {
+    const all = window._pmBuiltData(), next = window._NEXT_CLASS, out = {};
+    // The next class a second time as a made-up class of 2099: as it is, without its projected picks, and all graded 99.
+    const run = patch => window._pmClassGrades(patch ? all.concat(all.filter(p => p.isDevy && p.draftYr === next).map(p => ({...p, draftYr: 2099, ...patch}))) : all);
+    const flat = c => ({ noPicks: c.noPicks, grades: [c.overall, ...['QB', 'RB', 'WR', 'TE'].map(pos => c.positions[pos] && c.positions[pos].grade)] });
+    Object.entries({ page: run(), same: run({}), none: run({ dr: null }), best: run({ dr: null, jm: 99 }) }).forEach(([k, g]) => {
+      out[k] = {}; Object.keys(g).forEach(yr => { out[k][yr] = flat(g[yr]); });
+    });
+    const chips = Object.fromEntries([...document.querySelectorAll('.pm-class-chip')].map(c => [c.dataset.classyr, c.title.includes('No picks yet')]));
+    return { next, out, chips };
+  });
+  const { page: site, same, none, best } = got.out;
+  // With picks it is ranked against drafted classes, exactly like the class it was copied from.
+  expect(same[2099]).toEqual(site[got.next]);
+  expect(site[got.next].noPicks).toBe(false);
+  // Without them it is ranked against the same stage, and the best class there is gets the top grade, not more.
+  expect(none[2099].noPicks).toBe(true);
+  expect(none[2099].grades).not.toEqual(same[2099].grades);
+  expect(best[2099].grades).toEqual([92, 92, 92, 92, 92]);
+  // No other class moves, and the page says which classes are ranked this way.
+  for (const yr of Object.keys(site)) {
+    for (const view of [same, none, best]) expect(view[yr], yr).toEqual(site[yr]);
+    for (const g of site[yr].grades) if (g != null) { expect(g).toBeGreaterThanOrEqual(40); expect(g).toBeLessThanOrEqual(92); }
+  }
+  expect(Object.keys(got.chips).length).toBeGreaterThan(5);
+  for (const yr of Object.keys(got.chips)) expect(got.chips[yr], yr).toBe(site[yr].noPicks);
+  expect(errors).toEqual([]);
+});
+
 test('Prospect grade: seasons, film and conference count under any spelling', async ({page}) => {
   const errors = await openProspects(page, 1440);
   const got = await page.evaluate(() => {

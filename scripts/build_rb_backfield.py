@@ -158,6 +158,7 @@ def main():
     ap.add_argument("--players", default=os.path.join(ROOT, "scripts", "_rb_backfield_players.json"))
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "jm_rb_backfield.js"))
     ap.add_argument("--debug", default="")
+    ap.add_argument("--season-early", action="store_true", help="every drafted class as it stood before its last college season (scripts/jm_class_stage.js)")
     a = ap.parse_args()
     caches = a.cache or [os.path.join(ROOT, "scripts")]
 
@@ -166,6 +167,7 @@ def main():
     is_drafted = lambda p: (not p.get("college")) and isinstance(p.get("dr"), (int, float))
     last_class = max(int(p["cls"]) for p in site if is_drafted(p))
     max_class = max(int(p["cls"]) for p in site)
+    last_year = lambda cls: cls - 2 if a.season_early and cls <= last_class else cls - 1
 
     PL = defaultdict(lambda: defaultdict(float))
     PPOS = {}
@@ -202,7 +204,7 @@ def main():
         ids, teams = set(), set()
         for s in sp["seasons"]:
             y, school = int(s["yr"]), tn(s["tm"])
-            if not (cls - 6 <= y <= cls - 1):
+            if not (cls - 6 <= y <= last_year(cls)):
                 continue
             hit = [(t, k0) for (yy, t) in BY.get(k0, ()) if yy == y and tn(t) == school]         # same name, same school
             if not hit and s.get("ra", 0) >= 20:                                                   # same rushing line that season
@@ -213,7 +215,7 @@ def main():
             for t, n in hit[:1]:
                 ids.add(n)
                 teams.add(t)
-        ss = sorted((y, t, n) for n in ids for (y, t) in BY.get(n, ()) if t in teams and cls - 6 <= y <= cls - 1)
+        ss = sorted((y, t, n) for n in ids for (y, t) in BY.get(n, ()) if t in teams and cls - 6 <= y <= last_year(cls))
         if not ss:
             unmatched.append(name)
             continue
@@ -251,7 +253,7 @@ def main():
         by_cls[p["cls"]].append(p)
     pct, ev = {}, {}
     for cls, ps in by_cls.items():
-        pool = [p for p in ps if p["ev"] >= 0.5 and (p["drafted"] or cls > last_class)]
+        pool = [p for p in ps if p["ev"] >= 0.5 and (p["drafted"] or cls > last_class or a.season_early)]
         vals = sorted(p["avg"] for p in pool) if len(pool) >= MIN_POOL else G
         for p in ps:
             pct[p["name"]] = round(place(vals, p["avg"]), 3)

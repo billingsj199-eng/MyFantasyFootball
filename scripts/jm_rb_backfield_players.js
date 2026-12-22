@@ -33,6 +33,7 @@ const { chromium } = require(path.join(ROOT, 'tests', 'node_modules', 'playwrigh
       if (rawClass) window._JM_UDFA_CLASS = null;
     }, RAW_CLASS);
     await page.waitForFunction(() => typeof BACKTEST_OUTCOMES !== 'undefined' && typeof COLLEGE_STATS !== 'undefined', null, { timeout: 120000 });
+    await page.waitForFunction(() => window._bioReady, null, { timeout: 45000 }).catch(() => console.log('WARNING: the admin bio edits did not load'));
     const grab = () => page.evaluate(POS => {
       if (window._jmClearCache) window._jmClearCache();
       const nrm = s => String(s || '').toLowerCase().replace(/\b(jr\.?|sr\.?|ii|iii|iv|v)\b/g, '').replace(/[^a-z0-9]/g, '');

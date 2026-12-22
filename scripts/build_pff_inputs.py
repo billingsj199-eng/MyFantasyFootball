@@ -270,6 +270,8 @@ def main():
     ap.add_argument("--players", default=os.path.join(ROOT, "scripts", "_pff_players.json"))
     ap.add_argument("--fresh", action="store_true", help="drop players who are not in this run")
     ap.add_argument("--bump", action="store_true", help="bump the ?v= in index.html when the file changed")
+    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--season-early", action="store_true", help="every drafted class as it stood before its last college season (scripts/jm_class_stage.js)")
     a = ap.parse_args()
     players = json.load(open(a.players, encoding="utf-8"))
     matcher = Matcher(load_pff())
@@ -293,6 +295,10 @@ def main():
             p["cls"] = new["_JM_UDFA_CLASS"][p["name"]] = cls
         elif last and last + 1 != p["cls"]:
             unsure.append("%s %d (last college season %d, PFF class %s)" % (p["name"], p["cls"], last, man and man["draft"]))
+    if a.season_early:
+        drafted = max(p["cls"] for p, _ in hits if isinstance(p["dr"], int) and not p["college"])
+        for p, _ in hits:
+            p["cls"] -= p["cls"] <= drafted
     for p, i in hits:
         if not i:
             continue
@@ -312,10 +318,10 @@ def main():
     txt = "\n".join(lines) + "\n"
     print("matched to PFF:", dict(found), "| thin film", len(new["_PFF_FILM_KNOWN"]), "| no PFF record", len(hits) - sum(found.values()))
     print("undrafted classes: %d on file | not confirmed: %s" % (len(new["_JM_UDFA_CLASS"]), ", ".join(unsure)))
-    if open(OUT, encoding="utf-8").read() == txt:
+    if os.path.exists(a.out) and open(a.out, encoding="utf-8").read() == txt:
         print("no change")
         return
-    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         f.write(txt)
     if a.bump:
         path = os.path.join(ROOT, "index.html")

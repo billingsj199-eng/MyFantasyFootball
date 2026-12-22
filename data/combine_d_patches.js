@@ -964,6 +964,37 @@ if (typeof COMBINE_DATA !== 'undefined') {
     if (COMBINE_DATA[alt] && !COMBINE_DATA[canonical]) COMBINE_DATA[canonical] = COMBINE_DATA[alt];
   });
 
+  // === DRAFT SLOT CORRECTIONS (Dec 21 2026) ===
+  // 48 prospects had the wrong overall pick, no pick at all (the model then guessed the middle of the round) or a wrong
+  // draft year. Checked against two separate draft lists, nflverse and ESPN, 2017-2026: they agree on every slot here.
+  // The year is set too because the prospect model trusts yr as soon as a record has a pick.
+  COMBINE_DATA['D.J. Chark'] = COMBINE_DATA['DJ Chark'];  // same player, his college stats sit under the dotted name
+  COMBINE_DATA['Frank Gore Jr.'] = COMBINE_DATA['Frank Gore Jr.'] || { school: 'Southern Miss' };  // was borrowing his father's 2005 record (pick 65)
+  if (COMBINE_DATA['Tank Dell'] && COMBINE_DATA['Nathaniel Dell']) {  // same player: bring over his measurables
+    Object.keys(COMBINE_DATA['Nathaniel Dell']).forEach(function(k) { if (COMBINE_DATA['Tank Dell'][k] == null) COMBINE_DATA['Tank Dell'][k] = COMBINE_DATA['Nathaniel Dell'][k]; });
+  }
+  (function() {
+  // Keep one-letter strings ('U') out of these two lists: scripts/split_combine.js finds the names by their quotes.
+  var _slotFixes = {
+    2017: { "DeAngelo Yancey": 175, "Devante Mays": 238, "Marquez Williams": 240, "Khalfani Muhammad": 241, "Mason Schreck": 251 },
+    2018: { "Tre'Quan Smith": 91, "J'Mon Moore": 133, "David Williams": 226, "Austin Proehl": 255 },
+    2019: { "Ty Johnson": 186, "Kerrith Whyte Jr.": 222, "Chandler Cox": 233, "Olabisi Johnson": 247 },
+    2020: { "Tommy Stevens": 240 },
+    2021: { "Jaylen Waddle": 6, "DeVonta Smith": 10, "Kellen Mond": 66, "Kene Nwangwu": 119, "John Bates": 124, "Jalen Camp": 209, "Kawaan Baker": 255 },
+    2022: { "Ty Chandler": 169, "Andrew Ogletree": 192, "John FitzPatrick": 213, "Nick Muse": 227, "Brittain Brown": 250 },
+    2023: { "Tank Dell": 69, "De'Von Achane": 84, "Stetson Bennett IV": 128, "Evan Hull": 176, "Chris Rodriguez Jr.": 193, "Lew Nichols": 235 },
+    2024: { "Theo Johnson": 107, "Ray Davis": 128, "Sione Vaki": 132, "Isaiah Davis": 173, "Casey Washington": 187, "Tejhaun Palmer": 191, "Dylan Laube": 208, "Ryan Flournoy": 216, "Tahj Washington": 241 },
+    2026: { "Max Bredeson": 159 }
+  };
+  var _wentUndrafted = { "Brock Wright": 2021, "Frank Gore Jr.": 2024, "Dane Key": 2026, "Miles Kitselman": 2026, "Noah Thomas": 2026 };
+  function _setSlot(n, yr, pick) { var r = COMBINE_DATA[n] || (COMBINE_DATA[n] = {}); r.yr = yr; r.draft = pick; delete r.draftProj; }
+  Object.keys(_slotFixes).forEach(function(yr) { Object.keys(_slotFixes[yr]).forEach(function(n) { _setSlot(n, +yr, _slotFixes[yr][n]); }); });
+  Object.keys(_wentUndrafted).forEach(function(n) { _setSlot(n, _wentUndrafted[n], 'U'); });
+  // Played college ball again in fall 2026 (ESPN game logs), so they are 2027 seniors, not undrafted 2026 players.
+  var _seniors2027 = { "Braylin Presley": "Oklahoma State", "Jarvis Rush": "Alcorn State", "Kyndon Fuselier": "Lamar", "Trenton Leary": "Texas Southern" };
+  Object.keys(_seniors2027).forEach(function(n) { if (!COMBINE_DATA[n]) COMBINE_DATA[n] = { yr: 2027, devy: true, eligYr: 2027, school: _seniors2027[n], pos: 'WR', draftProj: 'U' }; });
+  })();
+
   // === BACKFILL D[] draft capital from COMBINE_DATA ===
   // Many D[] entries are missing the dr field (184 skill players). COMBINE_DATA has
   // draft pick info for most of them. Merge it back so player cards, prospect table DC

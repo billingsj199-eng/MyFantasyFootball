@@ -55029,7 +55029,8 @@ function gameDocFields(doc,keys) {
       // Check dot variants: if "D.J. Moore" and "DJ Moore" both exist, remove dotless
       const noDots = name.replace(/\./g, '');
       if (noDots !== name && allNames.has(noDots)) {
-        _namesToRemove.add(noDots); // keep dotted version
+        // keep the dotted version, unless only the plain one is in D[] (DK Metcalf lost his combine row and draft slot)
+        _namesToRemove.add(!_dMap[name] && _dMap[noDots] ? name : noDots);
       }
       // Check apostrophe variants: if "Tre' Harris" and "Tre Harris" both exist
       const noApos = name.replace(/[''`]/g, '');
@@ -55041,6 +55042,10 @@ function gameDocFields(doc,keys) {
       if (name.endsWith(' Jr') && allNames.has(name + '.')) {
         _namesToRemove.add(name); // keep "Jr." version
       }
+    });
+    // Same player listed under two names: keep the one their player page uses (Dec 21 2026; all three showed up twice).
+    [['Chigoziem Okonkwo', 'Chig Okonkwo'], ['Mitch Trubisky', 'Mitchell Trubisky'], ['Nathaniel Dell', 'Tank Dell']].forEach(([drop, keep]) => {
+      if (allNames.has(keep)) _namesToRemove.add(drop);
     });
     _namesToRemove.forEach(n => allNames.delete(n));
 
@@ -55221,8 +55226,10 @@ function gameDocFields(doc,keys) {
         const altCb = (noSuffix !== name) ? (COMBINE_DATA[noSuffix] || null) : (COMBINE_DATA[withSuffix] || COMBINE_DATA[name + ' Jr'] || null);
         if (!cb && altCb) {
           cb = altCb;
-        } else if (cb && altCb && cb !== altCb) {
+        } else if (cb && altCb && cb !== altCb && !(cb.yr && altCb.yr && Math.abs(cb.yr - altCb.yr) > 2)) {
           // MERGE: combine both entries (e.g., "Brian Thomas" has measurables, "Brian Thomas Jr." has ras)
+          // Draft years more than 2 apart = father and son, never merged (Dec 21 2026: Muhsin Muhammad III had his
+          // father's RAS, Frank Gore Jr. his father's school and size).
           Object.keys(altCb).forEach(k => { if (cb[k] == null) cb[k] = altCb[k]; });
         }
       }
@@ -55772,6 +55779,8 @@ function gameDocFields(doc,keys) {
       const _isDevy = _cbEntry && _cbEntry.devy;
       const isCollege = _isDevy || (!dPlayer && !_cbEntry && cs && cs.length > 0 && cs.some(s => s.yr >= 2024));
       if (!isCollege && (!cs?.length || (draftYr !== 2026 && dr == null))) return;
+      // A class that has been through its draft has no unknown slots left: no pick on file = undrafted (Dec 21 2026).
+      if (dr == null && !_isDevy && draftYr && draftYr < (window._NEXT_CLASS || 2027)) dr = 'U';
 
       // Breakout age: age at April 28 of the year AFTER breakout season (draft time reference)
       // This matches draft age's reference point so the two are directly comparable

@@ -761,6 +761,50 @@ if (!COLLEGE_STATS['Benny Snell']) COLLEGE_STATS['Benny Snell'] = [];
   // --- Jordyn Tyson: external file has ASU 2024-2025, add Colorado 2022 ---
   _csAdd('Jordyn Tyson',{yr:2022,tm:"Colorado",conf:"Pac-12",gp:9,py:0,ptd:0,int:0,pc:0,pa:0,ry:0,rtd:0,ra:0,rec:22,rcy:470,rctd:4,fl:0,fpts:82.0});
 
+  // === TIGHT ENDS WITH MISSING OR WRONG COLLEGE STATS (Dec 21 2026) ===
+  // Season totals and games with a stat line from ESPN's college player pages. Trautman, Kraft, Ogletree and Hawes played
+  // some or all of it below the top division, which the main file only covers for games against top-division teams. Tyler
+  // Davis and Andrew Ogletree were carrying other players' records (a Clemson lineman, an Alabama State player).
+  // Ray Davis (RB) had one game of his five seasons. Still without full stats: Adam Shaheen, Eric Saubert, Zach Davidson.
+  _csSet("Chris Herndon", [{yr:2015,tm:"Miami",conf:"ACC",gp:10,ra:0,ry:0,rtd:0,rec:18,rcy:237,rctd:1,fl:0,fpts:38.7},
+    {yr:2016,tm:"Miami",conf:"ACC",gp:13,ra:0,ry:0,rtd:0,rec:28,rcy:334,rctd:2,fl:0,fpts:59.4},
+    {yr:2017,tm:"Miami",conf:"ACC",gp:11,ra:0,ry:0,rtd:0,rec:40,rcy:477,rctd:4,fl:0,fpts:91.7}]);
+  _csSet("Adam Trautman", [{yr:2018,tm:"Dayton",conf:"Pioneer",gp:10,ra:0,ry:0,rtd:0,rec:40,rcy:595,rctd:9,fl:0,fpts:133.5},
+    {yr:2019,tm:"Dayton",conf:"Pioneer",gp:11,ra:0,ry:0,rtd:0,rec:70,rcy:916,rctd:14,fl:0,fpts:210.6}]);
+  _csSet("Zack Kuntz", [{yr:2018,tm:"Penn State",conf:"Big Ten",gp:1,ra:0,ry:0,rtd:0,rec:1,rcy:8,rctd:0,fl:0,fpts:1.3},
+    {yr:2019,tm:"Penn State",conf:"Big Ten",gp:2,ra:0,ry:0,rtd:0,rec:2,rcy:18,rctd:0,fl:0,fpts:2.8},
+    {yr:2021,tm:"Old Dominion",conf:"Conference USA",gp:13,ra:0,ry:0,rtd:0,rec:73,rcy:692,rctd:5,fl:0,fpts:135.7},
+    {yr:2022,tm:"Old Dominion",conf:"Sun Belt",gp:4,ra:0,ry:0,rtd:0,rec:12,rcy:144,rctd:2,fl:0,fpts:32.4}]);
+  _csSet("Thomas Fidone II", [{yr:2023,tm:"Nebraska",conf:"Big Ten",gp:11,ra:0,ry:0,rtd:0,rec:25,rcy:260,rctd:4,fl:0,fpts:62.5},
+    {yr:2024,tm:"Nebraska",conf:"Big Ten",gp:12,ra:0,ry:0,rtd:0,rec:36,rcy:373,rctd:0,fl:0,fpts:55.3}]);
+  _csSet("Seydou Traore", [{yr:2021,tm:"Arkansas State",conf:"Sun Belt",gp:5,ra:0,ry:0,rtd:0,rec:11,rcy:79,rctd:0,fl:0,fpts:13.4},
+    {yr:2022,tm:"Arkansas State",conf:"Sun Belt",gp:12,ra:0,ry:0,rtd:0,rec:50,rcy:655,rctd:4,fl:0,fpts:114.5},
+    {yr:2024,tm:"Mississippi State",conf:"SEC",gp:11,ra:0,ry:0,rtd:0,rec:34,rcy:361,rctd:1,fl:0,fpts:59.1},
+    {yr:2025,tm:"Mississippi State",conf:"SEC",gp:11,ra:0,ry:0,rtd:0,rec:35,rcy:369,rctd:5,fl:0,fpts:84.4}]);
+  _csSet("Andrew Ogletree", [{yr:2020,tm:"Youngstown State",conf:"MVFC",gp:5,ra:0,ry:0,rtd:0,rec:12,rcy:109,rctd:0,fl:0,fpts:16.9},
+    {yr:2021,tm:"Youngstown State",conf:"MVFC",gp:10,ra:0,ry:0,rtd:0,rec:28,rcy:282,rctd:0,fl:0,fpts:42.2}]);
+  _csSet("Tyler Davis", [{yr:2016,tm:"UConn",conf:"American Athletic",gp:5,ra:0,ry:0,rtd:0,rec:11,rcy:107,rctd:1,fl:0,fpts:22.2},
+    {yr:2017,tm:"UConn",conf:"American Athletic",gp:7,ra:0,ry:0,rtd:0,rec:14,rcy:156,rctd:0,fl:0,fpts:22.6},
+    {yr:2018,tm:"UConn",conf:"American Athletic",gp:8,ra:0,ry:0,rtd:0,rec:22,rcy:237,rctd:6,fl:0,fpts:70.7},
+    {yr:2019,tm:"Georgia Tech",conf:"ACC",gp:10,ra:0,ry:0,rtd:0,rec:17,rcy:148,rctd:1,fl:0,fpts:29.3}]);
+  _csSet("Tucker Kraft", [{yr:2020,tm:"South Dakota State",conf:"MVFC",gp:2,ra:1,ry:4,rtd:0,rec:7,rcy:90,rctd:0,fl:0,fpts:12.9},
+    {yr:2021,tm:"South Dakota State",conf:"MVFC",gp:15,ra:3,ry:9,rtd:0,rec:65,rcy:773,rctd:6,fl:0,fpts:146.7},
+    {yr:2022,tm:"South Dakota State",conf:"MVFC",gp:7,ra:3,ry:8,rtd:0,rec:27,rcy:348,rctd:3,fl:0,fpts:67.1}]);
+  _csSet("Jackson Hawes", [{yr:2021,tm:"Yale",conf:"Ivy",gp:7,ra:0,ry:0,rtd:0,rec:13,rcy:135,rctd:1,fl:0,fpts:26.0},
+    {yr:2022,tm:"Yale",conf:"Ivy",gp:8,ra:0,ry:0,rtd:0,rec:13,rcy:139,rctd:4,fl:0,fpts:44.4},
+    {yr:2023,tm:"Yale",conf:"Ivy",gp:7,ra:0,ry:0,rtd:0,rec:9,rcy:97,rctd:1,fl:0,fpts:20.2},
+    {yr:2024,tm:"Georgia Tech",conf:"ACC",gp:10,ra:0,ry:0,rtd:0,rec:16,rcy:195,rctd:0,fl:0,fpts:27.5}]);
+  _csSet("Ray Davis", [{yr:2019,tm:"Temple",conf:"American Athletic",gp:11,ra:193,ry:936,rtd:8,rec:15,rcy:181,rctd:2,fl:0,fpts:179.2},
+    {yr:2020,tm:"Temple",conf:"American Athletic",gp:4,ra:78,ry:308,rtd:1,rec:12,rcy:62,rctd:0,fl:0,fpts:49.0},
+    {yr:2021,tm:"Vanderbilt",conf:"SEC",gp:3,ra:44,ry:211,rtd:1,rec:5,rcy:27,rctd:0,fl:0,fpts:32.3},
+    {yr:2022,tm:"Vanderbilt",conf:"SEC",gp:12,ra:232,ry:1042,rtd:5,rec:29,rcy:169,rctd:3,fl:0,fpts:183.6},
+    {yr:2023,tm:"Kentucky",conf:"SEC",gp:13,ra:199,ry:1129,rtd:14,rec:33,rcy:323,rctd:7,fl:0,fpts:287.7}]);
+  // Christian Watson: a Tennessee Tech player's row was blocking the real North Dakota State seasons in patch 1.
+  _csSet('Christian Watson', [{yr:2019,tm:"North Dakota State",conf:"MVFC",gp:10,rec:7,rcy:85,rctd:0,fpts:12.0},
+    {yr:2020,tm:"North Dakota State",conf:"MVFC",gp:6,rec:22,rcy:360,rctd:4,fpts:71.0},
+    {yr:2021,tm:"North Dakota State",conf:"MVFC",gp:12,ra:21,ry:152,rtd:1,rec:43,rcy:800,rctd:7,fpts:164.7}]);
+  delete COLLEGE_STATS['Kyle Williams (WSU)'];  // second copy of Kyle Williams (2025, pick 69), graded 81 with no draft slot
+
   // === END COLLEGE STATS BACKFILL ===
   // === END MISSING SEASON BACKFILL ===
 }

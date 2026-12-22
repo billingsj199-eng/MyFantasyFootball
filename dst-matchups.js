@@ -58,24 +58,25 @@
     const prior = (games || []).filter(g => g.wk < wk);
     return { season: summarize(prior), recent: summarize(prior.slice(-4)), through: prior.at(-1)?.wk };
   }
-  // Rank every NFL team in its own role, including teams currently on bye.
-  // Use full precision and competition ranks (1, 2, 2, 4). An incomplete
-  // charting feed must not generate a misleading 30-team NFL ranking.
+  // Full precision and competition ranks (1, 2, 2, 4). Only assign a rank
+  // when the metric is available for every team in the comparison.
+  function rankField(rows, key, read = row => row[key]) {
+    if (!rows.every(row => Number.isFinite(read(row)))) return;
+    const sorted = rows.slice().sort((a,b) => read(b) - read(a));
+    let rank;
+    sorted.forEach((row, i) => {
+      if (!i || read(row) !== read(sorted[i-1])) rank = i + 1;
+      const tied = rank !== i + 1 || (i+1 < sorted.length && read(row) === read(sorted[i+1]));
+      (row.ranks ||= {})[key] = { rank, tied, total: sorted.length };
+    });
+  }
+  // Historical ranks include teams currently on bye.
   function leagueSplits(logs, wk, keys) {
     const splits = Object.fromEntries(Object.entries(logs).map(([team,games]) => [team, windows(games, wk)]));
     for (const period of ['season', 'recent']) {
       const rows = Object.values(splits).map(s => s[period]);
       if (rows.length !== 32) continue;
-      for (const key of keys) {
-        if (!rows.every(s => Number.isFinite(s[key]))) continue;
-        rows.sort((a, b) => b[key] - a[key]);
-        let rank;
-        rows.forEach((s, i) => {
-          if (!i || s[key] !== rows[i-1][key]) rank = i + 1;
-          const tied = rank !== i + 1 || s[key] === rows[i+1]?.[key];
-          (s.ranks ||= {})[key] = { rank, tied };
-        });
-      }
+      for (const key of keys) rankField(rows, key);
     }
     return splits;
   }
@@ -127,15 +128,17 @@
   ];
   const metric = (k, v) => k === 'pressure' || k === 'blitz' ? fmt(v, 1, '%') : fmt(v, 2);
   const info = 'Takeaways include interceptions and fumble recoveries. Pressure and blitz rates use PFF charted dropbacks.';
-  const note = 'Defense and opponent counts are per game. Rates use PFF charted dropbacks.';
+  function rankBadge(place) {
+    if (!place) return '';
+    const {rank, tied, total} = place;
+    const band = rank <= 8 ? 'high' : rank > total-8 ? 'low' : 'mid';
+    const label = (tied ? 'Tied for ' : '') + 'NFL rank ' + rank + ' of ' + total;
+    return '<span class="dsm-rank" data-band="' + band + '" title="' + label + '" aria-label="' + label + '">' +
+      (tied ? 'T-' : '#') + rank + '</span>';
+  }
   function rankedMetric(sample, key) {
-    const place = sample.ranks?.[key];
-    const value = metric(key, sample[key]);
-    if (!place) return '<b>' + value + '</b>';
-    const {rank, tied} = place;
-    const label = (tied ? 'Tied for ' : '') + 'NFL rank ' + rank + ' of 32';
-    return '<b class="dsm-value">' + value + '<span class="dsm-rank" title="' + label + '" aria-label="' + label + '">' +
-      (tied ? 'T-' : '#') + rank + '</span></b>';
+    const badge = rankBadge(sample.ranks?.[key]);
+    return '<b' + (badge ? ' class="dsm-value"' : '') + '>' + metric(key, sample[key]) + badge + '</b>';
   }
   function periods(title, series, fields) {
     const a = series.season, b = series.recent;
@@ -182,6 +185,42 @@
     parent.querySelector('.dsm-card .dsm-week')?.focus({preventScroll:true});
   });
 
+  const projectionPoints = row => row.mean ?? row.points;
+  function weeklyBoard(wk) {
+    const splits = league(wk);
+    // Rank projections across the whole slate before any search, display
+    // cutoff or user rank order is applied. Byes have no weekly projection.
+    const teams = Object.keys(source || {});
+    const all = teams.map(team => matchup(team, wk, splits));
+    const active = all.filter(row => row.opp);
+    if (all.length === 32 && all.every(row => row.opp || row.bye)) {
+      rankField(active, 'points', projectionPoints);
+      rankField(active, 'expSacks');
+      rankField(active, 'expTake');
+    }
+    const byTeam = new Map(all.map(row => [row.team, row]));
+    return {
+      get: team => byTeam.get(team) || matchup(team, wk, splits),
+      count: active.length
+    };
+  }
+  function boardCell(row, field) {
+    const value = field.value(row);
+    const display = field.i ? metric(field.key, value) : fmt(value);
+    const badge = Number.isFinite(value) ? rankBadge(field.place(row)) : '';
+    return '<span role="cell" class="dsm-g'+field.i+'"><span class="dsm-stat">'+display+badge+'</span></span>';
+  }
+  function rankKey(count, pending) {
+    const slate = count && count < 32 ? ' Weekly ranks cover '+count+' active teams.' : '';
+    return '<div class="dsm-key dsm-info">' +
+      '<div class="dsm-legend"><strong>NFL ranks</strong>' +
+      '<span class="dsm-rank" data-band="high">Top 8</span>' +
+      '<span class="dsm-rank" data-band="mid">Middle</span>' +
+      '<span class="dsm-rank" data-band="low">Bottom 8</span>' +
+      '<span>#1 = most · T = tied</span></div>' +
+      '<div>Higher opponent stats favor the D/ST. Blitz shows frequency.'+slate+'</div>' +
+      (pending ? '<div>Missing data appears as a dash. Ranks wait for all teams.</div>' : '')+'</div>';
+  }
   function comparison(root, research) {
     let rows = [], expanded = research, period = 'season', group = 0;
     let activeWeek, sortKey = research ? '0-points' : 'rank', desc = research;
@@ -196,12 +235,17 @@
         (expanded ? '<div class="dsm-tabs" aria-label="Game sample">' + buttons([['season','Season'],['recent','Last 4']],'period',period) + '</div>' : '') + '</div>';
       root.classList.toggle('dsm-expanded',expanded);
       if (!expanded) { root.innerHTML = controls; return; }
-      const splits = league(activeWeek);
-      const data = rows.map(({team, player, rank}) => ({...matchup(team,activeWeek,splits),player,rank}));
-      const fields = groups.flatMap(([name,cols],i) => cols.map(([key, short, , description]) =>
-        ({key, id:i+'-'+key, short, description, i, value:r=>i ? r[i===1?'defense':'offense'][period][key] : r[key]})));
+      const board = weeklyBoard(activeWeek);
+      const data = rows.map(({team, player, rank}) => ({...board.get(team),player,rank}));
+      const fields = groups.flatMap(([,cols],i) => {
+        const sample = r => i ? r[i===1?'defense':'offense'][period] : r;
+        return cols.map(([key, short, , description]) => ({
+          key, id:i+'-'+key, short, description, i,
+          value:r => sample(r)[key], place:r => sample(r).ranks?.[key]
+        }));
+      });
       const sort = fields.find(f => f.id === sortKey);
-      const val = !sort ? r=>r.rank : sort.key === 'points' ? r=>r.mean ?? r.points : sort.value;
+      const val = !sort ? r=>r.rank : sort.key === 'points' ? projectionPoints : sort.value;
       data.sort((a,b) => {
         const x = val(a), y = val(b);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return Number.isFinite(y)-Number.isFinite(x) || a.rank-b.rank;
@@ -222,15 +266,15 @@
         labels.map((l,i)=>'<span role="columnheader" class="dsm-g'+i+'">'+l+'</span>').join('') + '</div>' +
         '<div class="dsm-row dsm-labels" role="row">' + header('rank',research?'Team':'Rank',research?'Team order':'Ranking order','dsm-first') +
         fields.map(f=>header(f.id, f.short,groups[f.i][0]+' · '+f.description,'dsm-g'+f.i)).join('') + '</div>';
-      const body = data.map((r,i) => '<div role="row" class="dsm-row dsm-team">' +
+      const body = data.map(r => '<div role="row" class="dsm-row dsm-team">' +
         '<div role="cell" class="dsm-first"><button type="button" data-dsm-open="'+r.team+'" aria-label="Open '+r.team+' D/ST card">' +
         (research ? '' : '<span>'+r.rank+'</span>')+'<b>'+r.team+'</b><span>'+other(r)+'</span></button></div>' +
-        fields.map(f=>'<span role="cell" class="dsm-g'+f.i+'">'+(f.i ? metric(f.key,f.value(r)) : fmt(f.value(r)))+'</span>').join('')+'</div>').join('');
-      const pending = data.some(r => r.opp && fields.some(f => !Number.isFinite(f.value(r))));
+        fields.map(f=>boardCell(r, f)).join('')+'</div>').join('');
+      const pending = data.some(r => r.opp && fields.some(f => !Number.isFinite(f.value(r)) || !f.place(r)));
       root.innerHTML = controls+'<div class="dsm-tabs dsm-mobile" aria-label="Stat group">'+buttons(groups.map(([name],i)=>[i,name]),'group',group)+'</div>' +
-        '<div class="dsm-info dsm-key">'+data.length+' D/ST · '+note+(pending ? ' A dash means data is unavailable or incomplete.' : '')+'</div>' +
+        rankKey(board.count, pending) +
         '<div class="dsm-grid" role="table" aria-label="D/ST matchups for Week '+activeWeek+'">'+top+body+'</div>' +
-        (data.length ? '' : '<p class="dsm-info">No defenses match these filters.</p>');
+        '<p class="dsm-info">'+(data.length ? data.length+' D/ST · Ranks use unrounded values. Defense and opponent counts are per game. Rates use PFF charted dropbacks.' : 'No defenses match these filters.')+'</p>';
     }
     function update(entries, wk) {
       rows = entries || [];

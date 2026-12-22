@@ -21,9 +21,12 @@ function setup() {
     SIM_PROJ_2026:{season:2026, weeks:{7:{DST_NE:[8.9]}}, dstEvents:{7:{NE:events}}},
     getNflScheduleForTeam: () => ({3:{bye:true},7:{home:false,opp:'LA'}}),
   };
-  const document = {addEventListener(){},getElementById(){return {addEventListener(){}}}};
+  const roots = {};
+  const document = {addEventListener(){},getElementById(id){
+    return roots[id] = {dataset:{},classList:{toggle(){}},addEventListener(k,fn){this[k]=fn;}};
+  }};
   vm.runInNewContext(js,{window,document});
-  return {games,events,window,...window.MffDstStats};
+  return {games,events,window,roots,...window.MffDstStats};
 }
 
 test('last four uses prior completed games, includes zeroes and weights rates by dropbacks', () => {
@@ -99,4 +102,40 @@ test('rank across the NFL by role and window, including byes and full-precision 
   assert.equal(incomplete.defense.season.ranks.pressure,undefined);
   assert.equal(incomplete.defense.recent.ranks.pressure.rank,1);
   assert.equal(incomplete.defense.season.ranks.sacks.rank,3);
+});
+
+test('filtered D/ST board retains league colors and ranks weekly projections among active teams', () => {
+  const {window, roots, rankings} = setup();
+  const teams = 'NE KC MIA LAR NYJ BUF DET GB MIN CHI SEA SF ARI HOU TEN IND JAX BAL PIT CLE CIN DAL PHI WAS NYG CAR ATL NO TB DEN LV LAC'.split(' ');
+  const sim = window.SIM_PROJ_2026;
+  sim.dstMeans = {7:{}};
+  window.getNflScheduleForTeam = t => {
+    const i = teams.indexOf(t);
+    return {7: i >= 30 ? {bye:true} : {opp:teams[i^1]}};
+  };
+  for (const [i,t] of teams.entries()) {
+    const opp=teams[i^1];
+    window.DST_WEEKLY[t] = {2026:[{wk:1,opp,sck:i,itc:1,fr:0,chart:[35,i,32-i]}]};
+    sim.weeks[7]['DST_'+t]=[8.2];
+    sim.dstMeans[7][t] = 8.2-i/1000;
+    sim.dstEvents[7][t]={opp,sacks:i/10,takeaways:i/10};
+  }
+  const root=roots.dstRankingStats;
+  const show=t=>rankings([{team:t,rank:1}],7);
+  show('NE');
+  root.click({target:{closest:()=>({dataset:{dsmShow:'true'},attributes:[]})}});
+  const ranks=()=>Array.from(root.innerHTML.matchAll(/data-band="(\w+)" title="[^"]*rank (\d+) of (\d+)"/g),m=>m.slice(1).join('/'));
+  assert.deepEqual(ranks().slice(0,4),['high/1/30','low/30/30','low/30/30','low/32/32']);
+  // The opponent faced this same defense in the single historical game.
+  assert.equal(ranks()[7],'low/32/32');
+  for (const [position,band] of [[8,'high'],[9,'mid'],[24,'mid'],[25,'low']]) {
+    show(teams[32-position]);
+    assert.equal(ranks()[3],band+'/'+position+'/32');
+  }
+  show('LAC');
+  assert.equal(ranks().length,4);
+  delete sim.dstEvents[7].KC;
+  show('NE');
+  assert.equal(ranks().length,8);
+  assert.match(root.innerHTML,/Ranks wait for all teams/);
 });

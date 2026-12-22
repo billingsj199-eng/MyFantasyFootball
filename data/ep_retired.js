@@ -1874,7 +1874,7 @@ const EP_RETIRED = [
 {yr:2009,gp:3,py:594,ptd:4,int:3,ra:6,ry:6,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:37.4,ppg:12.5},
 {yr:2010,gp:1,py:42,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:1.7,ppg:1.7},
 {yr:2012,gp:2,py:272,ptd:0,int:1,ra:1,ry:31,rtd:1,rc:0,rcy:0,rctd:0,fl:0,fpts:19,ppg:9.5}]},
-    {name:"Vince Young",pos:"QB",debut:2006,last:2014,career:[
+    {name:"Vince Young",pos:"QB",debut:2006,last:2011,career:[
 {yr:2006,gp:15,py:2199,ptd:12,int:13,ra:82,ry:553,rtd:7,rc:0,rcy:0,rctd:0,fl:3,fpts:216.3,ppg:14.4},
 {yr:2007,gp:15,py:2546,ptd:9,int:17,ra:93,ry:395,rtd:3,rc:0,rcy:0,rctd:0,fl:3,fpts:172.3,ppg:11.5},
 {yr:2008,gp:3,py:219,ptd:1,int:2,ra:8,ry:27,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:13.5,ppg:4.5},

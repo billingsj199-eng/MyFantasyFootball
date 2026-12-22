@@ -300,7 +300,9 @@ out['ep_retired.js'] = (() => {
   });
   return () => lines.filter(l => l !== null).join('\n');
 })();
-// hp.js: best season per club, rebuilt from the official games (1999 on)
+// hp.js: best season per club, rebuilt from the official games (1999 on). A season with the number of his career file
+// (checked above) stands: scripts/fill_missing_seasons.js fills this file from there, so games and card agree.
+const CARD = new Map(sb.ALL_PLAYERS_DB.map(p => [p.name, p.career || []]));
 sb.HP.forEach(p => {
   if (!SKILL[p.s] || !p._bestByTeam) return;
   const f = 'hp.js', best = {};
@@ -335,6 +337,7 @@ sb.HP.forEach(p => {
   Object.entries(p._bestByTeam).forEach(([t, r]) => {
     count(f);
     const full = alias[t] || t, b = best[full];
+    if (r.yr >= 1999 && (CARD.get(p.n) || []).some(c => c.yr === r.yr && c.fpts === r.fpts)) { left[t] = r; if (b) b.used = 1; return; }
     if (r.yr >= 1999 && !b) { note(f, 'wrong-club-removed', [p.n, p.s, r.yr, r.fpts, 0, t]); return; }
     if (r.yr < 1999) { fixSeason(f, p.n, p.s, r, {}); if (!b || r.fpts >= b.fpts) { left[t] = r; if (b) b.used = 1; return; } }
     b.used = 1;

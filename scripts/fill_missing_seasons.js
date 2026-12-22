@@ -512,12 +512,17 @@ const HPF = { text: read('hp.js'), next: [] };
 }
 
 // ---------- birthdays ----------
-// The page takes a birthday by name, from a list new college players join every Monday. Where that is a namesake's, or
-// where two men share a name, all_players.js carries the right one.
+// The page takes a birthday by name, from a list new college players join every Monday (and a second list in app.js).
+// all_players.js carries the right one where that is a namesake's, where two men share a name, where its own is wrong,
+// and for men who left the league lately and are on neither list.
+const listed = {}; for (const x of read('../app.js').matchAll(/LEGEND_BIRTH_YEARS\["([^"]+)"\] = "([\d-]+)"/g)) listed[x[1]] = x[2];
+Object.assign(listed, sb.LEGEND_BIRTH_YEARS);
 FILES['all_players.js'].next.forEach((e, i, l) => {
   const p = e.p || e.own && e.own.main, born = p && INFO[p.id] && INFO[p.id].birth_date; if (!born) return;
-  const said = sb.LEGEND_BIRTH_YEARS[e.name], has = e.touched ? e.birth : e.src.birthYear;
-  if (has === born || !(NAME[p.id] || said && Math.abs(parseInt(said) - parseInt(born)) > 1)) return;
+  const said = listed[e.name], has = e.touched ? e.birth : e.src.birthYear, last = Math.max(...Object.keys(perYear(e.rows)));
+  const wrong = has && (String(has).length > 4 ? Math.abs(new Date(has) - new Date(born)) > 40 * 864e5 : +has !== parseInt(born));
+  if (e.name === 'Sean Bennett') return;                                   // sources disagree: 1975-11-09 or 1977-03-17
+  if (has === born || !(NAME[p.id] || wrong || (said ? Math.abs(parseInt(said) - parseInt(born)) > 1 : !has && last >= CUR - 2))) return;
   did('birthday corrected', 'all_players.js', e.name, (has || said || 'none') + ' -> ' + born, p);
   l[i] = Object.assign({}, e, { touched: true, birth: born });
 });

@@ -722,7 +722,9 @@ if (typeof COMBINE_DATA !== 'undefined') {
   if (COMBINE_DATA['Kylen Granson'] && !COMBINE_DATA['Kylen Granson'].draft) COMBINE_DATA['Kylen Granson'].draft = 127;
   if (COMBINE_DATA['Latavius Murray'] && !COMBINE_DATA['Latavius Murray'].draft) COMBINE_DATA['Latavius Murray'].draft = 181;
   if (COMBINE_DATA['Luke Willson'] && !COMBINE_DATA['Luke Willson'].draft) COMBINE_DATA['Luke Willson'].draft = 158;
-  if (COMBINE_DATA['Malcolm Johnson'] && !COMBINE_DATA['Malcolm Johnson'].draft) COMBINE_DATA['Malcolm Johnson'].draft = 'U';
+  // The Steelers' fifth-round receiver of 1999, on file as 2025 (Dec 22 2026: he showed up as a prospect with the college numbers of the
+  // tight end Malcolm Johnson, class of 2015).
+  if (COMBINE_DATA['Malcolm Johnson']) Object.assign(COMBINE_DATA['Malcolm Johnson'], { yr: 1999, school: 'Notre Dame', draft: 166 });
   if (COMBINE_DATA['Marcus Green'] && !COMBINE_DATA['Marcus Green'].draft) COMBINE_DATA['Marcus Green'].draft = 203;
   if (COMBINE_DATA['Marquez Williams'] && !COMBINE_DATA['Marquez Williams'].draft) COMBINE_DATA['Marquez Williams'].draft = 'U';
   if (COMBINE_DATA['Mason Schreck'] && !COMBINE_DATA['Mason Schreck'].draft) COMBINE_DATA['Mason Schreck'].draft = 245;

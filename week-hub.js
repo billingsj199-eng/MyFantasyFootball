@@ -487,7 +487,7 @@
       if (score) scored = true;
       return row(d,{rank:i+1,ros,pts,score});
     });
-    const header = columns('#','Consensus · '+fmt(),'Pos',...ros?['PPG']:['Opp',scored?'Pts / Proj':'Proj']);
+    const header = columns('#','Consensus · '+fmt(),'Pos',...ros?['PPG']:['Opp',scored?'Pts / Proj':'Our proj']);
     show('homeRankPreview',header+(rows.join('') || '<p class="home-note">No rankings available for this position.</p>'));
     show('homeRankMore',(players.length>rankCount ? btn('more','Show '+Math.min(15,players.length-rankCount)+' more ↓') : '')+
       (rankCount>previewSize ? btn('less','Show fewer ↑') : ''));
@@ -705,7 +705,7 @@
     if (!pre && window._weekPending && !window._weekUsingSnapshot) {
       show('homeWeek','Updating projections…');
       const progress='<p class="home-note" role="status">Loading this week’s players…</p>';
-      for (const id of ['homeRankPreview','homeTeamPreview','homeGamePreview']) show(id,progress);
+      for (const id of ['homeRankPreview','homeTeamPreview','homeGamePreview']) if (!$(id).dataset.boot) show(id,progress);
       return;
     }
     $('homeBoards').classList.toggle('home-draft',pre);

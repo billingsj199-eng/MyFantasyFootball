@@ -1,0 +1,168 @@
+/* UX polish 2026-12-22 (site audit). Loads last. To undo: delete this file and its <link>. */
+
+/* 1. Loading. Home's real page shows straight away (home_boot.js fills the list); other pages get an outline.
+      .boot / .boot-home are set in index.html's head, .mff-starting comes off when app.js is ready. */
+html.mff-starting.boot .mff-top{visibility:visible}
+html.mff-starting.boot-home body::before{content:none}
+html.mff-starting.boot-home #pageRankings{display:none}
+html.mff-starting.boot-home #pageHome{display:flex;visibility:visible;pointer-events:none}
+html.mff-starting.boot-home #pageHome a{pointer-events:auto}
+html.mff-starting .home-modes [data-hub="period:redraft"]{display:none}
+.boot-face{flex:none;width:clamp(24px,7.6cqw,32px);aspect-ratio:1;border-radius:50%;background:var(--surface2)}
+html.mff-starting .mff-top *{transition:none!important}
+html.mff-starting.boot:not(.boot-home) body::before{content:"Loading…";inset:60px 0 auto;height:62px;box-sizing:border-box;place-items:start;padding:18px 16px;font:700 20px 'DM Sans',system-ui,sans-serif}
+/* The outline: rows of grey shapes, cut out of a plain background. */
+html.mff-starting.boot:not(.boot-home) .main-content,html.mff-starting #homeRankPreview:empty{visibility:visible;background:var(--surface2);animation:bootPulse 1.3s ease-in-out infinite alternate;
+  --top:62px;--rows:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='50'%3E%3Ccircle cx='46' cy='25' r='14'/%3E%3Crect x='72' y='20' width='34%25' height='10' rx='5'/%3E%3Crect x='80%25' y='20' width='14%25' height='10' rx='5'/%3E%3Crect y='49' width='100%25' height='1' opacity='.5'/%3E%3C/svg%3E") 0 var(--top)/100% 50px;clip-path:inset(var(--top) 0 0);-webkit-mask:var(--rows);mask:var(--rows)}
+html.mff-starting #homeRankPreview:empty{--top:34px}
+html.mff-starting.boot:not(.boot-home) .main-content>*{visibility:hidden!important}
+@keyframes bootPulse{from{opacity:.55}}
+@media(prefers-reduced-motion:reduce){html.mff-starting :is(.main-content,#homeRankPreview){animation:none!important}}
+/* Rankings on phones: the first rows until the real board is in (data/home_boot.js), same places and sizes as the real ones. */
+#bootRank{position:absolute;inset:0 0 auto;z-index:2;visibility:visible;pointer-events:none;font-family:'DM Sans',sans-serif}
+html.mff-starting:not([data-boot=rankings]) #bootRank{display:none}
+html.mff-starting.boot-rows[data-boot=rankings] body::before{content:none}
+html.mff-starting.boot-rows[data-boot=rankings] .main-content{background:none;clip-path:none;-webkit-mask:none;mask:none;animation:none}
+html:not(.mff-starting) #bootRank header{visibility:hidden}
+#bootRank header{position:relative;height:215px;background:var(--bg)}
+#bootRank header>div{position:absolute;inset:12px 12px auto;height:44px;display:flex;flex-direction:column;justify-content:center}
+#bootRank header small{color:var(--text2);font:700 10.24px/14.3px 'DM Sans',sans-serif;letter-spacing:.8px;text-transform:uppercase}
+#bootRank header b{font-size:clamp(16px,5.3vw,21.6px);line-height:1.23;font-weight:750;letter-spacing:-.04em}
+#bootRank i{position:absolute;inset:72px 12px auto;height:40px;border-radius:8px;background:var(--surface2);opacity:.6}
+#bootRank i+i{top:124px;height:35px}
+#bootRank i+i+i{top:169px;height:36px;opacity:.3}
+#bootRank>div{height:calc(100vh - 268px);overflow:hidden;padding:0 12px;background:var(--bg)}
+#bootRank p{display:flex;align-items:center;gap:5px;margin:0;min-height:50px;box-sizing:border-box;padding:7px 9px;border:solid var(--border);border-width:1px 1px 0;background:var(--surface);color:var(--text);font-size:13.12px;font-weight:600;line-height:15.35px}
+#bootRank p>*{flex:none;text-align:center}
+#bootRank p>b{width:26px;margin-right:7px;font-size:16px;font-weight:700}
+#bootRank p .boot-face{width:28px;margin-right:-1px}
+#bootRank p>:nth-child(3){flex:1;min-width:0;padding-right:19px;text-align:left}
+#bootRank p small{display:block;margin-top:2px;color:var(--text2);font-weight:400;font-size:11.52px}
+#bootRank em{width:42px;font-style:normal;font-size:11px;letter-spacing:.44px;color:#86efac}
+#bootRank em.WR{color:#93c5fd}
+#bootRank em.TE{color:#fcd34d}
+#bootRank strong{width:57px;font-weight:600;color:#4ade80}
+#bootRank strong+strong{width:40px;font-size:12.48px;color:var(--text2)}
+#bootRank strong small{margin-top:0;font-size:10.56px;letter-spacing:.37px;text-transform:uppercase}
+[data-theme=light] #bootRank :is(em,strong:not(strong+strong)){color:var(--rb)}
+[data-theme=light] #bootRank em.WR{color:var(--wr)}
+[data-theme=light] #bootRank em.TE{color:var(--te)}
+@media(max-width:369px){
+  #bootRank p{gap:3px;padding:7px 6px}
+  #bootRank p>b{width:22px;margin-right:16px}
+  #bootRank p .boot-face{display:none}
+  #bootRank p>:nth-child(3){padding-right:12px}
+}
+/* Hold the space of what arrives later, so nothing jumps: highlight cards, player lists, header. */
+.home-features:not(:has(.home-poster))>div:empty::before{content:"";display:block;height:49cqw;border-radius:15px;background:linear-gradient(120deg,var(--surface),var(--surface2))}
+#homeBoards :is(#homeRankPreview,#homeGamePreview):is(:empty,:has(>.home-note[role=status])){min-height:404px}
+@media(max-width:959px){
+  html.mff-starting .home-top{min-height:49px;box-sizing:border-box}
+  html.mff-starting #authAnchorHome:empty{flex:1;height:38px;border-radius:9px;background:var(--surface)}
+}
+
+/* 2. Desktop: the logo lines up with the menu. */
+body .mff-top .sidebar-logo{align-self:center}
+
+/* 3. Easier to read. */
+#pageRankings .table-wrap thead th,#pageRankings .table-wrap thead th span{color:color-mix(in srgb,var(--text2) 78%,var(--text))}
+html:not([data-theme=light]) .ds-pos{filter:brightness(1.3)}
+#homeRanks .home-cols>:last-child{white-space:normal;line-height:1.1}
+/* Light theme: numbers and badges kept the dark theme's pale colours (1.4:1 to 2.3:1 on white). Same hues, darker. */
+[data-theme=light] :is(#pageRankings #tbody *,#pageProspect *,.lg-badge):is([style*="color:#4ade80"],[style*="color:#22c55e"]){color:#15803d!important}
+[data-theme=light] :is(#pageRankings #tbody *,#pageProspect *,.lg-badge):is([style*="color:#34d399"]){color:#047857!important}
+[data-theme=light] :is(#pageRankings #tbody *,#pageProspect *,.lg-badge):is([style*="color:#60a5fa"],[style*="color:#3b82f6"]){color:#1d4ed8!important}
+[data-theme=light] :is(#pageRankings #tbody *,#pageProspect *,.lg-badge):is([style*="color:#facc15"],[style*="color:#eab308"],[style*="color:#fbbf24"]){color:#854d0e!important}
+[data-theme=light] :is(#pageRankings #tbody *,#pageProspect *,.lg-badge):is([style*="color:#f59e0b"]){color:#a34a06!important}
+[data-theme=light] :is(#pageRankings #tbody *,#pageProspect *,.lg-badge):is([style*="color:#f97316"],[style*="color:#fb923c"]){color:#b83a08!important}
+[data-theme=light] :is(#pageRankings #tbody *,#pageProspect *,.lg-badge):is([style*="color:#ef4444"],[style*="color:#f87171"],[style*="color:#e74c3c"]){color:#b91c1c!important}
+[data-theme=light] :is(#pageRankings #tbody *,#pageProspect *,.lg-badge):is([style*="color:#a855f7"],[style*="color:#c084fc"]){color:#7e22ce!important}
+[data-theme=light] :is(#pageRankings #tbody *,#pageProspect *,.lg-badge):is([style*="color:#94a3b8"]){color:var(--text2)!important}
+[data-theme=light] :is(#pageRankings #tbody .opp-easy){color:#15803d}
+[data-theme=light] :is(#pageRankings #tbody .opp-medium){color:#a34a06}
+[data-theme=light] :is(#pageRankings #tbody .opp-hard,.pm-jm-lot,.pm-jm-tier-lot){color:#b91c1c}
+[data-theme=light] :is(.pm-jm-elite,.pm-jm-tier-tp){color:#047857}
+[data-theme=light] .pm-dc-r3{color:#15803d}
+[data-theme=light] :is(.pm-jm-bc,.pm-jm-tier-starter,.pm-dc-r2,.rt-v-b,.sst-edge-tag.in){color:#1d4ed8}
+[data-theme=light] :is(.pm-jm-starter,.pm-jm-tier-contr){color:#6d28d9}
+[data-theme=light] .pm-jm-contr{color:#b83a08}
+[data-theme=light] :is(.pm-jm-depth,.pm-jm-tier-depth){color:var(--text2)}
+/* Prospect, light theme: every other name sat on a black cell. */
+[data-theme=light] .pm-table tbody tr td:first-child{background:var(--surface)}
+[data-theme=light] .pm-table tbody tr:hover td:first-child{background:var(--surface2)}
+/* "Waiting for weekly rankings" was cut off, next to an unstyled button. */
+#pageRankings #tbody tr:has(#waitWeekly){display:block}
+#pageRankings #tbody td:has(#waitWeekly){display:flex!important;align-items:center;justify-content:space-between;gap:12px;width:auto!important;padding:12px 14px!important;white-space:normal;color:var(--text2)}
+#waitWeekly{flex:none;min-height:38px;padding:0 14px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);font:600 13px 'DM Sans',sans-serif}
+
+/* 4. Touch screens: bigger targets, no keyboard hints. */
+@media(pointer:coarse){
+  #pageRankings #tbody .watch-star{position:relative}
+  #pageRankings #tbody .watch-star::after{content:"";position:absolute;inset:-9px -7px}
+  .pm-cmp-btn{width:36px;height:36px;min-width:36px}
+  #cmdkPanel>div:last-child{display:none!important}
+  #pageRankings :is(#btnColumnToggle,#btnMoreMenu,#viewOptsToggle){min-height:36px}
+  #fgSettingsToggle{min-height:40px}
+  #fgYearSelect{min-height:36px}
+  .auth-anchor :is(.global-search-btn,.global-pass-btn,.global-signin-btn){min-height:38px}
+  :is(.home-poster,.nav-btn,.global-signin-btn,.global-pass-btn):active{transform:scale(.98)}
+}
+
+/* Phone held sideways: Sign in on Home was grey, every other page has it orange. */
+@media(min-width:801px) and (max-width:959px){
+  #pageHome #globalAuthBar .global-signin-btn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#0a0e17)}
+}
+
+/* 5. GO PREMIUM is back on Home below 800px (queue C-20261221-1). Members still never see it. */
+@media(min-width:601px) and (max-width:800px){
+  #pageHome #globalAuthBar #globalPremiumBtn:not([style*=none]){display:inline-flex!important}
+}
+
+@media(max-width:600px){
+  html.mff-starting .home-top{min-height:51px}
+  #pageHome #globalAuthBar #globalPremiumBtn:not([style*=none]){display:inline-flex!important}
+  #pageHome #globalSearchBtn .gsb-lbl::after{content:""!important}
+  /* Home and Rankings have the least room, so the button is just its star there. */
+  :is(#pageHome,#pageRankings) #globalAuthBar #globalPremiumBtn{justify-content:center;flex:none;width:38px;padding:0;border:1px solid var(--accent);color:var(--accent)}
+  :is(#pageHome,#pageRankings) #globalAuthBar #globalPremiumBtn .gpb-lbl{display:none}
+
+  /* 6. One header on every page, same as Home: MFF, search, premium, sign in. */
+  .page>.auth-anchor:not(#authAnchorHome){display:flex;align-items:center;gap:10px;left:12px;right:12px;padding-inline:0}
+  html:not(.aj-onair) .page>.auth-anchor:not(#authAnchorHome):has(#globalAuthBar)::before{content:"MFF";flex:none;color:var(--accent);font:750 20px 'DM Sans',sans-serif;letter-spacing:.02em}
+  #authAnchorGames.auth-anchor:not(#authAnchorHome){left:0;right:0;width:100%;box-sizing:border-box;padding-inline:4px}
+  :is(#authAnchorStartSit,#authAnchorMyTeams,#authAnchorDraftStrategy,#authAnchorAskJack){padding:8px 12px 0!important}
+  .page>.auth-anchor:not(#authAnchorHome) #globalAuthBar{flex:1;min-width:0;width:auto}
+  .page>.auth-anchor:not(#authAnchorHome) #globalSearchBtn{flex:1;justify-content:flex-start;min-height:38px;padding-inline:10px}
+  .page>.auth-anchor:not(#authAnchorHome) #globalSearchBtn .gsb-lbl{display:block}
+  .global-search-btn{overflow:hidden}
+  .global-pass-btn,.global-signin-btn{min-height:38px}
+
+  /* 7. Rankings: search, help, premium and sign in share one row, so players start higher. */
+  body #pageRankings .controls .search-box:not(#x){flex:1 1 90px;min-width:90px}
+  #pageRankings .controls #globalAuthBar{gap:6px}
+  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.QB) .pos-rank-cell{color:var(--qb)}
+  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.RB) .pos-rank-cell{color:var(--rb)}
+  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.WR) .pos-rank-cell{color:var(--wr)}
+  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.TE) .pos-rank-cell{color:var(--te)}
+  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.K) .pos-rank-cell{color:var(--text2)}
+  /* Open filters: "TOP" and its box stay together instead of splitting over two lines. */
+  body.rnk-mob-ctl-open #rnkFilterRows .pos-filters:has(#rankTopNInput)::after{content:"";order:1;flex:0 0 100%;height:0}
+  body.rnk-mob-ctl-open #rnkFilterRows :is(#rankTopNLbl,#rankTopNInput){order:2}
+
+  /* 8. Home: smallest text up to 11-12px, bigger dots. */
+  @media(min-width:375px){#pageHome .home-cols{font-size:11px}}   /* 320px phones: 11px pushed "Pts (Orig proj)" past the row */
+  #pageHome .home-poster small{font-size:12px}
+  #pageHome .home-person small{font-size:11px}
+  #pageHome .home-player :is(.preview-slot,.home-opp,.home-pos,.preview-rank),#pageHome .home-opp{font-size:12px}
+  #pageHome .home-dots button{min-width:32px;min-height:32px}
+
+  /* 9. The welcome tour is a card at the bottom, so the page behind it stays visible and usable. */
+  #mffTourOverlay{background:none!important;pointer-events:none;align-items:flex-end!important;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))!important}
+  #mffTourPanel{pointer-events:auto}
+  #mffTourBody{padding:1.1rem 1.1rem .8rem!important}
+  #cmdkOverlay{padding-top:8vh!important}
+}
+@media(max-width:374px){
+  .auth-anchor #globalAuthBar .global-search-btn:not(#x) .gsb-lbl{display:none!important}
+  .auth-anchor #globalAuthBar .global-search-btn:not(#x){justify-content:center}
+}

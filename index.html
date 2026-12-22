@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-22-redraft27" as="script">
+<link rel="preload" href="app.js?v=2026-12-22-ux1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -297,6 +297,18 @@ document.addEventListener('DOMContentLoaded', function(){ if (window._fbBootAuth
       document.head.appendChild(s);
     });
   }
+  // The one server record the first rows wait for (settings/active_week), asked for right away instead of
+  // after the ~155 KB SDK. Same public record the SDK reads; app.js _beginWeekLoad uses whichever lands first.
+  function plain(v){
+    if (v.mapValue) { var o = {}, f = v.mapValue.fields || {}; for (var k in f) o[k] = plain(f[k]); return o; }
+    if (v.arrayValue) return (v.arrayValue.values || []).map(plain);
+    if (v.integerValue != null || v.doubleValue != null) return Number(v.integerValue != null ? v.integerValue : v.doubleValue);
+    return 'nullValue' in v ? null : Object.values(v)[0];
+  }
+  window._activeWeekEarly = fetch('https://firestore.googleapis.com/v1/projects/' + cfg.projectId + '/databases/(default)/documents/settings/active_week?key=' + cfg.apiKey, {cache:'no-store'})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){ return j && j.fields ? plain({mapValue:j}) : null; })
+    .catch(function(){ return null; });
   // Phones (≤600px) start this chain only after the first rankings paint (2026-10-13 mobile
   // perf): the ~155 KB of SDK + Google auth iframe otherwise compete for a slow connection
   // with the ~1.9 MB the first rows need, and the first rows never wait on Firebase (they
@@ -373,6 +385,12 @@ document.addEventListener('DOMContentLoaded', function(){ if (window._fbBootAuth
     });
 })();
 </script>
+<script>(function(c){
+  // Loading (styles/ux-polish.css 1): Home shows its real page, other pages an outline. Embeds stay as they were.
+  if(/[?&]embed=/.test(location.search))return;
+  c.add('boot');if(/^#?\/?(home)?$/.test(location.hash))c.add('boot-home');
+})(document.documentElement.classList)</script>
+<link rel="stylesheet" href="styles/ux-polish.css?v=2026-12-22-ux1">
 </head>
 <body>
 <div class="noise"></div>
@@ -514,6 +532,22 @@ Continue with Google
   </div>
   <div id="topAccount" class="auth-anchor"></div>
 </nav>
+<script>(function(){
+  // Until app.js runs: highlight the right tab, and let an early tap pick the page it will open on.
+  var root=document.documentElement,nav=document.querySelector('.mff-top');
+  function mark(page){
+    nav.querySelectorAll('.nav-btn[data-page]').forEach(function(b){
+      var on=b.dataset.page===page;b.classList.toggle('active',on);
+      if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+    });
+    root.dataset.boot=page;root.classList.toggle('boot-home',page==='home'&&root.classList.contains('boot'));
+  }
+  mark((location.hash||'').replace(/^#\/?/,'').split(/[-?&\/]/)[0]||'home');
+  nav.addEventListener('click',function(e){
+    var b=root.classList.contains('mff-starting')&&e.target.closest('.nav-btn[data-page]');
+    if(b){location.hash=b.dataset.page;mark(b.dataset.page)}
+  });
+})()</script>
 <script>/* Sidebar phase order (2026-10-13): draft group first Feb-Aug, in-season group first Sep-Jan (main.css .nav-draft-phase). 2026-11-09: same window swaps the (in-season by default) title + meta description to draft-season copy. */(function(){var m=new Date().getMonth(),draft=m>=1&&m<=7;document.documentElement.classList.toggle("nav-draft-phase",draft);if(draft&&!/[?&](player|ranks|daily)=/.test(location.search)){document.title="MyFantasyFootball — Dynasty Rankings, Mock Drafts & Prospect Model (Free)";var d=document.querySelector('meta[name="description"]');if(d)d.content="Free dynasty and redraft fantasy football rankings, mock draft simulator, JM prospect model, trade calculator, and ESPN / Sleeper / Yahoo league import. Weekly rankings and start/sit in season."}})();</script>
 
 <!-- Main Content Area -->
@@ -5573,10 +5607,12 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
 <script src="data/_bundle_lookups.js?v=2026-12-22j" defer></script>
 <script src="data/d.js?v=2026-12-22-seasons" defer></script>
+<script src="data/weekly_projections.js?v=2026-12-22" defer fetchpriority="high"></script>
+<script src="data/nfl_schedule_2026.js?v=2026-05-15c" defer fetchpriority="high"></script>
+<script src="data/home_boot.js?v=2026-12-22-ux1" defer fetchpriority="high"></script>
 <script src="data/injury_updates.js?v=2026-12-22b" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
 <script src="data/practice_days_2026.js?v=2026-12-22-1810" defer></script>
-<script src="data/weekly_projections.js?v=2026-12-22" defer></script>
 <script src="data/weather_2026.js?v=2026-12-22-09" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
 <script src="data/player_roles_2026.js?v=2026-12-22-1031" defer></script>
@@ -5641,7 +5677,6 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      engine, which moved to the standalone js_model_site project. The data file
      stays in data/ — the standalone site loads it via a relative path. -->
 <script src="data/clay_team_grades_2026.js?v=2026-05-15" defer></script>
-<script src="data/nfl_schedule_2026.js?v=2026-05-15c" defer></script>
 <!-- defer: window.BETTING_2026 feeds the on-demand player-card LINES tab (post-DCL) and
      a TEAM TOTAL rankings column that is hidden by default + currently stubbed. Every
      reader is window-guarded, so it degrades to '—' until parsed. No PROJ PPG dependency. -->
@@ -6475,10 +6510,10 @@ window.addEventListener('load', function() {
 <script defer src="data/te_start_ranks.js?v=2026-12-22-1"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-22-draftfit"></script>
-<script defer src="app.js?v=2026-12-22-redraft27"></script>
+<script defer src="app.js?v=2026-12-22-ux1"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
-<script defer src="week-hub.js?v=2026-12-22-redraft27"></script>
+<script defer src="week-hub.js?v=2026-12-22-ux1"></script>
 <script defer src="daily-leaderboard.js?v=2026-12-18-slrank1"></script>
 <script defer src="trivia-stats.js?v=2026-12-18-stats1"></script>
 <script defer src="home-daily.js?v=2026-12-21-settle1"></script>

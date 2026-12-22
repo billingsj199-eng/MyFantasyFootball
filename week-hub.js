@@ -763,14 +763,15 @@
     if ($('pageHome').classList.contains('active')) return front(lg,lgs);
     if (!$('pageRankings').classList.contains('active')) return;
     const wk = week();
-    show('whWeek', [!draft() && wk && (window._weeklyPublishedWeek || window._weeklyScheduleWeek?.() || currentMode==='weekly') ? 'Week '+wk : '',fmt()].filter(Boolean).join(' · '));
+    const next = currentVersion==='sim27' || currentVersion==='jacks27';   // 2027 REDRAFT: no week, and 1QB / Superflex is a toggle
+    show('whWeek', [next ? (currentMode==='superflex' ? 'Superflex' : '') : !draft() && wk && (window._weeklyPublishedWeek || window._weeklyScheduleWeek?.() || currentMode==='weekly') ? 'Week '+wk : '',fmt()].filter(Boolean).join(' · '));
     const waitingForWeek = !!window._weekPending && !window._renderSeq;
     $('rnkMobCtlSummary').hidden = waitingForWeek;
-    show('whHeading', waitingForWeek ? 'Rankings' : (modeNames[currentMode] ? modeNames[currentMode]+' rankings' : 'Player rankings'));
+    show('whHeading', waitingForWeek ? 'Rankings' : next ? '2027 Redraft rankings' : (modeNames[currentMode] ? modeNames[currentMode]+' rankings' : 'Player rankings'));
     show('whSelect','<option value="">No league</option>'+lgs.map(l=>`<option value="${indexOf(l)}">${esc(l.name||'League')}</option>`).join(''));
     $('whSelect').hidden = !lgs.length;
     $('whMine').textContent=currentVersion==='mine'?'Consensus':'My ranks';
-    $('whMine').hidden=currentVersion==='sim27'||currentVersion==='jacks27';
+    $('whMine').hidden=next;
     $('whSelect').value = lg ? String(indexOf(lg)) : '';
     $('whScope').hidden = !lg || !lg.teams.some(t=>t.players?.length);
     $('whScope').querySelector('[data-scope=mine]').hidden = !mine(lg)?.players?.length;

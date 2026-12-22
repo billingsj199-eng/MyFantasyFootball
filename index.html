@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-22-skillweek1" as="script">
+<link rel="preload" href="app.js?v=2026-12-22-redraft27" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -1213,6 +1213,23 @@ DRAFT HELPER EXTENSIONS
 <svg id="btnThemeIconLight" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
 <span id="btnThemeLabel">LIGHT MODE</span>
 </button>
+<!-- 2027 REDRAFT only (CSS above the board hides it elsewhere): the board's own tools -->
+<div id="more2027Items">
+<div class="tb-menu-sep" role="separator"></div>
+<div class="tb-menu-hdr">2027 REDRAFT</div>
+<button class="tb-btn export-menu-item" id="btnDraft27" title="Round-by-round draft board of the order on screen, opened above the table" style="width:100%;justify-content:flex-start;padding:6px 8px;font-size:.7rem">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+DRAFT BOARD
+</button>
+<button class="tb-btn export-menu-item" id="btnSeed27" title="Put the current sim order back on Jack's 2027 board (1QB and Superflex): players in the sim file first, in sim order, everyone else behind them in your order. Asks first; nothing is saved until you press SAVE." style="width:100%;justify-content:flex-start;padding:6px 8px;font-size:.7rem">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+COPY SIM ORDER
+</button>
+<button class="tb-btn export-menu-item" id="btnFile27" title="Update the SIM MODEL numbers: load the file the Sim Lab refresh wrote, sim_lab\preseason2027\output\2027_inhouse_early.csv. It shows as a preview first; nothing is saved until you press SAVE SIM FILE. The file is stored in the private database, never on the public site." style="width:100%;justify-content:flex-start;padding:6px 8px;font-size:.7rem">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+UPDATE SIM FILE
+</button>
+</div>
 <div id="moreEditItems">
 <div class="tb-menu-sep" role="separator"></div>
 <button class="tb-btn export-menu-item" id="btnImport" title="Import rankings from JSON" style="width:100%;justify-content:flex-start;padding:6px 8px;font-size:.7rem">
@@ -1692,27 +1709,37 @@ CLEAR ALL
 <div class="mff-mode-bar" id="mffModeBarRank"><span class="mff-mode-lbl" title="Tilt MFF VALUE toward your team's window. BALANCED = the standard value. CONTENDER leans on this season and next; REBUILDER on the seasons after. Applies to the MFF VALUE board, trade calculator and My Teams.">TEAM MODE</span><button class="mff-mode-chip" data-mffmode="contender" title="Win now: weights the rest of this season and next most — producing veterans gain, picks and stashes lose">CONTENDER</button><button class="mff-mode-chip active" data-mffmode="balanced" title="The standard MFF VALUE">BALANCED</button><button class="mff-mode-chip" data-mffmode="rebuilder" title="Build for later: weights the seasons after next most — picks and young players gain, aging producers lose">REBUILDER</button></div>
 <span class="filter-row-label">Format</span>
 <div class="mode-tabs">
+<!-- REDRAFT = this season's board. Hidden from week 15 on (_rosBoardHidden) and for anyone who has
+     2027 REDRAFT below, which replaces it (_weeklyAdminCheck in app.js). Keep the button: app.js opens
+     the 2027 board and saved views through it. -->
 <button class="mode-tab active" data-mode="redraft">REDRAFT</button>
+<!-- 2027 REDRAFT: next season's redraft board. Admin-only for now. Not a board mode (no data-mode): it puts the
+     2027 board on the table, as the sim27 (SIM MODEL, read-only) or jacks27 (JACK'S RANKS, editable) version; the
+     Model row picks between them while it is on, and LINEUP in the SCORING row picks 1QB / Superflex. sim2027.js,
+     loaded on first open, reads / writes the private data. Un-hidden by _sim2027Refresh in app.js for admins only;
+     the data itself sits behind the admin_sims rule in firestore.rules. -->
+<button class="mode-tab" id="sim2027Tab" style="display:none" title="Next season's redraft board: the 2027 Sim Lab rankings and Jack's own 2027 ranks. Admin only.">2027 REDRAFT</button>
 <!-- BEST BALL format retired 2026-08-18 (redraft season) — Redraft is the single
      season board now. The `bestball` data slot is still read/written by app.js and
      Firestore, so restoring this one button brings the whole format back. -->
-<button class="mode-tab" data-mode="superflex">SUPERFLEX</button>
+<!-- SUPERFLEX (this season's) retired 2026-12-22 (Jack: "also remove regular superflex"). The `superflex`
+     data slot stays: the trade calculator, My Teams, mock drafts and the 2027 board's Superflex lineup use it,
+     so restoring <button class="mode-tab" data-mode="superflex">SUPERFLEX</button> brings the board back. -->
 <button class="mode-tab" data-mode="dynasty">DYNASTY 1QB</button>
 <button class="mode-tab" data-mode="dynastysf">DYNASTY SF</button>
 <button class="mode-tab" data-mode="weekly" id="weeklyModeTab" style="display:none" title="Weekly rankings — live while a week is published">WEEKLY</button>
-<!-- 2027: admin-only. Not a board mode (no data-mode): it puts next season's board on the table, as the
-     sim27 (SIM MODEL, read-only) or jacks27 (JACK'S RANKS, editable) version; the Model row picks between them while
-     it is on. sim2027.js, loaded on first open, reads / writes the private data. Un-hidden by _sim2027Refresh in
-     app.js for admins only; the data itself sits behind the admin_sims rule in firestore.rules. -->
-<button class="mode-tab" id="sim2027Tab" style="display:none" title="Next season's board: the 2027 Sim Lab rankings and Jack's own 2027 ranks. Admin only.">2027</button>
 </div>
-<!-- 2027 tab on (body.sim2027-on): the Model row offers the two 2027 models only (SIM MODEL / JACK'S RANKS),
-     and the sim board with no file shows the bar's message (sim2027.js) instead of an empty table.
-     Here rather than in sim2027.js so it applies before that script has loaded. -->
+<!-- 2027 REDRAFT on (body.sim2027-on): the Model row offers the two 2027 models only (SIM MODEL / JACK'S RANKS),
+     LINEUP (1QB / SUPERFLEX) and the 2027 group in OPTIONS show, and the sim board with no file shows the message
+     from sim2027.js instead of an empty table. The sim file has no kickers or defenses, so SIM MODEL has no K and
+     D/ST pills. Here rather than in sim2027.js so it applies before that script has loaded. -->
 <style>body.sim2027-on.s27-nodata #pageRankings .table-wrap,body.sim2027-on.s27-nodata #pageRankings #empty{display:none!important}
 body.sim2027-on #pageRankings .version-tab:not([data-version="sims"]):not([data-version="jacks"]),body.sim2027-on #pageRankings #mffModeBarRank{display:none!important}
-body[data-rnk-version="sim27"] .model-hint::before{content:"2027 Sim Lab model: next season's projected order."}
-body[data-rnk-version="jacks27"] .model-hint::before{content:"Jack's 2027 board. Drag to rank, then SAVE. Admin only."}</style>
+body:not(.sim2027-on) #rnkLineupWrap,body:not(.sim2027-on) #more2027Items,body:not(.s27-jacks) #btnSeed27{display:none!important}
+body.sim2027-on:not(.s27-jacks) .pos-btn[data-pos="K"],body.sim2027-on:not(.s27-jacks) .pos-btn[data-pos="DST"]{display:none!important}
+@media(max-width:600px){body.sim2027-on.rnk-mob-ctl-open #pageRankings .controls .toolbar #btnMoreMenu{display:inline-flex!important}}  /* its tools are in OPTIONS, which week-hub.css hides on phones */
+body[data-rnk-version="sim27"] .model-hint::before{content:"Our projection model for 2027: next season's redraft order."}
+body[data-rnk-version="jacks27"] .model-hint::before{content:"Jack's 2027 redraft board. Drag to rank, then SAVE."}</style>
 <!-- Admin-only week selector for WEEKLY format. Admin selects a week to edit;
      PUBLISH pushes it live to all users; REMOVE pulls it back to admin-only.
      Saved in Firestore at settings/active_week. -->
@@ -1733,8 +1760,8 @@ body[data-rnk-version="jacks27"] .model-hint::before{content:"Jack's 2027 board.
 <span id="weeklyPublishedChipLabel" style="font-size:.6875rem;color:#22c55e;letter-spacing:.04em;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-weight:700">LIVE — WEEK 1</span>
 </div>
 <div class="sync-toggle-wrap" id="syncToggleWrap" style="display:flex;align-items:center;gap:5px;margin-left:4px;position:relative">
-<div class="pm-toggle" id="syncToggle" onclick="window._togglePosSync()" title="When ON, positional rankings (RB1, RB2, etc.) stay synced across Redraft / Superflex and across Dynasty 1QB / Dynasty SF. Only the overall interleaving changes per format."></div>
-<span style="font-size:.6875rem;color:var(--text2);letter-spacing:.04em;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;white-space:nowrap;cursor:help" onclick="window._showSyncHelp()">SYNC<span class="gw-help-icon" style="width:14px;height:14px;font-size:.6875rem;margin-left:3px;vertical-align:middle">?<div class="gw-tooltip" style="width:260px;bottom:130%;left:50%;transform:translateX(-50%);white-space:normal"><b style="color:var(--accent)">Position Sync</b><br><br>When enabled, your positional rankings (RB1→RB2→RB3, WR1→WR2, etc.) and position-specific tiers automatically stay synced across these pairs:<br><br>• <b>Redraft ↔ Superflex</b><br>• <b>Dynasty 1QB ↔ Dynasty SF</b><br><br>Redraft and dynasty are different timelines, so the two pairs never mix. Only the <em>overall</em> interleaving changes within a pair (QBs rank higher in SF). Your within-position order and tiers stay identical across both paired modes.<br><br>Move any player or add/remove a tier in one mode and its pair updates instantly. Switching into Superflex or Dynasty SF re-pulls positional order from its 1QB board. Toggle ON to also do an initial sync from your current mode right now.</div></span></span>
+<div class="pm-toggle" id="syncToggle" onclick="window._togglePosSync()" title="When ON, positional rankings (RB1, RB2, etc.) stay synced across Dynasty 1QB / Dynasty SF. Only the overall interleaving changes per format."></div>
+<span style="font-size:.6875rem;color:var(--text2);letter-spacing:.04em;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;white-space:nowrap;cursor:help" onclick="window._showSyncHelp()">SYNC<span class="gw-help-icon" style="width:14px;height:14px;font-size:.6875rem;margin-left:3px;vertical-align:middle">?<div class="gw-tooltip" style="width:260px;bottom:130%;left:50%;transform:translateX(-50%);white-space:normal"><b style="color:var(--accent)">Position Sync</b><br><br>When enabled, your positional rankings (RB1→RB2→RB3, WR1→WR2, etc.) and position-specific tiers automatically stay synced across <b>Dynasty 1QB ↔ Dynasty SF</b>.<br><br>Redraft and dynasty are different timelines, so they never mix. Only the <em>overall</em> interleaving changes within the pair (QBs rank higher in SF). Your within-position order and tiers stay identical across both.<br><br>Move any player or add/remove a tier in one and the other updates instantly. Switching into Dynasty SF re-pulls positional order from its 1QB board. Toggle ON to also do an initial sync from your current mode right now.</div></span></span>
 </div>
 </div>
 <div class="pos-filters x-scroll-fade">
@@ -1909,6 +1936,14 @@ tr:hover .watch-star{opacity:.55}
 <button class="rnk-scoring-btn active" data-rnkscoring="ppr">PPR</button>
 <button class="rnk-scoring-btn" data-rnkscoring="half">HALF</button>
 <button class="rnk-scoring-btn" data-rnkscoring="std">STD</button>
+</div>
+</div>
+<!-- 2027 REDRAFT only (CSS hides it elsewhere): its 1QB and Superflex orders -->
+<div id="rnkLineupWrap" style="display:flex;align-items:center;gap:8px">
+<span style="font-size:.6875rem;color:var(--text2);letter-spacing:.04em;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase">LINEUP:</span>
+<div class="career-log-toggle" id="rnkLineupToggle">
+<button class="rnk-lineup-btn active" data-rnklineup="1qb">1QB</button>
+<button class="rnk-lineup-btn" data-rnklineup="sf">SUPERFLEX</button>
 </div>
 </div>
 <!-- TE premium for the DYN SIM view only (CSS hides it elsewhere) -->
@@ -2281,7 +2316,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <th data-sort="spread" id="spreadHeader" class="weekly-only-col" tabindex="0" aria-sort="none" style="display:none"><span data-gloss="DK point spread for this team. Negative = favored, positive = underdog.">Spread</span> <span class="arrow"></span></th>
 <th data-sort="teamTotal" id="teamTotalHeader" class="weekly-only-col" tabindex="0" aria-sort="none" style="display:none"><span data-gloss="Vegas implied team total for this week (DK line). Higher = expected shootout / positive game-script for this offense.">Team Total</span> <span class="arrow"></span></th>
 <th data-sort="oppPpg" id="oppPpgHeader" class="weekly-only-col" tabindex="0" aria-sort="none" style="display:none"><span data-gloss="Fantasy points the OPPONENT allows per game to this position in 2026 (board scoring, final games only). RB facing CAR = what CAR gives up to RBs per game; D/ST facing TEN = what opposing D/STs have scored against TEN. Green = allows the most (top third, soft matchup), red = allows the least (tough). #n = league rank, 1 = allows the most.">Opp PPG</span> <span class="arrow"></span></th>
-<th data-sort="xfpG" id="xfpGHeader" class="weekly-only-col" tabindex="0" aria-sort="none" style="display:none"><span class="th-stack"><span data-gloss="Expected fantasy points per game, 2026 to date — what an average player scores from this exact usage: every target valued by depth and field position, every carry by field position (league rates 2018-25). Same color scale as PROJ and '26 PPG — the gap to '26 PPG is the points over expected; hover a value for the TD-luck split. Weekly, Redraft, Superflex and Dynasty boards, FANTASY stats view; the game-by-game version lives on the player card.">xFP</span><span class="hide-on-mobile th-fmt">'26 /Gm</span></span><span class="arrow"></span></th>
+<th data-sort="xfpG" id="xfpGHeader" class="weekly-only-col" tabindex="0" aria-sort="none" style="display:none"><span class="th-stack"><span data-gloss="Expected fantasy points per game, 2026 to date — what an average player scores from this exact usage: every target valued by depth and field position, every carry by field position (league rates 2018-25). Same color scale as PROJ and '26 PPG — the gap to '26 PPG is the points over expected; hover a value for the TD-luck split. Weekly, Redraft and Dynasty boards, FANTASY stats view; the game-by-game version lives on the player card.">xFP</span><span class="hide-on-mobile th-fmt">'26 /Gm</span></span><span class="arrow"></span></th>
 <th data-sort="l4ppg" id="l4ppgHeaderTh" tabindex="0" aria-sort="none"><span class="th-stack" id="l4ppgHeader"><span data-gloss="Average fantasy PPG over the player's last 4 games PLAYED — 2026 games to date, then the end of 2025 (refreshed after every game). Compared to the season PPG column it shows which way a player is trending: ▲ = trending up, ▼ = trending down.">L4 PPG</span><span class="hide-on-mobile th-fmt">PPR</span></span><span class="arrow"></span></th>
 <th data-sort="yrr" id="yrrHeader" tabindex="0" aria-sort="none" style="display:none"><span data-gloss="Yards per Route Run — receiving yards divided by routes run. Best stable signal of receiver efficiency.">Y/RR</span> <span class="arrow"></span></th>
 <th data-sort="jm" id="jmHeader" tabindex="0" aria-sort="none" style="display:none"><span data-gloss="JM Score (0-100) — Jack's prospect grade combining college production, athleticism, draft capital, and breakout age. Higher = better.">JM</span> <span class="arrow"></span></th>
@@ -5294,7 +5329,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <div class="help-section">
 <div class="help-section-icon">📋</div>
 <div class="help-section-title">MY RANKINGS</div>
-<div class="help-section-desc">Sign in and choose <b>My ranks</b>. Drag a player by the dotted grip to see the new rank, then release to move them. On phones, tap <b>Edit</b> first. You can also tap a rank and choose a numbered destination. Your changes save automatically. Use <b>Undo</b> (Ctrl/⌘ + Z) to reverse a move and <b>Redo</b> (Ctrl/⌘ + Shift + Z) to put it back. This tab remembers up to 20 moves. Making a different move clears Redo for that board. Reloading or receiving a new order from another device clears the history. Click a name to open the player card or hover between rows to add a tier break.<br><br><b style="color:var(--accent)">Position Sync:</b> Toggle the SYNC switch next to the mode tabs to keep your positional rankings (RB1, RB2, WR1, etc.) and position-specific tiers identical between paired formats — Redraft ↔ Superflex and Dynasty 1QB ↔ Dynasty SF (the two pairs never mix; redraft and dynasty are different timelines). Only the overall interleaving changes (QBs rank higher in SF). Move a player or add a tier in either mode and its pair updates automatically; the 1QB board is the source of truth when you switch formats.</div>
+<div class="help-section-desc">Sign in and choose <b>My ranks</b>. Drag a player by the dotted grip to see the new rank, then release to move them. On phones, tap <b>Edit</b> first. You can also tap a rank and choose a numbered destination. Your changes save automatically. Use <b>Undo</b> (Ctrl/⌘ + Z) to reverse a move and <b>Redo</b> (Ctrl/⌘ + Shift + Z) to put it back. This tab remembers up to 20 moves. Making a different move clears Redo for that board. Reloading or receiving a new order from another device clears the history. Click a name to open the player card or hover between rows to add a tier break.<br><br><b style="color:var(--accent)">Position Sync:</b> Toggle the SYNC switch next to the mode tabs to keep your positional rankings (RB1, RB2, WR1, etc.) and position-specific tiers identical between Dynasty 1QB and Dynasty SF (redraft is a different timeline and never mixes with them). Only the overall interleaving changes (QBs rank higher in SF). Move a player or add a tier in either mode and its pair updates automatically; the 1QB board is the source of truth when you switch formats.</div>
 </div>
 
 <div class="help-section">
@@ -5371,7 +5406,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <div class="help-section">
 <div class="help-section-icon">⚙️</div>
 <div class="help-section-title">FORMAT</div>
-<div class="help-section-desc"><b>Redraft</b> — standard 1-year leagues. <b>Superflex</b> — second QB slot, QBs spike up the board. <b>Dynasty 1QB / SF</b> — long-term values (rookies + youth weighted). <b>Rookie</b> — rookie-only mocks against the 2026 class.</div>
+<div class="help-section-desc"><b>Redraft</b> — standard 1-year leagues. <b>Dynasty 1QB / SF</b> — long-term values (rookies + youth weighted); SF adds a second QB slot, so QBs spike up the board. <b>Rookie</b> — rookie-only mocks against the 2026 class.</div>
 </div>
 
 <div class="help-section">
@@ -6440,10 +6475,10 @@ window.addEventListener('load', function() {
 <script defer src="data/te_start_ranks.js?v=2026-12-22-1"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-22-draftfit"></script>
-<script defer src="app.js?v=2026-12-22-skillweek1"></script>
+<script defer src="app.js?v=2026-12-22-redraft27"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
-<script defer src="week-hub.js?v=2026-12-21-roshide1"></script>
+<script defer src="week-hub.js?v=2026-12-22-redraft27"></script>
 <script defer src="daily-leaderboard.js?v=2026-12-18-slrank1"></script>
 <script defer src="trivia-stats.js?v=2026-12-18-stats1"></script>
 <script defer src="home-daily.js?v=2026-12-21-settle1"></script>

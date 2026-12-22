@@ -69,9 +69,9 @@ test.describe('rankings page', () => {
   test('saved view preset round-trips the control state', async ({ page }) => {
     await page.addInitScript(() => { window.prompt = () => 'Smoke Preset'; });
     await bootRankings(page);
-    // Distinct state: Jack's board + Superflex + Half PPR + QB
+    // Distinct state: Jack's board + Dynasty SF + Half PPR + QB
     await page.click('.version-tab[data-version="jacks"]');
-    await page.click('.mode-tab[data-mode="superflex"]');
+    await page.click('.mode-tab[data-mode="dynastysf"]');
     await page.evaluate(() => document.querySelector('.rnk-scoring-btn[data-rnkscoring="half"]').click());
     await page.click('.pos-btn[data-pos="QB"]');
     await page.evaluate(() => window._saveViewPreset());
@@ -84,7 +84,7 @@ test.describe('rankings page', () => {
     await page.click('.vp-chip');
     await page.waitForFunction(() =>
       document.querySelector('.version-tab[data-version="jacks"]').classList.contains('active')
-      && document.querySelector('.mode-tab[data-mode="superflex"]').classList.contains('active')
+      && document.querySelector('.mode-tab[data-mode="dynastysf"]').classList.contains('active')
       && document.querySelector('.rnk-scoring-btn[data-rnkscoring="half"]').classList.contains('active')
       && document.querySelector('.pos-btn[data-pos="QB"]').classList.contains('active'));
   });
@@ -105,7 +105,7 @@ test.describe('rankings page', () => {
 
   test("print sheet builds the printable doc from Jack's board", async ({ page }) => {
     await bootRankings(page);
-    await page.click('.mode-tab[data-mode="superflex"]');
+    await page.click('.mode-tab[data-mode="dynasty"]');
     await page.click('.pos-btn[data-pos="ALL"]');
     await page.click('.version-tab[data-version="jacks"]');
     // His order and tiers arrive from the cloud after the page opens.
@@ -233,7 +233,7 @@ test.describe('rankings page', () => {
       return cells.length > 0
         && cells.some(c => c.offsetParent !== null && /[A-Z]{2,3}/.test(c.textContent));
     });
-    await page.click('.mode-tab[data-mode="superflex"]');
+    await page.click('.mode-tab[data-mode="dynasty"]');
     await expect(page.locator('body')).not.toHaveClass(/format-weekly/);
   });
 });

@@ -1,23 +1,25 @@
-/* 2027 BOARD — admin-only data + info bar (2026-11-21; a real, editable board 2026-11-24).
+/* 2027 REDRAFT — admin-only data for the board (2026-11-21; a real, editable board 2026-11-24;
+ * the site's redraft board, laid out like the others, 2026-12-22).
  *
- * Loaded on demand by the "2027" tab in the rankings Format row (_sim2027Open in app.js), which
+ * Loaded on demand by the 2027 REDRAFT tab in the rankings Format row (_sim2027Open in app.js), which
  * only un-hides for admins. The board itself is the normal rankings table; app.js runs it as two
- * versions (see "2027 BOARD" in app.js): `sim27` = the Sim Lab 2027 file (read-only, computed) and
+ * versions (see "2027 REDRAFT" in app.js): `sim27` = the Sim Lab 2027 file (read-only, computed) and
  * `jacks27` = Jack's own 2027 order (editable, saved with the normal SAVE button). This file only
  *   - reads the private sim file from Firestore (admin_sims/rankings_2027, field `csv`), parses
  *     it into rows and hands them to app.js (opts.onRows),
  *   - reads / writes Jack's 2027 board (admin_sims/jacks_2027: `data` = the same JSON shape as
  *     rankings/jacks-official, `prev` = the save before it) and hands it to app.js (opts.onJacks),
- *   - draws the slim bar above the table: "2027 · Preliminary", the info / scoring notes,
- *     1QB / SUPERFLEX, COPY SIM ORDER, UPDATE FILE -> preview -> SAVE / DISCARD, and the empty /
- *     locked / loading messages (on the sim board the table is hidden while there is no file).
+ *   - draws what has to be said above the table: a file preview with SAVE / DISCARD, a problem, and
+ *     the empty / locked / loading messages (on the sim board the table is hidden while there is no
+ *     file). In normal use there is nothing there, as on every other board. LINEUP, OPTIONS and the
+ *     data line under the controls are app.js.
  * This file is public like the rest of the static site, but it contains NO ranking data. The
  * numbers and Jack's order live in Firestore, and firestore.rules lets only Jack's verified Google
  * account read or write that collection (isJack()). Anyone else gets "permission denied" whatever
  * they do in the browser. Never commit the rankings CSV/JSON to this repo: it would be public.
  *
- * Updating the sims: on the tab, UPDATE FILE -> choose the CSV the Sim Lab refresh wrote
- * (sim_lab\preseason2027\output\2027_inhouse_early.csv), check the preview board, then SAVE.
+ * Updating the sims: on the tab, OPTIONS > UPDATE SIM FILE -> choose the CSV the Sim Lab refresh wrote
+ * (sim_lab\preseason2027\output\2027_inhouse_early.csv), check the preview board, then SAVE SIM FILE.
  * Updating Jack's ranks: JACK'S RANKS on the Model row, drag / tier as on any board, then the
  * page's SAVE button.
  *
@@ -27,9 +29,11 @@
  * a15_rookies.py, placed from JM score only until the draft): jm, school, class_status,
  * implied_round, p_drafted. Unknown columns are ignored.
  *
- * API: window.MFFSim2027.mount(containerEl, {sf, onRows(rows|null, {perFmt, preview, pending}), onFmt(sf),
- *                                            onJacks({exists,data,updatedAt}|{local}|{error}), onSeed()})
- *      .unmount() / .setNote(infoText, scoringText) / .setView('sims'|'jacks', {sf, canSeed})
+ * API: window.MFFSim2027.mount(containerEl, {onRows(rows|null, {perFmt, preview, facts, pending, error}),
+ *                                            onJacks({exists,data,updatedAt}|{local}|{error}),
+ *                                            hasRows() = keep what is on screen while the file is read,
+ *                                            holdFeed() = Jack has unsaved edits})
+ *      .unmount() / .setView('sims'|'jacks', problemText) / .openFile() / .resumeFeed()
  *      .saveJacks(json) -> Promise<updatedAt | false>   (false = declined the newer-save warning)
  */
 (function () {
@@ -42,65 +46,50 @@
 
   var CSS = [
     '.s27-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 2rem 10px;font-family:"DM Sans",sans-serif}',
+    '.s27-bar[hidden],.s27-bar [hidden]{display:none!important}',
     '.s27-bar *{box-sizing:border-box}',
     '.s27-tag{font-size:.6875rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:4px;white-space:nowrap}',
-    '.s27-tag.pre{color:var(--accent);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35)}',
     '.s27-tag.prev{color:var(--red);background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4)}',
-    '.s27-tag.sc{color:var(--text2);background:var(--elev-2);border:1px solid var(--border-strong);text-transform:none;letter-spacing:0;font-weight:600}',
-    '.s27-tag.sc:empty{display:none}',
-    '.s27-info{font-size:.75rem;color:var(--text2);line-height:1.4}',
-    '.s27-sp{flex:1 1 auto}',
-    '.s27-fmt{display:inline-flex;gap:4px}',
     '.s27-btn{padding:3px 9px;font-family:"DM Sans",sans-serif;font-weight:600;text-transform:uppercase;font-size:.6875rem;letter-spacing:.04em;border-radius:4px;cursor:pointer;border:1px solid var(--accent);background:transparent;color:var(--accent);white-space:nowrap;min-height:26px}',
     '.s27-btn.go{border-color:#22c55e;color:#22c55e}',
     '.s27-btn.no{border-color:var(--border-strong);color:var(--text2)}',
     '.s27-btn:disabled{opacity:.45;cursor:default}',
-    '.s27-msg{font-size:.75rem;width:100%}',
+    '.s27-msg{font-size:.75rem;line-height:1.4;color:var(--text2)}',
     '.s27-msg:empty{display:none}',
-    '.s27-msg.ok{color:var(--green)}.s27-msg.err{color:var(--red)}',
+    '.s27-msg.err{color:var(--red)}',
     '.s27-empty{width:100%;padding:2.5rem 1rem;text-align:center;color:var(--text2);font-size:.85rem;line-height:1.5}',
     '.s27-empty b{display:block;color:var(--text);font-size:.95rem;margin-bottom:4px}',
-    '.s27-bar [hidden]{display:none!important}',
     /* Rookie class chip on the Proj PPG cell: JM = pre-draft, placed from JM score only; JM+ = final JM with the pick and landing spot. */
     '.s27-stage{display:inline-block;margin-left:5px;padding:0 4px;border-radius:3px;font-family:"DM Sans",sans-serif;font-size:.5625rem;font-weight:700;letter-spacing:.04em;line-height:1.55;vertical-align:middle;color:var(--text2);border:1px solid var(--border-strong)}',
     '.s27-stage.pre{color:var(--accent);border:1px dashed rgba(245,158,11,.6)}',
     /* While the 2027 board is on (body.sim2027-on, set by _sim2027Open in app.js): the columns with
-       no 2027 meaning (SOS, P-SOS) and the STATS views other than FANTASY are hidden, and so is
-       TABLE / TIER CARDS (tier cards read this season's stats). The reference column (Cons) stays:
-       it carries the other 2027 model's rank (SIM on Jack's board, JACK'S on the sim board). */
-    'body.sim2027-on #pageRankings #adminViewToggle,' +
+       no 2027 meaning (SOS, P-SOS) and the STATS views other than FANTASY are hidden (they are this
+       season's). The reference column (Cons) stays: it carries the other 2027 model's rank (SIM on
+       Jack's board, JACK'S on the sim board). */
     'body.sim2027-on #pageRankings .rnk-statmode-btn:not([data-rnkstatmode="fantasy"]),' +
     'body.sim2027-on #pageRankings #psosHeader,body.sim2027-on #pageRankings td.psos-cell,' +
     'body.sim2027-on #pageRankings #ppsosHeader,body.sim2027-on #pageRankings td.ppsos-cell{display:none!important}',
-    /* Sim board with no file (not saved / locked / loading): the bar's message instead of the table. */
+    /* Sim board with no file (not saved / locked / loading): the message instead of the table. */
     'body.sim2027-on.s27-nodata #pageRankings .table-wrap,body.sim2027-on.s27-nodata #pageRankings #empty{display:none!important}',
-    '@media (max-width:600px){.s27-bar{padding:8px 10px 10px}.s27-info{width:100%}}'
+    '@media (max-width:600px){.s27-bar{padding:8px 10px 10px}}'
   ].join('\n');
 
   var HTML =
-    '<div class="s27-bar">' +
-      '<span class="s27-tag pre" title="Preliminary board from the in-house Sim Lab preseason model. Can\'t know free agency, coaching changes, the draft or 2027 depth charts until they happen.">2027 · Preliminary</span>' +
+    '<div class="s27-bar" hidden>' +
       '<span class="s27-tag prev" data-s="previewTag" hidden>Preview, not saved</span>' +
-      '<span class="s27-tag sc" data-s="scoring"></span>' +
-      '<span class="s27-info" data-s="info"></span>' +
-      '<span class="s27-sp"></span>' +
-      '<span class="s27-fmt" data-s="fmt" hidden>' +
-        '<button type="button" class="mff-mode-chip" data-fmt="1QB">1QB</button>' +
-        '<button type="button" class="mff-mode-chip" data-fmt="SF">SUPERFLEX</button>' +
-      '</span>' +
-      '<button type="button" class="s27-btn no" data-s="btnSeed" hidden title="Put the current sim order back on Jack\'s 2027 board (1QB and Superflex): players in the sim file first, in sim order, everyone else behind them in your order. Asks first; nothing is saved until you press SAVE.">Copy sim order</button>' +
+      '<span class="s27-msg" data-s="msg"></span>' +
+      '<span class="s27-msg err" data-s="problem"></span>' +
       '<input type="file" data-s="file" accept=".csv,text/csv" hidden aria-label="Sim Lab rankings file">' +
-      '<button type="button" class="s27-btn" data-s="btnFile" title="Update the SIM MODEL numbers: load the file the Sim Lab refresh wrote, sim_lab\\preseason2027\\output\\2027_inhouse_early.csv. It shows as a preview first; nothing is saved until you press SAVE. The file is stored in the private database, never on the public site.">Update sim file</button>' +
       '<button type="button" class="s27-btn go" data-s="btnSave" hidden>Save sim file</button>' +
       '<button type="button" class="s27-btn no" data-s="btnDiscard" hidden>Discard</button>' +
-      '<div class="s27-msg" data-s="msg"></div>' +
       '<div class="s27-empty" data-s="empty" hidden><b data-s="emptyTitle"></b><span data-s="emptyBody"></span></div>' +
     '</div>';
 
-  var root = null, db = null, mountId = 0, opts = {}, stopFeed = null;
+  var root = null, db = null, mountId = 0, opts = {}, stopFeed = null, slow = 0;
   var state = null;
-  // view: which 2027 model is on screen ('sims' | 'jacks'); empty: the sim board's message.
-  function fresh() { return { rows: [], saved: null, pending: null, sf: false, meta: null, note: '', view: 'sims', canSeed: false, empty: null }; }
+  // view: which 2027 model is on screen ('sims' | 'jacks'); empty: the sim board's message;
+  // problem: app.js's line on Jack's board; locked: this account can't use the board.
+  function fresh() { return { rows: [], saved: null, pending: null, meta: null, view: 'sims', empty: null, problem: '', locked: false }; }
   // Jack's 2027 doc as this tab last read or wrote it (newer-save check on the next save).
   var jacksBase = { updatedAt: '' };
   function $(k) { return root ? root.querySelector('[data-s="' + k + '"]') : null; }
@@ -202,41 +191,20 @@
     return { rows: out, perFmt: perFmt };
   }
 
-  // ---------- bar ----------
-  function drawFmt() {
-    var hasSf = state.rows.some(function (p) { return p.sfRank != null; });
-    var wrap = $('fmt');
-    wrap.hidden = !(hasSf || state.view === 'jacks');   // Jack's board always has both formats
-    Array.prototype.forEach.call(wrap.querySelectorAll('button'), function (b) {
-      b.classList.toggle('active', b.getAttribute('data-fmt') === (state.sf ? 'SF' : '1QB'));
-    });
-  }
-  function drawInfo() {
-    if (!root) return;
-    var bits = [];
-    if (state.note && (state.rows.length || state.view === 'jacks')) bits.push(state.note);
-    var meta = state.meta;
-    var first = state.rows[0];
-    if (first && first.stage) {
-      var stageLabel = {pre_fa:'1 of 3 · Before free agency',post_fa:'2 of 3 · After free agency',post_draft:'3 of 3 · After the draft'}[first.stage];
-      if (stageLabel) bits.unshift('Stage ' + stageLabel);
-    }
-    if (first && first.week) bits.push('2026 through Week ' + first.week);
-    if (first && first.picksAt) bits.push('Draft inputs ' + first.picksAt);
-    if (first && first.jmAt) bits.push('JM ' + first.jmAt.slice(0,10));
-    if (first && meta && meta.savedAt) bits.push('Synced ' + new Date(meta.savedAt).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}));
-    else if (state.rows.length && meta && meta.fileName) bits.push(meta.fileName);
-    $('info').textContent = bits.join(' · ');
-    $('info').title = (meta && meta.fileName ? 'File: ' + meta.fileName + '.' : '') +
-      (meta && meta.fileDate ? ' File dated ' + new Date(meta.fileDate).toLocaleString() + '.' : '');
+  // ---------- above the table ----------
+  // What the rows were built from, for app.js's data line.
+  function facts(isPreview) {
+    var first = state.rows[0] || {}, meta = state.meta || {};
+    return { stage: { pre_fa: 'before free agency', post_fa: 'after free agency', post_draft: 'after the draft' }[first.stage] || '',
+      week: first.week, picksAt: first.picksAt, jmAt: String(first.jmAt || '').slice(0, 10),
+      savedAt: meta.savedAt || '', fileName: meta.fileName || '', fileDate: meta.fileDate || null, preview: !!isPreview };
   }
   function showData(parsed, meta, isPreview) {
     if (!root) return;
     state.rows = parsed.rows; state.meta = meta;
-    $('previewTag').hidden = !isPreview;
     state.empty = null;
-    drawEmpty(); drawFmt(); drawInfo();
-    if (opts.onRows) opts.onRows(parsed.rows, { perFmt: parsed.perFmt, preview: !!isPreview });
+    draw();
+    if (opts.onRows) opts.onRows(parsed.rows, { perFmt: parsed.perFmt, preview: !!isPreview, facts: facts(isPreview) });
   }
   // flag: true = still reading the saved file (not an answer yet); 'error' = it could not be read.
   // Either way app.js keeps Jack's board view-only: it needs the file to place the 2027-only players.
@@ -244,24 +212,34 @@
     if (!root) return;
     state.rows = [];
     state.empty = { title: title, body: body };
-    drawEmpty(); drawFmt();
-    $('scoring').textContent = '';
-    drawInfo();
+    draw();
     if (opts.onRows) opts.onRows(null, { pending: flag === true, error: flag === 'error' });
   }
-  // The big message replaces the table on the sim board only; Jack's board always has rows.
-  function drawEmpty() {
+  // Nothing to say = nothing above the table. The big message replaces the table on the sim board
+  // only; Jack's board always has rows, so a problem there is one line above it.
+  function draw() {
     if (!root) return;
-    var on = !!state.empty && state.view === 'sims';
+    var on = !!state.empty && state.view === 'sims', pre = !!state.pending;
     $('empty').hidden = !on;
     $('emptyTitle').textContent = on ? state.empty.title : '';
     $('emptyBody').textContent = on ? state.empty.body : '';
+    $('problem').textContent = state.view === 'jacks' ? state.problem : '';
+    $('previewTag').hidden = $('btnSave').hidden = $('btnDiscard').hidden = !pre;
+    root.hidden = !(on || pre || $('msg').textContent || $('problem').textContent);
   }
-  function setMsg(text, kind) { var m = $('msg'); if (!m) return; m.textContent = text || ''; m.className = 's27-msg' + (kind ? ' ' + kind : ''); }
-  var NO_SAVED = ['No 2027 sim file saved yet.', 'Press UPDATE SIM FILE above and choose sim_lab\\preseason2027\\output\\2027_inhouse_early.csv. Jack\'s 2027 board is on the JACK\'S RANKS tab.'];
-  function setPreviewButtons(on) {
-    $('btnSave').hidden = !on; $('btnDiscard').hidden = !on; $('btnFile').hidden = on;
+  function setMsg(text, kind) {
+    clearTimeout(slow);
+    var m = $('msg'); if (!m) return;
+    m.textContent = text || ''; m.className = 's27-msg' + (kind ? ' ' + kind : '');
+    draw();
   }
+  // The answer to something he just did: gone by itself, or (a problem) until he has read it.
+  function tell(text, bad) {
+    if (bad && typeof window.mffAlert === 'function') window.mffAlert(text);
+    else if (typeof window.toast === 'function') window.toast(text);
+    else setMsg(text, bad ? 'err' : '');
+  }
+  var NO_SAVED = ['No 2027 sim file saved yet.', 'Press OPTIONS › UPDATE SIM FILE and choose sim_lab\\preseason2027\\output\\2027_inhouse_early.csv. Jack\'s own 2027 board is under JACK\'S RANKS.'];
 
   // ---------- data ----------
   function loadSaved() {
@@ -272,9 +250,12 @@
     stopFeed = db.collection(COLL).doc(DOC).onSnapshot({ includeMetadataChanges: true }, function (snap) {
       if (my !== mountId || !root) return;
       if (snap.metadata && (snap.metadata.fromCache || snap.metadata.hasPendingWrites)) {
-        if (!state.pending) setMsg('Waiting for the server to confirm the latest projections…');
+        // Normal for a moment; only worth a line when the answer stays away.
+        clearTimeout(slow);
+        if (!state.pending) slow = setTimeout(function () { setMsg('Waiting for the server to confirm the latest projections…'); }, 4000);
         return;
       }
+      clearTimeout(slow);
       if (!state.pending && !state.deferred) setMsg('');
       if (!snap.exists) { state.saved = null; if (!state.pending) showEmpty(NO_SAVED[0], NO_SAVED[1]); return; }
       var d = snap.data();
@@ -290,9 +271,10 @@
       catch (e) { showEmpty('The saved file couldn\'t be read.', e.message, 'error'); }
     }, function (e) {
       if (my !== mountId || !root || state.pending) return;
+      setMsg('');
       if (e && e.code === 'permission-denied') {
         showEmpty('The 2027 rankings database is locked for this account.',
-          'Only the admin account can read it. If you are signed in as the admin, the admin_sims rule in firestore.rules hasn\'t been deployed yet. You can still preview a file with UPDATE SIM FILE.', 'error');
+          'Only the admin account can read it. If you are signed in as the admin, the admin_sims rule in firestore.rules hasn\'t been deployed yet. You can still preview a file with OPTIONS › UPDATE SIM FILE.', 'error');
       } else {
         showEmpty('Couldn\'t load the 2027 rankings.', (e && e.message) || 'Check your connection and try again.', 'error');
       }
@@ -308,7 +290,8 @@
     jacksRef().get({ source: 'server' }).then(function (snap) {
       if (my !== mountId || !root) return;
       var d = snap.exists ? snap.data() : null;
-      jacksBase = { updatedAt: (d && d.updatedAt) || '' };
+      // Unsaved edits stay on screen (app.js), so the next save is still checked against the save they started from.
+      if (!(opts.holdFeed && opts.holdFeed())) jacksBase = { updatedAt: (d && d.updatedAt) || '' };
       opts.onJacks(d && d.data ? { exists: true, data: d.data, updatedAt: d.updatedAt || '' } : { exists: false });
     }).catch(function (e) {
       if (my !== mountId || !root) return;
@@ -346,7 +329,6 @@
 
   function onFile() {
     var f = this.files && this.files[0];
-    setMsg('');
     if (!f) return;
     var rd = new FileReader();
     rd.onload = function () {
@@ -357,26 +339,24 @@
         var bytes = new Blob([text]).size;
         if (bytes > MAX_CSV_BYTES) throw new Error('The file is too large to save (' + Math.round(bytes / 1024) + ' KB; the limit is ' + Math.round(MAX_CSV_BYTES / 1024) + ' KB).');
         state.pending = { csv: text, fileName: f.name, fileDate: f.lastModified || null, rowCount: parsed.rows.length };
-        setPreviewButtons(true);
         var canSave = !!db && isAdminUser(currentUser());
         $('btnSave').disabled = !canSave;
-        setMsg('Previewing ' + parsed.rows.length + ' rows from ' + f.name + '. ' + (canSave ? 'Nothing is saved until you press SAVE.' : 'Saving needs the admin sign-in and the database.'));
+        setMsg('Previewing ' + parsed.rows.length + ' rows from ' + f.name + '. ' + (canSave ? 'Nothing is saved until you press SAVE SIM FILE.' : 'Saving needs the admin sign-in and the database.'));
         showData(parsed, state.pending, true);
       } catch (e) {
-        state.pending = null;
-        setMsg(e.message, 'err');
+        $('file').value = '';   // so the same file can be picked again once it is fixed
+        tell(e.message, true);
       }
     };
-    rd.onerror = function () { setMsg('Couldn\'t read that file.', 'err'); };
+    rd.onerror = function () { tell('Couldn\'t read that file.', true); };
     rd.readAsText(f);
   }
   function onDiscard() {
     state.deferred = false;
-    state.pending = null; $('file').value = ''; setPreviewButtons(false); setMsg('');
-    $('previewTag').hidden = true;
+    state.pending = null; $('file').value = ''; setMsg('');
     if (state.saved) { try { showData(toRows(state.saved.csv || ''), state.saved, false); } catch (e) { showEmpty('The saved file couldn\'t be read.', e.message); } }
     else if (db) loadSaved();
-    else showEmpty(NO_SAVED[0], LOCAL && !isAdminUser(currentUser()) ? 'Local preview: press UPDATE SIM FILE to preview a file.' : NO_SAVED[1]);
+    else showEmpty(NO_SAVED[0], LOCAL && !isAdminUser(currentUser()) ? 'Local preview: press OPTIONS › UPDATE SIM FILE to preview a file.' : NO_SAVED[1]);
   }
   function onSave() {
     var p = state.pending, btn = $('btnSave'), u = currentUser(), my = mountId;
@@ -385,9 +365,9 @@
     var doc = { csv: p.csv, fileName: p.fileName, fileDate: p.fileDate, rowCount: p.rowCount, savedAt: new Date().toISOString(), savedBy: u.email };
     db.collection(COLL).doc(DOC).set(doc).then(function () {
       if (my !== mountId || !root) return;
-      state.saved = doc; state.pending = null; $('file').value = ''; setPreviewButtons(false);
+      state.saved = doc; state.pending = null; $('file').value = ''; setMsg('');
       showData(toRows(doc.csv), doc, false);
-      setMsg('Saved ' + doc.rowCount + ' rows to the private database.', 'ok');
+      tell('2027 sim file saved: ' + doc.rowCount + ' players');
     }).catch(function (e) {
       if (my !== mountId || !root) return;
       btn.disabled = false;
@@ -406,31 +386,22 @@
     mountId++;
     state = fresh();
     opts = o || {};
-    state.sf = !!opts.sf;
     container.innerHTML = HTML;
     root = container.querySelector('.s27-bar');
     $('file').addEventListener('change', onFile);
-    $('btnFile').addEventListener('click', function () { $('file').click(); });
     $('btnDiscard').addEventListener('click', onDiscard);
     $('btnSave').addEventListener('click', onSave);
-    $('btnSeed').addEventListener('click', function () { if (opts.onSeed) opts.onSeed(); });
-    $('fmt').addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-fmt]'); if (!b) return;
-      state.sf = b.getAttribute('data-fmt') === 'SF';
-      drawFmt();
-      if (opts.onFmt) opts.onFmt(state.sf);
-    });
 
     var admin = isAdminUser(currentUser());
     var tellJacks = function (res) { if (opts.onJacks) opts.onJacks(res); };
-    if (!admin && !LOCAL) { $('btnFile').hidden = true; showEmpty('This board isn\'t available for this account.', 'Sign in with the admin Google account, then open the tab again.'); tellJacks({ error: 'not the admin account' }); return; }
-    if (!admin) { showEmpty('Local preview, not signed in as admin.', 'Press UPDATE SIM FILE to preview a file. Nothing is read from or saved to the database.'); tellJacks({ local: true }); return; }
-    showEmpty('Loading the 2027 sim file…', '', true);
+    if (!admin && !LOCAL) { state.locked = true; showEmpty('This board isn\'t available for this account.', 'Sign in with the admin Google account, then open 2027 REDRAFT again.'); tellJacks({ error: 'not the admin account' }); return; }
+    if (!admin) { showEmpty('Local preview, not signed in as admin.', 'Press OPTIONS › UPDATE SIM FILE to preview a file. Nothing is read from or saved to the database.'); tellJacks({ local: true }); return; }
+    if (!(opts.hasRows && opts.hasRows())) showEmpty('Loading the 2027 sim file…', '', true);
     var my = mountId;
     var go = function () {
       if (my !== mountId || !root) return;
       try { db = firebase.firestore(); } catch (e) { db = null; }
-      if (!db) { showEmpty('The database isn\'t available right now.', 'Reload the site and open the tab again. You can still preview a file with UPDATE SIM FILE.', 'error'); tellJacks({ error: 'database not available' }); return; }
+      if (!db) { showEmpty('The database isn\'t available right now.', 'Reload the site and open 2027 REDRAFT again. You can still preview a file with OPTIONS › UPDATE SIM FILE.', 'error'); tellJacks({ error: 'database not available' }); return; }
       loadSaved();
       loadJacks();
     };
@@ -438,36 +409,28 @@
   }
   function unmount() {
     mountId++;
+    clearTimeout(slow);
     if (stopFeed) { stopFeed(); stopFeed = null; }
     if (root && root.parentNode) root.parentNode.innerHTML = '';
     root = null; state = fresh(); opts = {};
   }
-  // app.js: the matched-player / placeholder line and the scoring note.
-  function setNote(info, scoring) {
+  // app.js: which 2027 model is on screen, and what is wrong with Jack's board ('' = nothing).
+  function setView(view, problem) {
     if (!root || !state) return;
-    state.note = info || '';
-    $('scoring').textContent = state.rows.length ? (scoring || '') : '';
-    drawInfo();
-  }
-
-  // app.js: which 2027 model is on screen, the format, and whether COPY SIM ORDER applies.
-  function setView(view, o) {
-    if (!root || !state) return;
-    o = o || {};
     state.view = view === 'jacks' ? 'jacks' : 'sims';
-    state.sf = !!o.sf;
-    state.canSeed = !!o.canSeed;
-    $('btnSeed').hidden = !(state.view === 'jacks' && state.canSeed);
-    drawEmpty(); drawFmt(); drawInfo();
+    state.problem = problem || '';
+    draw();
   }
+  // OPTIONS > UPDATE SIM FILE.
+  function openFile() { if (root && !state.locked) $('file').click(); }
 
   function resumeFeed() {
     if (root && state.deferred && !state.pending && state.saved) {
       state.deferred = false;
       setMsg('');
       try { showData(toRows(state.saved.csv || ''), state.saved, false); }
-      catch (e) { setMsg('Unable to load the new projections. Reopen the 2027 tab.', 'err'); }
+      catch (e) { setMsg('Unable to load the new projections. Open 2027 REDRAFT again.', 'err'); }
     }
   }
-  window.MFFSim2027 = { mount: mount, unmount: unmount, setNote: setNote, setView: setView, saveJacks: saveJacks, resumeFeed: resumeFeed };
+  window.MFFSim2027 = { mount: mount, unmount: unmount, setView: setView, openFile: openFile, saveJacks: saveJacks, resumeFeed: resumeFeed };
 })();

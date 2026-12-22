@@ -18321,12 +18321,13 @@ function _getTeamForPlayerYear(playerName, yr) {
 // different teams stays unknown rather than guessed.
 function _careerTmNear(career, yr) {
   if (!career || !career.length) return null;
+  career = career.filter(s => !_isTotalRow(s));   // "2TM" is no club: the rows after it name them
   const row = career.find(s => s.yr === yr);
   if (row && row.tm) return row.tm;
   let prev = null, next = null;
   career.forEach(s => {
     if (!s.tm || !s.yr) return;
-    if (s.yr < yr && (!prev || s.yr > prev.yr)) prev = s;
+    if (s.yr < yr && (!prev || s.yr >= prev.yr)) prev = s;
     if (s.yr > yr && (!next || s.yr < next.yr)) next = s;
   });
   if (prev && next) return prev.tm === next.tm ? prev.tm : null;
@@ -21261,11 +21262,12 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   const fmt = scoringFormat || 'half';
   const recAdj = fmt === 'ppr' ? 0.5 : fmt === 'std' ? -0.5 : 0;
 
-  const adjusted = weeks.map(w => {
+  const inFmt = w => {
     const recs = w.rec || 0;
     const adjFpts = Math.round((w.fpts + recs * recAdj) * 10) / 10;
     return { ...w, fpts: adjFpts };
-  });
+  };
+  const adjusted = weeks.map(inFmt);
 
   // Find best week fpts for highlighting
   const bestFpts = adjusted.length ? Math.max(...adjusted.map(w => w.fpts)) : 0;
@@ -21317,7 +21319,7 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   hdr += '</tr>';
 
   const _posStatCols = isQB ? 8 : isRB ? 10 : 8;   // RB/WR/TE include RT% (2026-09-14)
-  let rows = full.map(w => {
+  const rowOf = w => {
     if (w._bye || w._dnp || w._upcoming) {
       const oppCell = w._bye ? '<span style="font-style:italic">BYE</span>'
         : w._upcoming ? w.opp : '—';
@@ -21382,7 +21384,8 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
     }
     row += '</tr>';
     return row;
-  }).join('');
+  };
+  let rows = full.map(rowOf).join('');
 
   // Add totals row
   const totals = {fpts:0,py:0,ptd:0,int:0,pa:0,pc:0,ry:0,rtd:0,ra:0,fl:0,rec:0,rcy:0,rctd:0,tgt:0};
@@ -21418,6 +21421,14 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   else totalRow += _totTsCell+_totRtCell+'<td>'+totals.tgt+'</td><td>'+totals.rec+'</td><td>'+totals.rcy+'</td><td>'+_totTd+'</td><td>'+totals.ry+'</td><td>'+totals.fl+'</td>';
   totalRow += '</tr>';
   if (adjusted.length) rows += totalRow;
+
+  // Playoff games stand below the total and count in none of it (index.html _setPlayoffGamesApart).
+  const playoffs = (wd && wd.playoffs && wd.playoffs[season]) || [];
+  if (playoffs.length) {
+    const wildCard = +season >= 2021 ? 19 : playoffs[0].po ? 19 : 18;   // the 1970-98 logs number the rounds 19-22
+    rows += '<tr><td colspan="' + (hdr.split('<th').length - 1) + '" style="text-align:left;color:var(--text2);font-weight:700;letter-spacing:.5px">PLAYOFFS (not in the total)</td></tr>'
+      + playoffs.map(inFmt).sort((a, b) => a.wk - b.wk).map(w => rowOf(w).replace('>' + w.wk + '</td>', '>' + (['WC', 'DIV', 'CONF', 'SB'][w.wk - wildCard] || w.wk) + '</td>')).join('');
+  }
 
   let chart = '';
   if (withChart) {
@@ -21553,6 +21564,11 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
   const mode = statMode || 'tot';
   const recAdj = fmt === 'ppr' ? 0.5 : fmt === 'std' ? -0.5 : 0;
 
+  // A season with a move: total row ("2TM"), then a row per club. The club rows name their own club;
+  // rank, snaps, targets and shares are known for the whole season only and stay on the total row.
+  const _inYear = {}, _whole = new Set(c.filter(_isTotalRow).map(y => y.yr));
+  c.forEach(y => { _inYear[y.yr] = (_inYear[y.yr] || 0) + 1; });
+
   const adjusted = c.map(y => {
     const recs = y.rc || 0;
     const adjFpts = Math.round((y.fpts + recs * recAdj) * 10) / 10;
@@ -21560,7 +21576,9 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
     // K/DST: stored fpts can be 0/garbage while ppg is real (same trust rule
     // as adj25ppg) — keep the stored ppg instead of the recomputed one.
     if (isK && y.ppg != null && y.ppg !== 0 && !y._k) adjPpg = y.ppg;
-    return { ...y, fpts: adjFpts, ppg: adjPpg, _ex: _careerExtras(d.n, y.yr) };
+    const part = _whole.has(y.yr) && !_isTotalRow(y);
+    return { ...y, fpts: adjFpts, ppg: adjPpg, _part: part,
+      _ex: part ? { tgt: null, pc: y.pc != null ? y.pc : null, pa: y.pa != null ? y.pa : null } : _careerExtras(d.n, y.yr) };
   });
 
   // Fill in missing years with zero rows
@@ -21577,7 +21595,7 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
   }
 
   // A few-game current season doesn't get the best-year highlight.
-  const _done = filled.filter(y => !y._gap && !y._toDate);
+  const _done = filled.filter(y => !y._gap && !y._toDate && !y._part);
   const bestPPG = Math.max(...(_done.length ? _done : filled.filter(y => !y._gap)).map(y => y.ppg));
 
   const _avg = (v, gp) => gp > 0 ? ((v || 0) / gp).toFixed(1) : '—';
@@ -21719,7 +21737,7 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
       ['Y/RR', 'Yards per route run', _yrrF, rc.yrr]
     ];
     // Rushing block: colored + CAR% for RBs; neutral context stats for WR/TE
-    const _carVal = (y, tm) => _carPctSeason(tm, y.yr, y.ra, d.n);
+    const _carVal = (y, tm) => y._part ? null : _carPctSeason(tm, y.yr, y.ra, d.n);
     const _carCol = ['RUSH%', 'Share of team carries that season (weeks played)', (y, tm) => {
       const v = _carVal(y, tm);
       return v != null ? v.toFixed(1) + '%' : '—';
@@ -21757,14 +21775,15 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
 
   let rows = filled.map(y => {
     const isGap = y._gap;
-    const isBest = !isGap && y.ppg === bestPPG ? ' class="best-yr"' : '';
+    const isBest = !isGap && !y._part && y.ppg === bestPPG ? ' class="best-yr"' : '';
     const tm = isGap ? getCareerTeamAbbr(d.n, y.yr, curAbbr) : (_getWeeklyTeam(d.n, y.yr) || y.tm || getCareerTeamAbbr(d.n, y.yr, curAbbr));
-    const dimStyle = isGap ? ' style="color:var(--text2);opacity:.45"' : '';
+    const club = !isGap && _inYear[y.yr] > 1 && y.tm ? _cardClub(y.tm, y.yr) : tm;
+    const dimStyle = isGap ? ' style="color:var(--text2);opacity:.45"' : y._part ? ' style="opacity:.65"' : '';
     let row = '<tr' + dimStyle + '>';
     row += y._toDate
       ? '<td title="Season to date — ' + y.gp + ' game' + (y.gp > 1 ? 's' : '') + ' played">' + y.yr + '</td>'
       : '<td' + isBest + '>' + y.yr + '</td>';
-    row += '<td style="color:var(--text2)">' + tm + '</td>';
+    row += '<td style="color:var(--text2)">' + club + '</td>';
     const ageInSeason = d.age != null ? d.age - (2026 - y.yr) : (d.birthYear != null ? y.yr - d.birthYear : '—');
     row += '<td style="color:var(--text2)">' + ageInSeason + '</td>';
     row += isGap ? '<td>—</td>' : _statCell(y.gp, y.gp, 6, 16);
@@ -21776,7 +21795,7 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
       if (_fptsColor) {
         row += '<td class="fpts-cell" style="color:' + _fptsColor + ';font-weight:700">' + y.ppg + '</td>';
       } else {
-        const ppgClass = y.ppg === bestPPG ? ' class="fpts-cell best-yr"' : ' class="fpts-cell"';
+        const ppgClass = y.ppg === bestPPG && !y._part ? ' class="fpts-cell best-yr"' : ' class="fpts-cell"';
         row += '<td' + ppgClass + '>' + y.ppg + '</td>';
       }
       if (mode === 'tot') row += '<td class="fpts-cell">' + y.fpts + '</td>';
@@ -21786,11 +21805,11 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
         : (y.gp >= (y._toDate ? _season26MinGp(d.s, fmt) : 8) ? y.ppg : null);
       const _histFin = (y._k && y._k.fin != null) ? y._k.fin
         : (y._d && y._d.fin != null) ? y._d.fin : null;
-      const _seasonRk = _histFin != null ? _histFin
+      const _seasonRk = y._part ? null : _histFin != null ? _histFin
         : y._toDate ? _seasonPosRank2026(d.s, _rkVal, fmt, mode === 'tot' ? 'tot' : 'ppg')
         : _seasonPosRank(d.s, y.yr, d.n, _rkVal, fmt, mode === 'tot' ? 'tot' : 'ppg');
       row += '<td' + _posRankStyle(_seasonRk, d.s) + '>' + (_seasonRk != null ? _seasonRk : '—') + '</td>';
-      const _snp = _snapSeason(d.n, y.yr);
+      const _snp = y._part ? null : _snapSeason(d.n, y.yr);
       row += _statCell(_snp != null ? Math.round(_snp) + '%' : '—', _snp, 40, 90);
       row += cols.map(col => {
         const disp = col[2](y, tm);
@@ -21805,7 +21824,7 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
 
   let chart = '';
   if (withChart) {
-    chart = _fptsBarChartHtml(filled.map(y => ({
+    chart = _fptsBarChartHtml(filled.filter(y => !y._part).map(y => ({
       label: "'" + String(y.yr).slice(2),
       value: y._gap ? 0 : (mode === 'tot' ? y.fpts : y.ppg),
       color: y._gap ? null : posFptsColor(y.ppg, d.s),
@@ -27531,7 +27550,7 @@ function renderCompareGrid() {
       const removeBtn = isSearch 
         ? `<button class="remove-from-search" data-key="${sr._key}">&times;</button>`
         : `<button class="remove-from-compare" data-idx="${d.idx}">&times;</button>`;
-      const career = d.career || [];
+      const career = _careerSeasons(d.career);
       const bestSzn = career.reduce((b, s) => (s.fpts && (!b || s.fpts > b.fpts)) ? s : b, null);
       const totalGp = career.reduce((sum, s) => sum + (s.gp || 0), 0);
       const totalFpts = career.reduce((sum, s) => sum + (s.fpts || 0), 0);
@@ -27560,7 +27579,7 @@ function renderCompareGrid() {
               <div class="card-rank-box"><div class="lbl">Best PPG</div><div class="num green">${bestSzn.ppg}</div></div>
               <div class="card-rank-box"><div class="lbl">Best Pts</div><div class="num green">${bestSzn.fpts}</div></div>
               <div class="card-rank-box"><div class="lbl">Best Yr</div><div class="num accent">${bestSzn.yr}</div></div>
-              <div class="card-rank-box"><div class="lbl">Seasons</div><div class="num accent">${career.length}</div></div>
+              <div class="card-rank-box"><div class="lbl">Seasons</div><div class="num accent">${new Set(career.map(s => s.yr)).size}</div></div>
             </div>
             <div class="card-rank-row" style="grid-template-columns:1fr 1fr;margin-top:.4rem">
               <div class="card-rank-box"><div class="lbl">Career GP</div><div class="num accent">${totalGp}</div></div>
@@ -35553,6 +35572,22 @@ window.MffArcade.watch();
 // category has strictly LOWER fpts, so it loses — while the documented
 // "fresher PFR totals win" RB cases (Freeman McNeil 6293→7146 rush yds) have
 // HIGHER totals and still win.
+// A season with a mid-season move has its total row first ("2TM") and a row per club after it. Adding up a
+// career or counting its seasons takes every season once: the total row where there is one.
+function _isTotalRow(s){ return !!(s && /^\dTM$/i.test(s.tm || '')); }
+function _careerSeasons(career){
+  if (!career || !career.some(_isTotalRow)) return career || [];
+  const split = new Set(career.filter(_isTotalRow).map(s => s.yr));
+  return career.filter(s => _isTotalRow(s) || !split.has(s.yr));
+}
+// The club code a card shows, from any code of the older lists ("NOR", "SDG", "STL" in 1985 = the Cardinals).
+function _cardClub(code, yr){
+  const u = String(code || '').toUpperCase();
+  if (u === 'STL' && yr <= 1987) return 'ARI';
+  if ((u === 'BAL' || u === 'BLT') && yr <= 1983) return 'IND';
+  if (u === 'HOU' && yr <= 1996) return 'TEN';
+  return _FACE_TEAM_ALIAS[u] || (u.length > 4 ? code : u);
+}
 function _careerFptsSum(c){ let s = 0; if (c && c.length) for (let i = 0; i < c.length; i++) s += (c[i].fpts || 0); return s; }
 function _careerReplaces(cand, cur){
   const cl = (cand && cand.length) || 0, ul = (cur && cur.length) || 0;
@@ -35568,16 +35603,16 @@ function _careerReplaces(cand, cur){
 // Per-season Y/RR only exists in the d.js careers (PFF exports + the
 // scripts/build_nfl_yprr.py backfill) — LEGEND_CAREERS / ALL_PLAYERS_DB
 // careers don't carry it. When a replacement career wins, copy yrr across
-// by year so the card's Career Stats column survives the swap. Years the
-// replacement splits into multiple stint rows (mid-season trades) are left
-// blank: the d.js value is full-season and would mislabel a partial stint.
+// by year so the card's Career Stats column survives the swap. Where the
+// replacement splits a year into a row per club (mid-season trades) only its
+// total row gets it: the d.js value is full-season and would mislabel a partial stint.
 function _carryYrr(from, to){
   if (!from || !to || from === to || !from.length || !to.length) return to;
   const byYr = {}, stints = {};
   from.forEach(s => { if (s && s.yr != null && s.yrr != null) byYr[s.yr] = s.yrr; });
   to.forEach(s => { if (s && s.yr != null) stints[s.yr] = (stints[s.yr] || 0) + 1; });
   to.forEach(s => {
-    if (s && s.yr != null && s.yrr == null && stints[s.yr] === 1 && byYr[s.yr] != null) s.yrr = byYr[s.yr];
+    if (s && s.yr != null && s.yrr == null && (stints[s.yr] === 1 || _isTotalRow(s)) && byYr[s.yr] != null) s.yrr = byYr[s.yr];
   });
   return to;
 }
@@ -35956,7 +35991,7 @@ if (typeof LEGEND_CAREERS !== 'undefined') HP.forEach(p => {
   D.push({
     n: p.n, a: 999, p: 0, s: p.s, r: p.s + '\u2014', t: primaryTeam,
     p25: null, p24: null, p23: null, age: null,
-    cyr: null, out: null, sal: null, dr: null, exp: career.length || null, role: null, inj: null,
+    cyr: null, out: null, sal: null, dr: null, exp: _careerSeasons(career).length || null, role: null, inj: null,
     s25: null, career: career, da: 999, sa: 999, idx: D.length, myRank: D.length + 1,
     round: 99, notes: '', _retired: true, _debut: debut, _last: last,
     _slImg: (window._mffHeadshotUrl && window._mffHeadshotUrl(p.n, { size: 'lg', team: primaryTeam })) || null
@@ -36007,7 +36042,7 @@ function _applyLegendCareerBindings() {
         n: p.n, a: 999, p: 0, s: p.s, r: p.s + '—', t: primaryTeam,
         p25: null, p24: null, p23: null, age: bio.b ? _calcAge(bio.b) : null,
         _height: bio.h || null, _weight: bio.w || null, _college: bio.c || null, _number: bio.j != null ? bio.j : null,
-        cyr: null, out: null, sal: null, dr: bio.dr || null, exp: career.length || null, role: null, inj: null,
+        cyr: null, out: null, sal: null, dr: bio.dr || null, exp: _careerSeasons(career).length || null, role: null, inj: null,
         s25: null, career: career, da: 999, sa: 999, idx: D.length, myRank: D.length + 1,
         round: 99, notes: '', _retired: true, _debut: debut, _last: last,
         _slImg: (window._mffHeadshotUrl && window._mffHeadshotUrl(p.n, { size: 'lg', team: primaryTeam })) || null
@@ -58810,7 +58845,7 @@ function gameDocFields(doc,keys) {
 
     D.forEach(d => {
       if (!d.n || !d.s || !['QB','RB','WR','TE'].includes(d.s)) return;
-      const career = d.career || (typeof LEGEND_CAREERS !== 'undefined' && LEGEND_CAREERS[d.n] ? LEGEND_CAREERS[d.n] : []);
+      const career = _careerSeasons(d.career || (typeof LEGEND_CAREERS !== 'undefined' && LEGEND_CAREERS[d.n] ? LEGEND_CAREERS[d.n] : []));
       if (!career.length) return;
       _addedNames.add(d.n);
 
@@ -59368,7 +59403,7 @@ function gameDocFields(doc,keys) {
       const career = [];
       const d = D.find(dd => dd.n === p.name);
       if (d) {
-        const c = d.career || (typeof LEGEND_CAREERS !== 'undefined' && LEGEND_CAREERS[d.n] ? LEGEND_CAREERS[d.n] : []);
+        const c = _careerSeasons(d.career || (typeof LEGEND_CAREERS !== 'undefined' && LEGEND_CAREERS[d.n] ? LEGEND_CAREERS[d.n] : []));
         c.forEach(s => {
           if (s.gp && s.gp > 0 && s.fpts) career.push(s);
         });

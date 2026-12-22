@@ -6024,11 +6024,30 @@ window._ensureBbmData = (function() {
 // degrades to null and is repainted by the re-render below; every other reader is
 // on demand for player cards, populated comparisons and games with historical stats.
 const WEEKLY_STATS = (typeof WEEKLY_STATS_ACTIVE !== 'undefined') ? Object.assign({}, WEEKLY_STATS_ACTIVE) : {};
+// Playoff games are no part of a season. Some older logs carry them as the weeks after the schedule
+// (Sony Michel 2018: weeks 18-21), so they move from seasons[yr] to playoffs[yr]: every total, average,
+// best week, split and rank then counts the regular season only. The game log on the player card lists
+// them below the season total (buildWeeklyTable). Safe to run again.
+function _setPlayoffGamesApart(logs) {
+  for (const name in logs) {
+    const p = logs[name];
+    for (const yr in (p && p.seasons) || {}) {
+      const last = +yr >= 2021 || +yr === 1993 ? 18 : 17;
+      const inPlayoffs = function(g) { return g.po || g.wk > last; };
+      const games = p.seasons[yr], po = games.filter(inPlayoffs);
+      if (!po.length) continue;
+      (p.playoffs = p.playoffs || {})[yr] = po;
+      if (po.length === games.length) delete p.seasons[yr];
+      else p.seasons[yr] = games.filter(function(g) { return !inPlayoffs(g); });
+    }
+  }
+}
 let _wsActiveMerged = (typeof WEEKLY_STATS_ACTIVE !== 'undefined');
 function _mergeWeeklyStatsActive() {
   if (_wsActiveMerged || typeof WEEKLY_STATS_ACTIVE === 'undefined') return;
   _wsActiveMerged = true;
   for (const name in WEEKLY_STATS_ACTIVE) WEEKLY_STATS[name] = WEEKLY_STATS_ACTIVE[name];
+  _setPlayoffGamesApart(WEEKLY_STATS);
   // Repaint so the L4 PPG column (blank at first paint while ACTIVE was still loading)
   // fills in. Default sort is by rank, so this fills cells without reordering.
   if (typeof window.render === 'function') { try { window.render(); } catch(e) {} }
@@ -6051,6 +6070,7 @@ function _mergeWeeklyStatsRetired() {
       });
     }
   }
+  _setPlayoffGamesApart(WEEKLY_STATS);
   // Retired weekly stats just merged — rebuild Elite Pull pools so the 2000s/
   // 2010s era pools pick up the legends. Without this, initGwPool's first
   // 3s-timer run can fire before retired weekly has parsed, leaving era pools
@@ -6073,6 +6093,7 @@ document.addEventListener('mff:weeklydata', _mergeWeeklyStatsRetired);
 // name-collision bug). Runs after the main bundle: _loadWeeklyLegacy chains behind _loadWeeklyData.
 function _mergeWeeklyStatsLegacy() {
   if (typeof WEEKLY_STATS_LEGACY === 'undefined' || typeof WEEKLY_STATS === 'undefined') return;
+  _setPlayoffGamesApart(WEEKLY_STATS_LEGACY);
   var legends = (typeof LEGEND_CAREERS !== 'undefined') ? LEGEND_CAREERS : {};
   // Key by the site's spelling when it differs only in dots/spaces ("O.J. Simpson" -> "O. J. Simpson").
   var normKey = function(n) { return n.toLowerCase().replace(/\s+(jr|sr|ii|iii|iv)\.?$/, '').replace(/[^a-z]/g, ''); };
@@ -6113,7 +6134,11 @@ function _mergeWeeklyStatsLegacy() {
     }
     if (!cur) cur = WEEKLY_STATS[name] = { pos: rec.pos, seasons: {} };
     cur._pfr = ids[0];
-    for (var y in rec.seasons) { if (!cur.seasons[y]) { cur.seasons[y] = rec.seasons[y]; merged++; } }
+    for (var y in rec.seasons) {
+      if (cur.seasons[y]) continue;
+      cur.seasons[y] = rec.seasons[y]; merged++;
+      if (rec.playoffs && rec.playoffs[y]) (cur.playoffs = cur.playoffs || {})[y] = rec.playoffs[y];
+    }
   }
   // LEGEND_CAREERS carries some names in two spellings ("O. J. Simpson" and "O.J. Simpson");
   // point every spelling without its own weekly record at the merged one.

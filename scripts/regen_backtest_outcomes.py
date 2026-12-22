@@ -91,6 +91,22 @@ def make_mapper(bp):
     return f
 
 
+def regular_season(rec):
+    """The game logs of some players also hold their playoff games, as the weeks after the
+    schedule (from 19 since 2021, from 18 before): they are no part of a season."""
+    if not isinstance(rec, dict) or not isinstance(rec.get("seasons"), dict):
+        return rec
+    out = {}
+    for yr, weeks in rec["seasons"].items():
+        if str(yr).isdigit() and isinstance(weeks, list):
+            last = 18 if int(yr) >= 2021 or int(yr) == 1993 else 17
+            weeks = [w for w in weeks if not w.get("po") and (w.get("wk") or 0) <= last]
+            if not weeks:
+                continue
+        out[yr] = weeks
+    return dict(rec, seasons=out)
+
+
 def window_complete(entry, season):
     ry = min(s["yr"] for s in entry["seasons"]) if entry.get("seasons") else None
     if ry is None:
@@ -113,6 +129,7 @@ def main():
     data = gb.load_all_data()
     old = data["backtest"]
     weekly = dict(data["weekly_retired"]); weekly.update(data["weekly_active"])
+    weekly = {n: regular_season(r) for n, r in weekly.items()}
     wk_nrm = {nrm(k): k for k in weekly}
     cb_nrm = {nrm(k): k for k in data["combine"]}
     all_seasons = {n: gb.get_player_seasons(r) for n, r in weekly.items()}

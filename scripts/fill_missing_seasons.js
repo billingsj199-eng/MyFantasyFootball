@@ -90,6 +90,7 @@ function csv(text) {
   return out.map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
 const REF = JSON.parse(read('.nflfastr_cache/official_weekly.json'));
+const LACKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'games_nflverse_lacks.json'), 'utf8'));   // the reference has these games by now, the site's files may not
 const NOW = new Date(), CUR = Math.max(...Object.keys(REF.b).map(Number));
 const THROUGH = NOW.getFullYear() > CUR && NOW.getMonth() >= 1 ? CUR : CUR - 1;   // the season in progress belongs to the weekly jobs
 const INFO = {}; csv(fs.readFileSync(PLAYERS_CSV, 'utf8')).forEach(r => { if (r.gsis_id) INFO[r.gsis_id] = r; });
@@ -126,6 +127,14 @@ Object.values(P).forEach(p => {
 for (const k in OLD) if (!linked[k]) {
   const o = OLD[k], p = P[k] = { id: k, n: o.n, pos: o.pos, by: o.by, pfr: k, s: {}, old: true };
   o.seasons.forEach(q => { p.s[q.yr] = oldRow(q); }); know(nm(o.n), p);
+}
+// Before 1970, and what lies under that list's points floor: the official seasons of the old legends with a card.
+// .whole = every season since 1950 is known, so any other one on file is made up. .clubs = the halves of a season with two clubs.
+const OLDER = JSON.parse(fs.readFileSync(path.join(__dirname, 'old_seasons.json'), 'utf8')).players;
+for (const n in OLDER) {
+  const o = OLDER[n], p = linked[o.id] || P[o.id] || (P[o.id] = { id: o.id, n, pos: o.pos, by: null, pfr: null, s: {}, old: true });
+  o.seasons.forEach(q => { p.s[q.yr] = oldRow(q); }); p.whole = true; know(nm(n), p);
+  for (const yr in o.clubs) if (p.s[yr]) p.s[yr].clubs = o.clubs[yr];
 }
 const people = name => { const k = nm(name); return [...new Set((KEYS[k] || []).concat(KEYS[ALIAS[k]] || []))]; };
 
@@ -320,10 +329,10 @@ const best = {};                                               // name -> {year:
 const COUNTS = ['py', 'ptd', 'int', 'ra', 'ry', 'rtd', 'rc', 'rcy', 'rctd', 'fl'];
 function match(n, p, yr, rows, kind) {
   const to = +yr < 1999 && p && p.s[yr] ? seasonRow('lc', p, yr) : (best[n] || {})[yr], i = rows.length > 1 ? rows.findIndex(allClubs) : 0, r = rows[i];
-  const tm = kind === 'lc' && r && !r.tm && clubOf(p, yr);
-  if (!to || !r || otherLeague(r) || (!tm && Math.abs((r.fpts || 0) - to.fpts) < .15 && COUNTS.every(k => (r[k] || 0) === (to[k] || 0)))) return null;
+  const tm = kind === 'lc' && r && !r.tm && clubOf(p, yr), same = to && r && Math.abs((r.fpts || 0) - to.fpts) < .15 && COUNTS.every(k => (r[k] || 0) === (to[k] || 0));
+  if (!to || !r || otherLeague(r) || (!tm && same && (r.gp || 0) >= to.gp)) return null;
   const x = Object.assign({}, r, { gp: to.gp, fpts: to.fpts, ppg: to.ppg }, tm ? { tm } : {}); COUNTS.forEach(k => { x[k] = to[k] || 0; });
-  if (rows.length > 1) { x.gp = Math.max(r.gp || 0, to.gp); x.ppg = r1(x.fpts / x.gp); }
+  if (same || rows.length > 1) { x.gp = Math.max(r.gp || 0, to.gp); x.ppg = r1(x.fpts / x.gp); }              // the lower count left out games without a stat
   return rows.map((q, j) => j === i ? x : q);
 }
 
@@ -372,6 +381,7 @@ function repair(f, F) {
         by[yr].rows = isLog(F) ? logRows(F.kind, first.pos || POS[n] || p.pos, p, yr) : [seasonRow(F.kind, p, yr)]; touched = true;
         did('season corrected', f, n, yr + ': ' + s.gp + ' games, ' + s.pts + ' pts -> ' + ref.gp + ' games, ' + ref.pts + ' pts', p);
       } else if (official && !p.old && +yr >= 1999 && +yr <= THROUGH && !(p.s[yr] && p.s[yr].gp) && (s.yd || s.pts)) drop();      // he did not play that year
+      else if (F.kind === 'lc' && official && p.whole && !p.s[yr] && +yr >= 1950 && !rows.some(r => r.tm)) drop();                 // a guess
       else if (F.kind === 'ep' && +yr < 1999 && official && !(inLegends[n] || {})[yr]) drop();                                    // half of that file's 1990s rows are invented
     }
     if (official && !isLog(F)) for (const yr in p.s) if (!by[yr] && +yr <= THROUGH && (F.kind !== 'ap' || +yr >= 1999) && real(p.s[yr])) add(yr);
@@ -379,14 +389,33 @@ function repair(f, F) {
     if (F.kind === 'ap' && official) for (const yr in by) if (by[yr].rows.length === 1 && !by[yr].rows[0].tm && clubOf(p, yr)) {
       const r = Object.assign({}, by[yr].rows[0], { tm: clubOf(p, yr) }); by[yr] = { rows: [r] }; touched = true; did('club filled in', f, n, yr + ': ' + r.tm, p);
     }
+    if (official) for (const yr in LACKS) if (by[yr] && LACKS[yr][p.id]) {
+      const g = LACKS[yr][p.id].g[0], ref = p.s[yr], rows = by[yr].rows; let now = null;
+      if (isLog(F)) { if (!rows.some(x => x.wk === g.wk)) now = rows.concat(logRows(F.kind, first.pos || POS[n] || p.pos, p, yr).filter(x => x.wk === g.wk)).sort((x, y) => x.wk - y.wk); }
+      else if (F.kind === 'ap' && rows.length === 1 && rows[0].gp < ref.gp) {
+        const r = Object.assign({}, rows[0], { gp: ref.gp }); STATS.forEach(k => { if (k in r && r[k] === ref[k] - (g[k] || 0)) r[k] = ref[k]; });   // other numbers there are the league's season totals already
+        r.fpts = points(Object.assign({}, r, { tp: ref.tp, st: ref.st })); r.ppg = r1(r.fpts / r.gp); now = [r];
+      }
+      if (!now) continue;
+      did('missing game added', f, n, yr + ' week ' + g.wk + (isLog(F) ? '' : ': ' + rows[0].gp + ' games, ' + rows[0].fpts + ' pts -> ' + now[0].gp + ' games, ' + now[0].fpts + ' pts'), p); by[yr] = { rows: now }; touched = true;
+    }
     if (F.kind === 'ap') for (const yr in by) {
       const r = by[yr].rows[0], ref = +yr <= 2000 && official && p.s[yr]; if (!ref || !['py', 'ptd', 'ry', 'rtd', 'rc', 'rcy', 'rctd'].some(k => r[k] > ref[k])) continue;
       const pts = points(Object.assign({}, r, { tp: ref.tp, st: ref.st })); if (Math.abs(pts - r.fpts) < .15) continue;
       did('points worked out again', f, n, yr + ': ' + r.fpts + ' -> ' + pts, p); by[yr] = { rows: [Object.assign({}, r, { fpts: pts, ppg: r1(pts / r.gp) })] }; touched = true;
     }
+    // Two clubs in one season: the season itself comes first ("2TM"), then the halves. Every sum over a career relies on that row.
+    if (F.kind === 'lc') for (const yr in by) {
+      const l = by[yr].rows; if (l.length < 2 || l.some(allClubs) || l.some(otherLeague) || !l.some(r => r.gp || r.fpts)) continue;
+      const his = official && p.s[yr] && real(p.s[yr]) ? +yr < 1999 ? seasonRow('lc', p, yr) : (best[n] || {})[yr] : null, all = { yr: +yr, gp: 0, tm: '' };
+      if (his) Object.assign(all, his); else { ['gp', 'fpts'].concat(COUNTS).forEach(k => { all[k] = r1(l.reduce((s, r) => s + (r[k] || 0), 0)); }); all.ppg = all.gp ? r1(all.fpts / all.gp) : 0; }
+      const halves = l.filter(r => r.tm); all.tm = halves.length ? halves.length + 'TM' : clubOf(p, yr);
+      by[yr] = { rows: [all].concat(halves) }; touched = true; did('total of a season with two clubs added', f, n, yr + ': ' + l.map(r => (r.tm || '?') + ' ' + r.fpts).join(', ') + ' -> ' + all.tm + ' ' + all.gp + ' games, ' + all.fpts, p);
+    }
     if (F.kind === 'lc' || F.kind === 'ep') for (const yr in by) {
       const now = match(n, official ? p : null, yr, by[yr].rows, F.kind); if (!now) continue;
-      did('season matched to the official total', f, n, yr + ': ' + by[yr].rows.map(r => r.fpts).join('+') + ' -> ' + now.map(r => r.fpts).join('+'), p); by[yr] = { rows: now }; touched = true;
+      const show = (l, k) => l.map(r => r[k]).join('+'), k = show(by[yr].rows, 'fpts') === show(now, 'fpts') && show(by[yr].rows, 'gp') !== show(now, 'gp') ? 'gp' : 'fpts';
+      did(k === 'gp' ? 'games played raised' : 'season matched to the official total', f, n, yr + ': ' + show(by[yr].rows, k) + ' -> ' + show(now, k), p); by[yr] = { rows: now }; touched = true;
     }
     if (!touched) { F.next.push([m.at, first]); return; }
     const years = Object.keys(by).sort((x, y) => x - y);
@@ -463,6 +492,7 @@ function byClub(p, n) {                                         // club -> {year
   for (const yr in years) {
     if (+yr > THROUGH || p.s[yr] && !real(p.s[yr])) continue;
     const row = (best[n] || {})[yr], s = p.s[yr], clubs = {}; ((s && s.g) || []).forEach(g => { const t = fullClub(g.tm, +yr); (clubs[t] = clubs[t] || []).push(g); });
+    if (s && s.clubs) { s.clubs.forEach(q => put(fullClub(q.tm, +yr), yr, q)); continue; }
     if (Object.keys(clubs).length > 1) { for (const t in clubs) { const q = sum(clubs[t]); if (real(q)) put(t, yr, Object.assign(q, { fpts: q.pts })); } continue; }
     const r = row && !allClubs(row) && !otherLeague(row) ? row : s && !allClubs(s) ? Object.assign({}, s, { fpts: s.pts }) : null;
     if (r) put(s && s.g ? Object.keys(clubs)[0] : fullClub(s && s.tm && !allClubs(s) ? s.tm : r.tm, +yr), yr, r);                // the official club first: many old rows have none
@@ -476,10 +506,10 @@ const HPF = { text: read('hp.js'), next: [] };
     const mine = byClub(p, n), was = h ? h._bestByTeam || {} : {}, now = {}, own = h ? owners(h.n, perYear(Object.values(was)), h.s) : {}, gone = [];
     const under = (OLD[p.pfr] || OLD[p.id] || {}).tms || {}, small = new Set(Object.entries(under).map(([y, c]) => fullClub(c, +y)));   // clubs of years below that file's points floor
     for (const t in was) {
-      const r = was[t], q = own[r.yr], c = today(t), seasons = Object.values(mine[c] || {}), alien = q && q !== p, known = p.s[r.yr] && real(p.s[r.yr]) && !allClubs(p.s[r.yr]);
-      let top = seasons.concat(!alien && !known && !(+r.yr >= 1999 && !p.old) ? [r] : []).sort((x, y) => y.fpts - x.fpts)[0];
+      const r = was[t], q = own[r.yr], c = today(t), seasons = Object.values(mine[c] || {}), alien = q && q !== p, known = p.s[r.yr] && real(p.s[r.yr]) && !allClubs(p.s[r.yr]), madeUp = p.whole && (p.s[r.yr] ? p.s[r.yr].clubs : r.yr >= 1950 && !(best[n] || {})[r.yr]);
+      let top = seasons.concat(!alien && !known && !madeUp && !(+r.yr >= 1999 && !p.old) ? [r] : []).sort((x, y) => y.fpts - x.fpts)[0];
       const same = (mine[c] || {})[r.yr]; if (same && top && same.fpts > top.fpts - .05) top = same;
-      if (!top) { if (!small.has(c)) gone.push(c); did(alien ? 'season of a namesake dropped' : 'wrong season dropped', 'hp.js', n, t + ' ' + r.yr + ': ' + r.fpts, p); continue; }
+      if (!top || madeUp && !(top.fpts > 0)) { if (!top && !small.has(c)) gone.push(c); did(alien ? 'season of a namesake dropped' : 'wrong season dropped', 'hp.js', n, t + ' ' + r.yr + ': ' + r.fpts, p); continue; }
       if (differs(top, r)) { did('best season corrected', 'hp.js', n, t + ' ' + r.yr + ': ' + r.fpts + ' -> ' + top.yr + ': ' + top.fpts, p); now[t] = top; } else now[t] = r;
     }
     for (const c in mine) if (!Object.keys(was).some(t => today(t) === c) && Object.values(mine[c]).some(r => r.fpts > 0)) {
@@ -489,6 +519,7 @@ const HPF = { text: read('hp.js'), next: [] };
     if (!years.length) return h;
     let [from, to] = h ? h._yrs.split('-').map(Number) : [9999, 0]; const lo = Math.min(...years), hi = Math.max(...years);
     if (from > lo || from >= 1970 && lo - from > 2) from = lo; if (to < hi || to - hi > 2) to = hi;                              // up to two years without a stat may stay
+    if (p.whole) { const l = Object.keys(p.s).map(Number); if (from >= 1950) from = Math.min(...l); to = Math.max(...l); }
     const clubs = ((h && h._teams) || []).filter(t => !gone.includes(today(t))), yrs = from + '-' + to;
     Object.keys(now).forEach(t => { if (!clubs.some(x => today(x) === today(t))) clubs.push(t); });
     if (h && h._yrs !== yrs) did('years corrected', 'hp.js', n, h._yrs + ' -> ' + yrs, p);

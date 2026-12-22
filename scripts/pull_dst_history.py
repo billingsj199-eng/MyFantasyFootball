@@ -9,8 +9,9 @@ plus per-game logs for recent seasons.
 Sources (public nflverse-data release CSVs, no auth):
   stats_team_week_{yr}.csv   team-game rows w/ opponent + all def columns (1999+)
   nfldata games.csv          final scores (points allowed) + home/away
+  nflverse play-by-play      exclude offensive fumble recovery TDs
 
-Scoring (classic Yahoo/Sleeper default; raw stats kept so any scheme can be
+Scoring (MFF full opponent score; raw stats kept so any scheme can be
 recomputed downstream): sack 1, INT 2, fumble recovery 2, def/ST TD 6,
 safety 2, blocked kick 2, points allowed 0=10 / 1-6=7 / 7-13=4 / 14-20=1 /
 21-27=0 / 28-34=-1 / 35+=-4.
@@ -26,11 +27,16 @@ Outputs:
                        FIRST_WEEKLY_YEAR only (file size).
 
 Run from the project root: python scripts/pull_dst_history.py
+Rebuild the closed-season exceptions with --build-history-index.
 """
+import argparse
 import csv
+import gzip
 import io
 import json
 import os
+from collections import Counter
+from pathlib import Path
 import urllib.error
 import urllib.request
 
@@ -48,6 +54,73 @@ FIRST_WEEKLY_YEAR = 2020  # game logs only for recent seasons (file size)
 # nflverse code -> site TEAM_ABBR_MAP code (franchise moves fold into the
 # current franchise so e.g. the Chargers card shows its San Diego seasons)
 SITE_KEY = {"LA": "LAR", "SD": "LAC", "OAK": "LV", "STL": "LAR"}
+PBP_URL = ("https://github.com/nflverse/nflverse-data/releases/download/"
+           "pbp/play_by_play_{yr}.csv.gz")
+INDEX = Path(__file__).with_name("dst_offensive_recoveries.json")
+LAST_INDEX_YEAR = 2025
+
+
+def own_recovery_tds(stream):
+    """The team recovery TD field includes the offense recovering its own fumbles.
+    A kickoff return is a special teams play even when the receiving team is posteam.
+    """
+    rows = csv.reader(stream)
+    fields = next(rows)
+    td, season = fields.index("touchdown"), fields.index("season_type")
+    result, seen = Counter(), Counter()
+    for row in rows:
+        if not row or row[season] != "REG" or row[td] not in ("1", "1.0"):
+            continue
+        p = dict(zip(fields, row))
+        if num(p, "two_point_attempt") or not p.get("td_team"):
+            continue
+        tm = SITE_KEY.get(p["td_team"], p["td_team"])
+        k = p["game_id"] + ":" + tm
+        if num(p, "rush_touchdown") or num(p, "pass_touchdown"):
+            continue
+        seen[k] += 1
+        if (num(p, "fumble") and p["td_team"] == p["posteam"]
+                and not any(num(p, flag) for flag in ("kickoff_attempt", "punt_attempt", "field_goal_attempt"))):
+            result[k] += 1
+    return result, seen
+
+
+def read_plays(year, offline):
+    name = f"play_by_play_{year}.csv.gz"
+    if offline:
+        path = offline / name
+        if not path.exists():
+            path = Path(ROOT).parent / "pbp_cache" / name
+        with gzip.open(path, "rt", encoding="utf-8-sig", newline="") as stream:
+            return own_recovery_tds(stream)
+    req = urllib.request.Request(PBP_URL.format(yr=year), headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        with gzip.open(resp, "rt", encoding="utf-8-sig", newline="") as stream:
+            return own_recovery_tds(stream)
+
+
+def build_index(offline):
+    # Completed seasons only. Keep the daily job to one active-season play feed.
+    counts = {}
+    for year in range(FIRST_YEAR, LAST_INDEX_YEAR + 1):
+        own, seen = read_plays(year, offline)
+        if not seen:
+            raise ValueError(f"No scoring plays for {year}")
+        counts.update(own)
+    INDEX.write_text(json.dumps(dict(through=LAST_INDEX_YEAR, offensive=counts),
+                                indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def defense_counts(row, opponent, offensive):
+    # The offense's team sack count includes uncredited team sacks.
+    sacks = (num(opponent, "sacks_suffered") if opponent and
+             opponent.get("sacks_suffered") not in (None, "", "NA") else num(row, "def_sacks"))
+    team = SITE_KEY.get(row["team"], row["team"])
+    key = row["game_id"] + ":" + team
+    returns = int(num(row, "fumble_recovery_tds")) - offensive.get(key, 0)
+    if returns < 0:
+        raise ValueError(f"Recovery TD feeds disagree for {key}")
+    return sacks, int(num(row, "def_tds") + num(row, "special_teams_tds")) + returns
 
 
 def fetch(url):
@@ -81,9 +154,24 @@ def pa_pts(pa):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--offline", type=Path, help="Directory of archived nflverse CSVs, no downloads")
+    ap.add_argument("--build-history-index", action="store_true",
+                    help="Rebuild historical offensive recovery exceptions from play-by-play")
+    args = ap.parse_args()
+    if args.build_history_index:
+        build_index(args.offline)
+        return
+    index = json.loads(INDEX.read_text(encoding="utf-8"))
+    last_offline = (max(int(p.stem.split("_")[-1]) for p in args.offline.glob("stats_team_week_*.csv"))
+                    if args.offline else None)
+
+    def source(url):
+        return ((args.offline / url.rsplit("/", 1)[1]).read_text(encoding="utf-8-sig")
+                if args.offline else fetch(url))
     print("fetching games.csv (scores)...")
     games = {}  # game_id -> row
-    for g in csv.DictReader(io.StringIO(fetch(GAMES_URL))):
+    for g in csv.DictReader(io.StringIO(source(GAMES_URL))):
         games[g["game_id"]] = g
 
     history = {}  # site key -> {yr: season record}
@@ -91,17 +179,24 @@ def main():
     by_year = {}  # yr -> [season records] for finish ranks
 
     yr = FIRST_YEAR
-    while True:
+    while last_offline is None or yr <= last_offline:
         try:
-            text = fetch(TEAM_WEEK_URL.format(yr=yr))
+            text = source(TEAM_WEEK_URL.format(yr=yr))
         except urllib.error.HTTPError as e:
-            if e.code == 404:
+            if e.code == 404 and yr > LAST_INDEX_YEAR:
                 break
             raise
         cnt = 0
-        for row in csv.DictReader(io.StringIO(text)):
-            if row.get("season_type") != "REG":
-                continue
+        rows = [r for r in csv.DictReader(io.StringIO(text)) if r.get("season_type") == "REG"]
+        by_team = {(r["game_id"], SITE_KEY.get(r["team"], r["team"])): r for r in rows}
+        offensive = index["offensive"]
+        if yr > index["through"] and any(num(r, "fumble_recovery_tds") for r in rows):
+            offensive, seen = read_plays(yr, args.offline)
+            for (gid, team), r in by_team.items():
+                expected = sum(num(r, key) for key in ("fumble_recovery_tds", "def_tds", "special_teams_tds"))
+                if num(r, "fumble_recovery_tds") and seen[gid + ":" + team] != expected:
+                    raise ValueError(f"Play-by-play has not caught up with {gid} {team}")
+        for row in rows:
             g = games.get(row.get("game_id"))
             if not g or g.get("home_score") in (None, "", "NA"):
                 continue
@@ -116,10 +211,10 @@ def main():
                 continue
             away = key == g_away
             pa = int(float(g["home_score" if away else "away_score"]))
-            sck = num(row, "def_sacks")
+            other = by_team.get((row["game_id"], g_home if away else g_away))
+            sck, td = defense_counts(row, other, offensive)
             itc = int(num(row, "def_interceptions"))
             fr = int(num(row, "fumble_recovery_opp"))
-            td = int(num(row, "def_tds") + num(row, "special_teams_tds"))
             sfty = int(num(row, "def_safeties"))
             blk = int(num(row, "def_punt_blocks") + num(row, "def_pat_blocks")
                       + num(row, "def_fg_blocks"))

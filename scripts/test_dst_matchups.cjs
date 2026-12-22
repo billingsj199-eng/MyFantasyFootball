@@ -47,6 +47,14 @@ test('last four uses prior completed games, includes zeroes and weights rates by
   }
 });
 
+test('a lost fumble through the end zone counts only toward opponent giveaways', () => {
+  const {games,matchup} = setup();
+  games[1].giveaways = 1;
+  const row = matchup('NE',7);
+  assert.equal(row.defense.recent.turnovers,1.25);
+  assert.equal(row.offense.recent.turnovers,1.5);
+});
+
 test('missing charting suppresses only affected rates', () => {
   const {games,matchup} = setup();
   delete games[0].chart;

@@ -23,7 +23,7 @@ Outputs:
                        SD->LAC, OAK->LV, STL/LA->LAR); each row's tm keeps the
                        historical code.
   data/dst_weekly.js   window.DST_WEEKLY — { "JAX": { "2024": [ {wk,opp,sck,
-                       itc,fr,td,sfty,blk,pa,fpts,chart?}, ... ] } }, seasons >=
+                       itc,fr,td,sfty,blk,pa,fpts,chart?,giveaways?}, ... ] } }, seasons >=
                        FIRST_WEEKLY_YEAR only (file size).
 
 Run from the project root: python scripts/pull_dst_history.py
@@ -93,6 +93,14 @@ def passing_charts(year, folder=CHART_DIR):
             if team not in invalid and counts[0]:
                 result[wk, team] = counts
     return result
+
+
+def opponent_giveaways(other):
+    """A fumble through the end zone is a giveaway without a credited recovery."""
+    if not other or any(other.get(k) in (None, "", "NA") for k in
+                        ("passing_interceptions", "fumbles_lost_total")):
+        return None
+    return int(num(other, "passing_interceptions") + num(other, "fumbles_lost_total"))
 
 
 def own_recovery_tds(stream):
@@ -274,10 +282,12 @@ def main():
             if yr >= FIRST_WEEKLY_YEAR:
                 opp = row.get("opponent_team") or (g["home_team"] if away else g["away_team"])
                 chart = charts.get((int(float(row["week"])), SITE_KEY.get(opp, opp)))
+                giveaways = opponent_giveaways(other) if yr >= 2026 else None
                 weekly.setdefault(key, {}).setdefault(yr, []).append({
                     "wk": int(float(row["week"])), "opp": ("@" if away else "") + opp,
                     "sck": round(sck, 1), "itc": itc, "fr": fr, "td": td,
                     "sfty": sfty, "blk": blk, "pa": pa, "fpts": fpts,
+                    **({"giveaways": giveaways} if giveaways is not None else {}),
                     **({"chart": chart} if chart else {})})
             cnt += 1
         print(f"  {yr}: {cnt} team-game rows")

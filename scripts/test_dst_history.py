@@ -3,7 +3,7 @@ import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from pull_dst_history import defense_counts, own_recovery_tds, passing_charts
+from pull_dst_history import defense_counts, own_recovery_tds, passing_charts, opponent_giveaways
 
 
 class Charting(unittest.TestCase):
@@ -26,6 +26,11 @@ class Charting(unittest.TestCase):
 
 
 class Scoring(unittest.TestCase):
+    def test_giveaways_use_team_losses_even_without_a_recovery(self):
+        self.assertEqual(opponent_giveaways(dict(passing_interceptions=1, fumbles_lost_total=3)), 4)
+        self.assertEqual(opponent_giveaways(dict(passing_interceptions="0", fumbles_lost_total="0")), 0)
+        self.assertIsNone(opponent_giveaways(dict(passing_interceptions=2)))
+
     def test_defensive_returns_and_offensive_recovery(self):
         source = io.StringIO(
             "season_type,game_id,td_team,posteam,touchdown,fumble,kickoff_attempt,punt_attempt,two_point_attempt\n"

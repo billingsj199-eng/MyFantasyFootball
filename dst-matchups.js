@@ -20,8 +20,8 @@
       for (const game of seasons[SEASON] || []) {
         const offense = code(game.opp.replace(/^@/, ''));
         if (!offense) continue;
-        // An opponent's giveaways and sacks allowed equal the takeaways
-        // and sacks of each defense it actually faced.
+        // A fumble lost through the end zone has no individual recovery.
+        // Use the offense's own giveaways when available.
         (history.defense[team] ||= []).push(game);
         (history.allowed[offense] ||= []).push(game);
       }
@@ -31,13 +31,13 @@
     }
     return history;
   }
-  function summarize(games) {
+  function summarize(games, offense) {
     const n = games.length;
     if (!n) return { games: 0 };
     let sacks = 0, turnovers = 0, dropbacks = 0, pressured = 0, blitzed = 0, complete = true;
     for (const g of games) {
       sacks += g.sck;
-      turnovers += g.itc + g.fr;
+      turnovers += offense && Number.isFinite(g.giveaways) ? g.giveaways : g.itc + g.fr;
       // Any uncharted game makes the whole window incomplete.
       const [db, pr, bl] = g.chart || [];
       if (![db, pr, bl].every(Number.isFinite) || db <= 0 || pr < 0 || bl < 0 || pr > db || bl > db) {
@@ -54,9 +54,9 @@
       blitz: complete ? 100 * blitzed / dropbacks : null,
     };
   }
-  function windows(games, wk) {
+  function windows(games, wk, offense = false) {
     const prior = (games || []).filter(g => g.wk < wk);
-    return { season: summarize(prior), recent: summarize(prior.slice(-4)), through: prior.at(-1)?.wk };
+    return { season: summarize(prior, offense), recent: summarize(prior.slice(-4), offense), through: prior.at(-1)?.wk };
   }
   // Full precision and competition ranks (1, 2, 2, 4). Only assign a rank
   // when the metric is available for every team in the comparison.
@@ -71,8 +71,8 @@
     });
   }
   // Historical ranks include teams currently on bye.
-  function leagueSplits(logs, wk, keys) {
-    const splits = Object.fromEntries(Object.entries(logs).map(([team,games]) => [team, windows(games, wk)]));
+  function leagueSplits(logs, wk, keys, offense = false) {
+    const splits = Object.fromEntries(Object.entries(logs).map(([team,games]) => [team, windows(games, wk, offense)]));
     for (const period of ['season', 'recent']) {
       const rows = Object.values(splits).map(s => s[period]);
       if (rows.length !== 32) continue;
@@ -84,7 +84,7 @@
     const { defense, allowed } = indexGames();
     return {
       defense: leagueSplits(defense, wk, ['sacks','turnovers','pressure','blitz']),
-      allowed: leagueSplits(allowed, wk, ['sacks','turnovers','pressure'])
+      allowed: leagueSplits(allowed, wk, ['sacks','turnovers','pressure'], true)
     };
   }
   function matchup(team, wk, splits) {

@@ -136,7 +136,8 @@
   // One scoring's six numbers ('' = the half-PPR base columns, '_ppr' / '_std').
   function fmtCols(o, sfx) {
     return { ppg: num(o['ppg' + sfx]), total: num(o['total' + sfx]), p10: num(o['tot_p10' + sfx]), p90: num(o['tot_p90' + sfx]),
-      rank: num(o['rank' + sfx]), posRank: num(o['pos_rank' + sfx]), blend: num(o['blend' + sfx]) };
+      rank: num(o['rank' + sfx]), posRank: num(o['pos_rank' + sfx]), blend: num(o['blend' + sfx]),
+      vor: num(o['base_vor' + sfx]), score: num(o['score' + sfx]) };
   }
   // Fill any missing ranks of one scoring from its season total so every order is complete.
   function fillRanks(out, k) {
@@ -183,6 +184,12 @@
         bench: num(o.p_bench), sfRank: num(o.sf12_rank), recPg: num(o.rec_pg),
         rookie: prov, fmt: fmt,
         sfBlend: num(o.blend_sf), skill: num(o.skill), risk: num(o.risk), upside: num(o.upside),
+        sfVor: num(o.base_vor_sf), sfScore: num(o.score_sf), tilt: num(o.tilt),
+        context: { year: num(o.nfl_year), priorJM: num(o.prior_jm), games: num(o.prior_games),
+          deal: o.deal_label, dealAt: o.deal_at, save: num(o.cap_save), dead: num(o.cap_dead),
+          flag: o.health_watch, healthAt: o.health_at, form: num(o.late_delta), share: num(o.late_share),
+          snaps: num(o.snap_delta), routes: num(o.routes_pg), why: o.why,
+          gain: num(o.gain), loss: num(o.loss) },
         pick: o.pick === 'U' ? 'U' : num(o.pick), pickSource: String(o.pick_source || ''),
         week: num(o.through_week), jmAt: String(o.jm_at || ''), picksAt: String(o.picks_at || ''),
         stage: String(o.board_stage || ''), curve: o.rookie_method === 'curve',

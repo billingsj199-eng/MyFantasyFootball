@@ -1993,6 +1993,8 @@ tr.pm-cmp-selected td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 .pm-table thead{position:sticky;top:0;z-index:5}
 .pm-table th{background:var(--surface2);padding:8px 10px;text-align:left;font-family:'DM Sans',sans-serif;font-size:.6875rem;letter-spacing:.06em;color:var(--text2);border-bottom:2px solid var(--accent);cursor:pointer;user-select:none;transition:color .15s;font-weight:600}
 .pm-table th:hover{color:var(--accent)}
+/* These cells are centred chips, so their headings are too (the .num-col tagging would push them right). */
+@media(min-width:601px){.pm-table :is(th[data-pmcol=jm],th[data-pmcol=tier],th[data-pmcol=risk],th[data-pmcol=tm],th[data-pmcol=pff]),.pm-table tbody td:has(>.pm-jm-badge){text-align:center!important}}
 .pm-table th.sorted-asc,.pm-table th.sorted-desc{color:var(--accent)}
 .pm-table th.sorted-asc::after{content:' ▲';font-size:.6875rem}
 .pm-table th.sorted-desc::after{content:' ▼';font-size:.6875rem}
@@ -3277,8 +3279,8 @@ tbody td{font-size:.8125rem}
   #pageRankings .table-wrap tbody td.age-cell.age-orange,#pageRankings .table-wrap tbody td.age-cell.age-red{border-radius:6px}
 }
 /* never box the name / team / position / injury pills / lock */
-#pageRankings .table-wrap tbody td.player-cell,#pageRankings .table-wrap tbody td:has(>.player-cell),#pageRankings .table-wrap tbody td:has(>.pos-badge),
-#pageRankings .table-wrap tbody td.cons-cell:has(>.cons-lock),#pageRankings .table-wrap tbody td.myrank-cell{background:none;box-shadow:none;text-shadow:none;text-align:left!important}
+#pageRankings .table-wrap tbody td.player-cell,#pageRankings .table-wrap tbody td:has(>.player-cell){background:none;box-shadow:none;text-shadow:none;text-align:left!important}
+#pageRankings .table-wrap tbody td:has(>.pos-badge),#pageRankings .table-wrap tbody td.cons-cell:has(>.cons-lock),#pageRankings .table-wrap tbody td.myrank-cell{background:none;box-shadow:none;text-shadow:none;text-align:center!important}
 /* "—" placeholders stay plain */
 #pageRankings .table-wrap tbody td[style*="color:var(--text2)"]{background:none;box-shadow:none;text-shadow:none;font-weight:400!important}
 
@@ -5135,12 +5137,18 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   #pageRankings .filter-row-top{row-gap:6px}
   #pageRankings .filter-row-top .filter-row-label{display:none}
   #pageRankings .filter-row-top .version-tabs{margin-right:10px}
+  /* Every filter row starts on the table's left edge: spacing comes from the row's gap, not each item's margin. */
+  #pageRankings .filter-row-top{column-gap:10px}
+  #pageRankings .filter-row-top :is(.version-tabs,.mode-tabs){margin-right:0}
+  #pageRankings .filter-row-top :is(#weeklyWeekSelectorWrap,#weeklyPublishedChip,#syncToggleWrap){margin-left:0!important}
+  #pageRankings #adminViewToggle{padding-inline:0!important}
+  #pageRankings .controls .toolbar .auth-anchor:empty{display:none}
   #pageRankings .table-wrap table{min-width:0}
   #pageRankings tbody :is(.pts-cell,.myrank-cell,.pos-rank-cell,.opp-cell,.xfpg-cell){font-variant-numeric:tabular-nums}
   #pageRankings thead th .arrow:empty{display:none}
   #pageRankings .table-wrap thead th:not([data-sort="name"]){text-align:center}
-  #pageRankings .table-wrap tbody tr[data-idx] td:not(:nth-child(3)){text-align:center}
-  #pageRankings tbody :is(tr[data-idx],tr.bye-row) td:nth-child(3) .pc-namecol .player-name{white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+  #pageRankings .table-wrap tbody tr:is([data-idx],[data-devy-idx]) td:not(:nth-child(3)){text-align:center}
+  #pageRankings tbody :is(tr[data-idx],tr[data-devy-idx],tr.bye-row) td:nth-child(3) .pc-namecol .player-name{white-space:normal;line-height:1.2;overflow-wrap:anywhere}
   #pageRankings tbody .player-team{margin-top:2px}
   #pageRankings :is(.pos-rank-cell,.pts-cell){font-weight:600}
   .sidebar .nav-btn[data-nav-tier="2"]:not(.active){opacity:.92}
@@ -5166,7 +5174,9 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
 /* Compact board. Extra stats remain on player cards and in the column picker. */
 @media(min-width:601px) and (max-width:1160px){
   #pageRankings .table-wrap table :is(th[data-sort=diff],td.diff-cell,th#ppsosHeader,td.ppsos-cell,th#l4ppgHeaderTh,td.l4ppg-cell){display:none}
-  #pageRankings .table-wrap table :is(th[data-sort=pos],:is(tr[data-idx],tr.bye-row) td:nth-child(4)){display:none}
+  /* Regular rows say the position in Pos Rank (WR1). The 2027 class / devy rows show the draft
+     class there, so Pos stays, heading and cells together (body.devy-view: _syncDevyHeaders). */
+  body:not(.devy-view) #pageRankings .table-wrap table :is(th[data-sort=pos],:is(tr[data-idx],tr.bye-row) td:nth-child(4)){display:none}
   #pageRankings .table-wrap table :is(.pos-rank-cell,th[data-sort=posRank]){white-space:nowrap}
   #pageRankings .table-wrap table th[data-sort=posRank] .hide-on-mobile{display:none}
   #pageRankings .table-wrap table .player-cell.pc-row{gap:6px}
@@ -5230,6 +5240,15 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   #pageRankings #tbody tr[data-idx] td:is(.ppg-proj-cell,.opp-cell)::after{opacity:1;color:var(--text2);font-size:.66rem;letter-spacing:.035em;margin-top:1px}
   #pageRankings #tbody tr[data-idx] td.ppg-proj-cell{box-shadow:none;min-width:48px!important}
   #pageRankings #tbody tr[data-idx] td.opp-cell{min-width:38px!important}
+  /* Phone rows are flex, so each stat needs one set width or it slides left and right with the row's text. */
+  #pageRankings #tbody tr[data-idx] td.pos-rank-cell{flex:0 0 42px!important;padding-inline:0!important;text-align:center!important}
+  #pageRankings #tbody tr[data-idx] td.ppg-proj-cell{flex:0 0 57px!important}
+  #pageRankings #tbody tr[data-idx] td.opp-cell{flex:0 0 40px!important;padding-inline:0!important}
+  #pageRankings #tbody tr[data-devy-idx] td.pos-rank-cell{flex:0 0 32px!important;padding-inline:0!important}
+  #pageRankings #tbody tr[data-devy-idx] td.jm-cell{flex:0 0 34px!important}
+  #pageRankings #tbody tr[data-devy-idx] td.adp-cell{flex:0 0 28px!important;min-width:0!important;margin-left:0!important}
+  #pageRankings #tbody tr[data-devy-idx] td.ppg-proj-cell{flex:0 0 46px!important;min-width:0!important;padding-inline:0!important}
+  #pageRankings #tbody tr[data-devy-idx] td.ppg-proj-cell>span{padding-inline:4px!important}
   #pageRankings #tbody tr[data-idx] .mrk{margin-left:3px;font-weight:500;color:var(--text2)}
   .sidebar:not(.more-open){padding:3px 4px calc(3px + env(safe-area-inset-bottom,0px));height:calc(62px + env(safe-area-inset-bottom,0px))}
   .sidebar .nav-btn{gap:3px;min-width:0;padding:3px 1px}

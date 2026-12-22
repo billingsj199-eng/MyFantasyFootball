@@ -8141,6 +8141,7 @@ const _DEVY_HDRS = [
 ];
 function _syncDevyHeaders() {
   const on = filter === 'DEVY';
+  document.body.classList.toggle('devy-view', on);   // keeps the Pos column on the compact board (main.css)
   if (!on && !window._devyHdrOn) return;
   const _lbl = { ppr: 'PPR', half: 'Half PPR', std: 'Standard' };
   _DEVY_HDRS.forEach(h => {
@@ -8475,19 +8476,28 @@ function getFiltered(applyTopN) {
     // WEEKLY proj/lines column order (2026-09-08): ppg25 = Yds, l4ppg = TD, tail = Rec.
     const _wkStat = currentMode === 'weekly';
     // ADP comparison view: missing ADPs sort to the bottom in the (default) ascending order.
-    const _smAdp = (d, src) => { const v = _adpBySource(d, src); return v == null ? 9999 : v; };
+    const _smAdp = (d, src) => { const v = _adpBySource(d, src); return v == null ? Infinity : v; };
     // VOR view: PPG / VOR / games sort high-first, the weekly VOR rank low-first; no sim row sinks.
-    const _vorSort = (d, k) => { const e = _vorFor(d); if (e && k !== 'v' && k !== 'g' && currentVersion !== 'sims' && _vorLocked(d, e)) return k === 'rk' ? 9999 : -Infinity; return e ? e[k] : (k === 'rk' ? 9999 : -Infinity); };
+    const _vorSort = (d, k) => { const e = _vorFor(d); if (e && k !== 'v' && k !== 'g' && currentVersion !== 'sims' && _vorLocked(d, e)) return -Infinity; return e ? e[k] : (-Infinity); };
     // 2027 SIMS board: the PPG / '26 PPG / SEASON / Age columns carry the 2027 file's numbers.
     const _s27Key = _is27() && ({ pts: 'ppg', fpts25: 'prev', l4ppg: 'total', age: 'age' })[sortKey];
+    // A player with no number in the sorted column always sits at the bottom, whichever way it is
+    // sorted (every case below returns a non-finite value for "no number"); ties keep board order.
+    const _noNum = v => !Number.isFinite(v) || v <= -1e12;
+    const _numCmp = (av, bv, a, b) => {
+      const na = _noNum(av), nb = _noNum(bv);
+      return (na || nb) ? (na - nb || a.myRank - b.myRank) : (sortDir * (av - bv) || a.myRank - b.myRank);
+    };
+    // Age as the Age column shows it (one decimal from the birth date); D/ST show opponent PPG there.
+    const _ageNum = d => filter === 'DST' ? (d.oppg ?? Infinity) : (typeof _ageDisplay === 'function' ? _ageDisplay(d)?.num : d.age) ?? Infinity;
     f.sort((a, b) => {
       let av, bv;
-      if (_s27Key) { av = _s27SortVal(a, _s27Key); bv = _s27SortVal(b, _s27Key); return sortDir * (av - bv) || (a.myRank - b.myRank); }
+      if (_s27Key) { av = _s27SortVal(a, _s27Key); bv = _s27SortVal(b, _s27Key); return _numCmp(_s27Key === 'age' && av === 99 ? Infinity : av, _s27Key === 'age' && bv === 99 ? Infinity : bv, a, b); }
       switch(sortKey) {
         case 'name': return sortDir * a.n.localeCompare(b.n);
-        case 'pos': return sortDir * a.s.localeCompare(b.s);
-        case 'posRank': av = parseInt((a.myPosRank||a.r).replace(/\D/g,''))||999; bv = parseInt((b.myPosRank||b.r).replace(/\D/g,''))||999; break;
-        case 'adp': { const ca = _consCmp(a), cb = _consCmp(b); av = ca ? ca.ref : 999; bv = cb ? cb.ref : 999; break; }
+        case 'pos': return sortDir * a.s.localeCompare(b.s) || (a.myRank - b.myRank);
+        case 'posRank': av = parseInt((a.myPosRank||a.r).replace(/\D/g,''))||Infinity; bv = parseInt((b.myPosRank||b.r).replace(/\D/g,''))||Infinity; break;
+        case 'adp': { const ca = _consCmp(a), cb = _consCmp(b); av = ca ? ca.ref : Infinity; bv = cb ? cb.ref : Infinity; break; }
         case 'round': av = a.round; bv = b.round; break;
         case 'pts':
           if (_sm === 'fantasy' && _wkStat) {
@@ -8498,27 +8508,27 @@ function getFiltered(applyTopN) {
             };
             av = points(a); bv = points(b); break;
           }
-          if (_sm === 'trend') { av = _trendSortVal(a, 'now'); bv = _trendSortVal(b, 'now'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'val'); bv = _dynSortVal(b, 'val'); break; } if (_sm === 'vor') { av = _vorSort(a, 'v'); bv = _vorSort(b, 'v'); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'ppg'); bv = _xfpSortVal(b, 'ppg'); break; } if (_sm === 'adp') { av = _smAdp(a,'underdog'); bv = _smAdp(b,'underdog'); break; } if (_sm === 'fantasy' && _rosPtsOn()) { const _rv = d => { const R = _simRosTotRow(d); if (!R) return -1e12; return R.out ? -1e13 : R.tot[_rankFmtIndex(rankingScoringFmt)] ?? -1e12; }; av = _rv(a); bv = _rv(b); break; } if (_sm !== 'fantasy' && _sm !== 'sims') { const _pv = d => { if (_sm === 'lines') { if (currentMode === 'weekly') { const W = _weeklyBookPpgFor(d); return W ? W.ppg : -Infinity; } const P = _bookPpgFor(d); return P ? P.ppg[rankingScoringFmt] : -Infinity; } const C = _clayPpgFor(d); if (!C) return -Infinity; return currentMode === 'weekly' ? C.total / (C.gm || C.games) : C.ppg; }; av = _pv(a); bv = _pv(b); break; } av = _displayProjPpg(a)||0; bv = _displayProjPpg(b)||0; if(!isFinite(av))av=0; if(!isFinite(bv))bv=0; break;
-        case 'fpts25': if (_sm === 'trend') { av = _trendSortVal(a, 'd7'); bv = _trendSortVal(b, 'd7'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'win3'); bv = _dynSortVal(b, 'win3'); break; } if (_sm === 'vor') { av = _vorSort(a, 'vor'); bv = _vorSort(b, 'vor'); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'xfpg'); bv = _xfpSortVal(b, 'xfpg'); break; } if (_sm === 'adp') { av = _smAdp(a,'sleeper'); bv = _smAdp(b,'sleeper'); break; } if (_sm === 'sims') { av = _simsBB(a, 3); bv = _simsBB(b, 3); break; } if (_sm !== 'fantasy') { const _f = _wkStat ? _smYds : _smTds; av = _f(a); bv = _f(b); break; } av = adjSeasonPpg(a).v||0; bv = adjSeasonPpg(b).v||0; break;
+          if (_sm === 'trend') { av = _trendSortVal(a, 'now'); bv = _trendSortVal(b, 'now'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'val'); bv = _dynSortVal(b, 'val'); break; } if (_sm === 'vor') { av = _vorSort(a, 'v'); bv = _vorSort(b, 'v'); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'ppg'); bv = _xfpSortVal(b, 'ppg'); break; } if (_sm === 'adp') { av = _smAdp(a,'underdog'); bv = _smAdp(b,'underdog'); break; } if (_sm === 'fantasy' && _rosPtsOn()) { const _rv = d => { const R = _simRosTotRow(d); if (!R) return -1e12; return R.out ? -1e13 : R.tot[_rankFmtIndex(rankingScoringFmt)] ?? -1e12; }; av = _rv(a); bv = _rv(b); break; } if (_sm !== 'fantasy' && _sm !== 'sims') { const _pv = d => { if (_sm === 'lines') { if (currentMode === 'weekly') { const W = _weeklyBookPpgFor(d); return W ? W.ppg : -Infinity; } const P = _bookPpgFor(d); return P ? P.ppg[rankingScoringFmt] : -Infinity; } const C = _clayPpgFor(d); if (!C) return -Infinity; return currentMode === 'weekly' ? C.total / (C.gm || C.games) : C.ppg; }; av = _pv(a); bv = _pv(b); break; } if (_sm === 'sims') { const _sv = d => (currentMode === 'weekly' ? _simProjRow(d, window._weeklyActiveWeek || (window.SIM_PROJ_2026 && window.SIM_PROJ_2026.currentWeek) || 1) : _simSeasonPpgRow(d))?.[_rankFmtIndex(rankingScoringFmt)] ?? Infinity; av = _sv(a); bv = _sv(b); break; } av = _displayProjPpg(a) ?? Infinity; bv = _displayProjPpg(b) ?? Infinity; break;
+        case 'fpts25': if (_sm === 'trend') { av = _trendSortVal(a, 'd7'); bv = _trendSortVal(b, 'd7'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'win3'); bv = _dynSortVal(b, 'win3'); break; } if (_sm === 'vor') { av = _vorSort(a, 'vor'); bv = _vorSort(b, 'vor'); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'xfpg'); bv = _xfpSortVal(b, 'xfpg'); break; } if (_sm === 'adp') { av = _smAdp(a,'sleeper'); bv = _smAdp(b,'sleeper'); break; } if (_sm === 'sims') { av = _simsBB(a, 3); bv = _simsBB(b, 3); break; } if (_sm !== 'fantasy') { const _f = _wkStat ? _smYds : _smTds; av = _f(a); bv = _f(b); break; } av = adjSeasonPpg(a).v ?? Infinity; bv = adjSeasonPpg(b).v ?? Infinity; break;
         case 'l4ppg': if (_sm === 'fantasy' && _isDynSimMode()) { av = _dynSortVal(a, 'val'); bv = _dynSortVal(b, 'val'); break; } if (_sm === 'trend') { av = _trendSortVal(a, 'd30'); bv = _trendSortVal(b, 'd30'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'youth'); bv = _dynSortVal(b, 'youth'); break; } if (_sm === 'vor') { const _k = _wkStat ? 'rk' : 'vt'; av = _vorSort(a, _k); bv = _vorSort(b, _k); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'fpoeg'); bv = _xfpSortVal(b, 'fpoeg'); break; } if (_sm === 'adp') { const _s3 = _adpCmpThirdSrc(); av = _smAdp(a,_s3); bv = _smAdp(b,_s3); break; } if (_sm === 'sims') { av = _simsBB(a, 4); bv = _simsBB(b, 4); break; } if (_sm !== 'fantasy') { const _f = _wkStat ? _smTds : _smTeamPpg; av = _f(a); bv = _f(b); break; } av = last4Ppg(a); bv = last4Ppg(b); av = (av==null?-Infinity:av); bv = (bv==null?-Infinity:bv); break;
         case 'p25': av = a.p25||0; bv = b.p25||0; break;
         case 'p24': av = a.p24||0; bv = b.p24||0; break;
         case 'p23': av = a.p23||0; bv = b.p23||0; break;
-        case 'age': av = filter==='DST'?(a.oppg||99):(a.age||99); bv = filter==='DST'?(b.oppg||99):(b.age||99); break;
-        case 'yrr': if (_sm === 'trend') { av = _trendSortVal(a, 'd30'); bv = _trendSortVal(b, 'd30'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'val'); bv = _dynSortVal(b, 'val'); break; } if (_sm === 'vor') { av = _vorSort(a, 'vp'); bv = _vorSort(b, 'vp'); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'luckg'); bv = _xfpSortVal(b, 'luckg'); break; } if (_sm === 'adp') { av = _smAdp(a,'cbs'); bv = _smAdp(b,'cbs'); break; } if (_sm === 'lines' || _sm === 'proj') { const _f = _wkStat ? _smRec : _smYds; av = _f(a); bv = _f(b); break; } { const _pg = currentMode === 'weekly'; const _ay = _totYds(a, _pg), _by = _totYds(b, _pg); av = _ay ? _ay.val : 0; bv = _by ? _by.val : 0; } break;
-        case 'jm': if (_sm === 'trend') { av = _trendSortVal(a, 'gap'); bv = _trendSortVal(b, 'gap'); break; } if (_sm === 'vor') { av = _vorSort(a, 'g'); bv = _vorSort(b, 'g'); break; } if (_sm === 'adp') { av = _smAdp(a,'yahoo'); bv = _smAdp(b,'yahoo'); break; } av = a._pmJm||0; bv = b._pmJm||0; break;
-        case 'landing': if (_sm === 'trend') { av = _trendSortVal(a, 'mkt'); bv = _trendSortVal(b, 'mkt'); break; } if (_sm === 'adp') { const _avA = _adpCmpAvg(a), _avB = _adpCmpAvg(b); av = _avA ? _avA.v : 9999; bv = _avB ? _avB.v : 9999; break; } av = a._pmLandingSpot==null?-1:a._pmLandingSpot; bv = b._pmLandingSpot==null?-1:b._pmLandingSpot; break;
+        case 'age': av = _ageNum(a); bv = _ageNum(b); break;
+        case 'yrr': if (_sm === 'trend') { av = _trendSortVal(a, 'd30'); bv = _trendSortVal(b, 'd30'); break; } if (_sm === 'dyn') { av = _dynSortVal(a, 'val'); bv = _dynSortVal(b, 'val'); break; } if (_sm === 'vor') { av = _vorSort(a, 'vp'); bv = _vorSort(b, 'vp'); break; } if (_sm === 'xfp') { av = _xfpSortVal(a, 'luckg'); bv = _xfpSortVal(b, 'luckg'); break; } if (_sm === 'adp') { av = _smAdp(a,'cbs'); bv = _smAdp(b,'cbs'); break; } if (_sm === 'lines' || _sm === 'proj') { const _f = _wkStat ? _smRec : _smYds; av = _f(a); bv = _f(b); break; } { const _pg = currentMode === 'weekly'; const _ay = _totYds(a, _pg), _by = _totYds(b, _pg); av = _ay ? _ay.val : Infinity; bv = _by ? _by.val : Infinity; } break;
+        case 'jm': if (_sm === 'trend') { av = _trendSortVal(a, 'gap'); bv = _trendSortVal(b, 'gap'); break; } if (_sm === 'vor') { av = _vorSort(a, 'g'); bv = _vorSort(b, 'g'); break; } if (_sm === 'adp') { av = _smAdp(a,'yahoo'); bv = _smAdp(b,'yahoo'); break; } av = a._pmJm ?? Infinity; bv = b._pmJm ?? Infinity; break;
+        case 'landing': if (_sm === 'trend') { av = _trendSortVal(a, 'mkt'); bv = _trendSortVal(b, 'mkt'); break; } if (_sm === 'adp') { const _avA = _adpCmpAvg(a), _avB = _adpCmpAvg(b); av = _avA ? _avA.v : Infinity; bv = _avB ? _avB.v : Infinity; break; } av = a._pmLandingSpot ?? Infinity; bv = b._pmLandingSpot ?? Infinity; break;
         case 'psos': {
           // Sort by SOS rank in the active week window (1 = easiest schedule).
           // Teams we can't resolve sink to the bottom.
           const _wk = typeof window._sosActiveWeeks === 'function' ? window._sosActiveWeeks() : null;
-          const _sosRk = d => (typeof window._mtGetPlayoffSos !== 'function') ? 999
-            : (window._mtGetPlayoffSos(d.t, d.s, _wk) || { rank: 999 }).rank;
+          const _sosRk = d => (typeof window._mtGetPlayoffSos !== 'function') ? Infinity
+            : (window._mtGetPlayoffSos(d.t, d.s, _wk) || { rank: Infinity }).rank;
           av = _sosRk(a); bv = _sosRk(b); break;
         }
         case 'ppsos': {
-          const _pRk = d => (typeof window._mtGetPlayoffSos !== 'function') ? 999
-            : (window._mtGetPlayoffSos(d.t, d.s, [15, 16, 17]) || { rank: 999 }).rank;
+          const _pRk = d => (typeof window._mtGetPlayoffSos !== 'function') ? Infinity
+            : (window._mtGetPlayoffSos(d.t, d.s, [15, 16, 17]) || { rank: Infinity }).rank;
           av = _pRk(a); bv = _pRk(b); break;
         }
         case 'diff':
@@ -8533,7 +8543,8 @@ function getFiltered(applyTopN) {
             const v = (typeof window._weeklyOppFor === 'function') ? window._weeklyOppFor(d.t) : null;
             return v ? String(v).replace(/^@/, '') : '~~';  // no game sorts last
           };
-          return sortDir * _o(a).localeCompare(_o(b));
+          const oa = _o(a), ob = _o(b), na = oa === '~~', nb = ob === '~~';
+          return (na || nb) ? (na - nb || a.myRank - b.myRank) : (sortDir * oa.localeCompare(ob) || a.myRank - b.myRank);
         }
         case 'spread': {
           const _s = d => {
@@ -8563,8 +8574,8 @@ function getFiltered(applyTopN) {
           av = _op(a); bv = _op(b); break;
         }
         case 'injSt': { const xa = _ivInfo(a), xb = _ivInfo(b); av = xa ? xa.sev : 0; bv = xb ? xb.sev : 0; break; }
-        case 'injRet': { const xa = _ivInfo(a), xb = _ivInfo(b); av = xa ? xa.ret.sort : 999; bv = xb ? xb.ret.sort : 999; break; }
-        case 'injTl': { const xa = _ivInfo(a), xb = _ivInfo(b); av = xa ? xa.tl.sort : 999; bv = xb ? xb.tl.sort : 999; break; }
+        case 'injRet': { const xa = _ivInfo(a), xb = _ivInfo(b); av = xa ? xa.ret.sort : Infinity; bv = xb ? xb.ret.sort : Infinity; break; }
+        case 'injTl': { const xa = _ivInfo(a), xb = _ivInfo(b); av = xa ? xa.tl.sort : Infinity; bv = xb ? xb.tl.sort : Infinity; break; }
         case 'xfpG': {
           const _xg = d => { const x = _xfpAgg(d, rankingScoringFmt, null); return x ? x.xfpg : -Infinity; };
           av = _xg(a); bv = _xg(b); break;
@@ -8581,7 +8592,7 @@ function getFiltered(applyTopN) {
         }
         default: av = a.myRank; bv = b.myRank;
       }
-      return sortDir * (av - bv);
+      return _numCmp(av, bv, a, b);
     });
     // Below-cut players (editor view only) stay at the bottom, sorted among
     // themselves — a metric sort re-orders the real board, not the cut tail.
@@ -12789,7 +12800,7 @@ function render() {
         <td><span class="pos-badge ${d.s}">${d.s}</span></td>
         <td class="pos-rank-cell">${d._devyEligYr}</td>
         ${_devyJmCellHtml(d)}
-        <td class="adp-cell" data-lbl="KTC">${(() => { const k = _ktcRankInfo(d.n); return (k && k.devy) ? '<span style="cursor:help" title="' + ('KTC devy #' + k.ovr + (k.posRank != null ? ' · ' + k.pos + k.posRank : '') + ' · value ' + k.val.toLocaleString() + ' (' + (currentMode === 'dynastysf' ? 'Superflex' : '1QB') + ')' + (d._devyKtcCls != null ? ' · #' + d._devyKtcCls + ' on this list' : '')).replace(/"/g, '&quot;') + '">' + (d._devyKtcCls != null ? d._devyKtcCls : k.ovr) + '</span>' : '<span style="color:var(--text2);cursor:help" title="' + (_ktcGet(_ktcDevyMapFor(currentMode), d.n) != null ? 'On KTC\'s devy list but not yet valued in ' + (currentMode === 'dynastysf' ? 'Superflex' : '1QB') : 'Not on KTC\'s devy list') + '">—</span>'; })()}</td>
+        <td class="adp-cell" data-lbl="KTC">${(() => { const k = _ktcDevyRankIndex(_ktcDevyMapFor(currentMode))?.[_normalizeNameForLookup(d.n)] || _ktcRankInfo(d.n); return (k && k.devy) ? '<span style="cursor:help" title="' + ('KTC devy #' + k.ovr + (k.posRank != null ? ' · ' + k.pos + k.posRank : '') + ' · value ' + k.val.toLocaleString() + ' (' + (currentMode === 'dynastysf' ? 'Superflex' : '1QB') + ')' + (d._devyKtcCls != null ? ' · #' + d._devyKtcCls + ' on this list' : '')).replace(/"/g, '&quot;') + '">' + (d._devyKtcCls != null ? d._devyKtcCls : k.ovr) + '</span>' : '<span style="color:var(--text2);cursor:help" title="' + (_ktcGet(_ktcDevyMapFor(currentMode), d.n) != null ? 'On KTC\'s devy list but not yet valued in ' + (currentMode === 'dynastysf' ? 'Superflex' : '1QB') : 'Not on KTC\'s devy list') + '">—</span>'; })()}</td>
         ${_devyStatCellsHtml(d)}
       </tr>`;
       // "Add tier" mini-button between rows (shows on hover via CSS)
@@ -12997,7 +13008,7 @@ function render() {
       }
       _statTd1 = `<td class="pts-cell ppg-proj-cell"${_cwTip}${_projColor?' style="color:'+_projColor+';font-weight:700"':''}>${_projPpg==null?'—':_projPpg+(_projPpg>0&&d.s?_mobPosRankTag(d,'disp'):'')}</td>`;
       if (currentMode === 'weekly') _statTd1 = _weeklyPointsCell(d,_projPpg,_rowPpgColor) || _statTd1;
-      if (_rosPtsOn()) { const _rc = _rosPtsCellHtml(d, _rowPpgColor); _statTd1 = _rc || '<td class="pts-cell ppg-proj-cell" title="No sim projection for the fantasy weeks left">—</td>'; }
+      if (_rosPtsOn()) { const _rc = _rosPtsCellHtml(d, _rowPpgColor); _statTd1 = _rc || '<td class="pts-cell ppg-proj-cell' + (_rosWeeks()?.length <= 3 ? ' ros-short' : '') + '" title="No sim projection for the fantasy weeks left">—</td>'; }
       // DYNASTY boards (Jack 2026-10-09): VALUE (Dynasty SIM) replaces L4 PPG.
       let _l4Td = `<td class="pts-cell l4ppg-cell"${_l4Cell.color?' style="color:'+_l4Cell.color+';font-weight:700"':''}>${_l4Cell.html}</td>`;
       if (_isDynSimMode() && currentVersion === 'mffv') {
@@ -14647,14 +14658,23 @@ function _renderExtraRankViews() {
       cls: r.cls, total: _s27F(r).total, low: _s27F(r).p10, high: _s27F(r).p90,
       pick: r.pick, source: r.pickSource, jm: r.jm, skill: r.skill, risk: r.risk, upside: r.upside,
       vor: _s27Sf() ? r.sfVor : _s27F(r).vor, score: _s27Sf() ? r.sfScore : _s27F(r).score,
-      age: r.age, context: r.context, tilt: r.tilt,
+      age: r.age, context: r.context, tilt: r.tilt, games:r.games, formats:r.fmt,
+      // Prefer a player-specific passing rate. For new QBs use the 2023–25 pooled TD/point rate.
+      passTDs: r.pos === 'QB' ? (_vorPassTdRate(d) * r.games || .0844 * r.fmt.half.total) : 0,
       blend: currentVersion === 'sim27' ? (_s27Sf() ? r.sfBlend : _s27F(r).blend) : null,
       open: () => open(d) });
   }
   const model = currentVersion === 'sim27' ? 'Sim model' : "Jack’s ranks";
   const fmt = { half: 'Half PPR', ppr: 'PPR', std: 'Standard' }[_s27FmtUsed()];
   const order = _s27Sf() ? (currentVersion === 'sim27' ? 'Superflex · Half PPR order' : 'Superflex') : '1QB';
-  views.draft(host, rows, model + ' · ' + order + ' · ' + fmt + ' points', currentVersion === 'sim27');
+  const leagues = (window._mtSavedLeagues || []).filter(l => l?.leagueId != null);
+  const selected = _rnkLg() || _vorLeague();
+  const st = _vorState();
+  const custom = !selected && !st.league && ['teams','QB','RB','WR','TE','FLEX','SF','BN','tep','passTd']
+    .some(k => +st[k] !== +_VOR_DEFAULT[k]);
+  views.draft(host, rows, model + ' · ' + order + ' · ' + fmt + ' points', currentVersion === 'sim27', {
+    leagues, selected, custom:custom ? {...st} : null, sf:_s27Sf(), scoring:_s27FmtUsed()
+  });
 }
 function _s27Sf() { return currentMode === 'superflex' || currentMode === 'dynastysf'; }
 const _s27 = {
@@ -17761,7 +17781,8 @@ document.querySelectorAll('.pos-btn[data-view]').forEach(btn => {
 document.querySelectorAll('thead th[data-sort]').forEach(th => {
   const _doSort = () => {
     const key = th.dataset.sort;
-    if (sortKey === key) sortDir *= -1;
+    if (key === 'myrank') { sortKey = key; sortDir = 1; }   // # = board order with its tiers, never reversed
+    else if (sortKey === key) sortDir *= -1;
     else { sortKey = key; const _isAdpCmp = _effStatMode() === 'adp' && (key === 'pts' || key === 'fpts25' || key === 'l4ppg' || key === 'yrr'); const _isVorRk = _effStatMode() === 'vor' && key === 'l4ppg' && currentMode === 'weekly'; sortDir = (_isAdpCmp || _isVorRk) ? 1 : (key === 'pts' || key === 'diff' || key === 'p25' || key === 'p24' || key === 'p23' || key === 'fpts25' || key === 'yrr' || key === 'jm' || key === 'teamTotal' || key === 'oppPpg' || key === 'xfpG' || key === 'simBoom' || key === 'simBust' || key === 'injSt' || (key === 'l4ppg' && (_effStatMode() !== 'fantasy' || currentVersion === 'sim27'))) ? -1 : 1; }
     document.querySelectorAll('thead th[data-sort]').forEach(t => { t.classList.remove('sorted'); const a=t.querySelector('.arrow'); if(a) a.textContent=''; t.setAttribute('aria-sort','none'); });
     th.classList.add('sorted');
@@ -19196,10 +19217,11 @@ function _rosPtsCellHtml(d, colorFn) {
   if (!R) return null;
   const fi = _rankFmtIndex(rankingScoringFmt);
   const tip = R.wks.map(([w,v,kind]) => 'W'+w+' '+(v ?? '')+' '+kind).join(' · ');
-  if (R.out) return '<td class="pts-cell ppg-proj-cell" title="' + tip + '" style="cursor:help;color:#ef4444;font-weight:700">OUT<div class="ros-sub">0 in W' + R.wks[0][0] + '-' + R.wks[R.wks.length - 1][0] + '</div></td>';
+  const short = R.wks.length<=3 ? ' ros-short' : '';
+  if (R.out) return '<td class="pts-cell ppg-proj-cell' + short + '" title="' + tip + '" style="cursor:help;color:#ef4444;font-weight:700">OUT<div class="ros-sub">0 in W' + R.wks[0][0] + '-' + R.wks[R.wks.length - 1][0] + '</div></td>';
   const v = R.tot[fi], pc = R.pg?.[fi], col = pc != null && colorFn ? colorFn(pc, d.s) : null;
   const wk = R.wks.map(([,value,kind]) => '<span'+(kind==='final'?' class="ros-final"':'')+'>'+(value ?? (kind==='bye'?'bye':'—'))+'</span>').join(' ');
-  return '<td class="pts-cell ppg-proj-cell ros-points' + (R.wks.length<=3 ? ' ros-short' : '') + '" title="' + tip + '" style="cursor:help' + (col ? ';color:' + col + ';font-weight:700' : '') + '">' + (v ?? '—')
+  return '<td class="pts-cell ppg-proj-cell ros-points' + short + '" title="' + tip + '" style="cursor:help' + (col ? ';color:' + col + ';font-weight:700' : '') + '">' + (v ?? '—')
     + (v > 0 && d.s ? _mobPosRankTag(d, 'disp') : '') + '<div class="ros-sub">' + (pc != null ? pc + '/g · ' : '') + '<span class="ros-wks">' + wk + '</span></div></td>';
 }
 // Keep this fantasy week through its Tuesday rollover. Week 18 is excluded.
@@ -52135,6 +52157,11 @@ function gameDocFields(doc,keys) {
   function _safeFloat(v) { const n = parseFloat(v); return isFinite(n) ? n : null; }
   function _safeInt(v)   { const n = parseInt(v);   return isFinite(n) ? n : null; }
 
+  // A typed-in school takes the site's own spelling ("indiana" -> "Indiana"), which also finds its logo.
+  function _bioSchool(v) {
+    const t = String(v).trim(), ids = window.COLLEGE_TEAM_IDS || {};
+    return ids[t] ? t : (Object.keys(ids).find(k => k.toLowerCase() === t.toLowerCase()) || t);
+  }
   function _bioLoad() {
     if (_bioLoaded) return Promise.resolve();
     const db = (typeof firebase !== 'undefined' && firebase.firestore) ? firebase.firestore() : null;
@@ -52154,7 +52181,7 @@ function gameDocFields(doc,keys) {
           if (bio.pos)    { _snapOriginal(name,'pos');    COMBINE_DATA[name].pos = bio.pos; }
           if (bio.ras)    { const v=_safeFloat(bio.ras); if(v!=null){ _snapOriginal(name,'ras');   COMBINE_DATA[name].ras = v; } }
           if (bio.forty)  { const v=_safeFloat(bio.forty);if(v!=null){ _snapOriginal(name,'forty'); COMBINE_DATA[name].forty = v; } }
-          if (bio.school) { _snapOriginal(name,'school'); COMBINE_DATA[name].school = bio.school; }
+          if (bio.school) { _snapOriginal(name,'school'); COMBINE_DATA[name].school = _bioSchool(bio.school); }
           if (bio.conf)   { _snapOriginal(name,'conf');   COMBINE_DATA[name].conf = bio.conf; }
           if (bio.team)   { _snapOriginal(name,'team');   COMBINE_DATA[name].team = String(bio.team).toUpperCase(); }
           // A typed-in class year or pick counts unless the data file moved the player to another class after it (yrAt)
@@ -56844,18 +56871,30 @@ function gameDocFields(doc,keys) {
         } else if (pmSort.col === 'risk') {
           av = (a.bustAdj || 0) + (a.sleeperAdj || 0);
           bv = (b.bustAdj || 0) + (b.sleeperAdj || 0);
+        } else if (pmSort.col === 'tier') {
+          // By tier name, JM order inside a tier (the cutoffs differ by position); Incomplete counts as blank
+          const names = ['Long Shot', 'Lottery Ticket', 'Depth', 'Contributor', 'Starter', 'Top Prospect', 'Generational'];
+          const tv = p => { const t = p.jm != null && !p.lowConfidence && window._tierForJm ? window._tierForJm(p.jm, p.pos) : null; return t ? names.indexOf(t.label) + 1 : null; };
+          av = tv(a); bv = tv(b);
+        } else if (pmSort.col === 'pff') {
+          const fv = p => (p.pos === 'RB' && p.pffRush != null) ? p.pffRush : p.pffGrade;   // the grade the cell shows
+          av = fv(a); bv = fv(b);
         } else {
           av = a[pmSort.col]; bv = b[pmSort.col];
         }
-        // Nulls to bottom
-        if (av == null && bv == null) return 0;
+        // Blanks ("—" cells: missing, or a 0 the table prints as —) to the bottom both ways; ties by JM
+        const blank = v => v == null || v === '' || v === '—' || Number.isNaN(v) || (v === 0 && !['jm', 'tier'].includes(pmSort.col));
+        if (blank(av)) av = null;
+        if (blank(bv)) bv = null;
+        const byJm = (b.jm ?? -1) - (a.jm ?? -1);
+        if (av == null && bv == null) return byJm;
         if (av == null) return 1;
         if (bv == null) return -1;
         // String sort
         if (typeof av === 'string' && typeof bv === 'string') {
-          return pmSort.dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+          return (pmSort.dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av)) || byJm;
         }
-        return pmSort.dir === 'asc' ? av - bv : bv - av;
+        return (pmSort.dir === 'asc' ? av - bv : bv - av) || byJm;
       });
     }
 
@@ -58721,8 +58760,8 @@ function gameDocFields(doc,keys) {
       pmSort.dir = pmSort.dir === 'asc' ? 'desc' : 'asc';
     } else {
       pmSort.col = col;
-      // Default direction: desc for numbers, asc for strings
-      pmSort.dir = ['name', 'lastCollege', 'lastConf'].includes(col) ? 'asc' : 'desc';
+      // Default direction: desc for numbers, asc for strings and draft capital (pick 1 first)
+      pmSort.dir = ['name', 'lastCollege', 'lastConf', 'dc'].includes(col) ? 'asc' : 'desc';
     }
     renderTable();
   });
@@ -73383,6 +73422,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (typeof window._finderPopulateLeagueDropdown === 'function') window._finderPopulateLeagueDropdown();
       if (typeof window._qaRefreshLeagues === 'function') window._qaRefreshLeagues();
       if (typeof window._vorRefreshLeagues === 'function') window._vorRefreshLeagues();
+      if (currentVersion === 'sim27' && _sim2027IsAdmin()) _renderExtraRankViews();
       // Extension payload may have arrived before the saved list — commit now.
       _mtAutoCommitEspnLeagues();
       // Silently freshen every snapshot in the background (probe-guarded).

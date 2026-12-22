@@ -1,3 +1,13 @@
+.rv-league { margin-bottom:8px; align-items:center; }
+.rv-source { max-width:100%; min-width:0; text-overflow:ellipsis; }
+.rv-context { flex:1 1 260px; color:var(--muted); line-height:1.6; font-size:.76rem; }
+.rv-edit { min-width:0; }
+.rv-edit summary { cursor:pointer; color:var(--accent); padding:6px 0; }
+.rv-edit[open] { flex:1 1 100%; }
+.rv-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(85px,1fr)); gap:8px; padding:6px 0; }
+.rv-fields label { display:grid; gap:4px; min-width:0; font-size:.75rem; }
+.rv-fields label:first-child { grid-column:span 2; }
+.rv-fields .rv-control { width:100%; min-width:0; box-sizing:border-box; }
 .rv-panel {
   min-width: 0;
   margin: 0 2rem 12px;

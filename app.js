@@ -3435,7 +3435,8 @@ let _kStarterByTeam = null;
 // a starter goes on IR / gets cut (cuts move d.t in the daily roster sync),
 // the S passes to the team's next-ranked kicker automatically.
 function _kRuledOut(p) {
-  if (p.out) return true;
+  // Numeric d.out is the contract exit year, not an injury designation.
+  if (p.out === true || window._irIsOut?.(p.n)) return true;
   const _offseason = (typeof _isOffseasonNow === 'function') ? _isOffseasonNow() : false;
   if (_offseason || !p.inj) return false;
   return /\bir\b|\bpup\b|suspend|out for season|season.?ending|\bout\b/i.test(String(p.inj));
@@ -7802,16 +7803,19 @@ window._toggleInjOnly = function (force) {
   if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   if (!on && /^inj/.test(sortKey)) {
     // leaving the view while sorted on one of its columns: back to board order
-    sortKey = 'myrank'; sortDir = 1;
-    document.querySelectorAll('thead th[data-sort]').forEach(t => {
-      const me = t.dataset.sort === 'myrank', a = t.querySelector('.arrow');
-      t.classList.toggle('sorted', me);
-      if (a) a.textContent = me ? '▲' : '';
-      t.setAttribute('aria-sort', me ? 'ascending' : 'none');
-    });
+    _resetRankTableSort();
   }
   render();
 };
+function _resetRankTableSort() {
+  sortKey = 'myrank'; sortDir = 1;
+  document.querySelectorAll('thead th[data-sort]').forEach(t => {
+    const me = t.dataset.sort === 'myrank', a = t.querySelector('.arrow');
+    t.classList.toggle('sorted', me);
+    if (a) a.textContent = me ? '▲' : '';
+    t.setAttribute('aria-sort', me ? 'ascending' : 'none');
+  });
+}
 // --- Cloud sync (users/{uid}/data/watchlist — existing per-user rules, no
 // rules change needed). Local stays the source of truth for signed-out use;
 // on sign-in the newer side wins (localStorage mff_watchlist_at vs the doc's
@@ -9070,6 +9074,10 @@ window._weeklyAssumeOutSeed = function(wk, opts) {
     if (window._weeklyActivated && window._weeklyActivated(d.n, wk)) continue;
     const autoOut = window._weeklyAutoOutCall(d, wk);
     if (!autoOut && (opts.outsOnly || !/questionable|doubtful|day.?to.?day|\bgtd\b/.test(t))) continue;
+    // The daily roster is already K1-only. A lingering Out tag or an
+    // unresolved practice report must not remove the team's only kicker.
+    // Explicit ASSUME OUT and the manual Q → OUT action still take priority.
+    if (opts.automatic && d.s === 'K' && !window._weeklyOutConfirmed?.(d, wk)) continue;
     out.push(d.n);
   }
   return out;
@@ -9384,6 +9392,7 @@ function _tcvCardStats(d) {
     if (!_R.strip) rs.push(_ttSlot);
     return { projVal: rv, projColor: rc, slots: rs, range: _R };
   }
+  if (projVal != null && (d.s === 'K' || d.s === 'DST')) projVal = _rankProjText(d, projVal);
   const slots = [
     _book
       ? { v: projVal, c: projColor, lbl: (typeof currentMode !== 'undefined' && currentMode === 'weekly') ? 'Sportsbook proj (weekly prop lines)' : 'Sportsbook proj PPG (season props)', short: 'BOOK' }
@@ -12451,6 +12460,14 @@ function render() {
   }
   resumeBoardPaint=false;
   window._refreshRankHistory?.();
+  const noXfp = filter === 'K' || filter === 'DST';
+  document.body.classList.toggle('rnk-no-xfp', noXfp);
+  if (noXfp && sortKey === 'xfpG') _resetRankTableSort();
+  if (noXfp && rnkStatMode === 'xfp') {
+    rnkStatMode = 'fantasy';
+    document.querySelectorAll('.rnk-statmode-btn').forEach(b => b.classList.toggle('active', b.dataset.rnkstatmode === 'fantasy'));
+    window._updateRnkStatHeaders?.();
+  }
   // ROS PTS header follows the board (mode switches do not always rebuild the stat headers)
   try { const _ph = document.getElementById('ppgProjHeader'); if (_ph && typeof rnkStatMode !== 'undefined' && rnkStatMode === 'fantasy' && /ROS Pts/i.test(_ph.textContent) !== _rosPtsOn() && typeof window._updateRnkStatHeaders === 'function') window._updateRnkStatHeaders(); } catch (_) {}
   _consRankCache.board = null;   // boards can be reordered in place — rebuild per paint
@@ -12643,9 +12660,9 @@ function render() {
   const _isWeekly = currentMode === 'weekly';
   const _statMode = _effStatMode();
   // WEEKLY xFP column rides the FANTASY stats view only (CSS keys off this class).
-  document.body.classList.toggle('wk-xfp-col', _isWeekly && _statMode === 'fantasy');
+  document.body.classList.toggle('wk-xfp-col', !noXfp && _isWeekly && _statMode === 'fantasy');
   // REDRAFT / SUPERFLEX / DYNASTY xFP column (Jack 2026-10-09): same season xFP/G cell, right after PROJ PPG.
-  const _ssnXfp = (currentMode === 'redraft' || currentMode === 'superflex' || currentMode === 'dynasty' || currentMode === 'dynastysf') && _statMode === 'fantasy'
+  const _ssnXfp = !noXfp && (currentMode === 'redraft' || currentMode === 'superflex' || currentMode === 'dynasty' || currentMode === 'dynastysf') && _statMode === 'fantasy'
     && filter !== 'DEVY' && !_is27();   // devy rows have no xFP cell (college players) — the header shifted every column after PROJ
   document.body.classList.toggle('ssn-xfp-col', _ssnXfp);
   // VOR stats view: the phone card's single stat cell shows VOR, not PPG.
@@ -13006,7 +13023,7 @@ function render() {
           _cwTip = ' title="' + (head + (parts.length ? ': ' + parts.join(', ') : '') + fp).replace(/"/g, '&quot;') + '"';
         }
       }
-      _statTd1 = `<td class="pts-cell ppg-proj-cell"${_cwTip}${_projColor?' style="color:'+_projColor+';font-weight:700"':''}>${_projPpg==null?'—':_projPpg+(_projPpg>0&&d.s?_mobPosRankTag(d,'disp'):'')}</td>`;
+      _statTd1 = `<td class="pts-cell ppg-proj-cell"${_cwTip}${_projColor?' style="color:'+_projColor+';font-weight:700"':''}>${_rankProjText(d,_projPpg)+(_projPpg>0&&d.s?_mobPosRankTag(d,'disp'):'')}</td>`;
       if (currentMode === 'weekly') _statTd1 = _weeklyPointsCell(d,_projPpg,_rowPpgColor) || _statTd1;
       if (_rosPtsOn()) { const _rc = _rosPtsCellHtml(d, _rowPpgColor); _statTd1 = _rc || '<td class="pts-cell ppg-proj-cell' + (_rosWeeks()?.length <= 3 ? ' ros-short' : '') + '" title="No sim projection for the fantasy weeks left">—</td>'; }
       // DYNASTY boards (Jack 2026-10-09): VALUE (Dynasty SIM) replaces L4 PPG.
@@ -13062,7 +13079,7 @@ function render() {
             + (_o != null ? 'org ' + _o + ' · ' : '') + 'now ' + (Math.round(_act.ppg * 10) / 10) + '</div>';
         }
       }
-      _statTd1 = `<td class="pts-cell ppg-proj-cell"${_ppgTip}${_vc ? ' style="color:' + _vc + ';font-weight:700;cursor:help"' : ''}>${_v == null ? '—' : _v}${_simsSub}</td>`;
+      _statTd1 = `<td class="pts-cell ppg-proj-cell"${_ppgTip}${_vc ? ' style="color:' + _vc + ';font-weight:700;cursor:help"' : ''}>${_rankProjText(d,_v)}${_simsSub}</td>`;
       const _bc = _boom == null ? null : (_boom >= 25 ? '#22c55e' : _boom >= 15 ? '#4ade80' : _boom >= 8 ? '#facc15' : 'var(--text2)');
       const _dc = _bust == null ? null : (_bust >= 30 ? '#ef4444' : _bust >= 20 ? '#f59e0b' : _bust >= 12 ? '#facc15' : 'var(--text2)');
       _statTds = `<td class="pts-cell ppg25-cell"${_bc ? ' style="color:' + _bc + ';font-weight:700"' : ''}>${_boom == null ? '—' : _boom + '%'}</td>
@@ -13103,12 +13120,12 @@ function render() {
         // Free sessions: VOR past the top 30 (12 at K / D/ST) is a Season Pass
         // feature — the SIM VOR board blurs those rows, so the stat view locks them.
         const _lk = '<span class="cons-lock" aria-label="Premium" title="' + _VOR_LOCK_TIP + '">🔒</span>';
-        _statTd1 = `<td class="pts-cell ppg-proj-cell"${_vc ? ' style="color:' + _vc + ';font-weight:700"' : ''}><span class="vor-ppg">${_v == null ? '—' : _v}</span><span class="vor-m">${_lk}</span></td>`;
+        _statTd1 = `<td class="pts-cell ppg-proj-cell"${_vc ? ' style="color:' + _vc + ';font-weight:700"' : ''}><span class="vor-ppg">${_rankProjText(d,_v)}</span><span class="vor-m">${_lk}</span></td>`;
         _statTds = `<td class="pts-cell ppg25-cell">${_lk}</td>\n      <td class="pts-cell l4ppg-cell">${_lk}</td>`;
         if (!_isWeekly) { _statYdsTail = _lk; _statJmCell = String(_ve.g); }
       } else if (_isWeekly) {
         const _rkTip = _ve ? ' title="' + (_kd ? 'Rank among ' + _posPl + ' by VOR this week' : '#' + _ve.rk + ' by VOR across QB / RB / WR / TE this week · ' + d.s + _ve.posRk + ' by projection') + '"' : '';
-        _statTd1 = `<td class="pts-cell ppg-proj-cell"${_vc ? ' style="color:' + _vc + ';font-weight:700"' : ''}><span class="vor-ppg">${_v == null ? '—' : _v}</span><span class="vor-m"${_vorC ? ' style="color:' + _vorC + '"' : ''}>${_vorTxt}</span></td>`;
+        _statTd1 = `<td class="pts-cell ppg-proj-cell"${_vc ? ' style="color:' + _vc + ';font-weight:700"' : ''}><span class="vor-ppg">${_rankProjText(d,_v)}</span><span class="vor-m"${_vorC ? ' style="color:' + _vorC + '"' : ''}>${_vorTxt}</span></td>`;
         _statTds = `<td class="pts-cell ppg25-cell"${_vorTip}${_vorC ? ' style="color:' + _vorC + ';font-weight:700;cursor:help"' : ''}>${_vorTxt}</td>
       <td class="pts-cell l4ppg-cell"${_rkTip}${_ve ? ' style="font-weight:700;cursor:help"' : ''}>${_ve ? (_kd ? d.s + _ve.rk : _ve.rk) : '—'}</td>`;
       } else {
@@ -13119,7 +13136,7 @@ function render() {
         const _poTxt = (_ve && _vt.st.poW !== 1 && _ve.sgp) ? ', playoff weeks ' + _vt.st.poStart + '-' + _vt.st.poEnd + ' counted ' + _vt.st.poW + 'x (plays ' + _ve.gp + ' of ' + _ve.sgp + ')' : '';
         const _totTip = _ve ? ' title="' + (_totTxt + ' points above replacement over the ' + _ve.g + ' game' + (_ve.g === 1 ? '' : 's') + ' he is projected to play, weeks ' + _vt.from + '-' + _vt.to + _poTxt + '. A week he misses or projects under replacement counts as zero · ' + _rkTxt + (_kd ? ' at the position' : ' on the VOR board') + (_ve.tA ? ' · ' + (_kd ? _ve.tP : _ve.tA).name : '')).replace(/"/g, '&quot;') + '"' : '';
         const _short = _ve && _ve.g < _ve.sg;
-        _statTd1 = `<td class="pts-cell ppg-proj-cell"${_vc ? ' style="color:' + _vc + ';font-weight:700"' : ''}><span class="vor-ppg">${_v == null ? '—' : _v}</span><span class="vor-m"${_totC ? ' style="color:' + _totC + '"' : ''}>${_totTxt}</span></td>`;
+        _statTd1 = `<td class="pts-cell ppg-proj-cell"${_vc ? ' style="color:' + _vc + ';font-weight:700"' : ''}><span class="vor-ppg">${_rankProjText(d,_v)}</span><span class="vor-m"${_totC ? ' style="color:' + _totC + '"' : ''}>${_totTxt}</span></td>`;
         _statTds = `<td class="pts-cell ppg25-cell"${_vorTip}${_vorC ? ' style="color:' + _vorC + ';font-weight:700;cursor:help"' : ''}>${_vorTxt}</td>
       <td class="pts-cell l4ppg-cell"${_totTip}${_totC ? ' style="color:' + _totC + ';font-weight:700;cursor:help"' : ''}>${_totTxt}</td>`;
         // PO VOR tail: the playoff-weeks gap (tiebreaker), amber when he misses a playoff week.
@@ -16685,7 +16702,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
         && window._weeklySeedWritten !== wk && typeof window._weeklyAssumeOutSeed === 'function') {
       try {
         const _seeded = (parseInt(d.assumeOutSeededWeek, 10) || 0) >= wk;
-        const _list = window._weeklyAssumeOutSeed(wk, { outsOnly: _seeded });
+        const _list = window._weeklyAssumeOutSeed(wk, { outsOnly: _seeded, automatic: true });
         if (_list) {   // null = boards not loaded yet — the 60 s re-check retries
           window._weeklySeedWritten = wk;
           window._weeklyFrozenLocal = wk;
@@ -16704,7 +16721,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
               const sSeeded = (parseInt(s.assumeOutSeededWeek, 10) || 0) >= wk;
               const srvCur = (s.assumeOut && s.assumeOut[String(wk)]) || [];
               // seeded on the server since this tab built its list: only the Out / under-50% catch-up applies
-              const want = (sSeeded && !_seeded) ? (window._weeklyAssumeOutSeed(wk, { outsOnly: true }) || []) : _list;
+              const want = (sSeeded && !_seeded) ? (window._weeklyAssumeOutSeed(wk, { outsOnly: true, automatic: true }) || []) : _list;
               const add = want.filter(n => srvCur.indexOf(n) < 0);
               const now = new Date().toISOString();
               const w = { assumeOutFrozenWeek: wk, assumeOutFrozenAt: now };
@@ -18857,7 +18874,7 @@ function _simProjCells(d, wk, fmt, isBye) {
   const proj = r[fi];
   return (proj === 0 && r[3] == null)
     ? '<td style="color:var(--red);font-weight:700" title="Ruled out (injury/suspension)">0</td>'
-    : '<td style="font-weight:700">' + proj + '</td>';
+    : '<td style="font-weight:700">' + _rankProjText(d,proj) + '</td>';
 }
 // TD / FG luck row for the player card (SIM_PROJ_2026.luck, exported by
 // sim_lab/export_site_proj.js): [pos, expected, actual, games, adjThisWeek].
@@ -19208,8 +19225,8 @@ function _weeklyPointsCell(d, proj, colorFn) {
   const {pts, projected} = score;
   const label = score.pending ? 'Updating' : score.live ? 'Live' : 'Final';
   const color = pts == null ? 'var(--text2)' : colorFn(pts,d.s);
-  const forecast = projected == null ? '' : ' <span class="home-live-proj">('+(score.live ? projected.toFixed(1) : projected)+')</span>';
-  return `<td class="pts-cell ppg-proj-cell wk-scored" data-state="${label}" title="${label} · Week ${wk}${proj == null ? '' : ' · Original projection '+proj}" style="color:${color};font-weight:700">${pts?.toFixed(1) ?? '—'}${forecast}</td>`;
+  const forecast = projected == null ? '' : ' <span class="home-live-proj">('+(score.live ? projected.toFixed(1) : _rankProjText(d,projected))+')</span>';
+  return `<td class="pts-cell ppg-proj-cell wk-scored" data-state="${label}" title="${label} · Week ${wk}${proj == null ? '' : ' · Original projection '+_rankProjText(d,proj)}" style="color:${color};font-weight:700">${pts?.toFixed(1) ?? '—'}${forecast}</td>`;
 }
 
 function _rosPtsCellHtml(d, colorFn) {
@@ -20429,6 +20446,12 @@ function _simBaselinePpgRow(d) {
     r = idx[_campNewsNorm(d.n)];
   }
   return r || null;
+}
+
+// Format only at the display boundary. The kicker blend needs its full precision for ranking.
+function _rankProjText(d, value) {
+  if (value == null) return '—';
+  return (d.s === 'K' || d.s === 'DST') && Number.isFinite(value) ? (Math.round(value * 10) / 10).toFixed(1) : String(value);
 }
 
 // The rankings PROJ PPG column value — SIM LAB FIRST (Jack 2026-08-26):
@@ -24018,14 +24041,17 @@ function buildWeeklyCardView(d) {
   html += '<div class="card-section"><div class="card-section-title">Weekly Projection '
     + '<span style="font-size:.6875rem;color:var(--text2);font-weight:400;letter-spacing:.5px">· ' + rankingScoringFmt.toUpperCase() + '</span></div>';
   const wkBook = (typeof _weeklyBookPpgFor === 'function') ? _weeklyBookPpgFor(d) : null;
-  html += '<div class="card-rank-row" style="grid-template-columns:repeat(4,1fr)">';
+  const showXfp = !isDst && d.s !== 'K';
+  html += '<div class="card-rank-row" style="grid-template-columns:repeat(' + (showXfp ? 4 : 3) + ',1fr)">';
   html += box('WK ' + wk + ' PROJ', proj != null ? fmt1(proj) + (proj > 0 ? _cardPosRankTag(d, 'wkproj') : '') : '—', '', 'The number the WEEKLY rankings PROJ column shows', _ptsCol(proj));
   html += box('BOOKS', wkBook != null ? fmt1(wkBook.ppg) + _cardPosRankTag(d, 'book') : '—', '',
     wkBook ? 'This week\'s ' + wkBook.books.join('/') + ' prop board scored in the current format' + (wkBook.asOf ? ' (as of ' + wkBook.asOf + ')' : '') : 'No weekly prop board posted for this player', wkBook != null ? _ptsCol(wkBook.ppg) : null);
   html += box('SEASON /GM', base != null ? fmt1(base) + _cardPosRankTag(d, 'proj') : '—', '', 'Season-long projected PPG for reference', _ptsCol(base));
-  const _xa = (typeof _xfpAgg === 'function') ? _xfpAgg(d, rankingScoringFmt, null) : null;
-  const _xv = (_xa && _xa.n) ? Math.round(_xa.xfpg * 10) / 10 : null;
-  html += box('xFP /GM', _xv != null ? fmt1(_xv) + _cardPosRankTag(d, 'xfp') : '—', 'card-xfp-num', (_xa && _xa.n) ? 'Expected fantasy points per game from usage, 2026 to date (' + _xa.n + ' gm) — actual ' + fmt1(_xa.ppg) + ' /gm' : 'No 2026 games yet', _ptsCol(_xv));
+  if (showXfp) {
+    const _xa = (typeof _xfpAgg === 'function') ? _xfpAgg(d, rankingScoringFmt, null) : null;
+    const _xv = (_xa && _xa.n) ? Math.round(_xa.xfpg * 10) / 10 : null;
+    html += box('xFP /GM', _xv != null ? fmt1(_xv) + _cardPosRankTag(d, 'xfp') : '—', 'card-xfp-num', (_xa && _xa.n) ? 'Expected fantasy points per game from usage, 2026 to date (' + _xa.n + ' gm) — actual ' + fmt1(_xa.ppg) + ' /gm' : 'No 2026 games yet', _ptsCol(_xv));
+  }
   html += '</div>';
   // (Clay / Sleeper / ESPN / FantasyPros / CBS reference tiles removed 2026-10-08)
   // WITH / WITHOUT QUESTIONABLE TEAMMATES (Jack 2026-10-08): this player's week projection with each questionable
@@ -24741,11 +24767,20 @@ function _isLongTermInjuryTag(tag) {
   return false;
 }
 
+function _kickerStatusPending(d, wk) {
+  return d?.s === 'K' && !!wk && /\bout\b/i.test(d.inj || '') &&
+    !/\bir\b|\bpup\b|suspend|season/i.test(d.inj) && !window._weeklyAssumedOut(d.n, wk) &&
+    window._weeklyOutConfirmed && !window._weeklyOutConfirmed(d, wk);
+}
+
 // --- Injury Pill Helper: short Q/D/O/IR/PUP/SUS badge for the rankings table row ---
 // Maps d.inj tag (e.g. "knee, Out", "ankle, Questionable", "IR", "Suspended")
 // to a 1-3 letter code with color + full tag in tooltip. Returns '' if no usable status.
 function _injPill(d) {
   if (!d || !d.inj) return '';
+  if (currentMode === 'weekly' && _kickerStatusPending(d, window._weeklyActiveWeek)) {
+    return '<span class="inj-pill" data-status="Q" title="Projected starter. Availability for this week is still unconfirmed.">Pending</span>';
+  }
   var tag = String(d.inj);
   // During offseason, hide short-term tags; only show true long-term injuries.
   if (_isOffseasonNow() && !_isLongTermInjuryTag(tag)) return '';
@@ -25981,12 +26016,12 @@ function openPlayerCard(d, ctxMode, dstWeek) {
             <div class="num${(()=>{const v=adjSeasonPpg(d).v;return v!=null&&posFptsColor(v,d.s)?'':' green';})()}"${(()=>{const v=adjSeasonPpg(d).v;return v!=null&&posFptsColor(v,d.s)?' style="color:'+posFptsColor(v,d.s)+'"':'';})()}>${(()=>{const v=adjSeasonPpg(d).v;return v!=null?v.toFixed(1)+_cardPosRankTag(d,'ppg'):'—';})()}</div>
           </div>
         </div>
-        <div class="card-rank-row" style="grid-template-columns:${_impliedTeamPpg(d.t)?'1fr 1fr 1fr 1fr':'1fr 1fr 1fr'};margin-top:.4rem">
+        <div class="card-rank-row" style="grid-template-columns:repeat(${(_impliedTeamPpg(d.t)?4:3) - (d.s === 'K' || d.s === 'DST' ? 1 : 0)},1fr);margin-top:.4rem">
           <div class="card-rank-box">
             <div class="lbl">Proj PPG</div>
-            <div class="num${(()=>{const v=adjProjPpg(d);return v!=null&&posFptsColor(v,d.s)?'':' accent';})()}"${(()=>{const v=adjProjPpg(d);return v!=null&&posFptsColor(v,d.s)?' style="color:'+posFptsColor(v,d.s)+'"':'';})()}>${(()=>{const v=adjProjPpg(d);return v!=null?v+_cardPosRankTag(d,'proj'):'—';})()}</div>
+            <div class="num${(()=>{const v=adjProjPpg(d);return v!=null&&posFptsColor(v,d.s)?'':' accent';})()}"${(()=>{const v=adjProjPpg(d);return v!=null&&posFptsColor(v,d.s)?' style="color:'+posFptsColor(v,d.s)+'"':'';})()}>${(()=>{const v=adjProjPpg(d);return v!=null?_rankProjText(d,v)+_cardPosRankTag(d,'proj'):'—';})()}</div>
           </div>
-          ${(()=>{const x=(typeof _xfpAgg==='function')?_xfpAgg(d,rankingScoringFmt,null):null;const v=(x&&x.n)?Math.round(x.xfpg*10)/10:null;const c=v!=null?posFptsColor(v,d.s):null;return `<div class="card-rank-box"${x&&x.n?` title="Expected fantasy points per game from usage (targets, carries, field position), 2026 to date — ${x.n} gm, actual ${Math.round(x.ppg*10)/10} /gm"`:''}>
+          ${d.s === 'K' || d.s === 'DST' ? '' : (()=>{const x=(typeof _xfpAgg==='function')?_xfpAgg(d,rankingScoringFmt,null):null;const v=(x&&x.n)?Math.round(x.xfpg*10)/10:null;const c=v!=null?posFptsColor(v,d.s):null;return `<div class="card-rank-box"${x&&x.n?` title="Expected fantasy points per game from usage (targets, carries, field position), 2026 to date — ${x.n} gm, actual ${Math.round(x.ppg*10)/10} /gm"`:''}>
             <div class="lbl">xFP /GM</div>
             <div class="num card-xfp-num"${c?` style="color:${c}"`:''}>${v!=null?v+_cardPosRankTag(d,'xfp'):'—'}</div>
           </div>`;})()}
@@ -27690,10 +27725,10 @@ function renderCompareGrid() {
             <div class="card-rank-box"><div class="lbl">Pos Rank</div><div class="num accent">${d.myPosRank || d.r}</div></div>
             <div class="card-rank-box"><div class="lbl">+/- ADP</div><div class="num ${diffClass}">${diffText}</div></div>
           </div>
-          <div class="card-rank-row" style="grid-template-columns:repeat(${_impliedTeamPpg(d.t)?5:4},1fr);margin-top:.4rem">
-            <div class="card-rank-box"><div class="lbl">Proj PPG</div><div class="num accent">${(()=>{const v=adjProjPpg(d);return v!=null?v+_cardPosRankTag(d,'proj'):'—';})()}</div></div>
+          <div class="card-rank-row" style="grid-template-columns:repeat(${(_impliedTeamPpg(d.t)?5:4) - (d.s === 'K' || d.s === 'DST' ? 1 : 0)},1fr);margin-top:.4rem">
+            <div class="card-rank-box"><div class="lbl">Proj PPG</div><div class="num accent">${(()=>{const v=adjProjPpg(d);return v!=null?_rankProjText(d,v)+_cardPosRankTag(d,'proj'):'—';})()}</div></div>
             <div class="card-rank-box"><div class="lbl">${_seasonPpgLabel()}</div><div class="num green">${(()=>{const v=adjSeasonPpg(d).v;return v!=null?v.toFixed(1)+_cardPosRankTag(d,'ppg'):'—';})()}</div></div>
-            ${(()=>{const x=(typeof _xfpAgg==='function')?_xfpAgg(d,rankingScoringFmt,null):null;const v=(x&&x.n)?Math.round(x.xfpg*10)/10:null;const c=v!=null?posFptsColor(v,d.s):null;return `<div class="card-rank-box"${x&&x.n?` title="Expected fantasy points per game from usage (targets, carries, field position), 2026 to date — ${x.n} gm, actual ${Math.round(x.ppg*10)/10} /gm"`:''}><div class="lbl">xFP /GM</div><div class="num"${c?` style="color:${c}"`:''}>${v!=null?v+_cardPosRankTag(d,'xfp'):'—'}</div></div>`;})()}
+            ${d.s === 'K' || d.s === 'DST' ? '' : (()=>{const x=(typeof _xfpAgg==='function')?_xfpAgg(d,rankingScoringFmt,null):null;const v=(x&&x.n)?Math.round(x.xfpg*10)/10:null;const c=v!=null?posFptsColor(v,d.s):null;return `<div class="card-rank-box"${x&&x.n?` title="Expected fantasy points per game from usage (targets, carries, field position), 2026 to date — ${x.n} gm, actual ${Math.round(x.ppg*10)/10} /gm"`:''}><div class="lbl">xFP /GM</div><div class="num"${c?` style="color:${c}"`:''}>${v!=null?v+_cardPosRankTag(d,'xfp'):'—'}</div></div>`;})()}
             ${(()=>{const c=l4PpgCellHtml(last4Ppg(d),adj25ppg(d),d.s);return `<div class="card-rank-box"><div class="lbl" title="Average PPG over the last 4 games of 2025 — shows which way the player is trending vs the full season.">L4 PPG</div><div class="num"${c.color?` style="color:${c.color}"`:''}>${c.html}${c.html!=='—'?_cardPosRankTag(d,'l4'):''}</div></div>`;})()}
             ${_teamPpgBoxHtml(d.t)}
           </div>

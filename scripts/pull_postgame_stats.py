@@ -84,9 +84,16 @@ FPA_SCORING = (('', 'pts_half_ppr'), ('_ppr', 'pts_ppr'), ('_std', 'pts_std'))
 TDN_PASS, TDN_RUSH, TDN_REC = 0.00626, 0.00759, 0.00623   # league TDs per yard, 2014-25
 
 
+def points(s, key='pts_half_ppr'):
+    """A player's Sleeper total without the 1 point it adds for a fumble he forces or
+    recovers on kick / punt coverage: fantasy scoring does not count those
+    (2026-12-21: Ben Skowronek W3 read 9.8, really 8.8). Not for D/STs."""
+    return (s.get(key) or 0) - (s.get('st_ff') or 0) - (s.get('st_fum_rec') or 0)
+
+
 def td_neutral(s):
     n = lambda k: s.get(k) or 0  # noqa: E731
-    return ((s.get('pts_half_ppr') or 0) - 4 * n('pass_td') - 6 * (n('rush_td') + n('rec_td'))
+    return (points(s) - 4 * n('pass_td') - 6 * (n('rush_td') + n('rec_td'))
             + 4 * TDN_PASS * n('pass_yd') + 6 * (TDN_RUSH * n('rush_yd') + TDN_REC * n('rec_yd')))
 SLEEPER_DB = {}   # sid -> Sleeper player record (filled by sleeper_id_map)
 
@@ -275,7 +282,7 @@ def week_teams(wk):
 
 
 def build_row(pos, wk, tm, opp, s):
-    fpts = round(s.get('pts_half_ppr', 0) or 0, 1)
+    fpts = round(points(s), 1) or 0
 
     def i(k):
         v = s.get(k, 0) or 0
@@ -368,11 +375,11 @@ def main():
             slot = fpa_weeks.setdefault(str(wk), {}).setdefault(finals[team], {'opp': team})
             if pos in FPA_POS:
                 for suf, key in FPA_SCORING:
-                    slot[pos + suf] = round(slot.get(pos + suf, 0) + (s.get(key) or 0), 2)
+                    slot[pos + suf] = round(slot.get(pos + suf, 0) + points(s, key), 2)
                 slot[pos + '_tdn'] = round(slot.get(pos + '_tdn', 0) + td_neutral(s), 2)
             else:
                 k = 'DST' if pos == 'DEF' else pos
-                slot[k] = round(slot.get(k, 0) + (s.get('pts_std') or pts), 2)
+                slot[k] = round(slot.get(k, 0) + ((s.get('pts_std') or pts) if pos == 'DEF' else points(s, 'pts_std')), 2)
                 if pos == 'DEF':
                     tds = (s.get('def_td') or 0) + (s.get('def_st_td') or 0) + (s.get('st_td') or 0)
                     slot['DST_tdn'] = round(slot.get('DST_tdn', 0) + (s.get('pts_std') or pts) - 6 * tds, 2)

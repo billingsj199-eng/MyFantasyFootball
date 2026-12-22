@@ -132,7 +132,8 @@ async function loadSleeper() {
   const seasonRow = (sid, i) => {
     const s = seasons[i][sid];
     if (!s || !s.gp) return null;
-    const fpts = Math.round((s.pts_half_ppr || 0) * 10) / 10;
+    // Sleeper's total also pays 1 for a fumble forced / recovered on kick coverage; the site's seasons do not.
+    const fpts = Math.round(((s.pts_half_ppr || 0) - (s.st_ff || 0) - (s.st_fum_rec || 0)) * 10) / 10;
     return { yr: BACKFILL_YEARS[i], gp: s.gp, fpts, ppg: Math.round(fpts / s.gp * 10) / 10, py: s.pass_yd || 0, ptd: s.pass_td || 0, int: s.pass_int || 0,
       ra: s.rush_att || 0, ry: s.rush_yd || 0, rtd: s.rush_td || 0, rc: s.rec || 0, rcy: s.rec_yd || 0, rctd: s.rec_td || 0, fl: s.fum_lost || 0 };
   };

@@ -1000,6 +1000,7 @@ if (typeof COMBINE_DATA !== 'undefined') {
   delete COMBINE_DATA["DeAngelo Henderson"];  // filed without the apostrophe, so his seasons and his pick never met
   delete COMBINE_DATA["Christopher Brooks"];  // second copy of Chris Brooks
   delete COMBINE_DATA["Mike Williams"];       // was the 2010 Syracuse receiver
+  delete COMBINE_DATA["Rodney Smith"];        // was the 2013 Florida State receiver; the running back is Minnesota, 2020
   delete COMBINE_DATA["David Moore"];         // was a 2021 Central Michigan quarterback with some of his testing
   var _fixed = {
     "Mike Williams": { yr: 2017, draft: 7, school: "Clemson", pos: "WR", ht: "6-4", wt: 218, forty: 4.54, bench: 15, vert: 32.5, broad: 121, ras: 7.23, dt: "LAC" },

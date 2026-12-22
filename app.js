@@ -25743,7 +25743,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
       // opened, modal still open). Guarded by _cardExtrasReady so a failed load
       // can't re-enter this branch and loop.
       if (window._cardExtrasSeq === _ceSeq && modal && modal.classList.contains('open')) {
-        try { openPlayerCard(d, ctxMode); } catch (e) {}
+        try { _reopenCardInPlace(d, ctxMode); } catch (e) {}
       }
     });
   }
@@ -25789,7 +25789,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
     const _utName = d && d.n;
     window._ensureUsageTrend().then(function() {
       if (window.USAGE_TREND && window._cardOpenName === _utName && modal && modal.classList.contains('open')) {
-        try { openPlayerCard(d, ctxMode); } catch (e) {}
+        try { _reopenCardInPlace(d, ctxMode); } catch (e) {}
       }
     });
   }

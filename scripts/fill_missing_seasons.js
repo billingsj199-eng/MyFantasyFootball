@@ -485,7 +485,8 @@ const MODERN = {
   'Baltimore Colts': 'Indianapolis Colts', 'Boston Patriots': 'New England Patriots', 'Washington Redskins': 'Washington Commanders'
 };
 const FULL = { LA: 'Los Angeles Rams' }, today = t => MODERN[t] || t; for (const t in sb.TEAM_ABBR_MAP) if (!FULL[sb.TEAM_ABBR_MAP[t]]) FULL[sb.TEAM_ABBR_MAP[t]] = today(t);
-const fullClub = (c, yr) => { const s = yr < 1999 && (sb.SEASON_TOTALS_7098_TEAMS[c] || []).find(x => Math.max(yr, 1970) >= x[0] && yr <= x[1]); return s ? today(s[2]) : FULL[c]; };
+const fullClub = (c, yr) => { if (c === 'BAL' && yr <= 1950) return null;   // the first Baltimore Colts folded: no club of today
+  const s = yr < 1999 && (sb.SEASON_TOTALS_7098_TEAMS[c] || []).find(x => Math.max(yr, 1970) >= x[0] && yr <= x[1]); return s ? today(s[2]) : FULL[c]; };
 const bestRow = (yr, r) => { const o = { yr: +yr, gp: r.gp || 0 }; COUNTS.forEach(k => { o[k] = r[k] || 0; }); o.fpts = r.fpts; o.ppg = r.gp ? r1(r.fpts / r.gp) : 0; ['pc', 'pa', 'tgt'].forEach(k => { o[k] = r[k] || 0; }); return o; };
 function byClub(p, n) {                                         // club -> {year: row}, seasons with two clubs split where the box scores allow it
   const out = {}, put = (t, yr, r) => { if (t) (out[t] = out[t] || {})[yr] = bestRow(yr, r); }, years = Object.assign({}, p.s, best[n]);

@@ -323,6 +323,8 @@ const EP_RETIRED = [
 {yr:1993,gp:15,py:0,ptd:0,int:0,ra:51,ry:160,rtd:1,rc:1,rcy:3,rctd:0,fl:2,fpts:18.8,ppg:1.3},
 {yr:1994,gp:13,py:0,ptd:0,int:0,ra:18,ry:51,rtd:2,rc:1,rcy:4,rctd:0,fl:0,fpts:18,ppg:1.4},
 {yr:1995,gp:16,py:0,ptd:0,int:0,ra:39,ry:156,rtd:1,rc:15,rcy:88,rctd:0,fl:0,fpts:37.9,ppg:2.4},
+{yr:1996,gp:14,py:0,ptd:0,int:0,ra:7,ry:17,rtd:0,rc:5,rcy:21,rctd:0,fl:0,fpts:6.3,ppg:0.5},
+{yr:1997,gp:14,py:0,ptd:0,int:0,ra:13,ry:41,rtd:0,rc:2,rcy:44,rctd:0,fl:1,fpts:7.5,ppg:0.5},
 {yr:1998,gp:14,py:0,ptd:0,int:0,ra:18,ry:111,rtd:0,rc:9,rcy:27,rctd:0,fl:0,fpts:18.3,ppg:1.3},
 {yr:2000,gp:2,py:0,ptd:0,int:0,ra:2,ry:37,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:3.7,ppg:1.9},
 {yr:2001,gp:12,py:0,ptd:0,int:0,ra:1,ry:2,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:0.2,ppg:0},
@@ -363,6 +365,8 @@ const EP_RETIRED = [
 {yr:2003,gp:1,py:19,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:0.8,ppg:0.8},
 {yr:2004,gp:1,py:3,ptd:0,int:0,ra:1,ry:-1,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:0,ppg:0}]},
     {name:"Tony Richardson",pos:"RB",debut:1995,last:2010,career:[
+{yr:1995,gp:14,py:0,ptd:0,int:0,ra:8,ry:18,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:1.8,ppg:0.1},
+{yr:1996,gp:13,py:0,ptd:0,int:0,ra:4,ry:10,rtd:0,rc:2,rcy:18,rctd:1,fl:0,fpts:9.8,ppg:0.8},
 {yr:1997,gp:14,py:0,ptd:0,int:0,ra:2,ry:11,rtd:0,rc:3,rcy:6,rctd:3,fl:0,fpts:21.2,ppg:1.5},
 {yr:1998,gp:14,py:0,ptd:0,int:0,ra:20,ry:45,rtd:2,rc:2,rcy:13,rctd:0,fl:0,fpts:18.8,ppg:1.3},
 {yr:1999,gp:16,py:0,ptd:0,int:0,ra:83,ry:382,rtd:1,rc:23,rcy:112,rctd:0,fl:1,fpts:64.9,ppg:4.1},
@@ -498,6 +502,8 @@ const EP_RETIRED = [
 {yr:2022,gp:1,py:37,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:1.5,ppg:1.5},
 {yr:2023,gp:2,py:231,ptd:0,int:2,ra:3,ry:-3,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:6.9,ppg:3.5}]},
     {name:"Brad Johnson",pos:"QB",debut:1994,last:2008,career:[
+{yr:1994,gp:4,py:150,ptd:0,int:0,ra:2,ry:-2,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:5.8,ppg:1.5},
+{yr:1995,gp:5,py:272,ptd:0,int:2,ra:9,ry:-9,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:8,ppg:1.6},
 {yr:1996,gp:12,py:2258,ptd:17,int:10,ra:34,ry:90,rtd:1,rc:0,rcy:0,rctd:0,fl:1,fpts:161.3,ppg:13.4},
 {yr:1997,gp:13,py:3036,ptd:20,int:12,ra:35,ry:139,rtd:0,rc:1,rcy:3,rctd:1,fl:1,fpts:208.1,ppg:16},
 {yr:1998,gp:4,py:747,ptd:7,int:5,ra:12,ry:15,rtd:0,rc:0,rcy:0,rctd:0,fl:1,fpts:52.4,ppg:13.1},
@@ -731,6 +737,7 @@ const EP_RETIRED = [
 {yr:2002,gp:1,py:0,ptd:0,int:0,ra:2,ry:7,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:0.7,ppg:0.7}]},
     {name:"Brian Mitchell",pos:"RB",debut:1990,last:2003,career:[
 {yr:1990,gp:15,py:40,ptd:0,int:0,ra:15,ry:81,rtd:1,rc:2,rcy:5,rctd:0,fl:1,fpts:15.2,ppg:1},
+{yr:1991,gp:16,py:0,ptd:0,int:0,ra:3,ry:14,rtd:0,rc:0,rcy:0,rctd:0,fl:4,fpts:-6.6,ppg:-0.4},
 {yr:1992,gp:16,py:0,ptd:0,int:0,ra:6,ry:70,rtd:0,rc:3,rcy:30,rctd:0,fl:0,fpts:11.5,ppg:0.7},
 {yr:1993,gp:16,py:50,ptd:0,int:1,ra:63,ry:246,rtd:3,rc:20,rcy:157,rctd:0,fl:2,fpts:65.3,ppg:4.1},
 {yr:1994,gp:16,py:0,ptd:0,int:1,ra:78,ry:311,rtd:0,rc:26,rcy:236,rctd:1,fl:4,fpts:64.7,ppg:4},
@@ -1081,8 +1088,10 @@ const EP_RETIRED = [
 {yr:2000,gp:11,py:1616,ptd:7,int:14,ra:10,ry:13,rtd:0,rc:0,rcy:0,rctd:0,fl:2,fpts:77.9,ppg:7.1}]},
     {name:"Richie Anderson",pos:"RB",debut:1993,last:2004,career:[
 {yr:1994,gp:13,py:0,ptd:0,int:0,ra:43,ry:207,rtd:1,rc:25,rcy:212,rctd:1,fl:1,fpts:64.4,ppg:5},
+{yr:1995,gp:10,py:0,ptd:0,int:0,ra:5,ry:17,rtd:0,rc:5,rcy:26,rctd:0,fl:2,fpts:2.8,ppg:0.3},
 {yr:1996,gp:16,py:0,ptd:0,int:0,ra:47,ry:150,rtd:1,rc:44,rcy:385,rctd:0,fl:0,fpts:81.5,ppg:5.1},
 {yr:1997,gp:16,py:0,ptd:0,int:0,ra:21,ry:70,rtd:0,rc:26,rcy:150,rctd:1,fl:1,fpts:39,ppg:2.4},
+{yr:1998,gp:8,py:0,ptd:0,int:0,ra:1,ry:2,rtd:0,rc:3,rcy:12,rctd:0,fl:0,fpts:2.9,ppg:0.4},
 {yr:1999,gp:16,py:0,ptd:0,int:0,ra:16,ry:84,rtd:0,rc:29,rcy:302,rctd:3,fl:0,fpts:71.1,ppg:4.4},
 {yr:2000,gp:16,py:0,ptd:0,int:0,ra:27,ry:63,rtd:0,rc:88,rcy:853,rctd:2,fl:2,fpts:143.6,ppg:9},
 {yr:2001,gp:16,py:0,ptd:0,int:0,ra:26,ry:102,rtd:0,rc:40,rcy:252,rctd:2,fl:1,fpts:65.4,ppg:4.1},
@@ -1168,6 +1177,7 @@ const EP_RETIRED = [
 {yr:1997,gp:4,py:457,ptd:1,int:4,ra:5,ry:6,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:18.9,ppg:4.7}]},
     {name:"Marshall Faulk",pos:"RB",debut:1994,last:2005},
     {name:"Sam Gash",pos:"RB",debut:1992,last:2003,career:[
+{yr:1992,gp:15,py:0,ptd:0,int:0,ra:5,ry:7,rtd:1,rc:0,rcy:0,rctd:0,fl:1,fpts:4.7,ppg:0.3},
 {yr:1993,gp:15,py:0,ptd:0,int:0,ra:48,ry:149,rtd:1,rc:14,rcy:93,rctd:0,fl:1,fpts:35.2,ppg:2.3},
 {yr:1994,gp:13,py:0,ptd:0,int:0,ra:30,ry:86,rtd:0,rc:9,rcy:61,rctd:0,fl:0,fpts:19.2,ppg:1.5},
 {yr:1995,gp:15,py:0,ptd:0,int:0,ra:8,ry:24,rtd:0,rc:26,rcy:242,rctd:1,fl:0,fpts:45.6,ppg:3},
@@ -1264,6 +1274,7 @@ const EP_RETIRED = [
 {yr:1995,gp:4,py:313,ptd:2,int:1,ra:5,ry:-1,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:19.4,ppg:4.9},
 {yr:1996,gp:14,py:3152,ptd:22,int:25,ra:15,ry:59,rtd:1,rc:0,rcy:0,rctd:0,fl:4,fpts:193,ppg:13.8}]},
     {name:"William Henderson",pos:"RB",debut:1995,last:2006,career:[
+{yr:1995,gp:15,py:0,ptd:0,int:0,ra:7,ry:35,rtd:0,rc:3,rcy:21,rctd:0,fl:0,fpts:7.1,ppg:0.5},
 {yr:1996,gp:16,py:0,ptd:0,int:0,ra:39,ry:130,rtd:0,rc:27,rcy:203,rctd:1,fl:0,fpts:52.8,ppg:3.3},
 {yr:1997,gp:16,py:0,ptd:0,int:0,ra:31,ry:113,rtd:0,rc:41,rcy:367,rctd:1,fl:1,fpts:72.5,ppg:4.5},
 {yr:1998,gp:16,py:0,ptd:0,int:0,ra:23,ry:70,rtd:2,rc:37,rcy:241,rctd:1,fl:1,fpts:65.6,ppg:4.1},
@@ -1442,6 +1453,7 @@ const EP_RETIRED = [
 {yr:2010,gp:1,py:20,ptd:0,int:0,ra:1,ry:-1,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:0.7,ppg:0.7},
 {yr:2011,gp:4,py:188,ptd:0,int:1,ra:5,ry:-6,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:5.9,ppg:1.5}]},
     {name:"Cory Schlesinger",pos:"RB",debut:1995,last:2006,career:[
+{yr:1995,gp:16,py:0,ptd:0,int:0,ra:1,ry:1,rtd:0,rc:1,rcy:2,rctd:0,fl:0,fpts:0.8,ppg:0.1},
 {yr:1997,gp:16,py:0,ptd:0,int:0,ra:7,ry:11,rtd:0,rc:5,rcy:69,rctd:1,fl:0,fpts:16.5,ppg:1},
 {yr:1998,gp:15,py:0,ptd:0,int:0,ra:5,ry:17,rtd:0,rc:3,rcy:16,rctd:1,fl:0,fpts:10.8,ppg:0.7},
 {yr:1999,gp:16,py:0,ptd:0,int:0,ra:42,ry:121,rtd:0,rc:21,rcy:151,rctd:1,fl:1,fpts:41.7,ppg:2.6},
@@ -1521,6 +1533,7 @@ const EP_RETIRED = [
 {yr:2020,gp:4,py:197,ptd:1,int:1,ra:6,ry:-6,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:10.3,ppg:2.6},
 {yr:2023,gp:1,py:0,ptd:0,int:0,ra:3,ry:-3,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:-0.3,ppg:-0.3}]},
     {name:"Michael Bates",pos:"RB",debut:1993,last:2003,career:[
+{yr:1993,gp:16,py:0,ptd:0,int:0,ra:2,ry:12,rtd:0,rc:1,rcy:6,rctd:0,fl:1,fpts:0.3,ppg:0},
 {yr:1994,gp:15,py:0,ptd:0,int:0,ra:2,ry:-4,rtd:0,rc:5,rcy:112,rctd:1,fl:2,fpts:15.3,ppg:1},
 {yr:1999,gp:5,py:0,ptd:0,int:0,ra:3,ry:12,rtd:0,rc:1,rcy:2,rctd:0,fl:0,fpts:13.9,ppg:2.8},
 {yr:2000,gp:7,py:0,ptd:0,int:0,ra:5,ry:13,rtd:0,rc:4,rcy:31,rctd:0,fl:0,fpts:12.4,ppg:1.8},
@@ -1562,6 +1575,7 @@ const EP_RETIRED = [
 {yr:2018,gp:2,py:0,ptd:0,int:0,ra:6,ry:7,rtd:0,rc:2,rcy:7,rctd:0,fl:0,fpts:2.4,ppg:1.2}]},
     {name:"Bob Christian",pos:"RB",debut:1992,last:2002,career:[
 {yr:1993,gp:14,py:0,ptd:0,int:0,ra:8,ry:19,rtd:0,rc:16,rcy:160,rctd:0,fl:0,fpts:25.9,ppg:1.9},
+{yr:1994,gp:12,py:0,ptd:0,int:0,ra:7,ry:29,rtd:0,rc:2,rcy:30,rctd:0,fl:0,fpts:6.9,ppg:0.6},
 {yr:1995,gp:14,py:0,ptd:0,int:0,ra:41,ry:158,rtd:0,rc:29,rcy:255,rctd:1,fl:1,fpts:59.8,ppg:4.3},
 {yr:1997,gp:16,py:0,ptd:0,int:0,ra:7,ry:8,rtd:0,rc:22,rcy:154,rctd:1,fl:1,fpts:31.2,ppg:2},
 {yr:1998,gp:14,py:0,ptd:0,int:0,ra:8,ry:21,rtd:2,rc:19,rcy:214,rctd:1,fl:1,fpts:49,ppg:3.5},

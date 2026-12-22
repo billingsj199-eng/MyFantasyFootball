@@ -128,6 +128,30 @@ test('Undrafted players sit in the class they left college with, not the year of
   expect(errors).toEqual([]);
 });
 
+test('NFL players have a draft age, also when their birthday is on file without the Jr.', async ({page}) => {
+  const errors = await openProspects(page, 1440);
+  const got = await page.evaluate(() => {
+    const ages = () => { window._jmClearCache(); return Object.fromEntries(window.buildProspectData().map(p => [p.name, [p.draftYr, p.age]])); };
+    const site = ages();
+    // The plain name can be his father's. That gives no believable draft age, so none is shown.
+    LEGEND_BIRTH_YEARS['Mecole Hardman'] = '1970-01-01';
+    return { site, father: ages()['Mecole Hardman Jr.'] };
+  });
+  // [draft class, age on draft day]. Birthdays from the NFL's own player list, scripts/sync_nfl_birthdates.py.
+  const want = {
+    'Pierre Strong Jr.': [2022, 23.4], 'Mecole Hardman Jr.': [2019, 21.1], 'Kevin Austin Jr.': [2022, 22.1], 'Stetson Bennett IV': [2023, 25.5],
+    // Had no date at all, or only a year.
+    'Lew Nichols': [2023, 21.7], 'River Cracraft': [2017, 22.5], 'John FitzPatrick': [2022, 22.1], 'Andre Baccellia': [2020, 23.3],
+    // Drafted in 2023. The site had him a class later, which would make him a year older.
+    'Scott Matlock': [2023, 22.8],
+    // Turned 26 in his draft year. His birthday must not push him into an earlier class.
+    'Quentin Moore': [2026, 25.7]
+  };
+  for (const n of Object.keys(want)) expect(got.site[n], n).toEqual(want[n]);
+  expect(got.father).toEqual([2019, null]);
+  expect(errors).toEqual([]);
+});
+
 test('A class without picks is ranked against past classes at the same stage', async ({page}) => {
   const errors = await openProspects(page, 1440);
   const got = await page.evaluate(() => {

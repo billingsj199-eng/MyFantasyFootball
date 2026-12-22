@@ -52742,7 +52742,7 @@ function gameDocFields(doc,keys) {
     function validAge(yr) {
       if (!bYear) return true;
       const age = yr - bYear;
-      return age >= 19 && age <= 25;
+      return age >= 19 && age <= 26;   // sixth-year seniors turn 26 in their draft year (Quentin Moore, 2026)
     }
 
     // 3. cb.yr validated against birthday
@@ -53264,6 +53264,8 @@ function gameDocFields(doc,keys) {
           }
         }
       }
+      // Filed without his Jr. or III, as getBirth looks it up. Only a believable draft age: the plain name can be his father's.
+      if (!birth && draftAge(getBirth(name), draftYr) != null) birth = getBirth(name);
       const age = draftAge(birth, draftYr);
 
       // College info — last season

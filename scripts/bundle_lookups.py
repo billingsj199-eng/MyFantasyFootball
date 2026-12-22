@@ -15,9 +15,12 @@ are NOT in these lists — they keep loading as separate script tags so the
 pipeline doesn't need to know about bundling.
 
 Usage:
-    python scripts/bundle_lookups.py
+    python scripts/bundle_lookups.py [--bump]     --bump: also give the boot bundle its next ?v= in index.html
 """
 from pathlib import Path
+import datetime
+import re
+import subprocess
 import sys
 
 # Order matches the order these scripts currently load in index.html (lines 3351-3392).
@@ -103,9 +106,24 @@ def _write_bundle(data_dir: Path, out_name: str, files: list[str], label: str) -
         parts.append("")
 
     out_path = data_dir / out_name
-    out_path.write_text("\n".join(parts), encoding="utf-8")
+    out_path.write_text("\n".join(parts), encoding="utf-8", newline="\n")
     out_bytes = out_path.stat().st_size
     print(f"Wrote {out_path} ({out_bytes:,} bytes, sum of inputs: {total_bytes:,} bytes)")
+
+
+def _bump(root: Path) -> None:
+    """The date, then the date and one letter, always past the letters used today. The daily ADP job (bump_version in
+    pull_consensus_adp.py) counts on from a letter but turns any other ending of the day back into "b", which browsers
+    may have saved with older content."""
+    today, index = datetime.date.today().isoformat(), root / "index.html"
+    html = index.read_bytes().decode("utf-8")
+    cur = re.search(r"_bundle_lookups\.js\?v=([\w.-]+)", html)[1]
+    log = subprocess.run(["git", "log", "--all", "--since=" + today + " 00:00", "-p", "--format=", "--", "index.html"],
+                         cwd=root, capture_output=True).stdout.decode("utf-8", "replace")
+    last = max(re.findall(r"_bundle_lookups\.js\?v=%s([a-z]?)[\"']" % today, log + html), default=None)
+    new = today if last is None and not cur.startswith(today) else today + chr(ord(last or "a") + 1)
+    index.write_bytes(html.replace("_bundle_lookups.js?v=" + cur, "_bundle_lookups.js?v=" + new).encode("utf-8"))
+    print(f"bumped {OUT} ?v= {cur} -> {new}")
 
 
 def main() -> int:
@@ -119,6 +137,8 @@ def main() -> int:
     _write_bundle(data_dir, OUT, BUNDLED_FILES, "stable lookup tables")
     _write_bundle(data_dir, OUT_BBM, BBM_FILES,
                   "BBM tournament tables (lazy — window._ensureBbmData)")
+    if "--bump" in sys.argv:
+        _bump(root)
     return 0
 
 

@@ -982,7 +982,7 @@ if (typeof COMBINE_DATA !== 'undefined') {
     2020: { "Tommy Stevens": 240 },
     2021: { "Jaylen Waddle": 6, "DeVonta Smith": 10, "Kellen Mond": 66, "Kene Nwangwu": 119, "John Bates": 124, "Jalen Camp": 209, "Kawaan Baker": 255 },
     2022: { "Ty Chandler": 169, "Andrew Ogletree": 192, "John FitzPatrick": 213, "Nick Muse": 227, "Brittain Brown": 250 },
-    2023: { "Tank Dell": 69, "De'Von Achane": 84, "Stetson Bennett IV": 128, "Evan Hull": 176, "Chris Rodriguez Jr.": 193, "Lew Nichols": 235 },
+    2023: { "Tank Dell": 69, "De'Von Achane": 84, "Stetson Bennett IV": 128, "Evan Hull": 176, "Chris Rodriguez Jr.": 193, "Scott Matlock": 200, "Lew Nichols": 235 },
     2024: { "Theo Johnson": 107, "Ray Davis": 128, "Sione Vaki": 132, "Isaiah Davis": 173, "Casey Washington": 187, "Tejhaun Palmer": 191, "Dylan Laube": 208, "Ryan Flournoy": 216, "Tahj Washington": 241 },
     2026: { "Max Bredeson": 159 }
   };

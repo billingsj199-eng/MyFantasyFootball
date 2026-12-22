@@ -1,7 +1,8 @@
 /**
  * jm_rb_backfield_players.js - list every RB (or --pos QB,RB,WR,TE) the prospect model grades, with his college
  * seasons, from the REAL site code (so the names, classes and merged college rows are exactly what calcJM sees).
- * Feeds scripts/build_rb_backfield.py (backs) and scripts/build_pff_inputs.py (all four positions).
+ * Feeds scripts/build_rb_backfield.py (backs), scripts/build_pff_inputs.py (all four positions) and
+ * scripts/sync_nfl_birthdates.py (whoever has no draft age).
  * --raw-class leaves out the corrected classes of undrafted players (_JM_UDFA_CLASS), for the script that works them out.
  *
  *   node scripts/jm_rb_backfield_players.js [--pos RB] [--raw-class] [--out scripts/_rb_backfield_players.json] [--port 8917]
@@ -41,7 +42,7 @@ const { chromium } = require(path.join(ROOT, 'tests', 'node_modules', 'playwrigh
       const al = (typeof _CS_ALIASES !== 'undefined') ? _CS_ALIASES : {};
       const rows = n => COLLEGE_STATS[n] || COLLEGE_STATS[al[n]] || COLLEGE_STATS[n.replace(/\./g, '')] || COLLEGE_STATS[byNrm[nrm(n)]] || [];
       return window.buildProspectData().filter(p => POS.includes(p.pos) && p.jm != null).map(p => ({
-        name: p.name, pos: p.pos, cls: p.draftYr || p.eligYr || null, dr: p.dr == null ? null : p.dr, college: !!p.isCollege, school: p.lastCollege || null,
+        name: p.name, pos: p.pos, cls: p.draftYr || p.eligYr || null, dr: p.dr == null ? null : p.dr, age: p.age == null ? null : p.age, college: !!p.isCollege, school: p.lastCollege || null,
         seasons: (Array.isArray(rows(p.name)) ? rows(p.name) : []).filter(s => s && s.yr && s.tm).map(s => ({ yr: +s.yr, tm: s.tm, py: s.py || 0, ra: s.ra || 0, ry: s.ry || 0, rec: s.rec || 0, rcy: s.rcy || 0 })),
       }));
     }, POS);

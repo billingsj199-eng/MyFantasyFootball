@@ -155,7 +155,6 @@ if ($LASTEXITCODE -eq 0) {
     Write-Log ('pff inputs: ' + $out.Trim())
 }
 if ($LASTEXITCODE -ne 0) { Send-DevyAlert 'pff-inputs' "PFF inputs of the prospect grade FAILED (exit $LASTEXITCODE) - last week's film grades stay up" }
-Remove-Item 'scripts\_pff_players.json' -ErrorAction SilentlyContinue
 
 # 4. ESPN college headshot ids + team logo ids for the devy board (new adds / transfers)
 $out = & $Python 'scripts\pull_devy_headshots.py' 2>&1 | Out-String
@@ -169,13 +168,23 @@ if ($LASTEXITCODE -ne 0) { Write-Log "devy birthdays FAILED (exit $LASTEXITCODE)
 
 # 6. Birth dates for drafted / signed players from NFL data (nflverse players file);
 #    the next class counts from the January of its draft year, later ones are never touched.
+#    --names-json: whoever has no draft age on the prospect page itself (the list from step 3b) is looked up too.
 #    Rebuilds data/_bundle_lookups.js on change.
-$out = & $Python 'scripts\sync_nfl_birthdates.py' 2>&1 | Out-String
+$out = & $Python 'scripts\sync_nfl_birthdates.py' '--no-bump' '--names-json' 'scripts\_pff_players.json' 2>&1 | Out-String
 Write-Log ('nfl birthdates: ' + ($out.Trim() -split "`n" | Select-Object -Last 3 | Out-String).Trim())
 if ($LASTEXITCODE -ne 0) { Write-Log "nfl birthdates FAILED (exit $LASTEXITCODE) - continuing" }
+Remove-Item 'scripts\_pff_players.json' -ErrorAction SilentlyContinue
 # From the combine (mid-February) on, name the projected picks that still have no birth date: the
 # grades use age, and every one that matters should be on file by then (Jack 2026-12-21).
 if ((Get-Date).DayOfYear -ge 46 -and $out -match 'NO BIRTH DATE YET, (.+)') { Send-DevyAlert 'birthdays-missing' ('no birth date yet for ' + $Matches[1].Trim() + ' - look these up by hand') }
+
+# One new ?v= for the bundle when step 5 or 6 changed it: the date and the next free letter, the way the daily ADP job
+# counts. That job turns any other ending of the day back into "b", which browsers may have saved with older content.
+git diff --quiet -- 'data/_bundle_lookups.js'
+if ($LASTEXITCODE -eq 1) {
+    $out = & $Python 'scripts\bundle_lookups.py' '--bump' 2>&1 | Out-String
+    Write-Log ('lookups bundle: ' + ($out.Trim() -split "`n")[-1])
+}
 
 # Stage only paths that exist (Commit-Push filters): apply_projected_testing.py writes
 # projected_testing_hits.json only once a projected time has a real result to grade, and one

@@ -31,7 +31,7 @@ const { chromium } = require(path.join(ROOT, 'tests', 'node_modules', 'playwrigh
   const out = await page.evaluate(() => {
     if (window._jmClearCache) window._jmClearCache();
     const data = window.buildProspectData();
-    const nrm = s => String(s || '').toLowerCase().replace(/(jr\.?|sr\.?|ii|iii|iv|v)/g, '').replace(/[^a-z0-9]/g, '');
+    const nrm = s => String(s || '').toLowerCase().replace(/\b(jr\.?|sr\.?|ii|iii|iv|v)\b/g, '').replace(/[^a-z0-9]/g, '');
     const byName = {}, byNrm = {};
     data.forEach(p => { if (p.jm != null) { byName[p.name] = p; byNrm[nrm(p.name)] = p; } });
     const flat = p => { const o = {}; Object.keys(p).forEach(k => { const v = p[k]; if (v == null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') o[k] = v; }); o.comps = p.compScores || null; return o; };

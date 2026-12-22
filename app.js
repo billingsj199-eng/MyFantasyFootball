@@ -22262,7 +22262,11 @@ window._seasonStripRefresh = _seasonStrip;
         if (!p || !st || (st.pts_ppr == null && st.pts_half_ppr == null && st.pts_std == null && !st.gp)) continue;
         const key = p.position === 'DEF' ? ('DEF:' + String(row.player_id || p.team || '').toUpperCase())
           : norm((p.first_name || '') + ' ' + (p.last_name || ''));
-        map[key] = { ppr: +st.pts_ppr || 0, half: +st.pts_half_ppr || 0, std: +st.pts_std || 0, team: row.team || p.team || null, stats: st };
+        // Sleeper also pays a player 1 for a fumble he forces or recovers on kick
+        // coverage. The site's fantasy points don't, live or final.
+        const extra = p.position === 'DEF' ? 0 : (+st.st_ff || 0) + (+st.st_fum_rec || 0);
+        const pts = v => v == null ? 0 : Math.round((v - extra) * 100) / 100;
+        map[key] = { ppr: pts(st.pts_ppr), half: pts(st.pts_half_ppr), std: pts(st.pts_std), team: row.team || p.team || null, stats: st };
       }
       if (request === detailRequest && Object.keys(map).length) {
         details = map;
@@ -75102,8 +75106,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const changes = _mtPassAndRushRules(lg);
     const stats = window._liveStatLine?.(d);
     if (changes.length && !log && !stats) return null;
-    const base = stats?.pts_half_ppr ?? (Number.isFinite(stats?.pts_std) ?
-      stats.pts_std + .5*(stats.rec||0) : half ?? (stats?.gp ? 0 : null));
+    const raw = stats?.pts_half_ppr ?? (Number.isFinite(stats?.pts_std) ? stats.pts_std + .5*(stats.rec||0) : null);
+    // Sleeper leagues pay for fumbles won on kick coverage, as its raw total does. Others don't.
+    const extra = /^\d+$/.test(lg?.leagueId) ? 0 : (stats?.st_ff || 0) + (stats?.st_fum_rec || 0);
+    const base = raw != null ? raw - extra : half ?? (stats?.gp ? 0 : null);
     if (!Number.isFinite(base)) return null;
     const catches = stats ? (stats.rec || 0) : log?.rec ?? ((window._liveActualFor?.(d, 'ppr') ?? base) - (window._liveActualFor?.(d, 'std') ?? base));
     let pts = base + (rec - .5) * catches;

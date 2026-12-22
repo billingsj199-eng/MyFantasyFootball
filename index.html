@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-21-te" as="script">
+<link rel="preload" href="app.js?v=2026-12-21-live1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -5532,7 +5532,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <script src="data/weather_2026.js?v=2026-12-21-19" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
 <script src="data/player_roles_2026.js?v=2026-12-21-1032" defer></script>
-<script src="data/sim_proj_2026.js?v=2026-12-21-1958" defer></script>
+<script src="data/sim_proj_2026.js?v=2026-12-21-2124dst" defer></script>
 <!-- matchup_edges_2026 / site_projections / ownership_2026 load AFTER first paint via
      window._loadLateData() (2026-10-13 mobile perf) — card / Start/Sit only, all typeof-guarded. -->
 <script src="data/bye_weeks.js?v=2026-07-22" defer></script>
@@ -6440,8 +6440,8 @@ window._LATE_DATA_FILES = [
   'data/ownership_2026.js?v=2026-12-21',
   'data/kicker_history.js?v=2026-12-21',
   'data/kicker_splits.js?v=2026-12-21',
-  'data/dst_history.js?v=2026-12-21',
-  'data/dst_weekly.js?v=2026-12-21',
+  'data/dst_history.js?v=2026-12-21-2124dst',
+  'data/dst_weekly.js?v=2026-12-21-2124dst',
   'data/kicker_weekly.js?v=2026-12-21',
   'data/player_weekly_sigma.js?v=2026-12-15',
 ];
@@ -6472,7 +6472,7 @@ window.addEventListener('load', function() {
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
 <script defer src="game-rewards.js?v=2026-12-21-plays1"></script>
 <script defer src="game-extras.js?v=2026-12-21-plays1"></script>
-<script defer src="app.js?v=2026-12-21-te"></script>
+<script defer src="app.js?v=2026-12-21-live1"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-21-roshide1"></script>

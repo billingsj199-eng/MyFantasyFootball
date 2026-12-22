@@ -14561,12 +14561,15 @@ function _renderExtraRankViews() {
     const d = D[i], r = _s27.byIdx.get(i);
     if (!d || !r) continue;
     rows.push({ name: r.name, pos: r.pos, team: r.team, rookie: r.rookie, school: r.school || d._college,
-      cls: r.cls, total: _s27F(r).total, open: () => open(d) });
+      cls: r.cls, total: _s27F(r).total, low: _s27F(r).p10, high: _s27F(r).p90,
+      pick: r.pick, source: r.pickSource, jm: r.jm, skill: r.skill, risk: r.risk, upside: r.upside,
+      blend: currentVersion === 'sim27' ? (_s27Sf() ? r.sfBlend : _s27F(r).blend) : null,
+      open: () => open(d) });
   }
   const model = currentVersion === 'sim27' ? 'Sim model' : "Jack’s ranks";
   const fmt = { half: 'Half PPR', ppr: 'PPR', std: 'Standard' }[_s27FmtUsed()];
   const order = _s27Sf() ? (currentVersion === 'sim27' ? 'Superflex · Half PPR order' : 'Superflex') : '1QB';
-  views.draft(host, rows, model + ' · ' + order + ' · ' + fmt + ' points');
+  views.draft(host, rows, model + ' · ' + order + ' · ' + fmt + ' points', currentVersion === 'sim27');
 }
 function _s27Sf() { return currentMode === 'superflex' || currentMode === 'dynastysf'; }
 const _s27 = {
@@ -14722,19 +14725,19 @@ function _s27Cell(d, r) {
   const fl = _s27FmtUsed() === 'half' ? 'Half PPR' : _scoringLabelsRnk[rankingScoringFmt];
   // Rookie class: placed from JM score only until the draft (Sim Lab a15_rookies.py: the average
   // rookie season of the 20 past prospects at his position with the nearest JM). stage 'jm' = no
-  // team yet; 'land' = the file has his team, so the JM behind it already carries the real pick
-  // and landing spot. A drafted rookie in the real player list is an ordinary row (no stage).
+  // team yet. A team in the uploaded file alone does not imply a post-draft projection.
   const stage = r.rookie ? (r.team ? 'land' : 'jm') : '';
   const bits = [];
   if (stage) {
-    bits.push((stage === 'jm' ? 'PRE-DRAFT 2027 rookie, placed from JM score only' : '2027 rookie, placed from final JM (draft pick + landing spot in)')
+    bits.push((stage === 'jm' ? 'Pre-draft rookie · JM includes projected draft capital' : '2027 rookie')
       + (r.jm != null ? ' (JM ' + r.jm.toFixed(1) + ')' : ''));
+    if (r.pick != null) bits.push(r.pick === 'U' ? 'Projected undrafted' : 'Projected pick #' + r.pick);
     if (r.rd) bits.push('implied round ' + r.rd);
     if (r.pDraft != null) bits.push(Math.round(r.pDraft * 100) + '% of his comps were drafted');
     if (r.cls) bits.push(r.cls === 'senior' ? 'senior, in the class' : r.cls === 'likely' ? 'likely to declare' : 'may not declare');
-    if (stage === 'jm') bits.push('no team yet, so treat it as a wide range: it re-runs with the final JM and landing spot after the draft');
+    if (stage === 'jm') bits.push('No NFL team assumed. Based on 20 historical rookies at this position with similar JM scores.');
     const now = _s27JmNow(d);
-    if (now != null && r.jm != null && Math.abs(now - r.jm) >= 1) bits.push('JM is now ' + now.toFixed(1) + ' on the site: re-run the Sim Lab rookie step to pick it up');
+    if (now != null && r.jm != null && Math.abs(now - r.jm) >= 1) bits.push('Prospect page JM ' + now.toFixed(1) + ' uses a different input snapshot.');
   }
   bits.push('2027 Sim Lab (' + fl + ')');
   if (f.ppg != null) bits.push(f.ppg.toFixed(1) + ' PPG');
@@ -15052,9 +15055,9 @@ function _s27RookieNote(bits) {
   let rk = 0, pre = 0;
   _s27.byIdx.forEach(r => { if (r.rookie) { rk++; if (!r.team) pre++; } });
   if (!rk) return;
-  bits.push(rk + ' in the 2027 rookie class' + (pre ? ' (pre-draft: placed from JM only)' : ' (final JM + landing spot)'));
+  bits.push(rk + ' rookies' + (pre ? ' · JM includes projected draft capital' : ''));
   const st = _s27JmStaleCount();
-  if (st) bits.push('JM has moved for ' + st + ' of them since this file: re-run the Sim Lab rookie step');
+  if (st) bits.push(st + ' JM scores differ from the prospect page snapshot');
 }
 // sim2027.js hands over the rows of the saved file or a preview (null = nothing to show).
 function _s27SetRows(rows, info) {
@@ -15159,10 +15162,10 @@ function _sim2027Open() {
   const tierCards = viewMode === 'tierCard';
   if (tierCards) { const b = document.querySelector('.view-mode-btn[data-viewmode="all"]'); if (b) b.click(); }
   _s27.prev = { version: currentVersion, statMode: rnkStatMode, tierCards };
-  // Model: the one used last time on this tab; first time, SIM MODEL when coming from it, else Jack's.
+  // Start with the unadjusted simulations, then honor the user's last choice.
   let model = null;
   try { model = localStorage.getItem('mff_s27_model'); } catch (_) {}
-  if (model !== 'sim27' && model !== 'jacks27') model = currentVersion === 'sims' ? 'sim27' : 'jacks27';
+  if (model !== 'sim27' && model !== 'jacks27') model = 'sim27';
   _s27.boardKey = null;
   if (_j27.state === 'none') _j27Seed(false);         // something to look at until the saved board arrives
   currentVersion = model;
@@ -15197,7 +15200,7 @@ function _sim2027Open() {
 function _sim2027Load(cb) {
   if (window.MFFSim2027) { cb(true); return; }
   const s = document.createElement('script');
-  s.src = 'sim2027.js?v=2026-11-24b';
+  s.src = 'sim2027.js?v=2026-12-22-blend1';
   s.onload = function () { cb(true); };
   s.onerror = function () { s.remove(); cb(false); };
   document.head.appendChild(s);

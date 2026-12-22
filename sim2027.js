@@ -97,7 +97,7 @@
       '<div class="s27-empty" data-s="empty" hidden><b data-s="emptyTitle"></b><span data-s="emptyBody"></span></div>' +
     '</div>';
 
-  var root = null, db = null, mountId = 0, opts = {};
+  var root = null, db = null, mountId = 0, opts = {}, stopFeed = null;
   var state = null;
   // view: which 2027 model is on screen ('sims' | 'jacks'); empty: the sim board's message.
   function fresh() { return { rows: [], saved: null, pending: null, sf: false, meta: null, note: '', view: 'sims', canSeed: false, empty: null }; }
@@ -136,7 +136,7 @@
   // One scoring's six numbers ('' = the half-PPR base columns, '_ppr' / '_std').
   function fmtCols(o, sfx) {
     return { ppg: num(o['ppg' + sfx]), total: num(o['total' + sfx]), p10: num(o['tot_p10' + sfx]), p90: num(o['tot_p90' + sfx]),
-      rank: num(o['rank' + sfx]), posRank: num(o['pos_rank' + sfx]) };
+      rank: num(o['rank' + sfx]), posRank: num(o['pos_rank' + sfx]), blend: num(o['blend' + sfx]) };
   }
   // Fill any missing ranks of one scoring from its season total so every order is complete.
   function fillRanks(out, k) {
@@ -182,6 +182,9 @@
         games: num(o.games), prev: num(o.ppg26), age: num(o.age),
         bench: num(o.p_bench), sfRank: num(o.sf12_rank), recPg: num(o.rec_pg),
         rookie: prov, fmt: fmt,
+        sfBlend: num(o.blend_sf), skill: num(o.skill), risk: num(o.risk), upside: num(o.upside),
+        pick: o.pick === 'U' ? 'U' : num(o.pick), pickSource: String(o.pick_source || ''),
+        week: num(o.through_week), jmAt: String(o.jm_at || ''), picksAt: String(o.picks_at || ''),
         jm: num(o.jm), school: String(o.school || '').trim(), cls: String(o.class_status || '').trim(),
         rd: String(o.implied_round || '').trim(), pDraft: num(o.p_drafted)
       });
@@ -205,7 +208,11 @@
     var bits = [];
     if (state.note && (state.rows.length || state.view === 'jacks')) bits.push(state.note);
     var meta = state.meta;
-    if (state.rows.length && meta && meta.savedAt) bits.push('sim file saved ' + new Date(meta.savedAt).toLocaleDateString());
+    var first = state.rows[0];
+    if (first && first.week) bits.push('2026 through Week ' + first.week);
+    if (first && first.picksAt) bits.push('Draft inputs ' + first.picksAt);
+    if (first && first.jmAt) bits.push('JM ' + first.jmAt.slice(0,10));
+    if (first && meta && meta.savedAt) bits.push('Synced ' + new Date(meta.savedAt).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}));
     else if (state.rows.length && meta && meta.fileName) bits.push(meta.fileName);
     $('info').textContent = bits.join(' · ');
     $('info').title = (meta && meta.fileName ? 'File: ' + meta.fileName + '.' : '') +
@@ -248,16 +255,23 @@
   function loadSaved() {
     var my = mountId;
     if (!db) return;
-    // From the server, not the offline cache: Jack's board is placed (and saved) against this file.
-    db.collection(COLL).doc(DOC).get({ source: 'server' }).then(function (snap) {
+    if (stopFeed) stopFeed();
+    // Only confirmed server snapshots can place players on a saved board.
+    stopFeed = db.collection(COLL).doc(DOC).onSnapshot({ includeMetadataChanges: true }, function (snap) {
       if (my !== mountId || !root) return;
+      if (snap.metadata && (snap.metadata.fromCache || snap.metadata.hasPendingWrites)) {
+        if (!state.pending) setMsg('Waiting for the server to confirm the latest projections…');
+        return;
+      }
+      if (!state.pending) setMsg('');
       if (!snap.exists) { state.saved = null; if (!state.pending) showEmpty(NO_SAVED[0], NO_SAVED[1]); return; }
       var d = snap.data();
+      if (state.saved && d.savedAt === state.saved.savedAt && d.csv === state.saved.csv) return;
       state.saved = d;
       if (state.pending) return; // a file preview is on screen; don't replace it
       try { showData(toRows(d.csv || ''), d, false); }
       catch (e) { showEmpty('The saved file couldn\'t be read.', e.message, 'error'); }
-    }).catch(function (e) {
+    }, function (e) {
       if (my !== mountId || !root || state.pending) return;
       if (e && e.code === 'permission-denied') {
         showEmpty('The 2027 rankings database is locked for this account.',
@@ -406,6 +420,7 @@
   }
   function unmount() {
     mountId++;
+    if (stopFeed) { stopFeed(); stopFeed = null; }
     if (root && root.parentNode) root.parentNode.innerHTML = '';
     root = null; state = fresh(); opts = {};
   }

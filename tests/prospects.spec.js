@@ -81,3 +81,42 @@ test('College mode after Prospects waits for weekly clues', async ({page}) => {
   await expect(logs(page)).toHaveCount(3);
   expect(errors).toEqual([]);
 });
+
+test('Drafted players and transfers carry all their college seasons', async ({page}) => {
+  const errors = await openProspects(page, 1440);
+  const got = await page.evaluate(() => {
+    const out = {};
+    window._pmBuiltData().forEach(p => { (out[p.name] = out[p.name] || []).push([p.pos, p.draftYr, p.dr, p.numSeasons]); });
+    return out;
+  });
+  // [position, draft class, pick, college seasons] - each one listed exactly once.
+  const want = {
+    'Mike Williams': ['WR', 2017, 7, 4], 'Adam Shaheen': ['TE', 2017, 45, 3], 'Chad Kelly': ['QB', 2017, 253, 3],
+    "De'Angelo Henderson Sr.": ['RB', 2017, 203, 4], 'Trenton Cannon': ['RB', 2018, 204, 4], 'Justin Watson': ['WR', 2018, 144, 4],
+    "La'Mical Perine": ['RB', 2020, 120, 4], 'Zach Evans': ['RB', 2023, 215, 3], 'DeWayne McBride': ['RB', 2023, 222, 3],
+    'Dillon Gabriel': ['QB', 2025, 94, 6], 'Cam Ward': ['QB', 2025, 1, 5], 'Michael Penix Jr.': ['QB', 2024, 8, 6],
+    'Tarik Cohen': ['RB', 2017, 119, 4], 'Chase Edmonds': ['RB', 2018, 134, 4], 'Chris Brooks': ['RB', 2023, 'U', 5]
+  };
+  for (const n of Object.keys(want)) expect(got[n], n).toEqual([want[n]]);
+  // Second spellings and a cornerback that used to sit on the page.
+  for (const n of ['Christopher Brooks', 'DeAngelo Henderson', 'Avery Williams']) expect(got[n], n).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
+test('Prospect grade: no yards-per-carry penalty, and season inputs survive a second spelling', async ({page}) => {
+  const errors = await openProspects(page, 1440);
+  const got = await page.evaluate(() => {
+    const by = {}; window._pmBuiltData().forEach(p => { by[p.name] = p; });
+    return {
+      backs: ['David Montgomery', 'Cam Akers', 'Kerryon Johnson'].map(n => [n, by[n].ypc < 5.5, by[n].bustAdj]),
+      rows: ['Harold Fannin Jr.', 'Ollie Gordon II', 'Pierre Strong Jr.'].map(n => [n, !(n in COLLEGE_STATS), by[n].compScores.totalColFpts > 0]),
+      leaks: Object.keys(by).filter(n => Object.keys(by[n]).includes('colRows')).length
+    };
+  });
+  // A clean profile under 5.5 a carry takes no points off (-4 / -2 before v10.8).
+  for (const [n, low, bust] of got.backs) { expect(low, n).toBe(true); expect(bust, n).toBe(0); }
+  // Filed under another spelling in COLLEGE_STATS, still scored on his own seasons.
+  for (const [n, elsewhere, scored] of got.rows) { expect(elsewhere, n).toBe(true); expect(scored, n).toBe(true); }
+  expect(got.leaks).toBe(0);
+  expect(errors).toEqual([]);
+});

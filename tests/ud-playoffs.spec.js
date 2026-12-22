@@ -204,3 +204,24 @@ test('an opened team shows the same roster table as the TEAMS tab, and pod rows 
   await expect(teams).toContainText('Lamar Jackson');
   expect((await heads(teams)).filter(h=>!/^W/.test(h))).toEqual(['RD','PICK','PLAYER','POS','TEAM','SZN PTS','PROJ PPG','PROJ SZN','VOR','vs ADP']);
 });
+
+test('rosters and exposure show the team a player is on now, not the draft-day team',async({page})=>{
+  await open(page,`(()=>{const d=T.draft('won','Best Ball Mania Vii',0);
+    // Drafted on another team; an unknown player keeps what the draft said.
+    const old=[{name:'Lamar Jackson',pos:'QB',team:'WAS',pick:1},{name:'Nobody Atall',pos:'WR',team:'NYJ',pick:24},{name:'Hollywood Brown',pos:'',team:'XYZ',pick:48}];
+    d.picks=old.concat(d.picks.slice(1));d.allTeams.me.picks=d.picks;return [d];})()`);
+  const now=await page.evaluate(()=>TEAM_ABBR_MAP[D.find(d=>d.n==='Lamar Jackson').t]);
+  expect(now).not.toBe('WAS');
+  await load(page,await page.evaluate(()=>T.file(2,[['g1','Best Ball Mania VII',0,'Drake Maye']])));
+  await page.evaluate(()=>window._udSwitchTab('teams'));
+  await page.locator('[data-udteamsdraft=won]').click();
+  await page.locator('[id^=udTeamsDraft_] [onclick*=_udToggleTeamsRoster]').first().click();
+  const team=(root,name)=>root.locator('tbody tr',{hasText:name}).locator('td').nth(4);
+  const teams=page.locator('[id^=udTeamsRoster_] table').first();
+  await expect(team(teams,'Lamar Jackson')).toHaveText(now);
+  await expect(team(teams,'Nobody Atall')).toHaveText('NYJ');
+  await expect(team(teams,'Hollywood Brown')).toHaveText(await page.evaluate(()=>teamAbbr(D.find(d=>d.n==='Marquise Brown').t)));
+  await page.evaluate(()=>window._udSwitchTab('exposure'));
+  await expect(page.locator('[data-udexp-row="Lamar Jackson"]')).toContainText(now);
+  await expect(page.locator('[data-udexp-row="Lamar Jackson"]')).not.toContainText('WAS');
+});

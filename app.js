@@ -79036,6 +79036,15 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     }
   }
   // Match Underdog player name to D array
+  // Team shown next to a player: where he plays NOW (site rosters follow the
+  // NFL), not the team stored with the draft. Keeps the draft's team when the
+  // match is loose (initial + last name), another position or retired.
+  function _udTeamNow(name, pos, drafted) {
+    const m = _udMatchPlayer(name);
+    const key = n => String(n || '').toLowerCase().replace(/\s+(jr\.?|sr\.?|iii|ii|iv|v)$/, '').replace(/[^a-z]/g, '');
+    const now = m && m.t && !m._retired && key(m.n) === key(_UD_ALIAS[name] || name) && (!pos || !m.s || pos === m.s);
+    return teamAbbr(now ? m.t : (drafted || (m && m.t) || ''));
+  }
   function _udMatchPlayer(name) {
     if (typeof D === 'undefined') return null;
     if (!name) return null;
@@ -79045,7 +79054,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     _udMatchCache.set(name, match);
     return match;
   }
+  // Underdog's name → the site's, where no match tier can bridge them.
+  const _UD_ALIAS = { 'Hollywood Brown': 'Marquise Brown', 'Kenny Gainwell': 'Kenneth Gainwell' };
   function _udMatchPlayerUncached(name) {
+    name = _UD_ALIAS[name] || name;
     // Try every match tier on ACTIVE players first, then re-run all tiers
     // allowing retired players. Without the active-first pass, an NFL junior
     // with the same name as his retired dad (e.g. UD's "Oronde Gadsden"
@@ -82136,7 +82148,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   function _udPoRosterHtml(picks, d, L) {
     const lw = _udLiveWeekInfo();
     const rows = _udRosterDetails(picks, _bbExpectedTeam(picks, { weeks: BB_REG_SEASON_WEEKS }), d && d.phase === 'superflex' ? ['sfa', 'udA'] : ['udA']);
-    rows.forEach(r => { if (!r.pick) r.pick = null; if (!r.team) { const m = _udMatchPlayer(r.name); r.team = (m && m.t) || ''; } });
+    rows.forEach(r => { if (!r.pick) r.pick = null; });
     const live = { scored: lw.kicked.length > 0, weekList: lw.kicked, liveWk: lw.liveWk, wkCols: lw.kicked.filter(w => w > L.rule.weeks && w <= 17).slice(-3) };
     return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;min-width:0">${_udBuildTeamsRosterHtml({ rosterDetails: rows }, live)}</div>`;
   }
@@ -82655,7 +82667,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
               <td style="padding:3px 6px;text-align:right;color:var(--text2)">${p.pick != null ? p.pick : '—'}</td>
               <td style="padding:3px 6px;color:var(--text);white-space:nowrap"><span onclick="window._mtOpenCardByName('${String(_bbMatch ? _bbMatch.n : p.name).replace(/\\/g, '').replace(/"/g, '').replace(/'/g, "\\'")}')" style="cursor:pointer" title="Open player card">${_bbHsHtml}${_esc(p.name)}</span>${wkBadge}</td>
               <td style="padding:3px 6px;color:${posColors[p.pos] || 'var(--text2)'};font-weight:600">${p.pos || '—'}</td>
-              <td style="padding:3px 6px;color:var(--text2)">${_esc(p.team || '')}</td>
+              <td style="padding:3px 6px;color:var(--text2)">${_esc(_udTeamNow(p.name, p.pos, p.team))}</td>
               ${_liveOn ? (() => { const r = _udPlayerSeasonPts(p.name, live); return `<td style="padding:3px 6px;text-align:right;font-weight:700;color:${r.pts != null && r.pts > 0 ? '#22c55e' : 'var(--text2)'}">${r.pts != null ? r.pts.toFixed(1) : '—'}</td>${_wkCols.map(w => { const v = _wkPts(p.name, w); return `<td style="padding:3px 6px;text-align:right;color:var(--text)">${v != null ? v.toFixed(1) : '—'}</td>`; }).join('')}`; })() : ''}
               <td style="padding:3px 6px;text-align:right;font-weight:700;color:${projColor}">${p.proj != null ? p.proj.toFixed(1) : '—'}</td>
               <td style="padding:3px 6px;text-align:right;color:var(--text2)">${p.seasonPts != null ? Math.round(p.seasonPts) : '—'}</td>
@@ -82995,7 +83007,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       html += headshotHtml;
       html += `<span style="font-size:.6875rem;padding:1px 4px;border-radius:3px;background:${posColors[info.pos] || 'var(--text2)'}20;color:${posColors[info.pos] || 'var(--text2)'};font-weight:600">${info.pos}</span>`;
       html += `<div style="flex:1;min-width:0">`;
-      html += `<div style="font-size:.78rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span onclick="event.stopPropagation();window._mtOpenCardByName('${String(name).replace(/\\/g, '').replace(/"/g, '').replace(/'/g, "\\'")}')" title="Open player card — click anywhere else on the row to expand drafts" style="cursor:pointer">${_esc(name)}</span> <span style="font-weight:400;color:var(--text2);font-size:.6875rem">${info.team || ''}</span></div>`;
+      html += `<div style="font-size:.78rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span onclick="event.stopPropagation();window._mtOpenCardByName('${String(name).replace(/\\/g, '').replace(/"/g, '').replace(/'/g, "\\'")}')" title="Open player card — click anywhere else on the row to expand drafts" style="cursor:pointer">${_esc(name)}</span> <span style="font-weight:400;color:var(--text2);font-size:.6875rem">${_esc(_udTeamNow(name, info.pos, info.team))}</span></div>`;
       html += `<div style="display:flex;align-items:center;gap:6px;margin-top:2px">`;
       html += `<div style="flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;max-width:120px"><div style="height:100%;width:${pct}%;background:${barColor};border-radius:3px"></div></div>`;
       const allInfo = allPlayers ? allPlayers[name] : null;

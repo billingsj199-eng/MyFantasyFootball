@@ -27886,6 +27886,7 @@ const PAGE_CHUNKS = { research: ['prospect', 'research'], draftstrategy: ['draft
   // Stand-ins the chunk overwrites with the real functions when it runs.
   const stand = (fn, why) => { window[fn] = function (arg) { calls.push([fn, arg]); load(why); }; };
   stand('_mffSetPortfolio', 'extension portfolio');   // Underdog helper page-bridge
+  stand('_mffSetPlayoffPods', 'extension playoff pods');
   stand('_mtSwitchSource', 'switch source');          // page-bridge #mff-myteams deep link, My Teams tab buttons
   window._mffSetAdpSnapshot = function (s) { window.__mffPendingAdpSnapshot = s; load('extension adp'); };  // real fn drains the pending slot on load
   ['mff-espn-league-from-extension', 'mff-yahoo-league-from-extension'].forEach(type => {
@@ -76068,7 +76069,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         ((d.roundNumber || 0) >= 2 && !(Array.isArray(d.roundsSeen) && d.roundsSeen.includes(1)) && _tc > 0) ||
         (/eliminator/i.test(String(d.tournament || d.title || '')) && _tc > 0 && _tc <= 2);
       if (_isGroup) {
+        const had = window._udRoundGroups[d.id];
         window._udRoundGroups[d.id] = _udNormalizeRoundGroup(d);
+        if (had && had.full) window._udRoundGroups[d.id].full = true;   // set by the playoff-groups pull, a draft sync doesn't know it
         _groupsAdded++;
         continue;
       }
@@ -76182,7 +76185,45 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     console.log('[MFF/site] _mffSetPortfolio applied: now',
                 window._udPortfolio.numDrafts, 'drafts /',
                 Object.keys(window._udPortfolio.players || {}).length, 'unique players');
+    _udFlushPodsPush();   // new drafts can match pods that had no draft before
   };
+
+  // Playoff pods from the Draft Helper (page-bridge.js), sent on every page
+  // load and after each pull: the same object as the mff_ud_groups file. Held
+  // until the user's own portfolio is fully loaded, then applied and saved once
+  // per pull (_udPodsPull = { at: pulledAt, unmatched }, kept in the cloud doc).
+  let _udPodsPush = null;
+  window._udPodsPull = null;
+  window._mffSetPlayoffPods = function (f) {
+    if (!f || f.kind !== 'mff_ud_groups' || !Array.isArray(f.groups) || !f.groups.length || !Array.isArray(f.apps) || typeof f.pulledAt !== 'string') return;
+    _udPodsPush = f;
+    _udFlushPodsPush();
+  };
+  function _udFlushPodsPush() {
+    const f = _udPodsPush, last = window._udPodsPull;
+    if (!f || window._udReadOnly || window._udExtensionAwaitingCloudSave || !window._udPortfolio || !window._udPortfolio.drafts) return;
+    if (last && f.pulledAt < last.at) return;
+    const same = !!last && f.pulledAt === last.at;
+    // Same pull again: only worth another go if a pod found no draft last time,
+    // or its rosters never reached the cloud (failed ud_field save).
+    const missing = f.groups.some(g => g && g.round && g.round.number > 1 &&
+      (g.entries || []).filter(e => e && e[1] && e[1].length).length >= 2 && !_udGroupHasRosters((window._udRoundGroups || {})[g.draftId]));
+    if (same && !last.unmatched && !missing) return;
+    const before = window._udRoundGroups || {};
+    window._udRoundGroups = Object.assign({}, before);
+    let r = null;
+    try { r = window._udApplyPodsFile(f); } catch (e) { console.warn('[MFF/site] playoff pods push:', e); }
+    // No pod matches a draft here = someone else's pull (or drafts not synced
+    // yet): leave the portfolio alone. The push stays held for the next sync.
+    if (!r || r.unmatched >= r.pods || (same && !missing && r.unmatched >= last.unmatched)) {
+      window._udRoundGroups = before;
+      window._udPodsPull = last;
+      window._udRoundGroupsAt = Date.now();
+      return;
+    }
+    console.log('[MFF/site] playoff pods from the extension:', r.pods, '· no draft:', r.unmatched, '· failed:', r.failed);
+    window._udPodsApplied(r, true);
+  }
 
   // v0.9.68: ADP daily-refresh receiver. Called by page-bridge.js when the
   // extension publishes `mff-set-player-adps`. Snapshot shape:
@@ -76622,6 +76663,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const payload = {
       drafts: draftsArr,
       roundGroups: roundGroups,
+      podsPull: window._udPodsPull || null,
       totalPicks: parsed.totalPicks,
       numDrafts: parsed.numDrafts,
       totalInvestment: parsed.totalInvestment,
@@ -76659,10 +76701,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       let added = 0;
       cloud.roundGroups.forEach(g => {
         if (!g || g.id == null) return;
-        if (!window._udRoundGroups[String(g.id)]) { window._udRoundGroups[String(g.id)] = _udNormalizeRoundGroup(g); added++; }
+        const had = window._udRoundGroups[String(g.id)];
+        if (!had) { window._udRoundGroups[String(g.id)] = _udNormalizeRoundGroup(g); added++; }
+        else if (g.full && !had.full) { had.full = true; added++; }
       });
       if (added) window._udRoundGroupsAt = Date.now();
     }
+    if (cloud.podsPull && !window._udPodsPull) window._udPodsPull = cloud.podsPull;
     const parsed = _udRebuildPlayers(drafts);
     parsed.totalInvestment = cloud.totalInvestment != null ? cloud.totalInvestment : parsed.totalInvestment;
     return parsed;
@@ -76752,7 +76797,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         if (!current(request)) return;
         // Runs after this handler: any extension sync that arrived while the
         // field was loading saves its opponents now.
-        Promise.resolve().then(_udFieldFlushPending);
+        // Then playoff pods the extension pushed before the portfolio was here.
+        Promise.resolve().then(_udFieldFlushPending).then(_udFlushPodsPush);
         if (!doc.exists) {
           // Brand-new account or wiped doc. If the extension already populated
           // _udPortfolio while we were waiting on this .get(), the
@@ -76883,6 +76929,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // Reset in-memory state so the new source loads cleanly.
     window._udPortfolio = null;
     window._udRoundGroups = {};      // pods belong to the portfolio being left
+    window._udPodsPull = null;
     window._udRoundGroupsAt = Date.now();
     window._udExtensionAwaitingCloudSave = false;
     const dash = document.getElementById('mtUnderdogDashboard');
@@ -77125,6 +77172,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
 
     _udFieldClear(db, user.uid);
     window._udRoundGroups = {};
+    window._udPodsPull = _udPodsPush = null;
     window._udRoundGroupsAt = Date.now();
     db.collection('user_game_data').doc(user.uid).set({ underdogPortfolio: null }, { merge: true })
       .then(() => {
@@ -77169,6 +77217,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           window._udPortfolioSource='mine';
           window._udExtensionAppliedAt=0;
           window._udRoundGroups={};
+          window._udPodsPull=_udPodsPush=null;
           document.getElementById('mtUnderdogDashboard')?.replaceChildren();
           document.querySelector('#mtJacksTeams .jt-grid')?.replaceChildren();
         }
@@ -82123,7 +82172,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           <input type="file" id="udPoFile" accept=".json,application/json" onchange="window._udImportPods(this)" style="display:none">
           <span>${have ? 'Pods loaded: ' + have : 'No pods loaded yet'}</span>
         </div>
-        <div style="margin-top:8px">On Underdog, open the Draft Helper, press <b style="color:var(--text)">Pull my playoff groups (all formats)</b>, then load the file it saves. Pull again each week once the new pods are posted.</div>
+        <div style="margin-top:8px">On Underdog, open the Draft Helper, press <b style="color:var(--text)">Pull my playoff groups (all formats)</b>. The pods show up here on their own (Draft Helper 0.19.2 or newer; on an older one, load the file it saves). Pull again each week once the new pods are posted.</div>
         ${_udPoMsg ? `<div role="status" style="margin-top:8px;color:${_udPoMsg.bad ? 'var(--red)' : 'var(--green)'}">${_esc(_udPoMsg.text)}</div>` : ''}</div>`;
     }
     if (!made) {
@@ -82177,7 +82226,17 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       sets[rid].forEach(id => { if (window._udRoundGroups[id]) window._udRoundGroups[id].full = full; });
     });
     window._udRoundGroupsAt = Date.now();
-    return { pods: groups.length, unmatched: groups.filter(g => !linked.has(g.id)).length, failed: +f.failed || 0 };
+    const unmatched = groups.filter(g => !linked.has(g.id)).length;
+    if (typeof f.pulledAt === 'string') window._udPodsPull = { at: f.pulledAt, unmatched };
+    return { pods: groups.length, unmatched, failed: +f.failed || 0 };
+  };
+  // After pods went in (file or extension push): say so, save, re-render.
+  window._udPodsApplied = function (r, pushed) {
+    _udPoMsg = { bad: !!(r.unmatched || r.failed), text: 'Loaded ' + r.pods + ' pods' + (pushed ? ' from the Draft Helper.' : '.') +
+      (r.unmatched ? ' ' + r.unmatched + ' did not match a draft in your portfolio, so sync your drafts' + (pushed ? '.' : ' and load the file again.') : '') +
+      (r.failed ? ' ' + r.failed + ' did not load from Underdog, so pull again.' : '') };
+    if (!window._udExtensionAwaitingCloudSave) _udSaveToCloud(window._udPortfolio);
+    _udRenderDashboard(window._udPortfolio);
   };
   window._udImportPods = function (input) {
     const file = input && input.files && input.files[0];
@@ -82185,12 +82244,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     file.text().then(t => {
       let f;
       try { f = JSON.parse(t); } catch (_) { throw new Error('that is not a playoff groups file (mff_ud_groups_….json)'); }
-      const r = window._udApplyPodsFile(f);
-      _udPoMsg = { bad: !!(r.unmatched || r.failed), text: 'Loaded ' + r.pods + ' pods.' +
-        (r.unmatched ? ' ' + r.unmatched + ' did not match a draft in your portfolio, so sync your drafts and load the file again.' : '') +
-        (r.failed ? ' ' + r.failed + ' did not load from Underdog, so pull again.' : '') };
-      if (!window._udExtensionAwaitingCloudSave) _udSaveToCloud(window._udPortfolio);
-      _udRenderDashboard(window._udPortfolio);
+      window._udPodsApplied(window._udApplyPodsFile(f));
     }).catch(e => {
       _udPoMsg = { bad: true, text: 'Could not load it: ' + ((e && e.message) || e) + '.' };
       _udBuildPlayoffsTab();

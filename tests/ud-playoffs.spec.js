@@ -45,6 +45,20 @@ const open=async(page,drafts)=>{
   await page.click('[data-udtab=playoffs]');
 };
 const load=(page,file)=>page.setInputFiles('#udPoFile',{name:'mff_ud_groups_test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(file))});
+// Signed in as a premium user, with Firestore kept in window.cloudDocs.
+const signIn=async page=>{
+  await page.evaluate(()=>{
+    const store=window.cloudDocs=window.cloudDocs||{};window.cloudWrites=[];
+    const ref=path=>({path,collection:c=>({doc:d=>ref(path+'/'+c+'/'+d)}),
+      get:async()=>({exists:path in store,data:()=>store[path],get:k=>(store[path]||{})[k]}),
+      set:async(v,o)=>{window.cloudWrites.push(path);store[path]=o&&o.merge?{...(store[path]||{}),...JSON.parse(JSON.stringify(v))}:JSON.parse(JSON.stringify(v));},
+      delete:async()=>{delete store[path];}});
+    const db={collection:c=>({doc:d=>ref(c+'/'+d)})},auth={currentUser:{uid:'u1'},onAuthStateChanged(){}};
+    window.firebase={firestore:()=>db,auth:()=>auth,apps:[1]};
+    window.hasPremium=()=>true;window.isAdmin=()=>false;
+    window._udExtensionAwaitingCloudSave=false;
+  });
+};
 const states=page=>page.evaluate(()=>Object.fromEntries(Object.values(window._udPortfolio.drafts).map(d=>{const s=window._udPlayoffState(d);return [d.id,s&&s.st+(s.st==='out'?s.H.elim:'')];})));
 
 test('pods decide who is left: won, lost, missing, and a re-run saved under its sibling name',async({page})=>{
@@ -91,17 +105,7 @@ test('a wrong file is refused and changes nothing',async({page})=>{
 
 test('pod rosters are saved in the field chunks, not the portfolio doc, and come back on load',async({page})=>{
   await open(page,`[T.draft('won','Best Ball Mania Vii',0),T.draft('lost','Best Ball Mania Vii',1)]`);
-  await page.evaluate(()=>{
-    const store=window.cloudDocs={};
-    const ref=path=>({path,collection:c=>({doc:d=>ref(path+'/'+c+'/'+d)}),
-      get:async()=>({exists:path in store,data:()=>store[path],get:k=>(store[path]||{})[k]}),
-      set:async(v,o)=>{store[path]=o&&o.merge?{...(store[path]||{}),...JSON.parse(JSON.stringify(v))}:JSON.parse(JSON.stringify(v));},
-      delete:async()=>{delete store[path];}});
-    const db={collection:c=>({doc:d=>ref(c+'/'+d)})},auth={currentUser:{uid:'u1'},onAuthStateChanged(){}};
-    window.firebase={firestore:()=>db,auth:()=>auth,apps:[1]};
-    window.hasPremium=()=>true;window.isAdmin=()=>false;
-    window._udExtensionAwaitingCloudSave=false;
-  });
+  await signIn(page);
   await load(page,await page.evaluate(()=>T.file(2,[['g1','Best Ball Mania VII',0,'Drake Maye'],['g2','Best Ball Mania VII',1,'Josh Allen']])));
   await expect.poll(()=>page.evaluate(()=>Object.keys(window.cloudDocs).filter(k=>k.includes('ud_field')).length)).toBeGreaterThan(0);
   const doc=await page.evaluate(()=>window.cloudDocs['user_game_data/u1'].underdogPortfolio.roundGroups);
@@ -109,4 +113,57 @@ test('pod rosters are saved in the field chunks, not the portfolio doc, and come
   await page.evaluate(()=>{window._udPortfolio=null;window._udData=null;window._udRoundGroups={};window._udExtensionAppliedAt=0;window._udEnsurePortfolio();});
   await expect.poll(()=>page.evaluate(()=>window._udPortfolio?.numDrafts)).toBe(2);
   expect(await states(page)).toEqual({won:'alive',lost:'out2'});
+});
+
+test('pods pushed by the Draft Helper wait for the portfolio, load with no file, and save once per pull',async({page})=>{
+  const push=f=>page.evaluate(f=>window._mffSetPlayoffPods(f),f);
+  const portfolioSaves=()=>page.evaluate(()=>window.cloudWrites.filter(p=>p==='user_game_data/u1').length);
+  const pull=async(at,foe)=>({...await page.evaluate(foe=>T.file(2,[['g1','Best Ball Mania VII',0,foe],['g2','Best Ball Mania VII',1,'Josh Allen']]),foe),pulledAt:at});
+  await signIn(page);
+  const first=await pull('2026-12-22T14:00:00.000Z','Drake Maye');
+
+  // The bridge sends on page load: nothing is loaded yet, then only the drafts of a fresh sync are.
+  await push(first);
+  expect(await page.evaluate(()=>Object.keys(window._udRoundGroups||{}).length)).toBe(0);
+  await page.evaluate(()=>{
+    const slim=d=>({...d,fee:25,size:12,allTeams:undefined});
+    window.cloudDocs['user_game_data/u1']={underdogPortfolio:{drafts:[slim(T.draft('won','Best Ball Mania Vii',0)),slim(T.draft('lost','Best Ball Mania Vii',1))],numDrafts:2}};
+    window._mffSetPortfolio({drafts:[T.draft('new','Best Ball Mania Vii',5)]});
+  });
+  await expect.poll(()=>page.evaluate(()=>window._udPortfolio?.numDrafts)).toBe(3);
+  await expect.poll(()=>states(page)).toMatchObject({won:'alive',lost:'out2'});
+  await page.evaluate(()=>switchPage('myteams'));
+  await page.click('#mtSrcUnderdog');
+  await page.click('[data-udtab=playoffs]');
+  const tab=page.locator('#udTab_playoffs');
+  await expect(tab).toContainText('Loaded 2 pods from the Draft Helper.');
+  await expect(tab.locator('[data-udpo=won]')).toBeVisible();
+  expect(await page.evaluate(()=>window.cloudDocs['user_game_data/u1'].underdogPortfolio.podsPull)).toEqual({at:first.pulledAt,unmatched:0});
+  expect(await page.evaluate(()=>window.cloudDocs['user_game_data/u1'].underdogPortfolio.roundGroups.map(g=>g.teams.length))).toEqual([0,0]);
+
+  // The same pull again changes nothing, in this visit and after a reload of the cloud copy; an older one neither.
+  let n=await portfolioSaves();
+  await push(first);
+  await page.evaluate(()=>{window._udPortfolio=null;window._udRoundGroups={};window._udPodsPull=null;window._udExtensionAppliedAt=0;window._udEnsurePortfolio();});
+  await expect.poll(()=>page.evaluate(()=>window._udPortfolio?.numDrafts)).toBe(3);
+  await push(first);
+  await push(await pull('2026-12-15T14:00:00.000Z','Josh Allen'));
+  expect(await states(page)).toMatchObject({won:'alive',lost:'out2'});
+  expect(await portfolioSaves()).toBe(n);
+
+  // Viewing Jack's read-only portfolio: ignored. Back on their own: a newer pull goes in.
+  const newer=await pull('2026-12-22T15:00:00.000Z','Josh Allen');
+  await page.evaluate(()=>{window._udReadOnly=true;});
+  await push(newer);
+  expect(await states(page)).toMatchObject({won:'alive'});
+  expect(await portfolioSaves()).toBe(n);
+  await page.evaluate(()=>{window._udReadOnly=false;});
+  await push(newer);
+  expect(await states(page)).toMatchObject({won:'out2',lost:'out2'});
+  expect(await portfolioSaves()).toBe(n+1);
+
+  // Somebody else's pods (no draft matches) are left out.
+  await push({...await page.evaluate(()=>T.file(3,[['x1','Best Ball Mania VII',20,'Drake Maye']])),pulledAt:'2026-12-22T16:00:00.000Z'});
+  expect(await page.evaluate(()=>Object.keys(window._udRoundGroups).sort())).toEqual(['g1','g2']);
+  expect(await portfolioSaves()).toBe(n+1);
 });

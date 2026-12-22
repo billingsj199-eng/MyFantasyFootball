@@ -24,9 +24,18 @@ const chunkRequests = page => page.evaluate(() =>
 
 test.describe('lazy app chunks', () => {
   test('first paint loads no chunk', async ({ page }) => {
+    // A Wednesday: Home's daily game, Blind Rank, needs the games chunk. It may only load
+    // once someone scrolls to it. Without the cloud the board above it stays empty for
+    // 3 s, which leaves the game on screen until the rankings push it down.
+    await page.clock.setFixedTime(new Date('2026-12-16T18:00:00Z'));
+    await page.route('https://firestore.googleapis.com/**', r => r.abort());
+    // A held clock empties the browser's resource list, so count the requests instead.
+    const chunks = [];
+    page.on('request', r => { if (/app-chunk-/.test(r.url())) chunks.push(r.url()); });
     const errors = await boot(page);
+    await expect(page.locator('#homeRankPreview .preview-name').first()).toBeVisible();
     await page.waitForTimeout(1500);
-    expect(await chunkRequests(page)).toEqual([]);
+    expect(chunks).toEqual([]);
     expect(errors).toEqual([]);
   });
 

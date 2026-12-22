@@ -192,7 +192,9 @@
       inView=entries[entries.length-1].isIntersecting;
       if (inView) pending=setTimeout(show,200);
     });
-    observer.observe(card);
+    // 200 ms is too short while Home waits for this week's players. Start watching after that.
+    const watch=()=>window._weekPending && !window._weekUsingSnapshot ? setTimeout(watch,200) : observer.observe(card);
+    watch();
   } else {inView=true;queueMicrotask(show);}
   document.addEventListener('mff-arcade-profile',()=>queueMicrotask(paint));
   const roll=()=>{if(!document.hidden && day!==today()) paint();};

@@ -5,8 +5,9 @@
 # 1. scripts/regen_backtest_outcomes.py   roll data/backtest_outcomes.js forward
 #      one NFL season: finalize open windows (2024 RB/WR/TE, 2023 QBs after 2026),
 #      add the two newest classes, keep every finalized verdict byte-for-byte.
-#      Exit 2 = calibration gate failed (nothing written), exit 3 = the season is
-#      not in weekly_stats_active.js yet.
+#      Exit 2 = its rules no longer give the stored numbers (nothing written),
+#      exit 3 = the season is not in weekly_stats_active.js yet, exit 4 = the weekly
+#      files are no longer in half PPR (nothing written).
 # 2. node scripts/jm_optimize.js            LOYO weight tuner + component correlations
 # 3. node scripts/jm_optimize.js --exp      flag-gated experiments grid (teammate
 #      competition, RB schedule adjustment)
@@ -76,7 +77,7 @@ if ($dirty) { Write-Log "SKIP: uncommitted changes present:`n$dirty"; exit 0 }
 $env:PYTHONIOENCODING = 'utf-8'
 $rc = Run-Step 'regen outcomes' $Python @('scripts\regen_backtest_outcomes.py', '--season', "$Season")
 if ($rc -eq 3) { Write-Log 'season not imported yet - rerun after the Tuesday postgame import'; exit 0 }
-if ($rc -eq 2) { Write-Log 'calibration gate failed - outcomes NOT regenerated; see report'; exit 0 }
+if ($rc -eq 2) { Write-Log 'safety gate failed (the rules no longer give the stored numbers) - outcomes NOT regenerated; see report'; exit 0 }
 if ($rc -ne 0) { Write-Log "regen FAILED (exit $rc)"; exit 1 }
 
 # Graded career outcomes (elite seasons + consistency, no hit / bust labels) -> tier chips on the Prospect page

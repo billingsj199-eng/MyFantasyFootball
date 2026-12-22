@@ -55,10 +55,10 @@ from decimal import Decimal, ROUND_HALF_UP
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
-sys.path.insert(0, ROOT)
-import generate_extended_backtest as gb  # noqa: E402  (only reads the data files)
 
 OUT = "data/backtest_outcomes.js"
+WEEKLY = ["data/weekly_stats_retired_%d.js" % i for i in (1, 2, 3)] + ["data/weekly_stats_active.js"]   # the later file wins
+COMBINE = "data/combine_data.js"
 CAREERS = "data/all_players.js"
 DRAFTS = "data/historical_draft_picks.js"
 INDEX_HTML = "index.html"
@@ -73,6 +73,7 @@ EARLY_PICK = 50         # no bust after only two seasons (the 2024 class puts th
 STORED_SEASON = 2025    # last season behind the entries without "regen"
 LOGS_SINCE = 2025       # from here on a season comes from the weekly files, before that from the career table
 FILES_AGREE = 90.0      # percent of last season's stored seasons the weekly files must give again
+ROUND_ENDS = (32, 64, 100, 138, 178, 220)   # about the last pick of rounds 1 to 6, for a class without a draft list
 TEAM = {"GNB": "GB", "KAN": "KC", "LVR": "LV", "NOR": "NO", "NWE": "NE", "SFO": "SF", "TAM": "TB"}   # combine table -> draft list
 
 
@@ -172,6 +173,7 @@ def regular_season(rec):
 
 
 def read_js(path, start):
+    """The object or list in a data file; `start` is how it begins."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
     return json.JSONDecoder().raw_decode(text, text.index(start))[0]
@@ -187,7 +189,7 @@ def drafted(year, combine, history):
         pick = int(c["draft"]) if c.get("yr") == year and str(c.get("draft") or "").isdigit() else 0
         if pick:
             out.append({"n": name, "pos": c.get("pos") or history.position(name, year), "pick": pick,
-                        "round": gb.round_for_pick(pick), "team": TEAM.get(c.get("dt"), c.get("dt"))})
+                        "round": 1 + sum(pick > end for end in ROUND_ENDS), "team": TEAM.get(c.get("dt"), c.get("dt"))})
     return out
 
 
@@ -279,9 +281,9 @@ def main():
     season = a.season or (today.year - 1 if today.month <= 7 else today.year)
     print("=== backtest outcomes regen: completed season %d (%s) ===" % (season, today))
 
-    data = gb.load_all_data()
-    old = data["backtest"]
-    weekly = dict(data["weekly_retired"]); weekly.update(data["weekly_active"])
+    old, combine, weekly = read_js(OUT, '{"'), read_js(COMBINE, '{"'), {}
+    for path in WEEKLY:
+        weekly.update(read_js(path, '{"'))
     per_catch = catch_points(weekly)
     odd = {yr: round(p, 2) for yr, p in per_catch.items()
            if FIRST_COHORT <= int(yr) <= season and abs(p - FILE_CATCH) > 0.05}
@@ -327,7 +329,7 @@ def main():
     for cohort in range(FIRST_COHORT, season + 1):
         rows, new_names = {nrm(e["n"]): e for e in old.get(str(cohort), [])}, []
         if cohort >= season - 1:                                # still filling up
-            for p in drafted(cohort, data["combine"], hist):
+            for p in drafted(cohort, combine, hist):
                 if p["pos"] in POSITIONS and (nrm(p["n"]) in rows or hist.is_rookie(p["n"], cohort)):
                     if nrm(p["n"]) not in rows:
                         new_names.append(p["n"])

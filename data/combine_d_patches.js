@@ -991,8 +991,11 @@ if (typeof COMBINE_DATA !== 'undefined') {
   Object.keys(_slotFixes).forEach(function(yr) { Object.keys(_slotFixes[yr]).forEach(function(n) { _setSlot(n, +yr, _slotFixes[yr][n]); }); });
   Object.keys(_wentUndrafted).forEach(function(n) { _setSlot(n, _wentUndrafted[n], 'U'); });
   // Played college ball again in fall 2026 (ESPN game logs), so they are 2027 seniors, not undrafted 2026 players.
-  var _seniors2027 = { "Braylin Presley": "Oklahoma State", "Jarvis Rush": "Alcorn State", "Kyndon Fuselier": "Lamar", "Trenton Leary": "Texas Southern" };
-  Object.keys(_seniors2027).forEach(function(n) { if (!COMBINE_DATA[n]) COMBINE_DATA[n] = { yr: 2027, devy: true, eligYr: 2027, school: _seniors2027[n], pos: 'WR', draftProj: 'U' }; });
+  // One plain line each: the weekly stats and birthday jobs read this file and only recognize that form.
+  if (!COMBINE_DATA['Braylin Presley']) COMBINE_DATA['Braylin Presley'] = { school: 'Oklahoma State', pos: 'WR', devy: true, eligYr: 2027, yr: 2027, draftProj: 'U' };
+  if (!COMBINE_DATA['Jarvis Rush']) COMBINE_DATA['Jarvis Rush'] = { school: 'Alcorn State', pos: 'WR', devy: true, eligYr: 2027, yr: 2027, draftProj: 'U' };
+  if (!COMBINE_DATA['Kyndon Fuselier']) COMBINE_DATA['Kyndon Fuselier'] = { school: 'Lamar', pos: 'WR', devy: true, eligYr: 2027, yr: 2027, draftProj: 'U' };
+  if (!COMBINE_DATA['Trenton Leary']) COMBINE_DATA['Trenton Leary'] = { school: 'Texas Southern', pos: 'WR', devy: true, eligYr: 2027, yr: 2027, draftProj: 'U' };
   })();
 
   // === BACKFILL D[] draft capital from COMBINE_DATA ===

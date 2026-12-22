@@ -12,15 +12,19 @@ had no date under the name the model uses. The JM age and breakout-age component
 read these dates, so the backtest itself was running on bad ages.
 
 What it does
-  * Universe: every COMBINE_DATA entry with yr >= 2017 that is not devy, plus any
-    name passed in --names-json (the headless model dump, optional).
+  * Universe: every COMBINE_DATA entry with yr >= 2017 that is not devy, plus the
+    next class from the January of its draft year on, even while it is still flagged
+    devy (combine_data.js + the players combine_d_patches.js adds), plus any name
+    passed in --names-json (the headless model dump, optional).
   * Match to nflverse on normalized name + (draft year AND pick)  -> certain, or
     name + rookie season within [yr, yr+1] + skill position       -> accepted,
     never on name alone (two Lamar Jacksons, two Josh Allens...).
-  * Corrects a bundled date that differs, adds one that is missing. Devy players
+  * Corrects a bundled date that differs, adds one that is missing. Later classes
     are never touched (scripts/pull_devy_birthdays.py owns those: Firestore bio ->
     Wikidata -> Wikipedia -> On3).
   * Rebuilds the lookups bundle and bumps its ?v= only when something changed.
+  * From January on, names the projected picks of this year's class that still have
+    no date (weekly_devy_refresh.ps1 turns that into an alert from the combine on).
 
     python scripts/sync_nfl_birthdates.py [--dry-run] [--no-bump] [--names-json path]
 """
@@ -41,7 +45,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
 LBY = "data/legend_birth_years.js"
-COMBINE_JS = "data/combine_data.js"
+DRAFT_PROJ_JS = "data/draft_proj.js"
 INDEX_HTML = "index.html"
 PLAYERS_URL = "https://github.com/nflverse/nflverse-data/releases/download/players/players.csv"
 SKILL = {"QB", "RB", "WR", "TE", "FB", "HB"}
@@ -114,6 +118,19 @@ def find(idx, name, yr, pick, pos=None):
     return ok[0] if len(ok) == 1 else None
 
 
+def load_players():
+    """COMBINE_DATA plus the college players combine_d_patches.js adds at runtime, the same list the
+    weekly stats refresh works from (that module needs the local, git-ignored cfbd_config.py)."""
+    from refresh_devy_stats import load_combine
+    return load_combine()
+
+
+def load_proj():
+    """window.DRAFT_PROJ: projected pick, 'U' (projected undrafted) or null per college player."""
+    txt = open(DRAFT_PROJ_JS, encoding="utf-8").read()
+    return json.JSONDecoder().raw_decode(txt, txt.index("{", txt.index("window.DRAFT_PROJ")))[0]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -124,14 +141,16 @@ def main():
 
     idx, n_rows = load_nflverse()
     log("nflverse players: %d rows" % n_rows)
-    raw = open(COMBINE_JS, encoding="utf-8").read()
-    cb = json.loads(raw.split("=", 1)[1].strip().rstrip(";"))
+    cb = load_players()
     universe = {}
     for n, e in cb.items():
-        if e.get("devy") or (e.get("yr") or 0) < 2017:
+        yr = e.get("yr") or 0
+        # The next class keeps its college flag until it is filed as drafted. From the January of its
+        # draft year it counts here, so the NFL's dates land the first week the league lists the rookies.
+        if yr < 2017 or (e.get("devy") and yr > today.year):
             continue
         d = e.get("draft")
-        universe[n] = (e.get("yr"), d if isinstance(d, int) else num(d), e.get("pos"))
+        universe[n] = (yr, d if isinstance(d, int) else num(d), e.get("pos"))
     if a.names_json and os.path.exists(a.names_json):
         for row in json.load(open(a.names_json)):
             n, pos, yr, pick = row[0], row[1], row[2], row[3]
@@ -160,6 +179,13 @@ def main():
         log("  FIX %-26s %s -> %s" % (n, o, b))
     for n, b in adds[:60]:
         log("  ADD %-26s %s" % (n, b))
+    # app.js holds some dates of its own, used when the file above has none
+    in_app = re.findall(r'LEGEND_BIRTH_YEARS\["([^"]+)"\] = "\d{4}-', open("app.js", encoding="utf-8").read())
+    proj, have = load_proj(), set(legend) | set(in_app) | {n for n, _ in adds}
+    missing = sorted((proj[n], n) for n, e in cb.items()
+                     if e.get("devy") and e.get("yr") == today.year and isinstance(proj.get(n), int) and n not in have)
+    if missing:
+        log("NO BIRTH DATE YET, projected picks of %d: %s" % (today.year, ", ".join("%s (#%d)" % (n, p) for p, n in missing)))
     if a.dry_run or not (fixes or adds):
         return 0
 

@@ -152,10 +152,14 @@ Write-Log ('devy birthdays: ' + $out.Trim())
 if ($LASTEXITCODE -ne 0) { Write-Log "devy birthdays FAILED (exit $LASTEXITCODE) - continuing" }
 
 # 6. Birth dates for drafted / signed players from NFL data (nflverse players file);
-#    devy players are never touched by this step. Rebuilds data/_bundle_lookups.js on change.
+#    the next class counts from the January of its draft year, later ones are never touched.
+#    Rebuilds data/_bundle_lookups.js on change.
 $out = & $Python 'scripts\sync_nfl_birthdates.py' 2>&1 | Out-String
 Write-Log ('nfl birthdates: ' + ($out.Trim() -split "`n" | Select-Object -Last 3 | Out-String).Trim())
 if ($LASTEXITCODE -ne 0) { Write-Log "nfl birthdates FAILED (exit $LASTEXITCODE) - continuing" }
+# From the combine (mid-February) on, name the projected picks that still have no birth date: the
+# grades use age, and every one that matters should be on file by then (Jack 2026-12-21).
+if ((Get-Date).DayOfYear -ge 46 -and $out -match 'NO BIRTH DATE YET, (.+)') { Send-DevyAlert 'birthdays-missing' ('no birth date yet for ' + $Matches[1].Trim() + ' - look these up by hand') }
 
 # Stage only paths that exist (Commit-Push filters): apply_projected_testing.py writes
 # projected_testing_hits.json only once a projected time has a real result to grade, and one

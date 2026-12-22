@@ -4,7 +4,8 @@ const {test,expect}=require('@playwright/test');
 test.beforeEach(async ({page})=>{
   await page.route('https://**/*',r=>r.request().url().includes('/firebasejs/')
     ? r.fulfill({contentType:'application/javascript',body:''}) : r.abort());
-  await page.clock.setFixedTime(new Date('2026-12-16T18:00:00Z'));
+  // Week 14: from Week 15 on the site hides Redraft and moves its visitors to Weekly.
+  await page.clock.setFixedTime(new Date('2026-12-09T18:00:00Z'));
   await page.addInitScript(()=>{
     localStorage.setItem('mff_seen_intro','1');
     localStorage.setItem('mff_board_mode','weekly');
@@ -22,7 +23,7 @@ test.beforeEach(async ({page})=>{
       get:async()=>({exists:false,data:()=>undefined}),set:async()=>{},
       onSnapshot(opts,cb){
         const deliver=data=>cb({exists:true,data:()=>data,metadata:{fromCache:false,hasPendingWrites:false}});
-        if(path==='/settings/active_week') window.resolveWeek=()=>deliver({week:15,publishedWeek:15});
+        if(path==='/settings/active_week') window.resolveWeek=()=>deliver({week:14,publishedWeek:14});
         if(path==='/users/loading-test/data/arcade') window.resolveGames=()=>deliver({rev:1,xp:125,best:{higherlower:7}});
         return ()=>{};
       }
@@ -55,7 +56,8 @@ test('a deliberate format choice remains usable even when settings are late',asy
   await page.waitForFunction(()=>!!window.resolveWeek);
   await page.getByRole('button',{name:'Open Redraft'}).click();
   await expect(page.locator('#tbody tr[data-idx]').first()).toBeVisible();
-  await page.evaluate(()=>window.resolveWeek());
+  // The heading updates a moment later, so check the board itself first.
+  expect(await page.evaluate(()=>{window.resolveWeek();return currentMode;})).toBe('redraft');
   await expect(page.locator('#whHeading')).toHaveText('Redraft rankings');
   expect(await page.evaluate(()=>localStorage.getItem('mff_board_mode'))).toBe('redraft');
 });

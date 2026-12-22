@@ -8,6 +8,7 @@ const { test, expect } = require('@playwright/test');
 // mff_seen_intro suppresses the first-visit tour overlay — Playwright
 // contexts are pristine profiles, so without it #mffTourOverlay intercepts
 // every click (this never bites manual testing in a lived-in browser).
+// Tests that switch boards avoid REDRAFT: its tab is hidden from Week 15 on.
 async function bootRankings(page) {
   await page.addInitScript(() => {
     try { localStorage.setItem('mff_seen_intro', '1'); } catch (e) {}
@@ -77,7 +78,7 @@ test.describe('rankings page', () => {
     await expect(page.locator('.vp-chip')).toHaveCount(1);
     // Scramble everything, then apply the chip
     await page.click('.version-tab[data-version="consensus"]');
-    await page.click('.mode-tab[data-mode="redraft"]');
+    await page.click('.mode-tab[data-mode="dynasty"]');
     await page.evaluate(() => document.querySelector('.rnk-scoring-btn[data-rnkscoring="ppr"]').click());
     await page.click('.pos-btn[data-pos="ALL"]');
     await page.click('.vp-chip');
@@ -104,9 +105,11 @@ test.describe('rankings page', () => {
 
   test("print sheet builds the printable doc from Jack's board", async ({ page }) => {
     await bootRankings(page);
-    await page.click('.mode-tab[data-mode="redraft"]');
+    await page.click('.mode-tab[data-mode="superflex"]');
     await page.click('.pos-btn[data-pos="ALL"]');
     await page.click('.version-tab[data-version="jacks"]');
+    // His order and tiers arrive from the cloud after the page opens.
+    await expect(page.locator('#tbody .tier-row').first()).toBeVisible();
     // Capture the hidden print iframe and stub its print() before it fires.
     await page.evaluate(() => {
       const orig = Document.prototype.createElement.bind(document);
@@ -230,7 +233,8 @@ test.describe('rankings page', () => {
       return cells.length > 0
         && cells.some(c => c.offsetParent !== null && /[A-Z]{2,3}/.test(c.textContent));
     });
-    await page.click('.mode-tab[data-mode="redraft"]');
+    await page.click('.mode-tab[data-mode="superflex"]');
+    await expect(page.locator('body')).not.toHaveClass(/format-weekly/);
   });
 });
 

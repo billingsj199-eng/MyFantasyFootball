@@ -16,6 +16,7 @@ async function setupBoard(page) {
       get:async()=>({exists:false,data:()=>undefined}),
       onSnapshot(options, callback) {
         if (path === '/rankings/board-test') window.receiveRankings = callback;
+        if (path === '/settings/active_week') window.receiveWeek = callback;
         return ()=>{};
       },
       set:async()=>{}, settings:()=>{}, enablePersistence:async()=>{}
@@ -38,6 +39,17 @@ async function setupBoard(page) {
 }
 
 test.beforeEach(async ({page}) => setupBoard(page));
+
+// Publish Week 15 as the settings listener does. From that week on the site hides
+// Redraft and moves this Redraft visitor to Weekly without a click.
+async function openWeekly(page) {
+  await page.evaluate(()=>{
+    window._weeklyScheduleWeek = ()=>15;
+    window.receiveWeek({exists:true,metadata:{fromCache:false},data:()=>({week:15,publishedWeek:15})});
+  });
+  await expect(page.locator('#weeklyModeTab')).toHaveClass(/active/);
+  await expect(page.locator('.mode-tab[data-mode=redraft]')).toBeHidden();
+}
 
 const rows = page => page.locator('#tbody tr[data-idx]');
 const move = page => page.evaluate(()=>movePlayer(board[0],2));
@@ -216,11 +228,7 @@ test('a stale device cannot replace a newer personal order', async ({page})=>{
 });
 
 test('weekly edits preserve the custom FLEX order on another device', async ({page})=>{
-  await page.evaluate(()=>{
-    window._weeklyActiveWeek = window._weeklyPublishedWeek = 15;
-    window._weeklyAdminCheck();
-    document.getElementById('weeklyModeTab').click();
-  });
+  await openWeekly(page);
   const order = await page.evaluate(()=>{
     const ids = [...document.querySelectorAll('#tbody tr[data-idx]')].map(r=>+r.dataset.idx);
     const target = ids.find(id=>D[id].s!==D[ids[0]].s);
@@ -374,10 +382,8 @@ test('Undo remains reachable below the toolbar and restores a whole position gro
 
 
 test('scrolling while dragging loads the next batch and drops on the newly visible player',async({page})=>{
+  await openWeekly(page);
   await page.evaluate(()=>{
-    window._weeklyActiveWeek=window._weeklyPublishedWeek=15;
-    window._weeklyAdminCheck();
-    document.getElementById('weeklyModeTab').click();
     document.querySelector('.pos-btn[data-pos=WR]').click();
     window._rankBlurPolicy=()=>({blur:false});
     render();

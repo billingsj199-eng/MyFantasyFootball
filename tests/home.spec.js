@@ -1,5 +1,24 @@
 const { test, expect } = require('@playwright/test');
 
+// These tests play out Sunday of Week 15 (Dec 20, 2026) with made-up scores. Hold the
+// date there, keep the live week setting and score feeds out, and drop every real result
+// that followed that Thursday's SF-LAC game. A test's own clock or route still wins.
+test.beforeEach(async ({page})=>{
+  await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  await page.route(/\/liveNfl|\/nfl\/scoreboard|api\.sleeper\.com\/stats/,r=>r.abort());
+  // Trim each log file as it loads, before the site reads it.
+  await page.addInitScript(()=>document.addEventListener('load',({target})=>{
+    const file=target.src?.match(/\/(weekly_stats_active|dst_weekly|kicker_weekly)\.js/)?.[1];
+    if (!file) return;
+    const logs=file==='weekly_stats_active' ? WEEKLY_STATS_ACTIVE : window[file.toUpperCase()];
+    for (const p of Object.values(logs)) {
+      const years=p.seasons || p;
+      if (years[2026]) years[2026]=years[2026].filter(g=>g.wk<15 || g.wk===15 && /^@?(SF|LAC)$/.test(g.opp));
+    }
+  },true));
+});
+
 async function home(page, width=375) {
   await page.setViewportSize({width,height:812});
   await page.addInitScript(()=>localStorage.setItem('mff_seen_intro','1'));
@@ -835,6 +854,8 @@ test('Game day refreshes scores and points automatically on the same page', asyn
 });
 
 test('matchup lists both rosters by projection across ranking filters and phone tabs', async ({page})=>{
+  // Start in Week 14, the last week Home still offers Rest of season.
+  await page.clock.install({time:new Date('2026-12-14T18:00:00Z')});
   await page.addInitScript(()=>localStorage.setItem('mff_board_mode','redraft'));
   await page.route('**/liveNfl',r=>r.abort());
   await page.route('**/nfl/scoreboard*',r=>r.abort());
@@ -879,6 +900,10 @@ test('matchup lists both rosters by projection across ranking filters and phone 
   await expect(page.locator('#homeRankPreview .home-cols')).toContainText('Proj');
   await page.setViewportSize({width:1400,height:900});
   for(const id of ['homeRanks','homeTeam','homeMatch']) await expect(page.locator('#'+id)).toBeVisible();
+  await expect(page.locator('[data-hub="period:redraft"]')).toBeVisible();
+  await page.clock.setSystemTime(new Date('2026-12-15T18:00:00Z'));
+  await page.evaluate(()=>window.MffHome.refresh());
+  await expect(page.locator('[data-hub="period:redraft"]')).toBeHidden();
 });
 
 // Real lineup optimizer, saved-league listener and refresh logic. Only the

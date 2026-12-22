@@ -20,6 +20,11 @@ async function sampleLeague(page) {
 }
 
 test.beforeEach(async({page})=>{
+  // The sample matchups are Week 15. Hold that date and keep the live week and scores out.
+  await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  await page.route('**/liveNfl',r=>r.abort());
+  await page.route('**/nfl/scoreboard*',r=>r.abort());
   await page.addInitScript(()=>localStorage.setItem('mff_seen_intro','1'));
   await page.goto('/');
   await page.waitForFunction(()=>window.MffHome && document.querySelector('#homeRankPreview .preview-name'));

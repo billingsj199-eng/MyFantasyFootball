@@ -4,6 +4,8 @@ const { test, expect } = require('@playwright/test');
 test.beforeEach(async ({page}) => {
   await page.route('https://**/*', r => r.request().url().includes('/firebasejs/')
     ? r.fulfill({contentType:'application/javascript',body:''}) : r.abort());
+  // The settings below publish Week 15; the Weekly board needs a date in the season.
+  await page.clock.install({time:new Date('2026-12-16T18:00:00Z')});
   await page.addInitScript(() => {
     localStorage.setItem('mff_seen_intro','1');
     localStorage.setItem('mff_board_mode','weekly');

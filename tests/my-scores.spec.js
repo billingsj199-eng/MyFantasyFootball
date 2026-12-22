@@ -1,5 +1,14 @@
 const {test,expect}=require('@playwright/test');
 
+// The leagues below play a made-up Sunday of Week 15. Hold that date, and keep out the
+// live week setting, which moves on each Tuesday, and the score feeds.
+test.beforeEach(async({page})=>{
+  await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
+  await page.route('https://firestore.googleapis.com/**',r=>r.abort());
+  await page.route('**/liveNfl',r=>r.abort());
+  await page.route('**/nfl/scoreboard*',r=>r.abort());
+});
+
 async function loadBoard(page,points=()=>19.54){
   const league='10001';
   await page.route('https://api.sleeper.app/v1/league/*/matchups/*',r=>r.fulfill({json:[
@@ -125,9 +134,6 @@ test('honor official totals even when starters are missing',async({page})=>{
 });
 
 test('automatic refresh picks up stat corrections with a stationary clock',async({page})=>{
-  await page.clock.install({time:new Date('2026-12-20T19:20:00Z')});
-  await page.route('**/liveNfl',r=>r.abort());
-  await page.route('**/nfl/scoreboard*',r=>r.abort());
   let points=19.54;
   await loadBoard(page,()=>points);
   const matchup=page.locator('#mtScoreList details').first();

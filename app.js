@@ -16230,7 +16230,8 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     const WP = window.WEEKLY_PROJ;
     if (WP && WP.players && +WP.week === +wk) {
       const row = _weeklyProjRowFor(d.n);
-      if (!row || !(row.h > 0 || row.p > 0)) return true;
+      // A newly elevated kicker can be absent from the consensus file until kickoff.
+      if (d._kReplacement !== +wk && (!row || !(row.h > 0 || row.p > 0))) return true;
     }
     if (typeof _simProjRow === 'function') {
       const sr = _simProjRow(d, wk);
@@ -17226,6 +17227,17 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       // one rank list per points source (desc by points)
       const srcLabels = {}; list.forEach(e => e.srcs.forEach(l => { srcLabels[l] = 1; }));
       Object.keys(srcLabels).forEach(l => {
+        if (l === 'Sim Lab' && pos === 'K') {
+          // Compare a fill-in with all simulated kickers. Ranking only the players
+          // missing consensus coverage would make a lone replacement K1.
+          const sim = window.SIM_PROJ_2026.weeks[wk];
+          const rk = {};
+          for (const e of list) if (e.pts[l] != null) {
+            rk[e.i] = 1 + list.filter(other => sim[other.d.n]?.[fi] > e.pts[l]).length;
+          }
+          rankSets.push(rk);
+          return;
+        }
         const have = list.filter(e => e.pts[l] != null).sort((a, b) => b.pts[l] - a.pts[l]);
         const rk = {}; have.forEach((e, r) => { rk[e.i] = r + 1; });
         rankSets.push(rk);

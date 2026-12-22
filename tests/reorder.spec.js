@@ -119,7 +119,7 @@ test('a one-week kicker elevation updates saved rankings and leaves the season b
     const res=await route.fetch();
     const body=(await res.text())+'\n'+
       '(()=>{const s=window.SIM_PROJ_2026; s.currentWeek=16; s.weeklyKickers={week:16,teams:{PIT:'+JSON.stringify({name,out})+'}};'+
-      's.teamOf["Test Replacement"]="PIT"; s.weeks[16]["Test Replacement"]=[14.513,14.513,14.513,20,20];'+
+      's.teamOf["Test Replacement"]="PIT"; s.weeks[16]["Test Replacement"]=[8.513,8.513,8.513,20,20];'+
       's.weeks[16]['+JSON.stringify(out)+']=[0,0,0,null,null];})();';
     await route.fulfill({response:res,body});
   });
@@ -143,8 +143,14 @@ test('a one-week kicker elevation updates saved rankings and leaves the season b
     })}));
     expect(results.version).toBe(ver);
     expect(results.rows).toHaveLength(32);
-    expect(results.rows.filter(r=>r.team==='PIT')).toEqual([{name,team:'PIT',pts:'14.5'}]);
-    if (ver!=='consensus') expect(results.rows[0].name).toBe(name);
+    expect(results.rows.filter(r=>r.team==='PIT')).toEqual([{name,team:'PIT',pts:'8.5'}]);
+    const replacementIndex=results.rows.findIndex(r=>r.name===name);
+    expect(replacementIndex).toBeGreaterThan(0);
+    expect(replacementIndex).toBeLessThan(31);
+    if (ver==='consensus') {
+      const rank = await page.evaluate(name=>window._consensusWeeklyProj[name].posRank,name);
+      expect(rank).toBeGreaterThan(1);
+    }
   }
   await page.evaluate(()=>{
     window._weeklyScheduleWeek=()=>17;

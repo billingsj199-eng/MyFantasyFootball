@@ -119,14 +119,15 @@ def table(path, url, usable):
 
 
 def official_seasons(first, last):
-    """{league id: {"pos", "name", "ss": [{yr, gp, ppg}]}}, regular season, half PPR. A season's file is final from the March after it."""
+    """{league id: {"pos", "name", "ss": [{yr, gp, ppg}]}}, regular season, half PPR. A season's file is final from the March after it.
+    Every position: the league lists Travis Hunter as a cornerback, and his catches count all the same."""
     out = {}
     for yr in range(first, last + 1):
         final = lambda p, y=yr: datetime.date.fromtimestamp(os.path.getmtime(p)) >= datetime.date(y + 1, 3, 1)  # noqa: E731
         for r in table(os.path.join(CACHE, "stats_player_reg_%d.csv" % yr), "stats_player/stats_player_reg_%d.csv" % yr, final):
             pos = {"FB": "RB", "HB": "RB"}.get(r["position"], r["position"])
             gp = int(float(r["games"] or 0))
-            if pos not in CURVES or not gp:
+            if not gp:
                 continue
             p = out.setdefault(r["player_id"], {"pos": pos, "name": r["player_display_name"], "ss": []})
             p["pos"] = pos

@@ -21,7 +21,7 @@
 #   3b. scripts/build_pff_inputs.py          film grades, contested catches, target depth and
 #        yards per route for the JM grade and the class of undrafted players, from the step 2
 #        files, and every school's NFL draft picks (nflverse, downloaded once a year in May)
-#        -> data/pff_grades.js
+#        -> data/pff_grades.js. Alerts when somebody listed as undrafted is still playing college football.
 # The JM prospect model scores off COLLEGE_STATS + draftProj in the browser, so
 # pushing these files is what moves the devy grades on the site. ?v= tags are
 # bumped only when the data files change. Mirrors weekly_kdst_refresh.ps1.
@@ -153,6 +153,7 @@ Write-Log ('pff inputs, players: ' + $out.Trim())
 if ($LASTEXITCODE -eq 0) {
     $out = & $Python 'scripts\build_pff_inputs.py' '--bump' 2>&1 | Out-String
     Write-Log ('pff inputs: ' + $out.Trim())
+    if ($out -match 'STILL IN COLLEGE: (.+)') { Send-DevyAlert 'still-in-college' ('listed as undrafted but still playing college football, needs a new class: ' + $Matches[1].Trim()) }
 }
 if ($LASTEXITCODE -ne 0) { Send-DevyAlert 'pff-inputs' "PFF inputs of the prospect grade FAILED (exit $LASTEXITCODE) - last week's film grades stay up" }
 

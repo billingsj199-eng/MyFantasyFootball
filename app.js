@@ -51809,7 +51809,7 @@ function gameDocFields(doc,keys) {
           // rather than showing stale projections.
           var name = doc.id;
           var cb = (typeof COMBINE_DATA !== 'undefined') ? COMBINE_DATA[name] : null;
-          if (cb && cb.yr === 2026) return;
+          if (cb && (cb.yr === 2026 || cb.yrAt > (doc.data().ts || ''))) return;   // typed before he moved class: not for this one
           _dcCache[name] = doc.data().dc || '';
         });
         _applyDevyFallback();
@@ -52015,9 +52015,10 @@ function gameDocFields(doc,keys) {
           if (bio.school) { _snapOriginal(name,'school'); COMBINE_DATA[name].school = bio.school; }
           if (bio.conf)   { _snapOriginal(name,'conf');   COMBINE_DATA[name].conf = bio.conf; }
           if (bio.team)   { _snapOriginal(name,'team');   COMBINE_DATA[name].team = String(bio.team).toUpperCase(); }
-          // A typed-in class year counts unless the data file moved the player to another class after it (yrAt)
-          if (bio.yr && !(COMBINE_DATA[name].yrAt > (bio.yrTs || ''))) { const v=_safeInt(bio.yr); if(v!=null){ _snapOriginal(name,'yr'); COMBINE_DATA[name].yr = v; } }
-          if (bio.draft)  {
+          // A typed-in class year or pick counts unless the data file moved the player to another class after it (yrAt)
+          const moved = COMBINE_DATA[name].yrAt;
+          if (bio.yr && !(moved > (bio.yrTs || ''))) { const v=_safeInt(bio.yr); if(v!=null){ _snapOriginal(name,'yr'); COMBINE_DATA[name].yr = v; } }
+          if (bio.draft && !(moved > (bio.draftTs || ''))) {
             _snapOriginal(name,'draft');
             if (bio.draft === 'U') COMBINE_DATA[name].draft = 'U';
             else { const v=_safeInt(bio.draft); if(v!=null) COMBINE_DATA[name].draft = v; }
@@ -52067,7 +52068,7 @@ function gameDocFields(doc,keys) {
     }
     if (!_bioCache[playerName]) _bioCache[playerName] = {};
     _bioCache[playerName][field] = clean;
-    if (field === 'yr') _bioCache[playerName].yrTs = new Date().toISOString();
+    if (field === 'yr' || field === 'draft') _bioCache[playerName][field + 'Ts'] = new Date().toISOString();
     // Apply immediately to COMBINE_DATA
     if (typeof COMBINE_DATA !== 'undefined') {
       if (!COMBINE_DATA[playerName]) COMBINE_DATA[playerName] = {};

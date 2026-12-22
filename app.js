@@ -19448,7 +19448,12 @@ function _vorTable() {
   });
   const n = {};
   Object.keys(pools).forEach(p => {
-    pools[p].sort((a, b) => b.tot - a.tot);
+    // Keep the projection display at one decimal. For tied weekly D/ST
+    // rows use the same unrounded means as Sim Lab, when available.
+    const means = wk && p === 'DST' && SP.dstMeans?.[wk];
+    pools[p].sort((a, b) => (b.tot - a.tot) || (means
+      ? (means[abbrOf(b.d)] ?? b.tot) - (means[abbrOf(a.d)] ?? a.tot)
+      : 0));
     n[p] = Math.min(pools[p].length, (st[p] || 0) * st.teams);
   });
   // Shared spots: each goes to the best player (rest-of-season points) not yet rostered.

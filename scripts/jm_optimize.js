@@ -181,7 +181,7 @@ async function boot() {
     };
     // Own join of BACKTEST_OUTCOMES x prospect records (no dependency on the admin
     // backtest page's _btCollect, which lives in a closure that may not be exposed).
-    const nrm = s => String(s || '').toLowerCase().replace(/(jr\.?|sr\.?|ii|iii|iv|v)/g, '').replace(/[^a-z0-9]/g, '');
+    const nrm = s => String(s || '').toLowerCase().replace(/\b(jr\.?|sr\.?|ii|iii|iv|v)\b/g, '').replace(/[^a-z0-9]/g, '');
     window.__jmCollect = (data, withComps) => {
       const CG = window.JM_CAREER_GRADES;
       if (!CG) throw new Error('window.JM_CAREER_GRADES missing - run scripts/build_outcome_grades.py --js data/jm_career_grades.js --bump');

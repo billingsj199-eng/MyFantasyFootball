@@ -35909,9 +35909,12 @@ document.addEventListener('mff:retireddata', _rerunAllPlayersEnrich);
   var clearedSet = {};
   (data.cleared || []).forEach(function(name) { clearedSet[norm(name)] = true; });
 
+  // The feed knows names only: a man who stopped long ago is not the one it means
+  // (Irv Smith, last game 1999, wore his son's ankle injury).
+  var oldest = new Date(data.updated).getFullYear() - 3;
   var updated = 0, cleared = 0;
   D.forEach(function(d) {
-    if (!d.n) return;
+    if (!d.n || (d._retired && d._last && d._last < oldest)) return;
     var tag = data.players[d.n] !== undefined ? data.players[d.n] : byNorm[norm(d.n)];
     if (tag) {
       // Never overwrite a hand-set tag; only refresh tags this feed applied.

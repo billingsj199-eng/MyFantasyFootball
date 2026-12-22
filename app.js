@@ -6756,6 +6756,10 @@ window._applyViewPreset = function (i) {
   if (typeof window._setTeamFilter === 'function') window._setTeamFilter(Array.isArray(s.teams) ? s.teams : [], true);
   if (typeof window._toggleInjOnly === 'function') window._toggleInjOnly(!!s.inj);
   if (typeof window._setOwnFilter === 'function') window._setOwnFilter(s.own ? s.own.site : null, s.own ? s.own.max : null);
+  // Late season hides REDRAFT (_weeklyAdminCheck): finish its views on WEEKLY, whose tab
+  // handler swaps out what that board lacks (ALL, ROOKIES, xFP, TRENDS, 1QB-only ADP).
+  if (currentMode === 'redraft' && document.querySelector('.mode-tab[data-mode="redraft"]').style.display === 'none' &&
+      !document.body.classList.contains('mff-embed')) clickIfNeeded('#weeklyModeTab');
   _renderViewPresets(i);
 };
 window._deleteViewPreset = function (i) {
@@ -15141,7 +15145,7 @@ function _sim2027Refresh() {
   const adm = _sim2027IsAdmin();
   tab.style.display = adm ? '' : 'none';
   if (!adm) {
-    _sim2027Close();
+    if (_sim2027IsOpen()) { _sim2027Close(); window._weeklyAdminCheck?.(); }   // late season: on to WEEKLY
     // Signed out: drop the private rows and Jack's 2027 order from memory.
     _s27.rows = null; _s27.byIdx = new Map(); _s27.gen++; _s27.boardKey = null; _s27.loaded = false;
     if (_j27.state !== 'none') {
@@ -16362,12 +16366,13 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     // is currently published.
     const tabVisible = admin || (published != null);
     if (tab) tab.style.display = tabVisible ? '' : 'none';
-    // Late season: hide REDRAFT, put WEEKLY first, move anyone on REDRAFT to WEEKLY.
+    // Late season: hide REDRAFT, put WEEKLY first, move anyone on REDRAFT to WEEKLY
+    // (not the admin's 2027 board, which only borrows the redraft layout).
     const rosHide = !!(tab && tabVisible && window._rosBoardHidden());
     const redraftTab = document.querySelector('.mode-tab[data-mode="redraft"]');
     if (redraftTab) redraftTab.style.display = rosHide ? 'none' : '';
     if (rosHide && redraftTab && tab.nextElementSibling !== redraftTab) redraftTab.parentNode.insertBefore(tab, redraftTab);
-    if (rosHide && currentMode === 'redraft' && !document.body.classList.contains('mff-embed')) {
+    if (rosHide && currentMode === 'redraft' && !_sim2027IsOpen() && !document.body.classList.contains('mff-embed')) {
       window._modeAutoPick = true;
       try { tab.click(); } catch (_e) {} finally { window._modeAutoPick = false; }
     }

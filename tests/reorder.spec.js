@@ -48,7 +48,8 @@ async function openWeekly(page) {
     window.receiveWeek({exists:true,metadata:{fromCache:false},data:()=>({week:15,publishedWeek:15})});
   });
   await expect(page.locator('#weeklyModeTab')).toHaveClass(/active/);
-  await expect(page.locator('.mode-tab[data-mode=redraft]')).toBeHidden();
+  // The Format panel starts folded, so check the tab's own style.
+  await expect(page.locator('.mode-tab[data-mode=redraft]')).toHaveCSS('display','none');
 }
 
 const rows = page => page.locator('#tbody tr[data-idx]');
@@ -402,4 +403,43 @@ test('scrolling while dragging loads the next batch and drops on the newly visib
   await page.mouse.up();
   await expect(list.nth(50)).toHaveAttribute('data-idx',first);
   await saved(page);
+});
+
+test('a saved Redraft view opens Weekly while late season hides that board, then Redraft again',async({page})=>{
+  await page.evaluate(()=>{window.prompt=()=>'My view';window._saveViewPreset();});
+  await openWeekly(page);
+  await page.click('#rnkMobCtlToggle');
+  await expect(page.locator('.mode-tab').first()).toHaveAttribute('id','weeklyModeTab');
+  await page.click('.pos-btn[data-pos=QB]');
+  await page.click('.vp-chip');
+  await expect(page.locator('#weeklyModeTab')).toHaveClass(/active/);
+  // The view was saved on ALL. Weekly has no such list, so it opens on FLEX.
+  await expect(page.locator('#flexPosBtn')).toHaveClass(/active/);
+  await expect(rows(page).first()).toBeVisible();
+  // An embedded board (?embed=) is never moved.
+  const redraft=page.locator('.mode-tab[data-mode=redraft]');
+  await page.evaluate(()=>document.body.classList.add('mff-embed'));
+  await page.click('.vp-chip');
+  await expect(redraft).toHaveClass(/active/);
+  await page.evaluate(()=>document.body.classList.remove('mff-embed'));
+  await page.click('#weeklyModeTab');
+  // The season ends and the board comes back.
+  await page.evaluate(()=>{window._weeklyScheduleWeek=()=>null;window._weeklyAdminCheck();});
+  await page.click('.vp-chip');
+  await expect(redraft).toBeVisible();
+  await expect(redraft).toHaveClass(/active/);
+});
+
+test('the admin 2027 board stays open when late-season week settings change',async({page})=>{
+  await openWeekly(page);
+  await page.click('#rnkMobCtlToggle');
+  await page.evaluate(()=>{window.isAdmin=()=>true;window._sim2027Refresh();});
+  const next=page.locator('#sim2027Tab');
+  await next.click();
+  await expect(next).toHaveClass(/active/);
+  await page.evaluate(()=>window.receiveWeek({exists:true,metadata:{fromCache:false},data:()=>({week:15,publishedWeek:15})}));
+  await expect(next).toHaveClass(/active/);
+  // Losing admin closes it onto Weekly, not the hidden Redraft board underneath.
+  await page.evaluate(()=>{window.isAdmin=()=>false;window._sim2027Refresh();});
+  await expect(page.locator('#weeklyModeTab')).toHaveClass(/active/);
 });

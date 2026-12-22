@@ -86,8 +86,9 @@
       for (const text of [
         'Sims ranks projected season points above a replacement player at each position. Team count just regroups the picks. The projection on each card stays the same in both views.',
         'Blend is experimental. It adjusts veteran draft value by up to 12 points for skill, downside and upside compared with peers at the same projection. Skill (0–100) combines efficiency per opportunity and workload over the last three seasons. Thin samples get no skill grade.',
-        'Risk and upside are the shares of historical peers who scored below 70% or above 130% of the half-PPR projection. The sample is 60 similar veterans or 40 rookies with comparable JM scores. These are historical frequencies, including missed games.',
-        'Pre-draft rookies use their position and JM score, which already includes projected draft capital. Points average 20 similar rookies, including zeros. The range spans the 10th to 90th percentile of 40. No NFL destination is assumed. Rookie value stays fixed in Blend, though veterans can move past them.'
+        'Risk and upside estimate how often a player falls below 70% or beats 130% of his half-PPR projection. They include missed games, role changes and performance variation.',
+        'Pre-draft rookies follow a historical curve for their position. A higher JM score raises expected rookie points. JM already includes draft capital. The model refits each refresh, including players who scored zero. The 10th–90th percentile range uses historical deviations, with more weight on similar scores. Extreme grades have fewer precedents.',
+        '1 · Before free agency, veteran roles reflect current usage. 2 · After free agency, updated teams and roles feed the projections. Rookies stay team-neutral in both stages. 3 · After the draft, full simulations can use real picks, destinations and roster competition.'
       ]) guide.append(node('p', 'rv-caption', text));
       view.body.append(controls, note, grid, guide);
       const scoring = node('p', 'rv-caption');

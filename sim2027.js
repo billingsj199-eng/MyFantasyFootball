@@ -185,6 +185,7 @@
         sfBlend: num(o.blend_sf), skill: num(o.skill), risk: num(o.risk), upside: num(o.upside),
         pick: o.pick === 'U' ? 'U' : num(o.pick), pickSource: String(o.pick_source || ''),
         week: num(o.through_week), jmAt: String(o.jm_at || ''), picksAt: String(o.picks_at || ''),
+        stage: String(o.board_stage || ''), curve: o.rookie_method === 'curve',
         jm: num(o.jm), school: String(o.school || '').trim(), cls: String(o.class_status || '').trim(),
         rd: String(o.implied_round || '').trim(), pDraft: num(o.p_drafted)
       });
@@ -209,6 +210,10 @@
     if (state.note && (state.rows.length || state.view === 'jacks')) bits.push(state.note);
     var meta = state.meta;
     var first = state.rows[0];
+    if (first && first.stage) {
+      var stageLabel = {pre_fa:'1 of 3 · Before free agency',post_fa:'2 of 3 · After free agency',post_draft:'3 of 3 · After the draft'}[first.stage];
+      if (stageLabel) bits.unshift('Stage ' + stageLabel);
+    }
     if (first && first.week) bits.push('2026 through Week ' + first.week);
     if (first && first.picksAt) bits.push('Draft inputs ' + first.picksAt);
     if (first && first.jmAt) bits.push('JM ' + first.jmAt.slice(0,10));

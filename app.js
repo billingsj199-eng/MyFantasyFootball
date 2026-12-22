@@ -14723,8 +14723,7 @@ function _s27BoardEnsure() {
 function _s27Cell(d, r) {
   const f = _s27F(r);
   const fl = _s27FmtUsed() === 'half' ? 'Half PPR' : _scoringLabelsRnk[rankingScoringFmt];
-  // Rookie class: placed from JM score only until the draft (Sim Lab a15_rookies.py: the average
-  // rookie season of the 20 past prospects at his position with the nearest JM). stage 'jm' = no
+  // Rookie class: JM drives position-specific rookie curves until the draft. Stage 'jm' = no
   // team yet. A team in the uploaded file alone does not imply a post-draft projection.
   const stage = r.rookie ? (r.team ? 'land' : 'jm') : '';
   const bits = [];
@@ -14735,7 +14734,7 @@ function _s27Cell(d, r) {
     if (r.rd) bits.push('implied round ' + r.rd);
     if (r.pDraft != null) bits.push(Math.round(r.pDraft * 100) + '% of his comps were drafted');
     if (r.cls) bits.push(r.cls === 'senior' ? 'senior, in the class' : r.cls === 'likely' ? 'likely to declare' : 'may not declare');
-    if (stage === 'jm') bits.push('No NFL team assumed. Based on 20 historical rookies at this position with similar JM scores.');
+    if (stage === 'jm') bits.push('No NFL team assumed. ' + (r.curve ? 'Estimated from the historical JM curve for this position.' : 'Estimated from historical rookie seasons.'));
     const now = _s27JmNow(d);
     if (now != null && r.jm != null && Math.abs(now - r.jm) >= 1) bits.push('Prospect page JM ' + now.toFixed(1) + ' uses a different input snapshot.');
   }
@@ -15202,7 +15201,7 @@ function _sim2027Open() {
 function _sim2027Load(cb) {
   if (window.MFFSim2027) { cb(true); return; }
   const s = document.createElement('script');
-  s.src = 'sim2027.js?v=2026-12-22-blend1';
+  s.src = 'sim2027.js?v=2026-12-22-curve1';
   s.onload = function () { cb(true); };
   s.onerror = function () { s.remove(); cb(false); };
   document.head.appendChild(s);

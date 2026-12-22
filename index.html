@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-22-stage" as="script">
+<link rel="preload" href="app.js?v=2026-12-22-bbplayoffs" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -5443,6 +5443,12 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 </div>
 
 <div class="help-section">
+<div class="help-section-icon">🏁</div>
+<div class="help-section-title">PLAYOFFS TAB</div>
+<div class="help-section-desc">Only the teams that got out of Round 1: <b>still alive</b>, <b>result missing</b> (that week's pod is not loaded yet) and <b>knocked out</b>. Underdog deals new pods every round, so load them with <b>LOAD PLAYOFF PODS</b>: in the Draft Helper on Underdog press <i>Pull my playoff groups</i>, then pick the file it saves. Click a team for its rounds, pod standings and roster points.</div>
+</div>
+
+<div class="help-section">
 <div class="help-section-icon">💎</div>
 <div class="help-section-title">VOR &amp; ADP VAL</div>
 <div class="help-section-desc"><b>VOR</b> (Value Over Replacement) — season pts above the BBM starter cutoff (QB12/RB30/WR42/TE13). Positive = above replacement. <b>ADP val</b> — sum of (ADP − pick number) across the roster. Positive = stole players late vs. market. Negative = reached.</div>
@@ -6405,7 +6411,7 @@ window.addEventListener('load', function() {
 <script defer src="dst-matchups.js?v=2026-12-22-16mnf"></script>
 <script defer src="data/te_start_ranks.js?v=2026-12-22-1"></script>
 <script defer src="rank-views.js?v=2026-12-22-1"></script>
-<script defer src="app.js?v=2026-12-22-stage"></script>
+<script defer src="app.js?v=2026-12-22-bbplayoffs"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-21-roshide1"></script>

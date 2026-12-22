@@ -76071,10 +76071,22 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       roundTitle: d.roundTitle || null,
       roundStartAt: d.roundStartAt || null,
       myEntryId: d.myEntryId != null ? String(d.myEntryId) : null,
+      full: !!d.full,
       teams: teams
     };
   }
   window._udNormalizeRoundGroup = _udNormalizeRoundGroup;
+
+  // Cloud copy of the pods: who/what/when only. The rosters (up to 14 teams
+  // each, ~700 KB for a full Week 15 set) go into the ud_field chunks under
+  // 'g:<id>' (_udFieldSave), so the portfolio doc stays under the 1 MiB cap.
+  function _udGroupHasRosters(g) {
+    return !!(g && g.teams && g.teams.filter(t => t && t.picks && t.picks.length).length >= 2);
+  }
+  function _udGroupsForCloud() {
+    return Object.values(window._udRoundGroups || {}).slice(0, 2000)
+      .map(g => _udGroupHasRosters(g) ? Object.assign({}, g, { teams: [] }) : g);
+  }
 
   window._mffSetPortfolio = function(extPortfolio) {
     if (!extPortfolio || !extPortfolio.drafts) {
@@ -76597,6 +76609,15 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       d._udFieldCloud = true;
       n++;
     });
+    let pods = 0;
+    Object.values(window._udRoundGroups || {}).forEach(g => {
+      const teams = g && _udFieldStore['g:' + g.id];
+      if (!teams || teams.length < 2 || _udGroupHasRosters(g)) return;
+      g.teams = teams.map(t => ({ entryId: t.entryId, username: t.username, userId: t.userId, isMine: t.isMine,
+                                  picks: t.picks.map(p => ({ name: p.name, pos: p.pos, team: p.team, pick: p.pick })) }));
+      pods++;
+    });
+    if (pods) window._udRoundGroupsAt = Date.now();
     return n;
   }
   window._udFieldAttach = _udFieldAttach;
@@ -76617,6 +76638,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (!d || !d.id || d._udFieldCloud || !d.allTeams || typeof d.allTeams !== 'object') return;
       const teams = _udFieldFromAllTeams(d.allTeams);
       if (teams.length >= 2) _udFieldStore[d.id] = teams;
+    });
+    Object.values(window._udRoundGroups || {}).forEach(g => {
+      if (_udGroupHasRosters(g)) _udFieldStore['g:' + g.id] = _udFieldFromAllTeams(g.teams);
     });
     const isAdminNow = (typeof window.isAdmin === 'function') && window.isAdmin();
     const savedAt = new Date().toISOString();
@@ -76687,8 +76711,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       roundNumber: d.roundNumber != null ? d.roundNumber : null,
       picks: d.picks.map(p => ({ name: p.name, pos: p.pos, team: p.team, pick: p.pick }))
     }));
-    // Later-round H2H groups (The Eliminator) — tiny, so they ride along.
-    const roundGroups = Object.values(window._udRoundGroups || {}).slice(0, 2000);
+    const roundGroups = _udGroupsForCloud();
 
     const payload = {
       drafts: draftsArr,
@@ -76953,6 +76976,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     _udUpdateSourceToggleUI();
     // Reset in-memory state so the new source loads cleanly.
     window._udPortfolio = null;
+    window._udRoundGroups = {};      // pods belong to the portfolio being left
+    window._udRoundGroupsAt = Date.now();
     window._udExtensionAwaitingCloudSave = false;
     const dash = document.getElementById('mtUnderdogDashboard');
     if (dash) { dash.style.display = 'none'; dash.innerHTML = ''; }
@@ -77018,7 +77043,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (!draftsArr.length) return null;
       return {
         drafts: draftsArr,
-        roundGroups: Object.values(window._udRoundGroups || {}).slice(0, 2000),
+        roundGroups: _udGroupsForCloud(),
         totalPicks: p.totalPicks || draftsArr.reduce((s, d) => s + (d.picks ? d.picks.length : 0), 0),
         numDrafts: draftsArr.length,
         totalInvestment: p.totalInvestment || draftsArr.reduce((s, d) => s + (parseFloat(d.fee) || 0), 0),
@@ -77193,6 +77218,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     window._udClearedAt = Date.now();
 
     _udFieldClear(db, user.uid);
+    window._udRoundGroups = {};
+    window._udRoundGroupsAt = Date.now();
     db.collection('user_game_data').doc(user.uid).set({ underdogPortfolio: null }, { merge: true })
       .then(() => {
         window._udPortfolio = null;
@@ -79163,6 +79190,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     { re: /best\s*ball\s*mania/i, adv: 2, weeks: 14, advPrize: 25,
       rounds: [{ week: [1, 14], size: 12, adv: 2 }, { week: [15, 15], size: 14, adv: 1 }, { week: [16, 16], size: 12, adv: 1 }, { week: [17, 17], size: 667, adv: 1, final: true }],
       prizeReach: [0, 0, 25, 70, 3750], finalTable: _UD_BBM_FINAL },
+    // The Fast Puppy: Underdog's own round line (Dec 2026 groups pull) reads
+    // "2/12 - 1/10 - 1/10 - 375 Seat Final", $5 for reaching Round 2. Later
+    // payouts are not on file. Must sit ABOVE the plain Puppy rule.
+    { re: /fast\s*puppy/i,        adv: 2, weeks: 14, advPrize: 5,
+      rounds: [{ week: [1, 14], size: 12, adv: 2 }, { week: [15, 15], size: 10, adv: 1 }, { week: [16, 16], size: 10, adv: 1 }, { week: [17, 17], size: 375, adv: 1, final: true }],
+      prizeReach: [0, 0, 5] },
     { re: /puppy/i,               adv: 2, weeks: 14, advPrize: 5,
       rounds: [{ week: [1, 14], size: 12, adv: 2 }, { week: [15, 15], size: 10, adv: 1 }, { week: [16, 16], size: 6, adv: 1 }, { week: [17, 17], size: 625, adv: 1, final: true }],
       prizeReach: [0, 0, 5, 30, 500], finalTable: _UD_PUPPY_FINAL },
@@ -79204,18 +79237,17 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     { re: /little\s*board/i,      adv: 2, weeks: 14, advPrize: 3,
       rounds: [{ week: [1, 14], size: 12, adv: 2 }, { week: [15, 15], size: 10, adv: 1 }, { week: [16, 16], size: 10, adv: 1 }, { week: [17, 17], size: 315, adv: 1, final: true }],
       prizeReach: [0, 0, 3, 10, 250], finalTable: _UD_LITTLEBOARD_FINAL },
-    // The Field General ($3 Superflex): no public rules page. Underdog's
-    // launch post gives the same headline as the Little Board ($3 entry,
-    // $500k pool, $100k to 1st), so it runs the Little Board bracket +
-    // payouts until the real rules are captured (see tournamentMeta in the
-    // extension sync diag). INFERRED.
-    { re: /field\s*general/i,     adv: 2, weeks: 14, advPrize: 3, inferred: true,
-      rounds: [{ week: [1, 14], size: 12, adv: 2 }, { week: [15, 15], size: 10, adv: 1 }, { week: [16, 16], size: 10, adv: 1 }, { week: [17, 17], size: 315, adv: 1, final: true }],
-      prizeReach: [0, 0, 3, 10, 250], finalTable: _UD_LITTLEBOARD_FINAL },
-    // The Dachshund: no public rules page and no launch post found — Round 1
-    // only (top 2 of 12, entry fee back) until the bracket is known. Fill in
-    // rounds / prizeReach / finalTable here when Jack pastes the rules.
-    { re: /dachshund/i,           adv: 2, weeks: 14, advPrize: null, unknownBracket: true },
+    // The Field General, The Dachshund, The Little Dalmatian and The UDFA have
+    // no public rules page. Bracket + Round 2 prize below are Underdog's own
+    // tournament objects ("Round Advancement: ..." and `winnings`), read from
+    // the Draft Helper's playoff-groups pull on 2026-12-16. Payouts past
+    // Round 2 are not on file, so later rounds show the last known tier.
+    { re: /field\s*general/i,     adv: 2, weeks: 14, advPrize: 3,
+      rounds: [{ week: [1, 14], size: 12, adv: 2 }, { week: [15, 15], size: 8, adv: 1 }, { week: [16, 16], size: 6, adv: 1 }, { week: [17, 17], size: 646, adv: 1, final: true }],
+      prizeReach: [0, 0, 3] },
+    { re: /dachshund/i,           adv: 2, weeks: 14, advPrize: 24,
+      rounds: [{ week: [1, 14], size: 12, adv: 2 }, { week: [15, 15], size: 5, adv: 1 }, { week: [16, 16], size: 6, adv: 1 }, { week: [17, 17], size: 156, adv: 1, final: true }],
+      prizeReach: [0, 0, 24] },
     // The Frenchie (series: Frenchie 2/3/4…): no rules page; Fanspeak's contest
     // guide describes the format — HALF of each 12-team pool advances (top 6),
     // then 6-team top-1 pools in Weeks 15 and 16, final in Week 17, $10K to
@@ -79226,11 +79258,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // The Pointer: no public rules page and nothing published on its format —
     // Round 1 only (top 2 of 12, entry fee back) until the bracket is known.
     { re: /pointer/i,             adv: 2, weeks: 14, advPrize: null, unknownBracket: true },
-    // The Little Dalmatian ($1) and The UDFA ($2): no public rules page or
-    // launch post found — Round 1 only (top 2 of 12, entry fee back) until
-    // the bracket is known. Fill in rounds / prizeReach / finalTable here.
-    { re: /dalmatian/i,           adv: 2, weeks: 14, advPrize: null, unknownBracket: true },
-    { re: /udfa/i,                  adv: 2, weeks: 14, advPrize: null, unknownBracket: true },
+    // The Little Dalmatian and The UDFA (see the note above The Field General).
+    { re: /dalmatian/i,           adv: 3, weeks: 14, advPrize: 1,
+      rounds: [{ week: [1, 14], size: 12, adv: 3 }, { week: [15, 15], size: 10, adv: 1 }, { week: [16, 16], size: 6, adv: 1 }, { week: [17, 17], size: 470, adv: 1, final: true }],
+      prizeReach: [0, 0, 1] },
+    { re: /udfa/i,                adv: 4, weeks: 14, advPrize: 1,
+      rounds: [{ week: [1, 14], size: 12, adv: 4 }, { week: [15, 15], size: 5, adv: 1 }, { week: [16, 16], size: 5, adv: 1 }, { week: [17, 17], size: 376, adv: 1, final: true }],
+      prizeReach: [0, 0, 1] },
     // The Mastiff ($1,000, 540 entries; help page): R1 12-team top 4 → R2 W15
     // 5-team top 1 (36 groups) → R3 W16 4-team top 1 (9 groups) → W17 9-team
     // final. Reach R2 $1,000 (37-180th), R3 $1,500 (10-36th), final $12,000 (9th).
@@ -79284,28 +79318,63 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   // Later-round groups chained onto a Round-1 draft: same contest AND the
   // same entry (myEntryId), the same roster (18 names), or the same custom
   // team name. Sorted by round number.
+  const _udSigByPicks = new WeakMap();
   function _udRosterSig(picks) {
-    return (picks || []).map(p => p && p.name).filter(Boolean).slice().sort().join('|');
+    if (!picks) return '';
+    const hit = _udSigByPicks.get(picks);
+    if (hit && hit.n === picks.length) return hit.sig;
+    const sig = picks.map(p => p && p.name).filter(Boolean).sort().join('|');
+    _udSigByPicks.set(picks, { n: picks.length, sig });
+    return sig;
   }
+  // "The Little Dalmatian 4" → "the little dalmatian": re-runs of a contest
+  // are often saved under a sibling's number, so a roster match only needs
+  // the same series. Underdog gives every round a NEW entry id, so the roster
+  // is what ties a playoff pod back to its Round 1 draft.
+  function _udTourKey(t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function _udTourSeries(t) { return _udTourKey(t).replace(/\s+\d+$/, ''); }
   function _udGroupsForDraft(d) {
     const all = window._udRoundGroups ? Object.values(window._udRoundGroups) : [];
     if (!all.length || !d) return [];
-    const tn = String(d.tournament || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const tn = _udTourKey(d.tournament), series = _udTourSeries(d.tournament);
     const myId = d.myEntryId != null ? String(d.myEntryId) : null;
     const mySig = _udRosterSig(d.picks);
     const out = [];
     all.forEach(g => {
-      if (!g || String(g.tournament || '').toLowerCase().replace(/\s+/g, ' ').trim() !== tn) return;
+      if (!g || _udTourSeries(g.tournament) !== series) return;
       const mine = (g.teams || []).find(t => t.isMine) || null;
+      const rosterMatch = !!(mine && mine.picks && mine.picks.length >= 10 && mySig && _udRosterSig(mine.picks) === mySig);
+      if (_udTourKey(g.tournament) !== tn) { if (rosterMatch) out.push(g); return; }
       let link = false;
       if (myId && mine && mine.entryId && mine.entryId === myId) link = true;
       else if (myId && g.myEntryId && g.myEntryId === myId) link = true;
-      else if (mine && mine.picks && mine.picks.length >= 10 && mySig && _udRosterSig(mine.picks) === mySig) link = true;
+      else if (rosterMatch) link = true;
       else if (d.teamName && g.teamName && d.teamName === g.teamName) link = true;
       if (link) out.push(g);
     });
     out.sort((a, b) => ((a.roundNumber || 0) - (b.roundNumber || 0)));
     return out;
+  }
+  // Rounds where EVERY pod of mine is loaded (`full`, set by the groups-file
+  // import), per contest. In such a round, a team without a pod is out: this
+  // is Underdog's own list of who moved on. Returns the round it went out in,
+  // or null when the loaded pods don't settle it.
+  let _udFullAt = -1, _udFullRounds = {};
+  function _udPodlessElim(d, groups) {
+    const at = window._udRoundGroupsAt || 0;
+    if (at !== _udFullAt) {
+      _udFullAt = at; _udFullRounds = {};
+      Object.values(window._udRoundGroups || {}).forEach(g => {
+        if (!g || !g.full || !g.roundNumber) return;
+        const k = _udTourKey(g.tournament);
+        (_udFullRounds[k] = _udFullRounds[k] || new Set()).add(+g.roundNumber);
+      });
+    }
+    const set = _udFullRounds[_udTourKey(groups.length ? groups[0].tournament : d.tournament)];
+    if (!set) return null;
+    const top = groups.reduce((m, g) => Math.max(m, +g.roundNumber || 0), 1);
+    const miss = Array.from(set).filter(k => k > top).sort((a, b) => a - b)[0];
+    return miss ? miss - 1 : null;
   }
   // NFL week a round group scores on: The Eliminator round k = week k; any
   // other H2H contest falls back to the week window its start date lands in.
@@ -79494,11 +79563,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const P = rule.prizeReach || [];
       const prizeAt = k => (k != null && P[k] != null) ? P[k] : (P.length ? P[P.length - 1] : 0);
       const rounds = [];
-      const r1Alive = me ? me.adv : null;
+      // A pod in a later round means Underdog advanced the team, whatever our
+      // own totals say (ties, stat corrections).
+      const laterPod = k => groups.some(g => (+g.roundNumber || 0) > k);
+      const r1Alive = laterPod(1) ? true : (me ? me.adv : null);
       rounds.push({ round: 1, week: [1, rule.weeks], type: 'pool', rank: me ? me.rank : null, of: teams.length, adv: !!r1Alive, myPts: me ? me.pts : null, cutPts: cutTeam ? cutTeam.pts : null, done: !!r1Done, known: true, teams: null });
       let alive = true, elim = null, unknown = false, reached = 1;
       if (r1Done && at && scored && !r1Alive) { alive = false; elim = 1; }
-      else if (r1Done && at && scored && r1Alive) reached = 2;
+      else if (r1Done && r1Alive && (laterPod(1) || (at && scored))) reached = 2;
       let cur = null;
       groups.forEach(g => {
         if (!alive) return;
@@ -79512,7 +79584,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           wks.forEach(w => { const v = picks.length ? _udBestBall(picks, w, lw.liveWk, sf) : null; if (v == null) return; pts = (pts || 0) + v; });
           return { entryId: t.entryId, username: t.username || null, isMine: !!t.isMine, hasPicks: picks.length > 0, pts: pts == null ? null : Math.round(pts * 10) / 10, rank: null, adv: false };
         });
-        const known = gTeams.every(t => t.hasPicks);
+        const known = gTeams.length > 1 && gTeams.every(t => t.hasPicks);
         const played = gTeams.some(t => t.pts != null);
         gTeams.sort((a, b) => ((b.pts || 0) - (a.pts || 0)));
         gTeams.forEach((t, i) => { t.rank = (i > 0 && gTeams[i - 1].pts === t.pts) ? gTeams[i - 1].rank : i + 1; });
@@ -79535,19 +79607,25 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           : null;
         const row = { round: k, week: wr, type: gTeams.length === 2 ? 'h2h' : 'pool', final: isFinal, size: rd ? rd.size : gTeams.length, advN,
                       opp: opp ? (opp.username || ('Opponent ' + String(opp.entryId || '').slice(0, 6))) : null,
-                      myPts: mine ? mine.pts : null, oppPts: opp ? opp.pts : null, rank: mine ? mine.rank : null, of: gTeams.length,
+                      myPts: mine ? mine.pts : null, oppPts: opp ? opp.pts : null, rank: mine ? mine.rank : null, of: gTeams.length || (rd && rd.size) || 0,
                       cutPts: cutT ? cutT.pts : null, cushion, done, known, played, leading,
                       adv: !!(mine && mine.adv), won: (done && leading != null) ? leading : null, teams: gTeams, gid: g.id };
         rounds.push(row);
         if (k != null) reached = Math.max(reached, k);
         cur = row;
         if (done && !isFinal) {
-          if (!known || !played || leading == null) { unknown = true; }
+          if (laterPod(k)) { row.adv = row.leading = row.won = true; }
+          else if (!known || !played || leading == null) { unknown = true; }
           else if (leading) { reached = Math.max(reached, k + 1); }
           else { alive = false; elim = k; }
         }
       });
       const latest = cur || rounds[0];
+      const podless = r1Done && alive ? _udPodlessElim(d, groups) : null;
+      if (podless != null) {
+        alive = false; elim = podless; unknown = false; reached = podless;
+        if (latest.round === podless) { latest.adv = latest.leading = false; latest.won = false; }
+      }
       let money;
       if (!alive) money = prizeAt(elim);
       else if (latest.type === 'pool' && latest.round === 1) money = latest.adv ? prizeAt(2) : prizeAt(1);
@@ -79797,6 +79875,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         const bs = board ? _udBoardAdvStats(data) : null;
         if (bs && (window._udBoardView === 'field' ? bs.fsig : bs.sig) !== _udBoardAdvShown) board.innerHTML = _udBoardTabHtml(data);
       }
+      const poTab = document.getElementById('udTab_playoffs');
+      if (poTab && poTab.style.display !== 'none') _udBuildPlayoffsTab();
       const teamsTab = document.getElementById('udTab_teams');
       if (window._udTeamsBuilt && teamsTab && teamsTab.style.display !== 'none') {
         const open = new Set();
@@ -81311,6 +81391,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const tabs = [
       { id: 'exposure', label: 'EXPOSURE' },
       { id: 'teams', label: 'TEAMS' },
+      { id: 'playoffs', label: 'PLAYOFFS' },
       { id: 'board', label: 'DRAFT BOARD' },
       { id: 'value', label: 'VALUE PICKS' },
       { id: 'builds', label: 'BUILD ANALYSIS' }
@@ -81360,6 +81441,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // roster table on its own first click (_udBuildTeamsRosterHtml).
     html += `<div id="udTeamsBody"></div>`;
     html += `</div>`;
+
+    // ── PLAYOFFS TAB (Jack 12-22: "see my remaining teams") ──
+    html += `<div id="udTab_playoffs" style="display:${_activeTabId === 'playoffs' ? '' : 'none'}"></div>`;
 
     // DRAFT BOARD TAB — body built by _udBoardTabHtml so the EXPOSURE /
     // ADVANCE RATE view toggle can repaint it in place.
@@ -81564,6 +81648,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // rows cache makes this cheap when only filters/sort changed).
     window._udTeamsBuilt = false;
     if (_activeTabId === 'teams') _udEnsureTeamsTab();
+    if (_activeTabId === 'playoffs') _udBuildPlayoffsTab();
   }
 
   // ═══ TEAMS tab lazy build (v0.10.2) ═══════════════════════════════
@@ -81994,6 +82079,218 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     window._udTeamsBuilt = true;
   }
 
+  // ═══ PLAYOFFS tab ═════════════════════════════════════════════════
+  // Every team that got out of Round 1, split into still alive / pod result
+  // missing / knocked out. Reads the same chained rounds as the TEAMS tab
+  // (_udLiveDraft().h2h), so both always agree.
+  function _udPlayoffState(d) {
+    const L = _udLiveDraft(d), H = L && L.h2h;
+    if (!H) return null;
+    if (!L.r1Done) return { d, L, H, st: 'r1' };
+    if (!H.groupsLinked && (H.elim === 1 || !L.fieldComplete || !L.scored)) return null;
+    if (!H.alive) return H.elim === 1 ? null : { d, L, H, st: 'out' };
+    if (H.latest.final) return { d, L, H, st: H.latest.done ? 'done' : 'alive' };
+    // Alive on paper, but the round it reached is already over and its pod
+    // was never loaded → we can't say whether it survived.
+    const rd = L.rule.rounds[H.reached - 1];
+    const havePod = H.rounds.some(r => r.round === H.reached && r.round > 1);
+    const over = !!rd && (L.curWk == null || L.curWk > rd.week[1]);
+    return { d, L, H, st: (H.unknown || (!havePod && over)) ? 'wait' : 'alive' };
+  }
+  window._udPlayoffState = _udPlayoffState;
+
+  const _udOpenPlayoffs = new Set();
+  let _udPoRows = [], _udPoMsg = null, _udPoOutOpen = false;
+
+  function _udPoCardHtml(row, i) {
+    const { d, L, H, st } = row, la = H.latest;
+    const rounds = L.rule.rounds, P = L.rule.prizeReach || [];
+    const wk = w => w[0] === w[1] ? 'Week ' + w[0] : 'Weeks ' + w[0] + '-' + w[1];
+    const b = t => `<span style="color:var(--text);font-weight:700">${t}</span>`;
+    const hue = (t, c) => `<span style="color:${c};font-weight:700">${t}</span>`;
+    const inPod = la.round > 1;
+    const rname = k => rounds[k - 1] && rounds[k - 1].final ? 'the final' : 'Round ' + k;
+    let big, lbl, col, line;
+    const score = inPod && la.myPts != null ? b(la.myPts.toFixed(1)) + ' pts, ' + (la.known && la.played ? '#' + la.rank + ' of ' + la.of : 'pod not loaded') : '';
+    if (st === 'out') {
+      big = inPod && la.known && la.played ? '#' + la.rank + '/' + la.of : 'OUT'; col = '#ef4444'; lbl = 'OUT · R' + H.elim;
+      line = hue('Knocked out', '#ef4444') + ' in Round ' + H.elim + (score ? ' · ' + score : '') +
+        (la.cushion != null && la.cushion < 0 ? ' · missed by ' + b(Math.abs(la.cushion).toFixed(1)) : '');
+    } else if (st === 'wait') {
+      const rd = rounds[H.reached - 1];
+      big = 'R' + H.reached; col = '#facc15'; lbl = rd ? 'WEEK ' + rd.week[1] : '';
+      line = 'Made ' + rname(H.reached) + ' · ' + hue(wk(rd.week) + ' pod not loaded', '#facc15');
+    } else if (inPod && !la.done) {
+      const started = la.known && la.played;
+      const lead = started && la.leading != null ? la.leading : null;
+      big = started ? '#' + la.rank + '/' + la.of : (la.final ? 'FINAL' : 'R' + la.round);
+      col = la.final ? '#22c55e' : lead == null ? 'var(--text)' : lead ? '#22c55e' : (la.cushion != null && la.cushion > -15 ? '#facc15' : '#ef4444');
+      lbl = (la.final ? 'FINAL' : 'R' + la.round) + ' · W' + la.week[0];
+      line = started
+        ? score + (la.cushion != null ? ' · ' + (la.cushion >= 0 ? hue('+' + la.cushion.toFixed(1), '#22c55e') + ' ahead' : hue(la.cushion.toFixed(1), '#ef4444') + ' to the cut') : '')
+        : 'Playing ' + (la.final ? 'the final' : rname(la.round)) + ' in ' + b(wk(la.week)) + ' · ' + la.of + '-team pod' + (la.final ? '' : ', top ' + la.advN + ' moves on');
+    } else if (st === 'done') {
+      big = la.known && la.played ? '#' + la.rank : 'FINAL'; col = '#22c55e'; lbl = 'FINAL';
+      line = 'Made the final' + (score ? ' · ' + score : '');
+    } else {
+      const rd = rounds[H.reached - 1];
+      big = rd && rd.final ? 'FINAL' : 'R' + H.reached; col = '#22c55e'; lbl = rd ? 'WEEK ' + rd.week[0] : '';
+      line = (inPod ? 'Won the ' + wk(la.week) + ' pod with ' + b(la.myPts != null ? la.myPts.toFixed(1) : '—') + (la.cushion != null && la.cushion > 0 ? ' (by ' + la.cushion.toFixed(1) + ')' : '') : 'Out of Round 1') +
+        ' · next: ' + b(rd ? wk(rd.week) : '') + (rd && rd.size ? ', ' + rd.size + (rd.final ? '-team final' : '-team pod, top ' + rd.adv + ' moves on') : '');
+    }
+    const upNext = inPod && !la.done ? la.round + 1 : H.reached + 1;
+    const pay = [H.locked ? hue(_udFmtMoney(H.locked), '#22c55e') + ' locked' : ''];
+    if (st === 'alive' && P[upNext]) pay.push(_udFmtMoney(P[upNext]) + ' for making ' + rname(upNext));
+    const tour = _esc(d.tournament || 'Underdog');
+    const name = d.teamName && d.teamName.trim() ? _esc(d.teamName.trim()) : tour;
+    const first = (d.picks || []).slice(0, 4).map(p => _esc(p.name)).join(', ');
+    const id = String(d.id), open = _udOpenPlayoffs.has(id);
+    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-bottom:6px">
+      <button type="button" data-udpo="${_esc(id)}" aria-expanded="${open}" onclick="window._udTogglePlayoff(${i})" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer">
+        <span style="flex:none;width:84px;text-align:center;padding:6px 4px;background:var(--surface2);border-radius:6px">
+          <span style="display:block;font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:${col};line-height:1">${big}</span>
+          <span style="display:block;font-size:.6875rem;color:var(--text2);letter-spacing:.5px">${lbl}</span>
+        </span>
+        <span style="flex:1;min-width:0">
+          <span style="display:block;font-size:.78rem;font-weight:600;color:var(--text)">${name}</span>
+          <span style="display:block;font-size:.6875rem;color:var(--text2)">${name === tour ? '' : tour + ' · '}${first}</span>
+          <span style="display:block;font-size:.6875rem;color:var(--text2);margin-top:2px">${line}${pay.filter(Boolean).map(x => ' · ' + x).join('')}</span>
+        </span>
+      </button>
+      <div id="udPo_${i}" style="display:${open ? '' : 'none'};padding:0 14px 12px">${open ? _udPoDetailHtml(row) : ''}</div>
+    </div>`;
+  }
+
+  // Expand: the round-by-round table + pod standings, then my roster with
+  // this playoff run's weekly points.
+  function _udPoDetailHtml(row) {
+    const { d, L } = row, lw = _udLiveWeekInfo();
+    const weeks = lw.kicked.filter(w => w > L.rule.weeks && w <= 17).slice(-3);
+    const order = ['QB', 'RB', 'WR', 'TE'], cols = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
+    const ps = (d.picks || []).map(p => {
+      const m = _udMatchPlayer(p.name);
+      return { name: m ? m.n : p.name, pos: _udPickPos(p), team: (m && m.t) || p.team || '', wk: weeks.map(w => _udWeekPts(p.name, w, lw.liveWk)) };
+    }).sort((a, b) => (order.indexOf(a.pos) - order.indexOf(b.pos)) || ((b.wk[b.wk.length - 1] || 0) - (a.wk[a.wk.length - 1] || 0)));
+    const th = 'padding:3px 6px;color:var(--text2);text-align:';
+    return _udBuildH2hRoundsHtml(L) + `<div style="overflow-x:auto"><table style="width:100%;table-layout:auto;border-collapse:collapse;font-size:.6875rem">
+      <thead><tr style="border-bottom:1px solid var(--border)"><th style="${th}left">YOUR ROSTER</th><th style="${th}left">POS</th><th style="${th}left">TEAM</th>${weeks.map(w => `<th style="${th}right">W${w}</th>`).join('')}</tr></thead>
+      <tbody>${ps.map(p => `<tr style="border-bottom:1px solid var(--border)"><td style="padding:3px 6px;color:var(--text)">${_esc(p.name)}</td><td style="padding:3px 6px;font-weight:600;color:${cols[p.pos] || 'var(--text2)'}">${_esc(p.pos || '—')}</td><td style="padding:3px 6px;color:var(--text2)">${_esc(p.team)}</td>${p.wk.map(v => `<td style="padding:3px 6px;text-align:right;color:${v ? 'var(--text)' : 'var(--text2)'}">${v == null ? '—' : v.toFixed(1)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+
+  function _udBuildPlayoffsTab() {
+    const el = document.getElementById('udTab_playoffs'), data = window._udData;
+    if (!el || !data) return;
+    const all = Object.values(data.drafts).map(_udPlayoffState).filter(Boolean);
+    const pick = st => all.filter(r => st.includes(r.st));
+    const gap = r => r.H.latest.cushion != null ? r.H.latest.cushion : -9999;
+    const sort = rows => rows.sort((a, b) => (b.H.reached - a.H.reached) || ((+b.d.fee || 0) - (+a.d.fee || 0)) || (gap(b) - gap(a)));
+    const alive = sort(pick(['alive', 'done'])), wait = sort(pick(['wait'])), out = sort(pick(['out'])), r1 = pick(['r1']);
+    const made = alive.length + wait.length + out.length;
+    _udPoRows = alive.concat(wait, out);
+
+    const card = (label, val, sub, color) => `<div style="text-align:center;padding:14px 8px;background:var(--surface);border:1px solid ${color};border-radius:10px">
+        <div style="font-weight:600;font-size:.72rem;letter-spacing:.04em;color:var(--text2)">${label}</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:1px;color:${color};margin:2px 0">${val}</div>
+        <div style="font-size:.6875rem;color:var(--text2)">${sub}</div></div>`;
+    const head = (t, n, c) => `<div style="font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:1.5px;color:${c};margin:18px 0 8px">${t} <span style="color:var(--text2)">${n}</span></div>`;
+
+    let html = `<div style="font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:1.5px;color:var(--text);margin-bottom:10px">BEST BALL PLAYOFFS</div>`;
+    if (made) {
+      const byTour = {};
+      alive.forEach(r => { const t = r.d.tournament || 'Underdog'; byTour[t] = (byTour[t] || 0) + 1; });
+      const tours = Object.entries(byTour).sort((a, b) => b[1] - a[1]).map(([t, n]) => _esc(t) + ' ' + n).join(' · ');
+      const locked = _udPoRows.reduce((s, r) => s + (r.H.locked || 0), 0);
+      html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px">` +
+        card('STILL ALIVE', alive.length, 'of ' + made + ' that made the playoffs', '#22c55e') +
+        (wait.length ? card('RESULT MISSING', wait.length, 'pod not loaded yet', '#facc15') : '') +
+        card('KNOCKED OUT', out.length, 'since Round 2', '#ef4444') +
+        card('LOCKED IN', _udFmtMoney(locked), 'across all ' + made + ' playoff teams', '#fbbf24') + `</div>`;
+      if (tours) html += `<div style="font-size:.75rem;color:var(--text2);margin-bottom:12px">Alive in: <span style="color:var(--text)">${tours}</span></div>`;
+    }
+    if (!window._udReadOnly) {
+      const pods = {};
+      Object.values(window._udRoundGroups || {}).forEach(g => { if (g.roundNumber > 1) pods[g.roundNumber] = (pods[g.roundNumber] || 0) + 1; });
+      const have = Object.keys(pods).map(k => pods[k] + ' Round ' + k).join(', ');
+      html += `<div style="padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:.75rem;color:var(--text2)">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <button type="button" onclick="document.getElementById('udPoFile').click()" style="padding:8px 14px;background:var(--accent);color:#000;border:0;border-radius:6px;font-weight:700;font-size:.75rem;cursor:pointer">LOAD PLAYOFF PODS</button>
+          <input type="file" id="udPoFile" accept=".json,application/json" onchange="window._udImportPods(this)" style="display:none">
+          <span>${have ? 'Pods loaded: ' + have : 'No pods loaded yet'}</span>
+        </div>
+        <div style="margin-top:8px">On Underdog, open the Draft Helper, press <b style="color:var(--text)">Pull my playoff groups (all formats)</b>, then load the file it saves. Pull again each week once the new pods are posted.</div>
+        ${_udPoMsg ? `<div role="status" style="margin-top:8px;color:${_udPoMsg.bad ? 'var(--red)' : 'var(--green)'}">${_esc(_udPoMsg.text)}</div>` : ''}</div>`;
+    }
+    if (!made) {
+      html += `<div style="text-align:center;padding:30px;color:var(--text2);font-size:.8rem">${r1.length ? 'Round 1 is still being played. Teams that advance show up here when it ends.' : 'No playoff teams in these contests.'}</div>`;
+    }
+    let i = 0;
+    if (alive.length) html += head('STILL ALIVE', alive.length, '#22c55e') + alive.map(r => _udPoCardHtml(r, i++)).join('');
+    if (wait.length) html += head('RESULT MISSING', wait.length, '#facc15') + wait.map(r => _udPoCardHtml(r, i++)).join('');
+    if (out.length) {
+      html += `<details${_udPoOutOpen ? ' open' : ''} ontoggle="window._udPoOutToggle(this.open)"><summary style="cursor:pointer">${head('KNOCKED OUT', out.length, '#ef4444').replace('<div style="', '<div style="display:inline-block;')}</summary>${out.map(r => _udPoCardHtml(r, i++)).join('')}</details>`;
+    }
+    el.innerHTML = html;
+  }
+
+  window._udPoOutToggle = function (open) { _udPoOutOpen = !!open; };
+  window._udTogglePlayoff = function (i) {
+    const row = _udPoRows[i], el = document.getElementById('udPo_' + i);
+    if (!row || !el) return;
+    const id = String(row.d.id), open = !_udOpenPlayoffs.has(id);
+    if (open) { _udOpenPlayoffs.add(id); el.innerHTML = _udPoDetailHtml(row); }
+    else { _udOpenPlayoffs.delete(id); el.innerHTML = ''; }
+    el.style.display = open ? '' : 'none';
+    if (el.previousElementSibling) el.previousElementSibling.setAttribute('aria-expanded', String(open));
+  };
+
+  // mff_ud_groups_*.json (Draft Helper → "Pull my playoff groups") → pods.
+  // Returns { pods, unmatched, failed }; throws on a file that isn't one.
+  window._udApplyPodsFile = function (f) {
+    if (!f || f.kind !== 'mff_ud_groups' || !Array.isArray(f.groups) || !Array.isArray(f.apps)) throw new Error('that is not a playoff groups file (mff_ud_groups_….json)');
+    if (!f.groups.length) throw new Error('the file has no playoff pods in it. Underdog may not have posted them yet');
+    if (!window._udPortfolio || !window._udPortfolio.drafts) throw new Error('your portfolio has not loaded yet');
+    const structure = (f.structure && f.structure.rounds) || [];
+    const groups = f.groups.filter(g => g && g.draftId && g.round && g.round.number > 1).map(g => _udNormalizeRoundGroup({
+      id: g.draftId, tournament: g.tournament, roundNumber: g.round.number, roundTitle: g.round.title, myEntryId: g.myEntryId,
+      teams: (g.entries || []).map(e => ({
+        entryId: e[0], username: e[2] || null, isMine: e[0] === g.myEntryId,
+        picks: (e[1] || []).map(a => f.apps[a]).filter(Boolean).map(a => ({ name: a[0], pos: a[1] }))
+      }))
+    }));
+    window._udRoundGroups = window._udRoundGroups || {};
+    groups.forEach(g => { window._udRoundGroups[g.id] = g; });
+    const linked = new Set();
+    Object.values(window._udPortfolio.drafts).forEach(d => _udGroupsForDraft(d).forEach(g => linked.add(g.id)));
+    // A round counts as complete only when the file holds as many pods as
+    // Underdog says I have entries, and each one matched a draft.
+    const sets = {};
+    f.groups.forEach(g => { if (g && g.round) (sets[g.round.id] = sets[g.round.id] || []).push(String(g.draftId)); });
+    Object.keys(sets).forEach(rid => {
+      const r = structure.find(x => x && x.id === rid);
+      const full = !!r && r.user_tournament_entry_count === sets[rid].length && sets[rid].every(id => linked.has(id));
+      sets[rid].forEach(id => { if (window._udRoundGroups[id]) window._udRoundGroups[id].full = full; });
+    });
+    window._udRoundGroupsAt = Date.now();
+    return { pods: groups.length, unmatched: groups.filter(g => !linked.has(g.id)).length, failed: +f.failed || 0 };
+  };
+  window._udImportPods = function (input) {
+    const file = input && input.files && input.files[0];
+    if (!file || window._udReadOnly) return;
+    file.text().then(t => {
+      let f;
+      try { f = JSON.parse(t); } catch (_) { throw new Error('that is not a playoff groups file (mff_ud_groups_….json)'); }
+      const r = window._udApplyPodsFile(f);
+      _udPoMsg = { bad: !!(r.unmatched || r.failed), text: 'Loaded ' + r.pods + ' pods.' +
+        (r.unmatched ? ' ' + r.unmatched + ' did not match a draft in your portfolio, so sync your drafts and load the file again.' : '') +
+        (r.failed ? ' ' + r.failed + ' did not load from Underdog, so pull again.' : '') };
+      if (!window._udExtensionAwaitingCloudSave) _udSaveToCloud(window._udPortfolio);
+      _udRenderDashboard(window._udPortfolio);
+    }).catch(e => {
+      _udPoMsg = { bad: true, text: 'Could not load it: ' + ((e && e.message) || e) + '.' };
+      _udBuildPlayoffsTab();
+    });
+  };
+
   // One draft's expand: the ranked 12-team field. Roster containers start
   // empty; _udToggleTeamsRoster fills each on its first click.
   // 2026-09-14: LIVE leaderboard for one pool — every team ranked by real
@@ -82138,7 +82435,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (la.teams.length > cap) html += `<div style="font-size:.6875rem;color:var(--text2);margin-top:4px">… ${la.teams.length - cap} more</div>`;
     }
     if (!H.groupsLinked && H.alive && L.r1Done) {
-      html += `<div style="font-size:.6875rem;color:var(--text2);margin-top:6px;font-style:italic">Playoff groups appear here after the next <strong style="color:var(--accent)">Sync from Underdog</strong> (extension 0.18.17+) once Underdog has built Round ${H.reached}.</div>`;
+      html += `<div style="font-size:.6875rem;color:var(--text2);margin-top:6px;font-style:italic">Load your playoff pods on the <strong style="color:var(--accent)">PLAYOFFS</strong> tab to see this round.</div>`;
     }
     html += `</div>`;
     return html;
@@ -83136,7 +83433,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
 
   window._udSwitchTab = function(tabId) {
     window._udActiveTab = tabId;
-    const tabs = ['exposure', 'teams', 'board', 'value', 'builds'];
+    const tabs = ['exposure', 'teams', 'playoffs', 'board', 'value', 'builds'];
     tabs.forEach(t => {
       const el = document.getElementById('udTab_' + t);
       if (el) el.style.display = t === tabId ? '' : 'none';
@@ -83149,6 +83446,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     });
     // v0.10.2: TEAMS tab body is lazy — build it on first activation.
     if (tabId === 'teams') _udEnsureTeamsTab();
+    if (tabId === 'playoffs') _udBuildPlayoffsTab();
   };
 
   // v0.9.40: TEAMS tab uses these two toggles. Top-level expands a draft to

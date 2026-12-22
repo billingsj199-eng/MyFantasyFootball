@@ -103,20 +103,92 @@ test('Drafted players and transfers carry all their college seasons', async ({pa
   expect(errors).toEqual([]);
 });
 
-test('Prospect grade: no yards-per-carry penalty, and season inputs survive a second spelling', async ({page}) => {
+test('Prospect grade: seasons, film and conference count under any spelling', async ({page}) => {
   const errors = await openProspects(page, 1440);
   const got = await page.evaluate(() => {
-    const by = {}; window._pmBuiltData().forEach(p => { by[p.name] = p; });
+    const by = {}; window._pmBuiltData().forEach(p => { by[p.name + ' ' + p.pos] = p; });
+    const has = (n, key) => [n + ' / ' + key, by[n] ? by[n].compScores[key] > 0 : 'not listed'];
+    const conf = {}; window._pmBuiltData().forEach(p => {
+      if (/^(AAC|American|American Athletic)$/.test(p.lastConf) && p.compScores.conf != null) (conf[p.schoolDraftCount || 0] = conf[p.schoolDraftCount || 0] || new Set()).add(Math.round(p.compScores.conf * 10));
+    });
     return {
-      backs: ['David Montgomery', 'Cam Akers', 'Kerryon Johnson'].map(n => [n, by[n].ypc < 5.5, by[n].bustAdj]),
-      rows: ['Harold Fannin Jr.', 'Ollie Gordon II', 'Pierre Strong Jr.'].map(n => [n, !(n in COLLEGE_STATS), by[n].compScores.totalColFpts > 0]),
-      leaks: Object.keys(by).filter(n => Object.keys(by[n]).includes('colRows')).length
+      scored: [has('Harold Fannin Jr. TE', 'prod'), has('Harold Fannin Jr. TE', 'teRec'), has('Ollie Gordon II RB', 'totalColFpts'), has('Pierre Strong Jr. RB', 'totalColFpts'),
+        has('DK Metcalf WR', 'pff'), has("Tre' Harris WR", 'pff'), has('Ricky White III WR', 'pff'), has('DK Metcalf WR', 'contested'), has('Harold Fannin Jr. TE', 'yprr')],
+      conf: Object.values(conf).map(v => v.size), schools: Object.keys(window._JM_SCHOOL_PICKS || {}).length,
+      unknown: [...new Set(window._pmBuiltData().filter(p => /^(SEC|Big Ten|ACC|Big 12)$/.test(p.lastConf)).map(p => p.lastCollege))]
+        .filter(c => !((window._SCHOOL_NORM[c] || c).replace(/[.\s]/g, '').toLowerCase() in window._JM_SCHOOL_PICKS)),
+      record: ['Jeremiah Smith WR', "Ja'Marr Chase WR", 'Caleb Williams QB'].map(n => by[n] && by[n].schoolDraftCount), leaks: Object.keys(by).filter(n => 'colRows' in by[n] || 'xin' in by[n]).length
     };
   });
-  // A clean profile under 5.5 a carry takes no points off (-4 / -2 before v10.8).
-  for (const [n, low, bust] of got.backs) { expect(low, n).toBe(true); expect(bust, n).toBe(0); }
-  // Filed under another spelling in COLLEGE_STATS, still scored on his own seasons.
-  for (const [n, elsewhere, scored] of got.rows) { expect(elsewhere, n).toBe(true); expect(scored, n).toBe(true); }
+  for (const [what, ok] of got.scored) expect(ok, what).toBe(true);
+  // One conference, one strength, however the season rows spell it.
+  expect(got.conf.length).toBeGreaterThan(1);
+  for (const n of got.conf) expect(n).toBe(1);
+  // School draft record: picks at his position in the 11 drafts up to two years before his own, so later ones never count.
+  expect(got.schools).toBeGreaterThan(150);
+  expect(got.record).toEqual([14, 10, 3]);
+  expect(got.unknown).toEqual([]);   // a big school whose spelling matches no row would read as "never had a pick"
   expect(got.leaks).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('Prospect grade: a small change in one input never jumps the grade', async ({page}) => {
+  const errors = await openProspects(page, 1440);
+  const moved = await page.evaluate(() => {
+    const grades = () => { window._jmClearCache(); return new Map(window.buildProspectData().map(p => [p.name + ' ' + p.pos, p])); };
+    const base = grades(), names = [...new Set([...base.values()].map(p => p.name))], out = {};
+    const nudge = (what, table, change) => {
+      const keep = {};
+      names.forEach(n => { const v = table[n] == null ? null : change(table[n], n); if (v != null) { keep[n] = table[n]; table[n] = v; } });
+      let most = 0, who = null, touched = 0;
+      grades().forEach((p, k) => { const d = base.has(k) ? Math.abs(p.jm - base.get(k).jm) : 0; if (d) touched++; if (d > most) { most = d; who = k; } });
+      Object.assign(table, keep); out[what] = {most, who, touched};
+    };
+    // Same calendar year only: with no combine entry the draft class is guessed from the birth year (live, the bio edits set it).
+    nudge('18 days older', LEGEND_BIRTH_YEARS, b => /^\d{4}-(\d\d-\d\d)$/.test(b) && b.slice(5) > '01-18' ? new Date(Date.parse(b) - 18 * 864e5).toISOString().slice(0, 10) : null);
+    nudge('a tenth of RAS', COMBINE_DATA, c => +c.ras > 0 && +c.ras < 9.9 ? {...c, ras: +c.ras + 0.1} : null);
+    nudge('one pound', COMBINE_DATA, c => +c.wt ? {...c, wt: +c.wt + 1} : null);
+    nudge('one pick later', COMBINE_DATA, c => typeof c.draft === 'number' && c.draft > 3 ? {...c, draft: c.draft + 1} : null);
+    nudge('a quarter point a game', COLLEGE_STATS, c => Array.isArray(c) ? c.map(s => s.pa > 50 ? {...s, py: (s.py || 0) + 6.25 * (s.gp || 12)} : s.ra > 50 ? {...s, ry: (s.ry || 0) + 2.5 * (s.gp || 12)} : {...s, rcy: (s.rcy || 0) + 2.5 * (s.gp || 12)}) : null);
+    return out;
+  });
+  const limit = {'18 days older': 1.5, 'a tenth of RAS': 1, 'one pound': 1, 'one pick later': 2, 'a quarter point a game': 6};   // the old cutoffs moved players 4 to 23 points
+  for (const what of Object.keys(limit)) {
+    expect(moved[what].touched, what).toBeGreaterThan(100);
+    expect(moved[what].most, what + ' ' + moved[what].who).toBeLessThan(limit[what]);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('Prospect grade: weights add to one, every grade is a number, thin files are flagged', async ({page}) => {
+  const errors = await openProspects(page, 1440);
+  const got = await page.evaluate(() => {
+    const list = window._pmBuiltData(), graded = list.filter(p => p.jm != null), ok = v => Number.isFinite(v) && v >= 0 && v <= 100;
+    return {
+      sums: [window._JM_WEIGHTS, window._JM_CEILING_WEIGHTS].flatMap(t => ['QB', 'RB', 'WR', 'TE'].map(p => Object.values(t[p]).reduce((a, b) => a + b, 0)))
+        .concat(graded.map(p => Object.values(p.compWeights).reduce((a, b) => a + b, 0))),
+      graded: graded.length, bad: graded.filter(p => ![p.jm, p.jmFloor, p.jmCeil, p.dataCoverage].every(ok) || p.jmFloor > p.jm || p.jmCeil < p.jm || Object.values(p.compScores).some(v => v != null && !ok(v))).map(p => p.name),
+      zeroFilm: graded.filter(p => p.compScores.pff === 0 || p.compScores.pffRecv === 0).map(p => p.name),
+      halfFilm: graded.filter(p => p.pos === 'RB' && (p.pffRush == null) !== (p.pffGrade == null)).map(p => p.name),
+      film: ['QB', 'RB', 'WR', 'TE'].map(pos => { const l = graded.filter(p => p.pos === pos && p.draftYr >= 2018 && typeof p.dr === 'number'); return l.filter(p => p.pffGrade != null).length / l.length; }),
+      flagged: graded.filter(p => p.lowConfidence).length, wrong: graded.filter(p => p.lowConfidence !== (p.dataCoverage < 50) && p.dataCoverage !== 50).map(p => p.name)
+    };
+  });
+  for (const sum of got.sums) expect(Math.abs(sum - 1)).toBeLessThan(0.001);
+  expect(got.graded).toBeGreaterThan(1500);
+  expect(got.bad).toEqual([]);
+  // Film on file for nearly every pick, and where it is missing it is a blank, never a zero (72 backs of 2026 were).
+  expect(got.zeroFilm).toEqual([]);
+  expect(got.halfFilm).toEqual([]);
+  for (const share of got.film) expect(share).toBeGreaterThan(0.85);
+  expect(got.wrong).toEqual([]);
+  expect(got.flagged).toBeGreaterThan(5);
+  expect(got.flagged).toBeLessThan(150);
+  // The points column only exists where a position has points. (Member display, localhost only.)
+  expect(new URL(page.url()).hostname).toBe('127.0.0.1');
+  await page.evaluate(() => { window.hasPremium = () => true; window._authCurrentUser = {uid:'fixture'}; });
+  const heads = async pos => { await page.locator('[data-pmpos="' + pos + '"]').click(); return /RISK/.test(await page.locator('#pmThead').innerText()); };
+  expect(await heads('RB')).toBe(true);
+  expect(await heads('WR')).toBe(false);
   expect(errors).toEqual([]);
 });

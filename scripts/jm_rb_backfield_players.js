@@ -1,15 +1,16 @@
 /**
- * jm_rb_backfield_players.js - list every RB the prospect model grades, with his college seasons, from the
- * REAL site code (so the names, classes and merged college rows are exactly what calcJM sees).
- * Feeds scripts/build_rb_backfield.py.
+ * jm_rb_backfield_players.js - list every RB (or --pos QB,RB,WR,TE) the prospect model grades, with his college
+ * seasons, from the REAL site code (so the names, classes and merged college rows are exactly what calcJM sees).
+ * Feeds scripts/build_rb_backfield.py (backs) and scripts/build_pff_inputs.py (all four positions).
  *
- *   node scripts/jm_rb_backfield_players.js [--out scripts/_rb_backfield_players.json] [--port 8917]
+ *   node scripts/jm_rb_backfield_players.js [--pos RB] [--out scripts/_rb_backfield_players.json] [--port 8917]
  */
 const path = require('path'); const fs = require('fs'); const { spawn } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
 const PORT = parseInt(opt('--port', '8917'), 10);
+const POS = opt('--pos', 'RB').split(',');
 const OUT = opt('--out', path.join(ROOT, 'scripts', '_rb_backfield_players.json'));
 const { chromium } = require(path.join(ROOT, 'tests', 'node_modules', 'playwright'));
 (async () => {
@@ -25,25 +26,25 @@ const { chromium } = require(path.join(ROOT, 'tests', 'node_modules', 'playwrigh
     await page.waitForFunction(() => typeof window.buildProspectData === 'function' && window._POS_TIERS && window._JM_WEIGHTS, null, { timeout: 120000 });
     await page.evaluate(async () => {
       const btn = document.querySelector('button.nav-btn[data-page="prospect"]'); if (btn) btn.click();
-      const w = []; ['_ensureCollegeStatsData', '_ensureBacktestOutcomes', '_ensureProspectStats', '_ensurePffData'].forEach(f => { if (window[f]) w.push(window[f]()); });
+      const w = []; ['_ensureCollegeStatsData', '_ensureBacktestOutcomes', '_ensurePffData'].forEach(f => { if (window[f]) w.push(window[f]()); });
       await Promise.all(w);
     });
     await page.waitForFunction(() => typeof BACKTEST_OUTCOMES !== 'undefined' && typeof COLLEGE_STATS !== 'undefined', null, { timeout: 120000 });
-    const grab = () => page.evaluate(() => {
+    const grab = () => page.evaluate(POS => {
       if (window._jmClearCache) window._jmClearCache();
       const nrm = s => String(s || '').toLowerCase().replace(/\b(jr\.?|sr\.?|ii|iii|iv|v)\b/g, '').replace(/[^a-z0-9]/g, '');
       const byNrm = {}; Object.keys(COLLEGE_STATS).forEach(k => { byNrm[nrm(k)] = k; });
       const al = (typeof _CS_ALIASES !== 'undefined') ? _CS_ALIASES : {};
       const rows = n => COLLEGE_STATS[n] || COLLEGE_STATS[al[n]] || COLLEGE_STATS[n.replace(/\./g, '')] || COLLEGE_STATS[byNrm[nrm(n)]] || [];
-      return window.buildProspectData().filter(p => p.pos === 'RB' && p.jm != null).map(p => ({
-        name: p.name, cls: p.draftYr || p.eligYr || null, dr: p.dr == null ? null : p.dr, college: !!p.isCollege, school: p.lastCollege || null,
-        seasons: (Array.isArray(rows(p.name)) ? rows(p.name) : []).filter(s => s && s.yr && s.tm).map(s => ({ yr: +s.yr, tm: s.tm, ra: s.ra || 0, ry: s.ry || 0, rec: s.rec || 0, rcy: s.rcy || 0 })),
+      return window.buildProspectData().filter(p => POS.includes(p.pos) && p.jm != null).map(p => ({
+        name: p.name, pos: p.pos, cls: p.draftYr || p.eligYr || null, dr: p.dr == null ? null : p.dr, college: !!p.isCollege, school: p.lastCollege || null,
+        seasons: (Array.isArray(rows(p.name)) ? rows(p.name) : []).filter(s => s && s.yr && s.tm).map(s => ({ yr: +s.yr, tm: s.tm, py: s.py || 0, ra: s.ra || 0, ry: s.ry || 0, rec: s.rec || 0, rcy: s.rcy || 0 })),
       }));
-    });
+    }, POS);
     let prev = JSON.stringify(await grab()), stable = false;
     for (let i = 0; i < 12 && !stable; i++) { await new Promise(r => setTimeout(r, 3000)); const cur = JSON.stringify(await grab()); stable = cur === prev; prev = cur; }
     const out = JSON.parse(prev);
     fs.writeFileSync(OUT, JSON.stringify(out));
-    console.log('RBs', out.length, 'with college seasons', out.filter(p => p.seasons.length).length, stable ? '' : '(WARNING: data still loading)', '->', OUT);
+    console.log(POS.join('+'), out.length, 'with college seasons', out.filter(p => p.seasons.length).length, stable ? '' : '(WARNING: data still loading)', '->', OUT);
   } finally { if (browser) await browser.close(); server.kill(); }
 })().catch(e => { console.error(e); process.exit(1); });

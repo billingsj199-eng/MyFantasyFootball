@@ -36,9 +36,9 @@ PFF (optional, no browser here): reads the CSVs written by
 scripts/pull_pff_ncaa.py (pbp_cache/pff/ncaa). Weekly files add per-game
 fields to the game log; season files (or the sum of weekly files for the
 current season) add `pff` / `pffRush` to the season row using the site's
-qualification floors (QB 100 att, RB 30 att, WR/TE 15 tgt). The JM model
-takes the best qualified season grade, so these feed the Film Grade
-component directly.
+qualification floors (QB 100 att, RB 30 att, WR/TE 15 tgt), for display. The
+JM model's film grade does not read them: scripts/build_pff_inputs.py makes it
+from the same CSVs, one method for every class.
 
 Team audit: scripts/devy_audit.json + console lines flag any prospect
 whose COMBINE_DATA school differs from the CFBD roster team this season.

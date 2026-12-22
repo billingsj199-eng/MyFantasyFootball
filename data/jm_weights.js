@@ -77,7 +77,11 @@
     // top-100 picks .520 -> .581, per-class .583 -> .638.
     // FLOOR track: draft capital 45%.
     // (previous) RB:  { dc: 0.291, breakout: 0.115, rbRec: 0.106, ras: 0.110, prod: 0.092, improve: 0.056, age: 0.053, dcAgeComposite: 0.048, pff: 0.048, yaco: 0.029, pffRecv: 0.029, breakaway: 0.014, totalColFpts: 0.005, mktShare: 0.005, elusive: 0, forcedMissed: 0, dominator: 0, conf: 0, size: 0, colTrajectory: 0, tm: 0 },  // sum=1.00
-    RB:  { dc: 0.45, careerPpg: 0.06875, pffRecv: 0.06875, tdRate: 0.06875, rbRec: 0.06875, prod: 0.06875, pff: 0.06875, eff: 0.06875, totalColFpts: 0.06875 },  // sum=1.00
+    // v11 (Dec 21 2026): set together with the smooth curves in calcJM (app.js). The draft slot now counts 25% of the
+    //   blended grade at every position (it was 25-42%; anything from 20% to 50% tests within .01). Rounded from fits that held out each
+    //   draft class 2010-2025 in turn; QB weights stay, no fit beat them. Before/after numbers: the comment above calcJM. FLOOR track.
+    // (previous) RB: { dc: 0.45, careerPpg: 0.06875, pffRecv: 0.06875, tdRate: 0.06875, rbRec: 0.06875, prod: 0.06875, pff: 0.06875, eff: 0.06875, totalColFpts: 0.06875 }  // sum=1.00
+    RB:  { dc: 0.2875, lb: 0.1287, totalColFpts: 0.1138, pffRecv: 0.1039, careerPpg: 0.094, rbRec: 0.094, eff: 0.094, pff: 0.0841 },  // sum=1.00
     // WR v7 (Apr 2026): added adot (6%) + slotFit (3%) weighted components from PFF career data.
     //   aDOT: sweet-spot curve — dead zone ≤8.5 (0-for-15 hits), peak 8.5-13.
     //   slotFit: U-curve — peak 60-80% slot (Waddle/Jeff/ARSB/Egbuka), bust zone ≥80%.
@@ -107,7 +111,9 @@
     // weights (all .597 -> .590, top-100 picks .513 -> .530) but no first-round WR in the backtest graded 90+ with
     // production as thin as Carnell Tate's; known first-round hits +0.2, busts -0.2. FLOOR track.
     // (equal-weight v10) WR:  { dc: 0.5, tm: 0.0625, prod: 0.0625, adot: 0.0625, pff: 0.0625, conf: 0.0625, breakout: 0.0625, contested: 0.0625, careerPpg: 0.0625 },  // sum=1.00
-    WR:  { dc: 0.5, prod: 0.1, careerPpg: 0.1, tm: 0.05, adot: 0.05, pff: 0.05, conf: 0.05, breakout: 0.05, contested: 0.05 },  // sum=1.00
+    // v11 (Dec 21 2026): see the note at the first changed position.
+    // (previous) WR: { dc: 0.5, prod: 0.1, careerPpg: 0.1, tm: 0.05, adot: 0.05, pff: 0.05, conf: 0.05, breakout: 0.05, contested: 0.05 }  // sum=1.00
+    WR:  { dc: 0.32601, careerPpg: 0.12025, pff: 0.11689, tm: 0.10554, breakout: 0.09418, contested: 0.09418, prod: 0.07483, age: 0.06812 },  // sum=1.00
     // TE v8 (Apr 23 2026): added avoidedTackles (5%) + pbGrade (3%) — both new weighted
     // components from PFF career data. Backtest n=83 (avoid) / n=70 (pbGrade):
     //   avoidedPerRec  r = +0.26  (3rd-strongest TE signal)
@@ -143,5 +149,8 @@
     //   .577/.544. The same setting won all 16 folds out of 181. Shuffling ages inside a class matched the gain 1 time in 120. A free search
     //   over every weight did NOT hold up on held-out classes, so nothing else was touched. FLOOR track.
     // (previous) TE:  { dc: 0.18464, breakout: 0.11498, prod: 0.0982, yprr: 0.0982, pff: 0.05707, ras: 0.05707, routeGrade: 0.04952, teRec: 0.04113, contested: 0.03273, age: 0.03273, avoidedTackles: 0.03273, pbGrade: 0.02434, dominator: 0.00839, eff: 0.00839, athl: 0.15987 }  // sum=1.00
-    TE:  { dc: 0.30705, age: 0.15352, breakout: 0.08826, prod: 0.07538, yprr: 0.07538, athl: 0.06141, pff: 0.04381, ras: 0.04381, routeGrade: 0.03801, teRec: 0.03157, contested: 0.02512, avoidedTackles: 0.02512, pbGrade: 0.01868, dominator: 0.00644, eff: 0.00644 }  // sum=1.00
+    // v11 (Dec 22 2026): see the note at the first changed position. Contested catches count 8%, now a career rate
+    //   (scripts/build_pff_inputs.py); the rest shrank to make room.
+    // (previous) TE: { dc: 0.30705, age: 0.15352, breakout: 0.08826, prod: 0.07538, yprr: 0.07538, athl: 0.06141, pff: 0.04381, ras: 0.04381, routeGrade: 0.03801, teRec: 0.03157, contested: 0.02512, avoidedTackles: 0.02512, pbGrade: 0.01868, dominator: 0.00644, eff: 0.00644 }  // sum=1.00
+    TE:  { dc: 0.22851, age: 0.17572, breakout: 0.10663, yprr: 0.09217, prod: 0.08442, contested: 0.08, athl: 0.07805, ras: 0.06271, pff: 0.05067, teRec: 0.04112 }  // sum=1.00
   };

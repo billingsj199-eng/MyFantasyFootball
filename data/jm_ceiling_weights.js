@@ -44,7 +44,9 @@
     // top-100 picks .520 -> .581, per-class .583 -> .638.
     // CEILING track: draft capital 35% (the profile gets more say).
     // (previous) RB:  { dc: 0.291, rbRec: 0.145, ras: 0.097, pff: 0.080, prod: 0.077, breakout: 0.077, yaco: 0.058, breakaway: 0.048, elusive: 0.039, pffRecv: 0.039, mktShare: 0.029, conf: 0.019, dominator: 0, tm: 0 },  // sum=1.00
-    RB:  { dc: 0.35, careerPpg: 0.08125, pffRecv: 0.08125, tdRate: 0.08125, rbRec: 0.08125, prod: 0.08125, pff: 0.08125, eff: 0.08125, totalColFpts: 0.08125 },  // sum=1.00
+    // v11 (Dec 21 2026): set together with the smooth curves in calcJM (app.js); see jm_weights.js. CEILING track.
+    // (previous) RB: { dc: 0.35, careerPpg: 0.08125, pffRecv: 0.08125, tdRate: 0.08125, rbRec: 0.08125, prod: 0.08125, pff: 0.08125, eff: 0.08125, totalColFpts: 0.08125 }  // sum=1.00
+    RB:  { dc: 0.19375, lb: 0.13195, totalColFpts: 0.1293, pffRecv: 0.11915, careerPpg: 0.109, rbRec: 0.109, eff: 0.109, pff: 0.09885 },  // sum=1.00
     // WR v7 (Apr 2026): added adot (5%) + slotFit (3%). Other ceiling weights rescaled by 0.92.
     // v6: dropped dominator (dead in both eras), redistributed to breakout (+2), yprr (+1), pff (+1).
     // WR v8 ceiling: added avoidedTackles (3%). Trimmed yac (0.04→0.02 — avoidedTackles
@@ -63,7 +65,9 @@
     // weights (all .597 -> .590, top-100 picks .513 -> .530) but no first-round WR in the backtest graded 90+ with
     // production as thin as Carnell Tate's; known first-round hits +0.2, busts -0.2. CEILING track.
     // (equal-weight v10) WR:  { dc: 0.3, tm: 0.0875, prod: 0.0875, adot: 0.0875, pff: 0.0875, conf: 0.0875, breakout: 0.0875, contested: 0.0875, careerPpg: 0.0875 },  // sum=1.00
-    WR:  { dc: 0.3, prod: 0.14, careerPpg: 0.14, tm: 0.07, adot: 0.07, pff: 0.07, conf: 0.07, breakout: 0.07, contested: 0.07 },  // sum=1.00
+    // v11 (Dec 21 2026): see the note at the first changed position.
+    // (previous) WR: { dc: 0.3, prod: 0.14, careerPpg: 0.14, tm: 0.07, adot: 0.07, pff: 0.07, conf: 0.07, breakout: 0.07, contested: 0.07 }  // sum=1.00
+    WR:  { careerPpg: 0.16579, pff: 0.14197, dc: 0.136, tm: 0.13015, prod: 0.11852, breakout: 0.11834, contested: 0.11834, age: 0.07089 },  // sum=1.00
     // TE v6: added pff (+6, was 0 — recent +0.33 raw), trimmed ras (era effect), trimmed qbCtx and size
     // TE v8.1 ceiling: DC cut 0.28 → 0.23 (5pts freed, same reasoning as floor).
     // Redistribution: avoidedTackles +0.02, breakout +0.01, prod +0.01, pbGrade +0.01.
@@ -82,5 +86,8 @@
     //   .577/.544. The same setting won all 16 folds out of 181. Shuffling ages inside a class matched the gain 1 time in 120. A free search
     //   over every weight did NOT hold up on held-out classes, so nothing else was touched. CEILING track.
     // (previous) TE:  { dc: 0.1932, breakout: 0.1176, yprr: 0.1176, prod: 0.0756, routeGrade: 0.0588, pff: 0.0504, contested: 0.0504, avoidedTackles: 0.042, ras: 0.042, teRec: 0.0336, pbGrade: 0.0252, dominator: 0.0168, conf: 0.0084, qbCtx: 0.0084, athl: 0.16 }  // sum=1.00
-    TE:  { dc: 0.30147, age: 0.15074, breakout: 0.08863, yprr: 0.08863, athl: 0.0603, prod: 0.05698, routeGrade: 0.04432, pff: 0.03799, contested: 0.03799, avoidedTackles: 0.03166, ras: 0.03166, teRec: 0.02532, pbGrade: 0.01899, dominator: 0.01266, conf: 0.00633, qbCtx: 0.00633 }  // sum=1.00
+    // v11 (Dec 22 2026): see the note at the first changed position. Contested catches count 8%, now a career rate
+    //   (scripts/build_pff_inputs.py); the rest shrank to make room.
+    // (previous) TE: { dc: 0.30147, age: 0.15074, breakout: 0.08863, yprr: 0.08863, athl: 0.0603, prod: 0.05698, routeGrade: 0.04432, pff: 0.03799, contested: 0.03799, avoidedTackles: 0.03166, ras: 0.03166, teRec: 0.02532, pbGrade: 0.01899, dominator: 0.01266, conf: 0.00633, qbCtx: 0.00633 }  // sum=1.00
+    TE:  { dc: 0.23222, age: 0.17999, breakout: 0.11114, yprr: 0.10816, athl: 0.08007, contested: 0.08, prod: 0.07052, ras: 0.0538, pff: 0.04721, teRec: 0.03689 }  // sum=1.00
   };

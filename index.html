@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-21-dstcards1" as="script">
+<link rel="preload" href="app.js?v=2026-12-22-curves" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -120,7 +120,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" as="script" crossorigin="anonymous" media="(min-width:601px)">
 <link rel="preload" href="data/combine_data.js?v=2026-12-21-1820" as="script">
 <link rel="preload" href="data/ep_retired.js?v=2026-12-16-stats2" as="script" data-split-lazy="ep">
-<link rel="preload" href="data/_bundle_lookups.js?v=2026-12-21-ypc" as="script">
+<link rel="preload" href="data/_bundle_lookups.js?v=2026-12-22-curves" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-21-1905" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-21-b28">
@@ -5477,37 +5477,37 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <div class="help-section">
 <div class="help-section-icon">🏷️</div>
 <div class="help-section-title">TIERS &amp; HIT RATES</div>
-<div class="help-section-desc">Each JM range maps to a position-specific tier (Generational → Top Prospect → Starter → Contributor → Depth → Lottery Ticket → Long Shot). The % next to each tier is the historical 3-year hit rate based on 2017-2024 draft classes. "Hit" means clearing a position-specific fantasy threshold (QB 200+ fpts, RB/WR 170+, TE 120+, half-PPR).</div>
+<div class="help-section-desc">Each JM range maps to a position-specific tier (Generational → Top Prospect → Starter → Contributor → Depth → Lottery Ticket → Long Shot). The number next to each tier is the average NFL career grade (0-100) of past prospects in it. Career grade = best four of the first six NFL seasons, so one big year is not enough.</div>
 </div>
 
 <div class="help-section">
 <div class="help-section-icon">📋</div>
 <div class="help-section-title">DC (DRAFT CAPITAL)</div>
-<div class="help-section-desc">NFL overall pick number. Lower = earlier = more team investment. UDFA = undrafted free agent. DC heavily shifts JM upward for 2026 prospects once drafts happen — a Day 1 pick gets a meaningful boost, a UDFA gets a meaningful penalty.</div>
+<div class="help-section-desc">NFL overall pick number. Lower = earlier = more team investment. UDFA = undrafted free agent. It is about a quarter of the JM grade, on a smooth curve, and late picks lose a few extra points. With no pick yet, a prospect is graded on everything else.</div>
 </div>
 
 <div class="help-section">
 <div class="help-section-icon">🏃</div>
 <div class="help-section-title">RAS, FILM, TEAMMATE</div>
-<div class="help-section-desc"><b>RAS</b> (Relative Athletic Score, 0-10) — composite combine/pro-day athleticism vs. position peers. <b>FILM</b> — PFF tape grade for the player's final college season. <b>TM</b> (Teammate score) — quality of the college supporting cast (line, QB play, surrounding skill players) which adjusts production credit.</div>
+<div class="help-section-desc"><b>RAS</b> (Relative Athletic Score, 0-10) — composite combine/pro-day athleticism vs. position peers. <b>FILM</b> — the average PFF tape grade of his college seasons, each counting more the more he played (running backs: their rushing grade). <b>TM</b> (Teammate score) — how many drafted teammates he shared the ball with at his position in college. It lifts receivers and running backs whose numbers they held down.</div>
 </div>
 
 <div class="help-section">
 <div class="help-section-icon">🎂</div>
 <div class="help-section-title">DRAFT AGE &amp; BREAKOUT</div>
-<div class="help-section-desc"><b>Draft Age</b> — age on draft day. Younger declarations historically hit at higher rates. <b>Breakout Age</b> — youngest college season where the player crossed the position's dominator threshold (early breakouts predict NFL success better than late ones).</div>
+<div class="help-section-desc"><b>Draft Age</b> — age on draft day. Younger declarations historically hit at higher rates. <b>Breakout Age</b> — his age after the first college season with starter-level fantasy points a game (early breakouts predict NFL success better than late ones).</div>
 </div>
 
 <div class="help-section">
 <div class="help-section-icon">📊</div>
 <div class="help-section-title">RISK INDICATOR</div>
-<div class="help-section-desc">Adjustments to raw JM based on bust/sleeper signals (extreme age, low breakout, athletic outliers). Red ▼ means the model is fading the player versus their components alone; green ▲ means it's boosting. Hover the cell for the specific drivers.</div>
+<div class="help-section-desc">Points on top of the weighted inputs. QBs lose some for being short, few college games or a small-school schedule. RBs gain or lose some for sharing the backfield with drafted backs and for how they did against their own backfield. Hover the cell for the reasons.</div>
 </div>
 
 <div class="help-section">
 <div class="help-section-icon">🧪</div>
 <div class="help-section-title">BACKTEST</div>
-<div class="help-section-desc">Every component weight was tuned on 2017-2024 actual NFL outcomes — see the Backtest page for tier-by-tier hit rates, calibration, and how the current weights compare to alternatives. Free to access.</div>
+<div class="help-section-desc">Every input runs through a smooth curve, tested against the real NFL careers of 1,236 drafted players (2010-2025 classes), including classes it hadn't seen. The Backtest page shows how each tier turned out. Free to access.</div>
 </div>
 
 <div class="help-section">
@@ -5527,7 +5527,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      bundled — they keep loading as separate script tags so the pipeline doesn't
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
-<script src="data/_bundle_lookups.js?v=2026-12-21-ypc" defer></script>
+<script src="data/_bundle_lookups.js?v=2026-12-22-curves" defer></script>
 <script src="data/d.js?v=2026-12-21-1905" defer></script>
 <script src="data/injury_updates.js?v=2026-12-21-19" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
@@ -5578,7 +5578,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <!-- historical_draft_picks.js (~92 KB) LAZY since 2026-08-04 via window._ensureDraftPicksData()
      — HISTORICAL_DRAFT_PICKS is consumed only inside the prospect-model build
      (buildProspectData nflTeam fallback + _pmComputeRoomAdj) and admin console studies,
-     all typeof-guarded. Fired alongside _ensureProspectStats and awaited in the same
+     all typeof-guarded. Fired alongside _ensurePffData and awaited in the same
      async gates (_attachJmScores / rebuildAndRender). -->
 <script src="data/mike_clay_projections.js?v=2026-09-10" defer></script>
 <!-- Kicker stat history (nflverse 1999+, FG buckets/XP/finishes) + current FG
@@ -5680,9 +5680,8 @@ window.clayLookup = clayLookup;
      on prospect / compare / backtest / mockdraft / dynasty / openPlayerCard activation.
      All COLLEGE_STATS consumers use typeof guards, so the page renders fine pre-load. -->
 <!-- Backtest outcomes (rookie Stud/Hit/Contributor/Bust verdicts, 2017-2024 classes, ~356 KB)
-     LAZY since 2026-08-04 via window._ensureBacktestOutcomes() — consumed by the Backtest
-     page, Weight Lab, and two JM sub-signals (_teSchoolHits / _sgBuildIndex) inside
-     buildProspectData. Fired alongside _ensureProspectStats + on backtest-page open. -->
+     LAZY since 2026-08-04 via window._ensureBacktestOutcomes() — only the Backtest page and the
+     Weight Lab read them; the JM grade hasn't since v11 (2026-12-21). -->
 <!-- NFL.com prospect grades (5.4-7.45 scale + tier label) — 2014-2026, 1,672 prospects.
      Used as DISPLAY ONLY on prospect cards; not in JM model (residual signal +0.074 over DC).
      LAZY since 2026-08-04 via window._ensureCardExtras() — single consumer is the player
@@ -5702,49 +5701,20 @@ window.clayLookup = clayLookup;
 <!-- player_comps.js (~74 KB) LAZY since 2026-08-04 via window._ensureCardExtras() —
      _PLAYER_COMPS' single consumer is the player card COMPS tab; openPlayerCard fires
      the load + re-renders once it lands. -->
-<!-- PFF advanced-stat files (~1.24 MB combined) are consumed ONLY by the JM prospect
-     scoring helpers (jmYaco/jmYprr/etc., ~L30330-31130), which run only inside
-     buildProspectData(). buildProspectData already rides an async gate behind
-     _ensurePffData/_ensureCollegeStatsData, so these are lazy-loaded via
-     window._ensureProspectStats() on prospect/compare/backtest/mockdraft access —
-     the rankings landing page never pays for them. (qb_adot.js removed: 0 refs.) -->
 <script>
-// pff_grades.js is lazy-loaded on first prospect-tab activation (~121 KB).
-// All consumers are inside buildProspectData (prospect-page IIFE) and reference
-// window._PFF_*_GRADES with `&&` guards, so the page renders fine without them.
-function _applyPffPatches() {
-  // Apostrophe-name alias fixes: pff_grades.js truncated names with leading apostrophes
-  // (e.g. "Le'Veon Moss" -> "Veon Moss"). Copy broken keys over to canonical names.
-  if (typeof _PFF_RB_GRADES !== 'undefined') {
-    if (!_PFF_RB_GRADES["J'Mari Taylor"] && _PFF_RB_GRADES['Mari Taylor']) _PFF_RB_GRADES["J'Mari Taylor"] = _PFF_RB_GRADES['Mari Taylor'];
-    if (!_PFF_RB_GRADES["Le'Veon Moss"]  && _PFF_RB_GRADES['Veon Moss'])  _PFF_RB_GRADES["Le'Veon Moss"]  = _PFF_RB_GRADES['Veon Moss'];
-  }
-  if (typeof _PFF_WR_GRADES !== 'undefined') {
-    if (!_PFF_WR_GRADES["Ja'Kobi Lane"]       && _PFF_WR_GRADES['Kobi Lane'])       _PFF_WR_GRADES["Ja'Kobi Lane"]       = _PFF_WR_GRADES['Kobi Lane'];
-    if (!_PFF_WR_GRADES["De'Zhaun Stribling"] && _PFF_WR_GRADES['Zhaun Stribling']) _PFF_WR_GRADES["De'Zhaun Stribling"] = _PFF_WR_GRADES['Zhaun Stribling'];
-    if (!_PFF_WR_GRADES['DJ Moore']) _PFF_WR_GRADES['DJ Moore'] = 83.2;
-    if (!_PFF_WR_GRADES['D.J. Moore']) _PFF_WR_GRADES['D.J. Moore'] = 83.2;
-    // Hand-curated PFF grades_offense averages from receiving_summary CSVs / season pages
-    _PFF_WR_GRADES['Travis Hunter']      = 83.2; // 2024:86.3, 2023:77.6, 2022 JSU:85.8
-    _PFF_WR_GRADES['Tetairoa McMillan']  = 79.6; // 2024:84.8, 2023:87.4, 2022:66.5
-    _PFF_WR_GRADES['Matthew Golden']     = 69.2; // 2024 Tex:74.0, 2023 Hou:68.4, 2022 Hou:65.3
-    _PFF_WR_GRADES['Kyle Williams']      = 72.7; // 2024 WSU:79.8, 2023 WSU:67.3, 2022 UNLV:71.4, 2021 UNLV:71.7, 2020 UNLV:73.3
-    _PFF_WR_GRADES['Elijah Sarratt']     = 85.3; // 2025 Ind:86.1, 2024 Ind:80.0, 2023 JMU:89.9
-    _PFF_WR_GRADES['Chimere Dike']       = 66.8; // 2024 Fla:72.9, 2023 Wisc:58.0, 2022 Wisc:74.4, 2021 Wisc:65.5, 2020 Wisc:63.3
-  }
-  if (typeof _PFF_TE_GRADES !== 'undefined') {
-    _PFF_TE_GRADES['Tanner Koziol']      = 73.0; // 2025 Hou:78.9, 2024 BSt:87.9, 2023 BSt:59.9, 2022 BSt:65.3
-  }
-}
+// pff_grades.js (~90 KB) - film grades, contested catches, target depth and yards per route, everything
+// the JM grade takes from PFF, written by scripts/build_pff_inputs.py. Consumed ONLY inside
+// buildProspectData, so it loads on the first prospect/compare/backtest/mockdraft/dynasty access
+// and every build gate waits for it. The rankings landing page never pays for it.
 window._ensurePffData = (function() {
   let promise = null;
   return function _ensurePffData() {
     if (promise) return promise;
     promise = new Promise(function(resolve) {
       const s = document.createElement('script');
-      s.src = 'data/pff_grades.js?v=2026-12-21-b28';
+      s.src = 'data/pff_grades.js?v=2026-12-22-curves';
       s.async = false;
-      s.onload  = function() { try { _applyPffPatches(); } catch (e) { console.warn('[PFF patches]', e); } resolve(); };
+      s.onload  = function() { resolve(); };
       s.onerror = function() { console.warn('[PFF] load failed'); resolve(); };
       document.head.appendChild(s);
     });
@@ -5837,50 +5807,8 @@ window._ensureCollegeStatsData = (function() {
   };
 })();
 
-// PFF advanced-stat files (~1.24 MB) — consumed ONLY by the JM prospect scoring
-// helpers (jmYaco/jmYprr/jmContested/etc.), which run only inside buildProspectData().
-// That build already rides an async gate behind _ensurePffData/_ensureCollegeStatsData
-// (see _attachJmScores + rebuildAndRender), so these ship lazily too: fired on
-// prospect/compare/backtest/mockdraft access and awaited before the first prospect
-// build so JM scores are never computed with the stat globals missing. The rankings
-// landing page never pays for them. All globals are independent → loaded in parallel.
-window._ensureProspectStats = (function() {
-  let promise = null;
-  function _loadScript(src) {
-    return new Promise(function(resolve) {
-      const s = document.createElement('script');
-      s.src = src;
-      s.async = false;
-      s.onload  = function() { resolve(); };
-      s.onerror = function() { console.warn('[ProspectStats] load failed', src); resolve(); };
-      document.head.appendChild(s);
-    });
-  }
-  return function _ensureProspectStats() {
-    if (promise) return promise;
-    promise = Promise.all([
-      _loadScript('data/wr_yprr.js?v=2026-04-05'),
-      _loadScript('data/wr_drop_rate.js?v=2026-04-06'),
-      _loadScript('data/wr_contested.js?v=2026-04-06'),
-      _loadScript('data/wr_yac.js?v=2026-04-06'),
-      _loadScript('data/wr_route_grade.js?v=2026-04-06'),
-      _loadScript('data/wr_adot.js?v=2026-04-06'),
-      _loadScript('data/wr_adv_career.js?v=2026-04-23'),
-      _loadScript('data/rb_yaco.js?v=2026-04-06'),
-      _loadScript('data/rb_missed_tackles.js?v=2026-04-06'),
-      _loadScript('data/rb_elusive.js?v=2026-04-06'),
-      _loadScript('data/rb_breakaway.js?v=2026-04-16')
-    ]);
-    return promise;
-  };
-})();
-
-// backtest_outcomes.js (~356 KB) — BACKTEST_OUTCOMES feeds the Backtest page, the
-// Weight Lab, and two JM sub-signals inside buildProspectData (_teSchoolHits TE
-// factory bonus + _sgBuildIndex situation grade). Fired wherever _ensureProspectStats
-// fires (prospect/compare/backtest/mockdraft open, dynasty render, openPlayerCard)
-// and awaited in the same prospect-build gates. On load we reset the prospect-model
-// caches in case a build ran before the file landed (direct #backtest deep link).
+// backtest_outcomes.js (~356 KB) — BACKTEST_OUTCOMES feeds the Backtest page and the Weight Lab,
+// and loads when one of them opens.
 window._ensureBacktestOutcomes = (function() {
   let promise = null;
   return function _ensureBacktestOutcomes() {
@@ -5889,10 +5817,7 @@ window._ensureBacktestOutcomes = (function() {
       const s = document.createElement('script');
       s.src = 'data/backtest_outcomes.js?v=2026-04-22';
       s.async = false;
-      s.onload  = function() {
-        try { if (window._pmOutcomeDataReset) window._pmOutcomeDataReset(); } catch (e) {}
-        resolve();
-      };
+      s.onload  = function() { resolve(); };
       s.onerror = function() { console.warn('[BacktestOutcomes] load failed'); resolve(); };
       document.head.appendChild(s);
     });
@@ -5922,8 +5847,7 @@ window._ensureDraftHistory = (function() {
 
 // historical_draft_picks.js (~92 KB) — HISTORICAL_DRAFT_PICKS is consumed only inside
 // the prospect-model build (nflTeam fallback + _pmComputeRoomAdj room-crowding) and
-// admin console studies that require a completed build. Same lifecycle as
-// backtest_outcomes above: fired with _ensureProspectStats, awaited in the build gates,
+// admin console studies that require a completed build. Fired with _ensurePffData, awaited in the build gates,
 // caches reset on load in case a partial build beat the file.
 window._ensureDraftPicksData = (function() {
   let promise = null;
@@ -5934,7 +5858,7 @@ window._ensureDraftPicksData = (function() {
       s.src = 'data/historical_draft_picks.js?v=2026-04-20';
       s.async = false;
       s.onload  = function() {
-        try { if (window._pmOutcomeDataReset) window._pmOutcomeDataReset(); } catch (e) {}
+        try { if (window._jmClearCache) window._jmClearCache(); } catch (e) {}
         resolve();
       };
       s.onerror = function() { console.warn('[DraftPicks] load failed'); resolve(); };
@@ -6477,7 +6401,7 @@ window.addEventListener('load', function() {
 <script defer src="game-rewards.js?v=2026-12-21-plays1"></script>
 <script defer src="game-extras.js?v=2026-12-21-plays1"></script>
 <script defer src="dst-matchups.js?v=2026-12-22-16mnf"></script>
-<script defer src="app.js?v=2026-12-21-dstcards1"></script>
+<script defer src="app.js?v=2026-12-22-curves"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-21-roshide1"></script>

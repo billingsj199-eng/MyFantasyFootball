@@ -18,6 +18,9 @@
 #        prior-season backfill for new adds) + PFF per-game / season grades ->
 #        data/college_stats_devy.js; ht/wt bio patches; scripts/devy_audit.json
 #        (school mismatches are logged).
+#   3b. scripts/build_pff_inputs.py          film grades, contested catches, target depth and
+#        yards per route for the JM grade, from the step 2 files, and every school's NFL draft
+#        picks (nflverse, downloaded once a year in May) -> data/pff_grades.js
 # The JM prospect model scores off COLLEGE_STATS + draftProj in the browser, so
 # pushing these files is what moves the devy grades on the site. ?v= tags are
 # bumped only when the data files change. Mirrors weekly_kdst_refresh.ps1.
@@ -107,7 +110,7 @@ $Files = @('data/college_stats_devy.js', 'data/combine_data.js', 'scripts/devy_r
            'scripts/devy_audit.json', 'scripts/draft_boards_2027.json', 'data/devy_headshots.js',
            'scripts/devy_headshots_cache.json', 'data/projected_testing.js', 'data/draft_proj.js', 'scripts/projected_testing_hits.json',
            'data/legend_birth_years.js', 'data/_bundle_lookups.js', 'data/_bundle_bbm.js', 'scripts/devy_birthdays_cache.json',
-           'data/devy_boards.js')
+           'data/devy_boards.js', 'data/pff_grades.js')
 $dirty = git status --porcelain -- @Files
 if ($dirty) {
     Send-DevyAlert 'skip' ("SKIPPED - no CFB stats this week: uncommitted changes in " + (($dirty | ForEach-Object { $_.Substring(3) }) -join ', ') + ' - commit or revert them, then rerun')
@@ -140,6 +143,17 @@ if ($LASTEXITCODE -ne 0) {
     Send-DevyAlert 'refresh-failed' "REFRESH FAILED (exit $LASTEXITCODE) - nothing committed"
     exit 1
 }
+
+# 3b. PFF inputs of the JM grade (film, contested catches, target depth, yards per route) and school draft records -> data/pff_grades.js.
+#     Same method for every class, over the players and seasons the site itself grades (step 3 included).
+$out = & 'E:\node\node.exe' 'scripts\jm_rb_backfield_players.js' '--pos' 'QB,RB,WR,TE' '--out' 'scripts\_pff_players.json' 2>&1 | Out-String
+Write-Log ('pff inputs, players: ' + $out.Trim())
+if ($LASTEXITCODE -eq 0) {
+    $out = & $Python 'scripts\build_pff_inputs.py' '--bump' 2>&1 | Out-String
+    Write-Log ('pff inputs: ' + $out.Trim())
+}
+if ($LASTEXITCODE -ne 0) { Send-DevyAlert 'pff-inputs' "PFF inputs of the prospect grade FAILED (exit $LASTEXITCODE) - last week's film grades stay up" }
+Remove-Item 'scripts\_pff_players.json' -ErrorAction SilentlyContinue
 
 # 4. ESPN college headshot ids + team logo ids for the devy board (new adds / transfers)
 $out = & $Python 'scripts\pull_devy_headshots.py' 2>&1 | Out-String

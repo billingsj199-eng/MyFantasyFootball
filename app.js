@@ -12375,8 +12375,6 @@ function render() {
     // in case the user landed directly in dynasty mode from saved state.
     if (typeof window._ensurePffData === 'function') window._ensurePffData();
     if (typeof window._ensureCollegeStatsData === 'function') window._ensureCollegeStatsData();
-    if (typeof window._ensureProspectStats === 'function') window._ensureProspectStats();
-    if (typeof window._ensureBacktestOutcomes === 'function') window._ensureBacktestOutcomes();
     if (typeof window._ensureDraftPicksData === 'function') window._ensureDraftPicksData();
     // Prospect model = lazy app chunk in the deployed split build: load it on the first
     // dynasty render and paint again once it lands (the JM attach below needs it).
@@ -17496,8 +17494,6 @@ document.querySelectorAll('.mode-tab[data-mode]').forEach(btn => {
     if ((currentMode === 'dynasty' || currentMode === 'dynastysf')) {
       if (typeof window._ensurePffData === 'function') window._ensurePffData();
       if (typeof window._ensureCollegeStatsData === 'function') window._ensureCollegeStatsData();
-      if (typeof window._ensureProspectStats === 'function') window._ensureProspectStats();
-      if (typeof window._ensureBacktestOutcomes === 'function') window._ensureBacktestOutcomes();
       if (typeof window._ensureDraftPicksData === 'function') window._ensureDraftPicksData();
     }
     render();
@@ -25539,7 +25535,6 @@ function openPlayerCard(d, ctxMode, dstWeek) {
   // PFF grades + college stats are lazy-loaded; opening any player card may render
   // prospect/JM/career info that consumes them, so fire the loads on click.
   if (typeof window._ensurePffData === 'function') window._ensurePffData();
-  if (typeof window._ensureProspectStats === 'function') window._ensureProspectStats();
   if (typeof window._ensureCollegeStatsData === 'function') window._ensureCollegeStatsData();
   // A prospect list can now be ready before its game-by-game logs. Refresh
   // the current card only, preserving the active tab and rebuilding synthetic seasons.
@@ -25549,10 +25544,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
       _reopenCardInPlace(player || d, ctxMode);
     });
   }
-  // BACKTEST_OUTCOMES + HISTORICAL_DRAFT_PICKS feed JM sub-signals inside
-  // buildProspectData (TE factory bonus, situation grade, nflTeam/room-crowding) —
-  // same lifecycle as the prospect stats above.
-  if (typeof window._ensureBacktestOutcomes === 'function') window._ensureBacktestOutcomes();
+  // HISTORICAL_DRAFT_PICKS feeds buildProspectData (nflTeam, room crowding) — same lifecycle as the prospect stats above.
   if (typeof window._ensureDraftPicksData === 'function') window._ensureDraftPicksData();
   // NFL.com grade section + COMPS tab data are lazy (window._ensureCardExtras).
   // On the first-ever card open the data won't be in yet — fire the load and
@@ -25918,14 +25910,11 @@ function openPlayerCard(d, ctxMode, dstWeek) {
         const _jmCls = window._jmClass ? window._jmClass(_jmV, _posForTier) : 'pm-jm-avg';
         const _tierName = (window._tierForJm ? window._tierForJm(_jmV, _posForTier).label
           : (_jmV >= 88 ? 'Generational' : _jmV >= 72 ? 'Top Prospect' : _jmV >= 62 ? 'Starter' : _jmV >= 52 ? 'Contributor' : _jmV >= 44 ? 'Depth' : _jmV >= 38 ? 'Lottery Ticket' : 'Long Shot'));
-        const _compLabels = {dc:'Draft Cap',prod:'Production',age:'Draft Age',breakout:'Breakout',ras:'RAS',conf:'Conference',size:'Size',pff:'Film Grade',qbRush:'QB Rush',qbAccuracy:'Accuracy',qbIntRate:'INT Rate',bigTime:'Big Time',turnoverRate:'TO Rate',rbRec:'RB Receiv.',dominator:'Dominator',mktShare:'Mkt Share',yaco:'YACo',forcedMissed:'Forced Miss',elusive:'Elusive',breakaway:'Breakaway',yprr:'YPRR',dropRate:'Drop Rate',contested:'Contested',yac:'YAC',routeGrade:'Route Grade',qbCtx:'QB Context',eff:'Efficiency',teRec:'TE Receiv.',improve:'Improve',earlyDec:'Early Dec',tm:'Teammate',careerPpg:'Career PPG',tdRate:'TD Rate',athl:'Testing',totalColFpts:'Career Pts',dcAgeComposite:'DC x Age',colTrajectory:'Trajectory',teFinalRecYpg:'Final Rec YPG',pffRecv:'PFF Recv',adot:'aDOT',slotFit:'Slot Fit',avoidedTackles:'Avoided Tkl',pbGrade:'Pass Block'};
+        const _compLabels = {dc:'Draft Cap',prod:'Production',age:'Draft Age',breakout:'Breakout',ras:'RAS',conf:'School',pff:'Film Grade',qbRush:'QB Rush',qbAccuracy:'Accuracy',rbRec:'RB Receiv.',yprr:'YPRR',contested:'Contested',eff:'Efficiency',teRec:'TE Receiv.',tm:'Teammate',careerPpg:'Career PPG',athl:'Testing',totalColFpts:'Career Pts',pffRecv:'Film Overall',adot:'aDOT',lb:'Body Weight'};
         const _compColor = (v) => v == null ? 'color:var(--text2)' : v >= 80 ? 'color:#34d399' : v >= 60 ? 'color:#60a5fa' : v >= 40 ? 'color:#fb923c' : 'color:#f87171';
-        // Get weights for this position to filter relevant components
-        const _pos = d.s || 'WR';
-        const _wts = typeof window._JM_WEIGHTS !== 'undefined' ? window._JM_WEIGHTS[_pos] : null;
         const _cs = _pmD2.compScores || {};
-        // Build component rows — only show components with weight > 0 or a score
-        const _comps = _wts ? Object.entries(_wts).filter(([k,w]) => w > 0 || (_cs[k] != null && _cs[k] !== 0)).map(([k,w]) => ({key:k, label:_compLabels[k]||k, score:_cs[k], weight:Math.round(w*100)})).sort((a,b) => b.weight - a.weight) : [];
+        const _comps = Object.entries(_pmD2.compWeights || {}).map(([k,w]) => ({label:_compLabels[k]||k, score:_cs[k], weight:Math.round(w*100)})).sort((a,b) => b.weight - a.weight);
+        const _pts = (_pmD2.jmPoints || []).filter(([, v]) => Math.abs(v) >= 0.05);
         return `<div class="card-section" style="text-align:center;padding-bottom:8px">
           <div class="card-section-title">JM Score <span style="font-size:.6875rem;color:var(--text2);font-weight:400">· Prospect Model</span></div>
           <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin:4px 0">
@@ -25943,7 +25932,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
             </div>
           </div>
           ${_pmD2.lowConfidence ? '<div style="font-size:.6875rem;color:#fb923c;margin-top:2px">Low data coverage (' + Math.round(_pmD2.dataCoverage) + '%) — score may be unreliable</div>' : '<div style="font-size:.6875rem;color:var(--text2);margin-top:2px">Data coverage: ' + Math.round(_pmD2.dataCoverage) + '%</div>'}
-          ${_pmD2.bustAdj ? '<div style="font-size:.6875rem;color:#f87171;margin-top:4px">Bust penalty: ' + _pmD2.bustAdj.toFixed(1) + '</div>' : ''}${_pmD2.sleeperAdj ? '<div style="font-size:.6875rem;color:#34d399;margin-top:4px">Sleeper bonus: +' + _pmD2.sleeperAdj.toFixed(1) + '</div>' : ''}
+          ${_pts.map(([label, v]) => '<div style="font-size:.6875rem;color:' + (v < 0 ? '#f87171' : '#34d399') + ';margin-top:4px">' + label + ': ' + (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + '</div>').join('')}
           ${_comps.length ? `<div style="margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px;text-align:center;font-size:.6875rem">
             ${_comps.map(c => `<div style="padding:3px 2px;border-radius:4px;background:var(--surface2)"><div style="font-family:'Bebas Neue',sans-serif;font-size:.95rem;${_compColor(c.score)}">${c.score != null ? Math.round(c.score) : '—'}</div><div style="color:var(--text2);font-size:.6875rem;line-height:1.2">${c.label} <span style="opacity:.5">${c.weight}%</span></div></div>`).join('')}
           </div>` : ''}
@@ -25991,7 +25980,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
             <div class="card-section-title">Film Grades <span style="font-size:.6875rem;color:var(--text2);font-weight:400">· Weighted Avg · 0–100 Scale</span></div>
             <div style="display:flex;justify-content:center;gap:24px;margin-top:6px">
               ${_pmD.pffRush != null ? `<div><div style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;line-height:1" class="${_pffColor(_pmD.pffRush)}">${_pmD.pffRush.toFixed(1)}</div><div style="font-size:.6875rem;font-weight:700;margin-top:2px" class="${_pffColor(_pmD.pffRush)}">${_pffLabel(_pmD.pffRush)}</div><div style="font-size:.6875rem;color:var(--text2);margin-top:2px">Rushing</div></div>` : ''}
-              ${_pmD.pffGrade != null ? `<div><div style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;line-height:1" class="${_pffColor(_pmD.pffGrade)}">${_pmD.pffGrade.toFixed(1)}</div><div style="font-size:.6875rem;font-weight:700;margin-top:2px" class="${_pffColor(_pmD.pffGrade)}">${_pffLabel(_pmD.pffGrade)}</div><div style="font-size:.6875rem;color:var(--text2);margin-top:2px">Receiving</div></div>` : ''}
+              ${_pmD.pffGrade != null ? `<div><div style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;line-height:1" class="${_pffColor(_pmD.pffGrade)}">${_pmD.pffGrade.toFixed(1)}</div><div style="font-size:.6875rem;font-weight:700;margin-top:2px" class="${_pffColor(_pmD.pffGrade)}">${_pffLabel(_pmD.pffGrade)}</div><div style="font-size:.6875rem;color:var(--text2);margin-top:2px">Overall</div></div>` : ''}
             </div>
           </div>`;
         }
@@ -27255,12 +27244,10 @@ function _cmpWireSplits(root) {
   _cmpWireStatsToggles(root);
 }
 
-// These memoized inputs supply JM scores and the model's historical signals.
+// These memoized inputs supply JM scores and the landing-spot notes.
 function loadProspectInputs(modelOnly = false) {
   window._ensurePffData?.();
   window._ensureCollegeStatsData?.({modelOnly});
-  window._ensureProspectStats?.();
-  window._ensureBacktestOutcomes?.();
   window._ensureDraftPicksData?.();
 }
 function renderCompareGrid() {
@@ -28052,9 +28039,7 @@ function _pageEnterHooks(page) {
   if (page === 'backtest' && typeof window._renderBacktest === 'function') {
     window._renderBacktest();
     // BACKTEST_OUTCOMES is lazy since 2026-08-04 — a cold direct #backtest open
-    // renders the empty state above, so re-render once the file (and the rest of
-    // the prospect-build inputs) land. _ensureBacktestOutcomes resets the
-    // prospect-model caches on load, so this rebuild isn't served a partial build.
+    // renders the empty state above, so re-render once the file lands.
     if (typeof window._ensureBacktestOutcomes === 'function') {
       window._ensureBacktestOutcomes().then(function() {
         if (typeof window._renderBacktest === 'function' && document.getElementById('btTierTbody')) {
@@ -51714,10 +51699,8 @@ function gameDocFields(doc,keys) {
     // doesn't get poisoned with a partial result.
     const pffP = (typeof window._ensurePffData === 'function') ? window._ensurePffData() : Promise.resolve();
     const csP = (typeof window._ensureCollegeStatsData === 'function') ? window._ensureCollegeStatsData() : Promise.resolve();
-    const psP = (typeof window._ensureProspectStats === 'function') ? window._ensureProspectStats() : Promise.resolve();
-    const btP = (typeof window._ensureBacktestOutcomes === 'function') ? window._ensureBacktestOutcomes() : Promise.resolve();
     const hdP = (typeof window._ensureDraftPicksData === 'function') ? window._ensureDraftPicksData() : Promise.resolve();
-    Promise.all([pffP, csP, psP, btP, hdP]).then(function() {
+    Promise.all([pffP, csP, hdP]).then(function() {
       _attachJmScoresSync();
       // Trigger a re-render so the now-populated _pmJm/_pmLandingSpot values
       // surface in the rankings table.
@@ -52113,91 +52096,6 @@ function gameDocFields(doc,keys) {
     return Math.round(((s.py||0)/25 + (s.ptd||0)*4 + (s.int||0)*(-2) + (s.ry||0)/10 + (s.rtd||0)*6 + (s.rec||0)*rm + (s.rcy||0)/10 + (s.rctd||0)*6 - (s.fl||0)*2) * 10) / 10;
   }
 
-  // === JM SCORE MODEL ===
-  // Predicts NFL fantasy success (0-100) based on prospect profile.
-  // Built by studying common traits of elite NFL fantasy producers at each position.
-  //
-  // COMPONENT WEIGHTS BY POSITION (data-driven, modern-era weighted):
-  //   Component        QB    RB    WR    TE    Rationale (from era analysis)
-  //   ───────────────────────────────────────────────────────
-  //   Draft Age        16%   17%   15%   11%   Modern RBs: 70% at 21 vs 11% at 23. Steeper than ever.
-  //   Breakout Age     13%   13%   16%   14%   Modern WRs: 66% at 21.5 vs 13% at 23.6+. Huge signal.
-  //   Production       28%   22%   21%   22%   Still king — most stable component across eras
-  //   Conference        7%    6%    7%    7%   Data shows conferences are flatter than expected (32-43%)
-  //   RAS              11%   12%    7%   14%   Modern TE: 57% at 9+ RAS vs 0% at <3. Biggest era shift.
-  //   Draft Capital     3%    3%    3%    3%   0-1000 scale × 3% weight ≈ 30 pts max (top single factor)
-  //   Teammates         4%    4%    4%    4%   Talent competition context
-  //   Size              3%    3%    4%    5%   WR height data surprisingly flat; TE size still matters
-  //   Efficiency        0%    5%    3%    5%   YPC/YPR — data-driven
-  //   Market Share      0%    6%    6%    6%   Yard share of team production (rec yds WR/TE, rush yds RB)
-  //   Improvement       6%    5%    5%    5%   YoY PPG slope — trajectory matters (linear regression)
-  //   RB Receiving      0%    4%    0%    0%   Receptions/game — receiving backs have higher NFL ceilings
-  //   QB Rushing        9%    0%    0%    0%   Fantasy rush FPPG — rushing QBs dominate fantasy
-  //   Y/RR              0%    0%    9%    4%   Yards per route run from D array (WR/TE NFL-level signal)
-  //
-  // DC is scored on a 0-1000 scale (all others 0-100). DC weight is 3% but the
-  // expanded scale gives top picks ~30 pts max contribution — the highest single
-  // factor, matching DC's real-world predictive power for elite picks while
-  // contributing almost nothing for late-round picks.
-  //
-  // Each component outputs a 0-100 sub-score (except DC: 0-1000), then the weighted sum is the JM Score.
-
-  // Data-driven JM floor weights — position-specific DC weights from 2018-2022 era analysis
-  // QB: DC r²=34.8% (strongest signal) → dc 37%. Conf/improve have near-zero predictive value.
-  // RB: DC r²=40.3% (strongest signal) → dc 36%. RAS r=0.173 (weak) → ras 6%. PFF minimal value.
-  // WR: DC r²=22.5% (weakest!) → dc 26%. Breakout/prod/YPRR matter much more. Size r=-0.015 (zero) → 0%.
-  //     RAS within Rd1-2: r=0.002 (ZERO!). WR busts all had high RAS (Ruggs 9.54, Toney 9.0).
-  // TE: DC r²=39.1% → dc 31%. RAS r=0.430 (strongest TE signal after DC) → ras 12%.
-  // ═══ JM PROSPECT MODEL WEIGHTS ═══
-  // Floor weights (starter hit rate calibrated, 60% of final blend).
-  // Only non-zero weights listed per position, sorted by impact descending.
-  // Missing keys default to 0 weight in the scoring loop.
-  // JM_WEIGHTS moved to data/jm_weights.js
-  window._JM_WEIGHTS = JM_WEIGHTS;
-
-  // ═══ TE SCHOOL FACTORY INDEX (v8.1) ═══
-  // Maps school → [{yr, name}] of historical NFL TE hits/studs.
-  // Used by teSchoolFactoryBonus: TEs from programs with multiple prior NFL TE
-  // hits get a modest bonus (Iowa 4-for-4 is the clearest factory in the
-  // 2017-2024 backtest — Kittle/Hockenson/Fant/LaPorta). Signal strength is
-  // modest (r=0.07 overall; ~+7 curve lift for the "1 prior hit" group), so
-  // bonus caps at +4 JM. Rebuild lazily; cached after first call.
-  let _teSchoolHitsCache = null;
-  function _teSchoolHits() {
-    if (_teSchoolHitsCache) return _teSchoolHitsCache;
-    const idx = {};
-    if (typeof BACKTEST_OUTCOMES !== 'undefined' &&
-        typeof COMBINE_DATA !== 'undefined') {
-      for (const yr in BACKTEST_OUTCOMES) {
-        for (const p of BACKTEST_OUTCOMES[yr]) {
-          if (p.pos !== 'TE') continue;
-          if (p.verdict !== 'stud' && p.verdict !== 'hit') continue;
-          const cb = COMBINE_DATA[p.n];
-          if (!cb || !cb.school) continue;
-          const sch = cb.school;
-          if (!idx[sch]) idx[sch] = [];
-          idx[sch].push({ yr: +yr, name: p.n });
-        }
-      }
-    }
-    _teSchoolHitsCache = idx;
-    return idx;
-  }
-  function _teSchoolFactoryBonus(prospectName, prospectSchool, prospectDraftYr) {
-    if (!prospectSchool || !prospectDraftYr) return 0;
-    const idx = _teSchoolHits();
-    const hits = idx[prospectSchool] || [];
-    // Count hits AT same school, drafted BEFORE this prospect (exclude self).
-    let priorHits = 0;
-    for (const h of hits) {
-      if (h.name === prospectName) continue;
-      if (h.yr < prospectDraftYr) priorHits++;
-    }
-    if (priorHits >= 3) return 4;  // Iowa archetype
-    if (priorHits >= 2) return 2;
-    return 0;  // 1 prior is weak signal, don't reward
-  }
-
   // ═══ POSITION-SPECIFIC JM TIER THRESHOLDS (April 2026 calibration) ═══
   // 7-tier system. Cuts placed at hit-rate cliffs in the cleaned 2020-2024 backtest.
   // Position-specific because scoring distributions diverge by position. Thresholds
@@ -52220,6 +52118,9 @@ function gameDocFields(doc,keys) {
   // 100 is reserved for theoretical perfection (essentially unreachable).
   // Targets: ~2-3% Generational, ~8-10% Top Prospect, ~15% Starter, ~25% Contrib.
   // Hit-rate gradients verified strictly monotonic against 2020-2024 backtest.
+  // Grade v11 (Dec 22 2026): cuts kept. Cuts found on the other classes explained no more of the class left out at QB, RB and TE,
+  // and too little to trust at WR. Each row's number = average NFL career grade (0-100) of the players drafted 2017-2025 in that
+  // tier under the new grades, and how many there are.
   const POS_TIERS = {
     QB: [
       // v8.3 (Apr 23 2026): Generational UNIVERSAL at ≥90 across all positions.
@@ -52231,13 +52132,13 @@ function gameDocFields(doc,keys) {
       //   every top config kept them. Only bottom moved: Contributor 48→46,
       //   Depth 36→32, fixing a PPG inversion (old Lottery avg 6.0 > Depth
       //   5.7 PPG) and cleaning bust gradient to 0/0/13/75/92/100/100.
-      { min: 90, label: 'Generational',  color: '#fbbf24' },  // 100% hit (n=2)
-      { min: 79, label: 'Top Prospect',  color: '#34d399' },  // 100% hit (n=6)
-      { min: 60, label: 'Starter',       color: '#60a5fa' },  //  75% hit (n=16)
-      { min: 46, label: 'Contributor',   color: '#a78bfa' },  //   8% hit (n=12)
-      { min: 32, label: 'Depth',         color: '#94a3b8' },  //   8% hit (n=12)
-      { min: 24, label: 'Lottery Ticket',color: '#f87171' },  //   0% hit (n=6)
-      { min: 0,  label: 'Long Shot',     color: '#475569' }   //   0% hit (n=12)
+      { min: 90, label: 'Generational',  color: '#fbbf24' },      // career 64 (n=2)
+      { min: 79, label: 'Top Prospect',  color: '#34d399' },      // career 57 (n=9)
+      { min: 60, label: 'Starter',       color: '#60a5fa' },      // career 42 (n=18)
+      { min: 46, label: 'Contributor',   color: '#a78bfa' },      // career  8 (n=12)
+      { min: 32, label: 'Depth',         color: '#94a3b8' },      // career  2 (n=10)
+      { min: 24, label: 'Lottery Ticket',color: '#f87171' },      // career  4 (n=22)
+      { min: 0,  label: 'Long Shot',     color: '#475569' }       // career  1 (n=32)
     ],
     RB: [
       // v8.3 (Apr 23 2026): Generational raised 88→90 for universal alignment.
@@ -52257,13 +52158,13 @@ function gameDocFields(doc,keys) {
       //   groups; Starter 52->62, Contributor 42->46, Depth 30->34, Lottery 26->24.
       //   Variance in career grade explained by tier .512 -> .567. Comments now read
       //   avg career grade / share with an elite season / share with 2+ starter seasons.
-      { min: 90, label: 'Generational',  color: '#fbbf24' },  // career 83 | elite yr 83% | steady 100% (n=6)
-      { min: 75, label: 'Top Prospect',  color: '#34d399' },  // career 75 | 62% | 88% (n=8)
-      { min: 62, label: 'Starter',       color: '#60a5fa' },  // career 42 | 25% | 31% (n=16)
-      { min: 46, label: 'Contributor',   color: '#a78bfa' },  // career 25 | 13% | 22% (n=23)
-      { min: 34, label: 'Depth',         color: '#94a3b8' },  // career 15 |  5% | 12% (n=41)
-      { min: 24, label: 'Lottery Ticket',color: '#f87171' },  // career  5 |  0% |  6% (n=35)
-      { min: 0,  label: 'Long Shot',     color: '#475569' }   // career  5 |  0% |  0% (n=14)
+      { min: 90, label: 'Generational',  color: '#fbbf24' },      // career 77 (n=6)
+      { min: 75, label: 'Top Prospect',  color: '#34d399' },      // career 58 (n=17)
+      { min: 62, label: 'Starter',       color: '#60a5fa' },      // career 47 (n=21)
+      { min: 46, label: 'Contributor',   color: '#a78bfa' },      // career 20 (n=30)
+      { min: 34, label: 'Depth',         color: '#94a3b8' },      // career 11 (n=51)
+      { min: 24, label: 'Lottery Ticket',color: '#f87171' },      // career  3 (n=55)
+      { min: 0,  label: 'Long Shot',     color: '#475569' }       // career  9 (n=18)
     ],
     WR: [
       // v8.3: Generational ≥90.
@@ -52282,13 +52183,13 @@ function gameDocFields(doc,keys) {
       //   Jameson Williams, Addison, E. Moore...). Everything else was already at its best cut.
       //   Note: WR grades from 60 to 84 all average about the same career (39), so the
       //   Starter band is honest about being wide.
-      { min: 90, label: 'Generational',  color: '#fbbf24' },  // career 63 | elite yr 60% | steady 60% (n=10)
-      { min: 84, label: 'Top Prospect',  color: '#34d399' },  // career 48 |  0% | 50% (n=6)
-      { min: 54, label: 'Starter',       color: '#60a5fa' },  // career 31 | 15% | 23% (n=47)
-      { min: 44, label: 'Contributor',   color: '#a78bfa' },  // career 15 | 10% | 14% (n=21)
-      { min: 32, label: 'Depth',         color: '#94a3b8' },  // career  7 |  2% |  5% (n=55)
-      { min: 26, label: 'Lottery Ticket',color: '#f87171' },  // career  1 |  0% |  0% (n=35)
-      { min: 0,  label: 'Long Shot',     color: '#475569' }   // career  1 |  0% |  0% (n=45)
+      { min: 90, label: 'Generational',  color: '#fbbf24' },      // career 23 (n=1)
+      { min: 84, label: 'Top Prospect',  color: '#34d399' },      // career 63 (n=12)
+      { min: 54, label: 'Starter',       color: '#60a5fa' },      // career 26 (n=81)
+      { min: 44, label: 'Contributor',   color: '#a78bfa' },      // career 15 (n=42)
+      { min: 32, label: 'Depth',         color: '#94a3b8' },      // career  3 (n=94)
+      { min: 26, label: 'Lottery Ticket',color: '#f87171' },      // career  1 (n=49)
+      { min: 0,  label: 'Long Shot',     color: '#475569' }       // career  3 (n=12)
     ],
     TE: [
       // v8.3 (Apr 23 2026): Generational raised 84→90 for universal alignment.
@@ -52307,14 +52208,14 @@ function gameDocFields(doc,keys) {
       //   Gradients: hit 100/86/57/11/9/8/7, bust 0/14/36/44/87/88/87 (≈flat floor).
       // v10.7 (Dec 21 2026): cuts kept for the new tight end weights (moving them did not score better). All 126
       //   tight ends drafted 2017-2025, starter-level careers (career grade 40+) per tier: 2 of 2, 3 of 7, 10 of 21,
-      //   1 of 13, 0 of 38, 2 of 40, 0 of 5. The hit rates below are the July ones.
-      { min: 90, label: 'Generational',  color: '#fbbf24' },  // 100% hit (n=2)
-      { min: 74, label: 'Top Prospect',  color: '#34d399' },  //  86% hit (n=7)
-      { min: 54, label: 'Starter',       color: '#60a5fa' },  //  57% hit (n=14)
-      { min: 48, label: 'Contributor',   color: '#a78bfa' },  //  11% hit (n=9)
-      { min: 34, label: 'Depth',         color: '#94a3b8' },  //   9% hit (n=23)
-      { min: 18, label: 'Lottery Ticket',color: '#f87171' },  //   8% hit (n=25)
-      { min: 0,  label: 'Long Shot',     color: '#475569' }   //   7% hit (n=15)
+      //   1 of 13, 0 of 38, 2 of 40, 0 of 5.
+      { min: 90, label: 'Generational',  color: '#fbbf24' },      // career 71 (n=2)
+      { min: 74, label: 'Top Prospect',  color: '#34d399' },      // career 45 (n=10)
+      { min: 54, label: 'Starter',       color: '#60a5fa' },      // career 24 (n=25)
+      { min: 48, label: 'Contributor',   color: '#a78bfa' },      // career  2 (n=8)
+      { min: 34, label: 'Depth',         color: '#94a3b8' },      // career  5 (n=34)
+      { min: 18, label: 'Lottery Ticket',color: '#f87171' },      // career  5 (n=45)
+      { min: 0,  label: 'Long Shot',     color: '#475569' }       // career  0 (n=5)
     ]
   };
   window._POS_TIERS = POS_TIERS;
@@ -52365,2436 +52266,328 @@ function gameDocFields(doc,keys) {
   }
   window._jmTierTooltip = _jmTierTooltip;
 
-  // Conference tiers — DATA-DRIVEN from era analysis
-  // Data showed conferences are much flatter than previously assumed.
-  // ALL ERAS starter rates by conf (averaged across positions):
-  //   Big 12: 43% (highest for RB, QB), SEC: 39%, Big Ten: 36%, Pac-12: 35%, ACC: 32%
-  //   G5: 28-30%, FCS: 24-29%
-  // Modern era is even flatter. SEC isn't the clear #1 the way we assumed.
-  const CONF_TIERS = {
-    'SEC': 85, 'Big Ten': 82, 'Big 12': 85, 'ACC': 75, 'Pac-12': 80,
-    'Big East': 70, 'AAC': 55, 'Mountain West': 50, 'Sun Belt': 42,
-    'C-USA': 40, 'MAC': 38, 'Independent': 45, 'Ind': 45,
-    'WAC': 35, 'MVC': 30, 'MVFC': 30, 'Big Sky': 28,
-    'CAA': 28, 'Southland': 25, 'OVC': 22, 'SWAC': 20,
-    'MEAC': 20, 'Pioneer': 15, 'NEC': 15, 'Patriot': 15,
-    'SoCon': 25, 'Big South': 22, 'A-Sun': 20, 'Ivy': 18
+  // ═══ JM GRADE v11 (Dec 22 2026): every input runs through a smooth curve ═══
+  // The grade is the prospect on the day before his first NFL snap: production, age, body, film, teammates, competition,
+  // and his draft slot (25% of it, as low as the evidence allows: 20% to 50% all test within .01). How it is built:
+  //   1. Each input becomes a 0-100 score on a curve below (_JM). There are no cutoffs: pick 64 and 65, 11.9 and 12.0 points a
+  //      game, or 27 and 28 games score almost the same.
+  //   2. Small samples fade in. Each input also has a known share, 0 to 1: career PPG counts nothing at 3 games, fully at 13.
+  //      Film, contested catches, yards per route and target depth come with theirs from data/pff_grades.js, built the same way
+  //      for every class by scripts/build_pff_inputs.py.
+  //   3. What we don't know is filled in: part his own average, part an average drafted prospect's (_JM.avg). The less we know
+  //      about him, the closer his blanks sit to the average prospect. Under 50% known = low confidence. With no pick yet and
+  //      hardly any games he is more often stuck behind someone than unlucky, so then the average prospect's part shrinks to 60%.
+  //   4. Weighted average, 60% floor / 40% ceiling: data/jm_weights.js + jm_ceiling_weights.js, or with no pick yet
+  //      data/jm_devy_floor.js + jm_devy_ceiling.js, which leave the slot out.
+  //   5. A few points for what a weight can't say (QB height, games and schedule; RB backfield), a late-round curve, and one
+  //      scale curve for all positions that keeps the old meaning of the numbers. With no pick a straight line comes first
+  //      (_JM.noPick), so that a grade stands for the same NFL career with and without a pick. In v10.8 a back at 80+ with no pick
+  //      averaged a 37 career against 68 with one (QB 34 against 60); now 59 against 69 (QB 54 against 61).
+  // Nothing in it may know the future: his school's record counts the 11 drafts up to two years before his own, and drafted teammates
+  // count from his class or the next one at the latest. Both used to include everybody drafted since.
+  // Backtest: 1,236 drafted players 2010-2025 against the graded career (best four of the first six NFL seasons), rank
+  // agreement over all classes / inside a class, v10.8 -> v11:
+  //   with a pick   QB .625/.602 -> .689/.647   RB .612/.615 -> .643/.653   WR .538/.546 -> .559/.567   TE .587/.590 -> .621/.612
+  //   no pick       QB .418/.381 -> .506/.517   RB .441/.448 -> .517/.522   WR .428/.440 -> .463/.475   TE .407/.388 -> .487/.503
+  //   no pick, a college season to go (where the devy class is)   QB .469/.454   RB .437/.434   WR .432/.440   TE .489/.505
+  // The curves were also picked on one half of the classes and scored on the other: QB, RB and WR still gain (.01 to .07), TE is
+  // even, and gains .01 more from its rebuilt yards per route and contested catches. The gain is in sorting the middle and late
+  // rounds: the best three to five a class are about as good as v10.8's (RB a little better). An automatic search over every
+  // weight and curve did not beat this on unseen classes, and neither did weights tuned for star careers instead of order. The
+  // one table it did improve, WR with no pick, moved halfway to what it wanted (data/jm_devy_floor.js). The QB slot curve keeps
+  // its drop from pick 1 to 2: first picks average a 58 career, picks 2 to 12 about 40, and gentler starts scored slightly worse.
+  // Tested and left out because they added nothing: bust and sleeper points, early declare, the age x breakout x film rule, the
+  // first-round athlete bonus, QB class strength, small-school points for WR and RB, the TE school list, the deep-target tweak, WR
+  // teammate points, TD rate, dominator, market share, INT rate, and 34 more PFF numbers on clean career totals (YPRR and routes
+  // for WR, YAC, drops, slot rate, missed tackles, yards after contact, big-time throws, time to throw ...; the list and the
+  // numbers: scripts/build_pff_inputs.py). Then every stat we could collect, 246 to 348 a position: box score by game, growth,
+  // consistency, schedule strength, team share, each combine drill, size, recruiting, birthdays, PFF splits (man, zone, pressure, slot,
+  // depth, play action, direction), school, All-America and national awards. With a pick on file none beats shuffled copies of the
+  // same stats, one at a time or all mixed by a model. With no pick one does, the school's record, and it is in.
+  // The old code: git show 9ca87cf6:app.js (calcJM).
+
+  window._JM_WEIGHTS = JM_WEIGHTS;                                     // the Weight Lab and scripts/jm_optimize.js tune these in place
+  window._JM_CEILING_WEIGHTS = JM_CEILING_WEIGHTS;
+
+  // Points a game follow the page's scoring button. The curves were set on full PPR, so half and standard are scaled to match.
+  const _JM_SCORING = {
+    half: { QB: 1.00, RB: 1.00, WR: 1.00, TE: 1.00 },
+    ppr:  { QB: 1.00, RB: 1.06, WR: 1.19, TE: 1.22 },
+    std:  { QB: 1.00, RB: 0.94, WR: 0.81, TE: 0.78 }
   };
-
-  // Sub-score: Draft Age → 0-100
-  // DATA-DRIVEN from era analysis. Modern era shows steeper age curves than classic.
-  // Modern QB: 21.5-22.0 is 75% starter, 23.6+ drops to 24%
-  // Modern RB: 20.6-21.0 is 70% starter, 22.6+ drops to 10-11%
-  // Modern WR: 21.1-21.5 is 66% starter, 23.6+ drops to 13%
-  // Modern TE: 21.1-21.5 is 100% starter, 23.6+ drops to 13%
-  function jmAge(age, pos) {
-    if (age == null) return null;
-    // Using modern era data with tighter curves than before
-    const params = {
-      QB:  { center: 21.8, sigma: 1.5, skew: 0.2 },   // Modern: 21.5-22.5 sweet spot (75%)
-      RB:  { center: 20.8, sigma: 1.0, skew: -0.3 },   // Modern: 20.6-21.0 best (70%), drops fast
-      WR:  { center: 21.0, sigma: 1.3, skew: -0.2 },   // Modern: 20.6-21.5 best (50-66%)
-      TE:  { center: 21.3, sigma: 1.5, skew: 0.1 }     // Modern: 21.1-21.5 best (100% but small n)
-    };
-    const p = params[pos] || params.WR;
-    const diff = age - p.center;
-    const adjDiff = diff > 0 ? diff * (1 - p.skew) : diff * (1 + p.skew);
-    const raw = Math.exp(-0.5 * (adjDiff / p.sigma) ** 2) * 100;
-    return Math.max(0, Math.min(100, Math.round(raw)));
-  }
-
-  // Sub-score: Breakout Age → 0-100
-  // Era analysis confirms: earlier breakout = higher hit rate, especially in modern era
-  // Uses graduated confidence: a near-breakout (e.g., 11.9 WR PPG vs 12 threshold)
-  // still counts but at reduced weight, while a dominant breakout gets full credit.
-  // preBreakoutTm: if a player had elite same-position teammates before breakout,
-  // their late breakout is less concerning (production was suppressed, not absent).
-  function jmBreakout(breakoutAge, age, pos, breakoutPpg, boThresh, preBreakoutTm) {
-    if (breakoutAge == null) {
-      // A qualifying production season can be observed without a verified birthday.
-      // Omit the age component and let the normal available-weight calculation run.
-      if (breakoutPpg != null) return null;
-      // No breakout — but if pre-breakout teammate score was high (>7), they had real
-      // competition. Give partial credit instead of the harsh 20 baseline.
-      if (preBreakoutTm != null && preBreakoutTm > 7.0) {
-        // Scale from 20 (no excuse) to 35 (strong excuse) based on teammate pressure
-        const tmBoost = Math.min(15, (preBreakoutTm - 7.0) * 5);
-        return Math.round(20 + tmBoost);
-      }
-      return 20;
-    }
-    const params = {
-      QB:  { elite: 20.0, good: 21.5, late: 23.5 },
-      RB:  { elite: 19.5, good: 20.5, late: 22.0 },
-      WR:  { elite: 19.5, good: 20.0, late: 22.5 },  // good tightened: 20.5→20.0 (busts avg 20.0, hits 19.1)
-      TE:  { elite: 20.0, good: 21.5, late: 23.0 }
-    };
-    const p = params[pos] || params.WR;
-
-    // Base score from breakout age
-    let baseScore;
-    if (breakoutAge <= p.elite) baseScore = 100;
-    else if (breakoutAge <= p.good) baseScore = 100 - ((breakoutAge - p.elite) / (p.good - p.elite)) * 25;
-    else if (breakoutAge <= p.late) baseScore = 75 - ((breakoutAge - p.good) / (p.late - p.good)) * 40;
-    else baseScore = Math.max(5, 35 - (breakoutAge - p.late) * 18);
-
-    // Teammate-adjusted breakout: if the player had elite same-position teammates
-    // BEFORE their breakout, the late breakout is partially excused.
-    // A preBreakoutTm of 7+ means real competition suppressed early production.
-    // This boosts the score by up to 10 points for the most suppressed players.
-    if (preBreakoutTm != null && preBreakoutTm > 6.0 && breakoutAge > p.elite) {
-      const tmBoost = Math.min(10, (preBreakoutTm - 6.0) * 2.5);
-      baseScore = Math.min(100, baseScore + tmBoost);
-    }
-
-    // Confidence multiplier based on how strong the breakout was relative to threshold
-    // At 100%+ of threshold → full credit (1.0)
-    // At 75% of threshold → partial credit (0.5)
-    // Smooth curve between them
-    if (breakoutPpg != null && boThresh != null && boThresh > 0) {
-      const ratio = breakoutPpg / boThresh;
-      if (ratio >= 1.0) {
-        // Full breakout or better — bonus for dominant breakouts
-        const dominanceBonus = Math.min(5, (ratio - 1.0) * 20); // up to +5 for 1.25x threshold
-        baseScore = Math.min(100, baseScore + dominanceBonus);
-      } else {
-        // Near breakout — scale confidence from 0.5 at 75% to 1.0 at 100%
-        const confidence = Math.max(0.5, 0.5 + 0.5 * ((ratio - 0.75) / 0.25));
-        // Blend toward the "no breakout" score (20) based on confidence
-        baseScore = 20 + (baseScore - 20) * confidence;
-      }
-    }
-
-    return Math.max(5, Math.min(100, Math.round(baseScore)));
-  }
-
-  // Sub-score: College Production (Best PPG) → 0-100
-  // Production thresholds remain similar — this is the most stable component across eras
-  // Scoring-mode factor for scaling production / breakout thresholds.
-  // Calibrated so JM's production sub-score stays stable across PPR / HALF / STD.
-  // Factors = avg bestPpg shift vs HALF baseline, measured on the 2026 class
-  // (QB +0%, RB +5.6%, WR +18.8%, TE +22.4% when moving HALF -> PPR).
   function _jmScoringFactor(pos) {
     const mode = (typeof pmScoring !== 'undefined') ? pmScoring : 'half';
-    const table = {
-      half: { QB:1.00, RB:1.00, WR:1.00, TE:1.00 },
-      ppr:  { QB:1.00, RB:1.06, WR:1.19, TE:1.22 },
-      std:  { QB:1.00, RB:0.94, WR:0.81, TE:0.78 }
-    };
-    return ((table[mode] || table.half)[pos]) || 1.0;
+    return (_JM_SCORING[mode] || _JM_SCORING.half)[pos] || 1.0;
   }
 
-  function jmProduction(bestPpg, pos) {
-    if (bestPpg == null || bestPpg === 0) return 0;
-    const baseParams = {
-      QB:  { elite: 28, good: 22, avg: 16, floor: 8 },
-      RB:  { elite: 22, good: 16, avg: 11, floor: 6 },
-      WR:  { elite: 19.5, good: 13, avg: 9,  floor: 5 },  // elite raised: 18→19.5 (hits avg 20.15 ppg, busts 17.6)
-      TE:  { elite: 14, good: 10, avg: 7,  floor: 3 }
-    };
-    const b = baseParams[pos] || baseParams.WR;
-    const s = _jmScoringFactor(pos);
-    const p = { elite: b.elite * s, good: b.good * s, avg: b.avg * s, floor: b.floor * s };
-    if (bestPpg >= p.elite) return Math.min(100, 85 + (bestPpg - p.elite) / (p.elite * 0.3) * 15);
-    if (bestPpg >= p.good) return 65 + (bestPpg - p.good) / (p.elite - p.good) * 20;
-    if (bestPpg >= p.avg) return 40 + (bestPpg - p.avg) / (p.good - p.avg) * 25;
-    if (bestPpg >= p.floor) return 10 + (bestPpg - p.floor) / (p.avg - p.floor) * 30;
-    return Math.max(0, bestPpg / p.floor * 10);
-  }
-
-  // Sub-score: School/Program Quality → 0-100
-  // Dynamic scoring based on how many NFL draft picks the school produced
-  // at the SAME POSITION in a window around the prospect's time there (± 2 years).
-  // Position-specific: a WR school that produces elite WRs (Ohio State WR pipeline)
-  // is different from one that produces elite defenders.
-  // QB counts all drafted skill position players (the talent around him).
-  // Falls back to conference tier if no school data available.
-  function jmSchoolQuality(schoolDraftCount, conf) {
-    // Apr 23 2026 BUGFIX: was `>= 0` which meant count=0 returned 0 (via
-    // exp(0) = 1, so 100 * (1-1) = 0), bypassing the conference fallback.
-    // This gave Kyle Pitts (Florida SEC) conf_score=0 and affected 299 other
-    // prospects across all positions. Fixed to `> 0` — when a school has zero
-    // same-position draftees in the window, use conference tier as the signal.
-    if (schoolDraftCount != null && schoolDraftCount > 0) {
-      // Position-specific counts are smaller (e.g. 3-5 WRs vs 15 total players)
-      // so use a tighter curve: divisor of 2.5 instead of 5
-      return Math.round(100 * (1 - Math.exp(-schoolDraftCount / 2.5)));
-    }
-    // Fallback to conference tier — either count=0 or data unavailable.
-    if (!conf || conf === '—') return 30;
-    const aliased = CONF_ALIASES[conf] || conf;
-    return CONF_TIERS[aliased] || 30;
-  }
-
-  // Sub-score: RAS → 0-100
-  // DATA-DRIVEN: Modern era shows RAS matters MORE than before, especially for TEs
-  // Modern TE: 57% starter at 9+ RAS vs 0% at <3.0
-  // Modern RB: 45% at 9+ vs 15% at 3-5
-  // Modern WR: 36% at 9+ vs 14% at <5
-  // Modern QB: 65% at 9+ vs 0% at <3 (but QB RAS is least predictive)
-  function jmRas(ras, pos) {
-    if (ras == null) return null;
-    // Steeper curve than before based on modern data
-    if (ras >= 9.5) return 100;
-    if (ras >= 9.0) return 90 + (ras - 9.0) / 0.5 * 10;
-    if (ras >= 7.0) return 55 + (ras - 7.0) / 2.0 * 35;
-    if (ras >= 5.0) return 30 + (ras - 5.0) / 2.0 * 25;
-    if (ras >= 3.0) return 10 + (ras - 3.0) / 2.0 * 20;
-    return Math.max(0, ras / 3.0 * 10);
-  }
-
-  // Sub-score: Draft Capital → 0-1000 (expanded scale for proper separation)
-  // Built from pick-by-pick analysis of every player in the database with known draft
-  // pick and NFL career data. Uses Bayesian-smoothed composite of starter rate (60%)
-  // and elite rate (40%) at each pick bucket.
-  //
-  // 0-1000 scale means DC gets ~10x more granularity than other 0-100 components.
-  // At DC weight 0.03, a pick-1 WR contributes 30 pts to final JM (vs 21 for max production).
-  // A pick-90 WR contributes only 4.7 pts — the separation is massive at the top
-  // and negligible at the bottom, matching real-world draft value curves.
-  function jmDraftCapital(dr, pos) {
-    if (dr == null) return null;
-    if (dr === 'U') return 0;
-    const pick = typeof dr === 'number' ? dr : parseInt(dr);
-    if (isNaN(pick) || pick < 1) return null;
-
-    // Weight Lab / backtest hook: lets the console test alternative DC curves
-    // against the live pipeline without editing the built-ins below.
-    if (typeof window._jmDcOverride === 'function') {
-      const _o = window._jmDcOverride(pick, pos);
-      if (_o != null) return _o;
-    }
-
-    // ═══ RB / WR / TE v9 (Jul 2026) — EMPIRICAL REFIT ═══
-    // Piecewise-linear through nodes derived from isotonic regression (PAVA) of
-    // NFL outcome (stud=3/hit=2/contributor=1/bust=0) by pick on BACKTEST_OUTCOMES
-    // 2017-2024 (n=500), then smoothed. Validated LOYO (curve refit without each
-    // year, that year scored out-of-year, pooled) as part of the curve + day-3
-    // shrink package (see _jmDay3Shrink in calcJM):
-    //   WR r .527→.563, R5+bust-over-R3hit inversions 22.8%→6.0%
-    //   RB r .565→.595, inversions 8.5%→0%
-    //   TE r .524→.560
-    // Key shape changes vs v8:
-    //   WR: near-flat through R1 (pick 12 ≈ pick 30 empirically), HIGHER through
-    //       picks 65-88 (340 vs old 218 — the Kupp/McLaurin/Nico/Dell band),
-    //       hard cliff after pick ~95.
-    //   RB: flat 1000 through pick 20, real drop starts R2, cliff at pick 88.
-    //   TE: cliff right after R1 (pick 45 → 420 vs old 624). Reverses part of the
-    //       v8.1 late flattening — costs Kittle/Schultz a few points but TE
-    //       improved on the 2021-24 holdout (r .612→.625).
-    // QB keeps the hand-built curve below: fitted QB curves LOST on holdout
-    // (r .634→.590) — QB data is too sparse and the curve encodes real priors.
-    const _DC_NODES = {
-      WR: [[1,1000],[5,980],[9,760],[32,740],[48,450],[64,360],[88,340],[100,140],[130,90],[160,60],[200,28],[260,10]],
-      RB: [[1,1000],[20,990],[32,640],[45,560],[64,400],[87,350],[107,180],[130,160],[160,115],[200,60],[260,15]],
-      TE: [[1,1000],[10,1000],[20,900],[32,780],[45,420],[64,335],[100,220],[130,140],[160,15],[260,8]]
-    };
-    const _nodes = _DC_NODES[pos];
-    if (_nodes) {
-      if (pick <= _nodes[0][0]) return _nodes[0][1];
-      const _last = _nodes[_nodes.length - 1];
-      if (pick >= _last[0]) return _last[1];
-      for (let _i = 1; _i < _nodes.length; _i++) {
-        if (pick <= _nodes[_i][0]) {
-          const _x0 = _nodes[_i - 1][0], _y0 = _nodes[_i - 1][1];
-          return _y0 + (_nodes[_i][1] - _y0) * (pick - _x0) / (_nodes[_i][0] - _x0);
-        }
-      }
-      return _last[1];
-    }
-
-    // === QB (n=137) — Pick 1 towers, picks 2-3 solid, then sparse/chaotic ===
-    // Data: Pick 1: 75% SR / 33% ER (n=24), Pick 2: 70%/0% (n=10), Pick 3: 56%/0% (n=9)
-    //   4-5: 40%/0% (n=5), 6-10: 42%/25% (n=12), 11-15: 64%/18% (n=11)
-    //   16-20: 33%/0%, 21-25: 22%/11%, 26-32: 50%/33% (Lamar/Brees bump)
-    //   33-50: mixed, 51-64: 9%/9%, 65+: sparse outliers (Brady, Dak, Purdy)
-    if (pos === 'QB') {
-      if (pick === 1) return 1000;
-      if (pick <= 3) return 850 - (pick - 1) * 75;              // 2-3: 775-700
-      if (pick <= 5) return 700 - (pick - 3) * 50;              // 4-5: 650-600
-      if (pick <= 10) return 600 - (pick - 5) * 16;             // 6-10: 584-520
-      if (pick <= 15) return 520 - (pick - 10) * 10;            // 11-15: 510-470
-      if (pick <= 20) return 470 - (pick - 15) * 20;            // 16-20: 450-370
-      if (pick <= 32) return 370 - (pick - 20) * 10;            // 21-32: 360-250
-      if (pick <= 50) return 250 - (pick - 32) * 6;             // 33-50: 244-142
-      if (pick <= 64) return 142 - (pick - 50) * 4;             // 51-64: 138-86
-      if (pick <= 100) return 86 - (pick - 64) * 1.2;           // 65-100: 85-43
-      if (pick <= 150) return 43 - (pick - 100) * 0.4;          // 101-150: 43-23
-      if (pick <= 220) return 23 - (pick - 150) * 0.15;         // 151-220: 23-12.5
-      return Math.max(2, 12 - (pick - 220) * 0.1);              // 221+: 12→7
-    }
-
-    // Fallback
-    if (pick <= 32) return 800 - (pick - 1) * 16;
-    if (pick <= 64) return 304 - (pick - 32) * 4;
-    return Math.max(3, 176 - (pick - 64) * 1);
-  }
-
-  // Sub-score: Size/Build → 0-100
-  // QB: Threshold-based — under 6'0" is a red flag, 6'2"+ full credit
-  // RB: Sweet spot 210-230 lbs, penalize very light (<195) and very heavy (>245)
-  // WR: Sweet spot 5'11"-6'3" and 190-215, penalize extremes
-  // TE: Bigger is better — 6'4"+ and 240+ rewarded
-  function jmSize(ht, wt, pos) {
-    if (ht == null && wt == null) return null;
-
-    // Ideal weight range per height for each position
-    // Format: [idealMin, idealMax] — being in range = full score for that height tier
-    // Being under idealMin = too thin for frame, over idealMax = too heavy
-    // Returns 0-100
-
-    if (pos === 'QB') {
-      // QBs: height is the primary physical trait — taller QBs see the field better,
-      // throw over the line, and have dramatically higher hit rates.
-      // Ideal builds: Mahomes 6'3"/225, Allen 6'5"/237, Burrow 6'4"/215, Herbert 6'6"/236
-      if (ht == null) return wt != null && wt >= 210 && wt <= 240 ? 60 : null;
-
-      // Height score — THRESHOLD model, not a curve
-      // Data shows being 6'5" is NOT better than 6'2" for QB success
-      // 6'1"+ all have similar hit rates (50-71%)
-      // Only matters when you're TOO SHORT — that's where the risk is
-      // 6'0" and under: only Brees (6'0") and Wilson (5'11") in modern era
-      let htScore;
-      if (ht >= 73) htScore = 75;         // 6'1"+ — height is irrelevant, neutral score
-      else if (ht >= 72) htScore = 40;    // 6'0" — significant risk (only Brees)
-      else if (ht >= 71) htScore = 22;    // 5'11" — extreme outlier (only Wilson)
-      else if (ht >= 70) htScore = 10;    // 5'10" — no sustained success ever (Kyler)
-      else htScore = 5;                    // Under 5'10" — historically never works
-
-      if (wt == null) return htScore;
-
-      // Weight validation: too light for frame = durability risk
-      // Ideal weight scales with height
-      const idealMin = 195 + (ht - 70) * 4;   // e.g. 6'3" (75") → 215 min
-      const idealMax = 220 + (ht - 70) * 5;   // e.g. 6'3" (75") → 245 max
-      if (wt >= idealMin && wt <= idealMax) return htScore;
-      if (wt < idealMin) {
-        const deficit = (idealMin - wt) / idealMin;
-        return Math.max(10, Math.round(htScore * (1 - deficit * 1.5)));
-      }
-      // Slightly over is fine for QBs
-      return Math.max(10, htScore - Math.max(0, wt - idealMax) * 0.3);
-    }
-
-    if (pos === 'RB') {
-      // RBs: height-weight combo determines build type
-      // Elite builds: Barkley 6'0"/233, Chubb 5'11"/227, Henry 6'3"/247,
-      //   Jacobs 5'10"/228, MJD 5'7"/210, McCaffrey 5'11"/205
-      // Bad combos: tall+light (6'2"/195), short+very light (5'8"/180)
-
-      if (ht == null && wt == null) return null;
-      if (ht == null) {
-        // Weight only — basic scoring
-        if (wt >= 210 && wt <= 235) return 80;
-        if (wt >= 200 && wt <= 245) return 65;
-        if (wt >= 190) return 45;
-        return 25;
-      }
-
-      // Ideal weight range scales with height
-      // Short + heavy = bowling ball (great), tall + proportional = power back (great)
-      // Tall + light = fragile (bad)
-      const idealMin = 180 + (ht - 66) * 6;   // e.g. 5'10" (70") → 204 min
-      const idealMax = 210 + (ht - 66) * 7;   // e.g. 5'10" (70") → 238 max
-
-      let score;
-      // DATA: Modern RB height - 5'9"-5'10" at 37% starter, 5'11"-6'0" at 27%, 6'1"+ at 26%
-      // Shorter RBs actually have HIGHER hit rates — lower center of gravity, harder to tackle
-      if (ht >= 69 && ht <= 72) score = 80;   // 5'9"-6'0" — best RB range (data confirms)
-      else if (ht >= 73 && ht <= 74) score = 70;  // 6'1"-6'2" — fine but slightly lower hit rate
-      else if (ht >= 67 && ht <= 68) score = 70;  // 5'7"-5'8" — small but can work
-      else if (ht >= 75) score = 55;            // 6'3"+ — unusual, lower hit rate
-      else if (ht < 67) score = 45;             // Under 5'7" — very small
-
-      if (wt == null) return score;
-
-      if (wt >= idealMin && wt <= idealMax) {
-        // In range — bonus for sweet spot builds
-        const midpoint = (idealMin + idealMax) / 2;
-        const closeness = 1 - Math.abs(wt - midpoint) / (idealMax - idealMin);
-        return Math.min(100, score + 15 * closeness);
-      }
-      if (wt < idealMin) {
-        // Too light for frame — big penalty, especially for tall RBs
-        const deficit = (idealMin - wt);
-        const penalty = deficit * (ht >= 73 ? 1.5 : 0.8); // taller = worse to be light
-        return Math.max(10, Math.round(score - penalty));
-      }
-      // Too heavy — mild penalty
-      return Math.max(20, score - (wt - idealMax) * 0.5);
-    }
-
-    if (pos === 'WR') {
-      // WRs: taller WRs MUST carry weight to succeed, short WRs must be compact
-      // Elite combos: Jefferson 6'1"/195, Chase 6'0"/201, Lamb 6'2"/198,
-      //   DK 6'4"/235, Evans 6'5"/231, Moss 6'4"/210, AJ Brown 6'1"/226,
-      //   Tyreek 5'10"/191, Deebo 5'11"/215
-      // Bad combos: 6'4"/185 (too thin), 5'9"/170 (too small), 6'5"/195 (lanky)
-
-      if (ht == null && wt == null) return null;
-      if (ht == null) {
-        if (wt >= 190 && wt <= 220) return 70;
-        if (wt >= 175 && wt <= 235) return 55;
-        return wt < 175 ? 30 : 50;
-      }
-
-      // Height tier — DATA SHOWS HEIGHT IS MUCH FLATTER THAN ASSUMED
-      // ALL ERAS: 6'4"+ 34%, 6'1"-6'3" 34%, 5'11"-6'0" 33%, 5'9"-5'10" 31%, <5'9" 27%
-      // Modern: 5'11"-6'0" actually leads at 33%, 6'4"+ only 24%
-      // Height matters much less than build proportions (WPI)
-      let htBase;
-      if (ht >= 76) htBase = 72;              // 6'4"+ — can work but not the advantage we assumed
-      else if (ht >= 73) htBase = 75;         // 6'1"-6'3" — slight sweet spot
-      else if (ht >= 71) htBase = 75;         // 5'11"-6'0" — equally good (modern era best)
-      else if (ht >= 69) htBase = 65;         // 5'9"-5'10" — slightly lower but viable
-      else htBase = 40;                        // Under 5'9" — data does show a real dropoff here
-
-      if (wt == null) return htBase;
-
-      // Ideal weight scales with height — taller WRs need more mass
-      // Key insight: weight-per-inch of height determines build quality
-      const wpi = wt / ht;  // weight per inch
-      // Elite WR builds cluster around 2.7-3.1 wpi
-      // Jefferson: 195/73 = 2.67, Chase: 201/72 = 2.79, DK: 235/76 = 3.09
-      // Lamb: 198/74 = 2.68, Evans: 231/77 = 3.0, AJ Brown: 226/73 = 3.10
-      // Tyreek: 191/70 = 2.73, Moss: 210/76 = 2.76
-      // Bad: 6'4" 185 = 185/76 = 2.43 (too thin)
-
-      let wpiScore;
-      if (wpi >= 2.65 && wpi <= 3.15) wpiScore = 15;     // Ideal build ratio
-      else if (wpi >= 2.55 && wpi <= 3.25) wpiScore = 8;  // Acceptable
-      else if (wpi < 2.55) {
-        // Too thin for frame — scales with height (worse for tall+thin)
-        const thinPenalty = (2.55 - wpi) * 80;
-        wpiScore = -Math.min(30, thinPenalty);
-      } else {
-        // Heavy but not necessarily bad
-        wpiScore = Math.max(-5, 5 - (wpi - 3.25) * 15);
-      }
-
-      return Math.max(0, Math.min(100, htBase + wpiScore));
-    }
-
-    if (pos === 'TE') {
-      // TEs: bigger is better but need proportional build for athleticism
-      // Elite combos: Kelce 6'5"/260, Kittle 6'4"/250, Pitts 6'6"/245,
-      //   Andrews 6'5"/247, Waller 6'6"/255, Hockenson 6'5"/248
-      // Bad combos: 6'2"/225 (small WR playing TE), 6'6"/280 (OL playing TE)
-
-      if (ht == null && wt == null) return null;
-      if (ht == null) {
-        if (wt >= 240 && wt <= 265) return 70;
-        if (wt >= 225 && wt <= 275) return 55;
-        return wt < 225 ? 30 : 40;
-      }
-
-      // Height base — bigger is better
-      let htBase;
-      if (ht >= 78) htBase = 90;              // 6'6"+ — elite TE size (Pitts, Waller)
-      else if (ht >= 76) htBase = 85;         // 6'4"-6'5" — ideal (Kelce, Kittle, Andrews)
-      else if (ht >= 74) htBase = 60;         // 6'2"-6'3" — undersized TE
-      else if (ht >= 72) htBase = 35;         // 6'0"-6'1" — basically a WR
-      else htBase = 15;                        // Under 6'0" — wrong position
-
-      if (wt == null) return htBase;
-
-      // Ideal weight scales with height
-      // TEs need mass but not too much — 3.15-3.45 wpi is the sweet spot
-      // Kelce: 260/77 = 3.38, Kittle: 250/76 = 3.29, Pitts: 245/78 = 3.14
-      // Andrews: 247/77 = 3.21, Waller: 255/78 = 3.27
-      const wpi = wt / ht;
-
-      let wpiScore;
-      if (wpi >= 3.10 && wpi <= 3.45) wpiScore = 10;     // Ideal TE build
-      else if (wpi >= 3.00 && wpi <= 3.55) wpiScore = 5;  // Acceptable
-      else if (wpi < 3.00) {
-        // Too light — can't block, less red zone usage
-        const thinPenalty = (3.00 - wpi) * 60;
-        wpiScore = -Math.min(25, thinPenalty);
-      } else {
-        // Too heavy — loses athleticism
-        wpiScore = -Math.min(20, (wpi - 3.55) * 50);
-      }
-
-      return Math.max(0, Math.min(100, htBase + wpiScore));
-    }
-
-    return null;
-  }
-
-  // Sub-score: Efficiency (YPC for RB, YPR for WR/TE) → 0-100
-  // DATA-DRIVEN from Section 7 & 8 analysis:
-  //   RB YPC: 6.0-6.99 = 50% starter (sweet spot), 5.5-5.99 = 32%, <5.0 = 18%
-  //     7.0+ drops to 29% (small sample/change-of-pace backs)
-  //   WR YPR: 14.0-17.99 = 34-38% starter (sweet spot), 12.0-13.99 = 20%, <12 = 11%
-  //     18+ drops slightly (deep threats only, less volume)
-  //   TE YPR: 14.0-15.99 = 50% starter (money zone), 12.0-13.99 = 38%, <12 = 21%
-  function jmEfficiency(pos, ypc, ypr) {
-    if (pos === 'RB') {
-      if (ypc == null) return null;
-      // Data: 6.0-6.99 = 50% starter (sweet spot), 7.0+ = 29% (decent, not a penalty)
-      // 5.5-5.99 = 32%, 5.0-5.49 = 18%, <4.5 = 14%
-      if (ypc >= 6.5 && ypc < 7.0) return 95;
-      if (ypc >= 6.0 && ypc < 6.5) return 90;
-      if (ypc >= 7.0 && ypc < 8.0) return 82;       // Good — 29% starter rate is solid
-      if (ypc >= 5.5 && ypc < 6.0) return 65;
-      if (ypc >= 8.0) return 70;                      // Very high — might be low volume but still efficient
-      if (ypc >= 5.0 && ypc < 5.5) return 40;
-      if (ypc >= 4.5 && ypc < 5.0) return 25;
-      if (ypc >= 4.0 && ypc < 4.5) return 15;
-      return 5;                                        // Under 4.0 — bad
-    }
-
-    if (pos === 'WR') {
-      if (ypr == null) return null;
-      // Sweet spot is 14-18, above 18 drops slightly (deep threats)
-      if (ypr >= 16.0 && ypr < 18.0) return 90;
-      if (ypr >= 14.0 && ypr < 16.0) return 85;
-      if (ypr >= 18.0 && ypr < 20.0) return 70;      // Deep threats — flashy but less consistent
-      if (ypr >= 12.0 && ypr < 14.0) return 45;       // Big dropoff in data (20% starter)
-      if (ypr >= 20.0) return 55;                      // Very deep — gadget risk
-      if (ypr >= 10.0 && ypr < 12.0) return 25;       // Short-area only
-      if (ypr >= 8.0 && ypr < 10.0) return 15;
-      return 10;
-    }
-
-    if (pos === 'TE') {
-      if (ypr == null) return null;
-      // Sweet spot is 14-16, drops off both sides
-      if (ypr >= 14.0 && ypr < 16.0) return 95;       // Andrews, Kittle zone — 50% starter
-      if (ypr >= 16.0 && ypr < 18.0) return 80;       // Gronk zone
-      if (ypr >= 12.0 && ypr < 14.0) return 70;       // McBride, Ertz — 38-44% starter
-      if (ypr >= 18.0) return 65;                      // Waller zone — can work but risky
-      if (ypr >= 10.0 && ypr < 12.0) return 40;       // Below average — 21-25%
-      if (ypr >= 8.0 && ypr < 10.0) return 20;
-      return 10;
-    }
-
-    return null; // QBs don't use this
-  }
-
-  // Sub-score: Market Share (yard share of team production) → 0-100
-  // WR/TE: receiving yard share among all WR/TE teammates on same team+year
-  // RB: rushing yard share among all RB teammates on same team+year
-  // Uses the _tmIndex and COLLEGE_STATS to compute team totals per school+year
-  // A high market share means the prospect dominated his team's production
-  // at his position group — a strong signal of being THE guy.
-  function jmMarketShare(mktShare, pos) {
-    if (mktShare == null || pos === 'QB') return null;
-    // mktShare is 0.0–1.0 (fraction of position-group yards)
-    // WR/TE: 40%+ share is elite (alpha), 25-40% is good, <15% is concerning
-    // RB: 50%+ is bellcow, 35-50% is good, <25% is committee
-    if (pos === 'RB') {
-      if (mktShare >= 0.65) return 100;
-      if (mktShare >= 0.50) return 85 + (mktShare - 0.50) / 0.15 * 15;
-      if (mktShare >= 0.35) return 60 + (mktShare - 0.35) / 0.15 * 25;
-      if (mktShare >= 0.25) return 35 + (mktShare - 0.25) / 0.10 * 25;
-      return Math.max(5, mktShare / 0.25 * 35);
-    }
-    // WR/TE
-    if (mktShare >= 0.50) return 100;
-    if (mktShare >= 0.40) return 85 + (mktShare - 0.40) / 0.10 * 15;
-    if (mktShare >= 0.25) return 55 + (mktShare - 0.25) / 0.15 * 30;
-    if (mktShare >= 0.15) return 30 + (mktShare - 0.15) / 0.10 * 25;
-    return Math.max(5, mktShare / 0.15 * 30);
-  }
-
-  // Sub-score: Improvement Curve (YoY PPG slope via linear regression) → 0-100
-  // Positive slope = player improved each year, strong developmental signal.
-  // Flat or negative = stagnation/regression, weaker projection.
-  // Uses simple OLS: slope = Σ((x-x̄)(y-ȳ)) / Σ((x-x̄)²) where x=year index, y=PPG
-  function jmImprovement(improvSlope, pos) {
-    if (improvSlope == null) return null;
-    // Slope is in PPG-per-year units.
-    // Elite improvement: +4 PPG/yr (e.g. 8→12→16 over 3 seasons)
-    // Good: +2 PPG/yr, flat: ~0, bad: negative
-    const params = {
-      QB:  { elite: 5.0, good: 2.5, flat: 0 },
-      RB:  { elite: 3.5, good: 1.5, flat: 0 },
-      WR:  { elite: 4.0, good: 2.0, flat: 0 },
-      TE:  { elite: 3.0, good: 1.5, flat: 0 }
-    };
-    const p = params[pos] || params.WR;
-    if (improvSlope >= p.elite) return 100;
-    if (improvSlope >= p.good) return 70 + (improvSlope - p.good) / (p.elite - p.good) * 30;
-    if (improvSlope >= p.flat) return 40 + (improvSlope - p.flat) / (p.good - p.flat) * 30;
-    // Negative slope — regression
-    if (improvSlope >= -p.good) return 20 + (improvSlope + p.good) / p.good * 20;
-    return Math.max(0, 10 + improvSlope / p.elite * 10);
-  }
-
-  // Sub-score: RB Receiving Profile (receptions per game, RB only) → 0-100
-  // Receiving backs translate better to modern NFL fantasy:
-  //   McCaffrey, Kamara, Barkley all had high college rec/game.
-  //   A bellcow who also catches passes is the ideal RB archetype.
-  function jmRbReceiving(recPg, pos) {
-    if (pos !== 'RB' || recPg == null) return null;
-    // Elite receiving RBs: 3.5+ rec/game in college
-    // Good: 2.5-3.5, Decent: 1.5-2.5, Low: <1.0
-    if (recPg >= 4.0) return 100;
-    if (recPg >= 3.5) return 90 + (recPg - 3.5) / 0.5 * 10;
-    if (recPg >= 2.5) return 70 + (recPg - 2.5) / 1.0 * 20;
-    if (recPg >= 1.5) return 45 + (recPg - 1.5) / 1.0 * 25;
-    if (recPg >= 0.8) return 20 + (recPg - 0.8) / 0.7 * 25;
-    return Math.max(0, recPg / 0.8 * 20);
-  }
-
-  // Sub-score: RB Yards After Contact per Attempt → 0-100
-  // Measures ability to gain yards through/after tackles. Power + balance signal.
-  // Bijan 6.09, Rhamondre 5.86 (elite), CMC 3.29, Pacheco 3.31 (low).
-  function jmYaco(name, pos) {
-    if (pos !== 'RB' || typeof _RB_YACO === 'undefined') return null;
-    const yaco = _RB_YACO[name];
-    if (yaco == null) return null;
-    if (yaco >= 5.0) return Math.min(100, 85 + (yaco - 5.0) / 2.0 * 15);
-    if (yaco >= 4.0) return 65 + (yaco - 4.0) / 1.0 * 20;
-    if (yaco >= 3.5) return 45 + (yaco - 3.5) / 0.5 * 20;
-    if (yaco >= 3.0) return 25 + (yaco - 3.0) / 0.5 * 20;
-    if (yaco >= 2.5) return 10 + (yaco - 2.5) / 0.5 * 15;
-    return Math.max(5, yaco / 2.5 * 10);
-  }
-
-  // Sub-score: RB Forced Missed Tackles per Attempt → 0-100
-  // Elusiveness — ability to make defenders miss. Key for PPR/receiving RBs.
-  // Bijan 40.5%, Walker 36.7%, D.Montgomery 38.7% (elite), Henry 19.2% (power, not elusive).
-  function jmForcedMissed(name, pos) {
-    if (pos !== 'RB' || typeof _RB_MISSED_TACKLES === 'undefined') return null;
-    const fmt = _RB_MISSED_TACKLES[name];
-    if (fmt == null) return null;
-    // fmt is a decimal (0.405 = 40.5%)
-    if (fmt >= 0.35) return Math.min(100, 85 + (fmt - 0.35) / 0.10 * 15);
-    if (fmt >= 0.28) return 65 + (fmt - 0.28) / 0.07 * 20;
-    if (fmt >= 0.22) return 45 + (fmt - 0.22) / 0.06 * 20;
-    if (fmt >= 0.16) return 25 + (fmt - 0.16) / 0.06 * 20;
-    if (fmt >= 0.10) return 10 + (fmt - 0.10) / 0.06 * 15;
-    return Math.max(5, fmt / 0.10 * 10);
-  }
-
-  // Sub-score: RB Elusive Rating (PFF composite) → 0-100
-  // PFF's combined elusiveness metric. Accounts for missed tackles + YAC together.
-  // Bijan 197.1, Josh Jacobs 165.8, Walker 162.4 (elite), CMC 73.8, Henry 71.6 (low).
-  function jmElusive(name, pos) {
-    if (pos !== 'RB' || typeof _RB_ELUSIVE === 'undefined') return null;
-    const el = _RB_ELUSIVE[name];
-    if (el == null) return null;
-    if (el >= 150) return Math.min(100, 85 + (el - 150) / 60 * 15);
-    if (el >= 120) return 65 + (el - 120) / 30 * 20;
-    if (el >= 90) return 45 + (el - 90) / 30 * 20;
-    if (el >= 60) return 25 + (el - 60) / 30 * 20;
-    if (el >= 30) return 10 + (el - 30) / 30 * 15;
-    return Math.max(5, el / 30 * 10);
-  }
-
-  // Sub-score: RB Breakaway Percentage → 0-100
-  // % of rushing yards on 15+ yard runs. Big-play ability / home run threat.
-  // Rhamondre 67%, Bijan 64%, Chubb/Barkley 57% (elite), Montgomery 31% (grinder).
-  function jmBreakaway(name, pos) {
-    if (pos !== 'RB' || typeof _RB_BREAKAWAY === 'undefined') return null;
-    const bk = _RB_BREAKAWAY[name];
-    if (bk == null) return null;
-    // bk is decimal (0.57 = 57%)
-    if (bk >= 0.55) return Math.min(100, 85 + (bk - 0.55) / 0.15 * 15);
-    if (bk >= 0.45) return 65 + (bk - 0.45) / 0.10 * 20;
-    if (bk >= 0.35) return 45 + (bk - 0.35) / 0.10 * 20;
-    if (bk >= 0.25) return 25 + (bk - 0.25) / 0.10 * 20;
-    if (bk >= 0.15) return 10 + (bk - 0.15) / 0.10 * 15;
-    return Math.max(5, bk / 0.15 * 10);
-  }
-
-  // Sub-score: QB Rushing Profile (fantasy rush FPPG, QB only) → 0-100
-  // Rushing QBs dominate modern fantasy. Lamar, Allen, Hurts all had
-  // elite college rushing production that translated directly.
-  // Rush FPPG = (rush_yds/10 + rush_TDs*6) / games_played
-  function jmQbRushing(qbRushFppg, pos) {
-    if (pos !== 'QB' || qbRushFppg == null) return null;
-    // Elite rushing QBs: 8+ rush FPPG (Lamar ~12, RG3 ~10)
-    // Good: 5-8, Average: 2-5, Pocket passer: <2
-    if (qbRushFppg >= 10) return 100;
-    if (qbRushFppg >= 8) return 90 + (qbRushFppg - 8) / 2 * 10;
-    if (qbRushFppg >= 5) return 65 + (qbRushFppg - 5) / 3 * 25;
-    if (qbRushFppg >= 2) return 30 + (qbRushFppg - 2) / 3 * 35;
-    if (qbRushFppg >= 0.5) return 10 + (qbRushFppg - 0.5) / 1.5 * 20;
-    return Math.max(0, qbRushFppg / 0.5 * 10);
-  }
-
-  // Sub-score: QB Big Time Throw Rate → 0-100
-  // QB Advanced Analytics — BTT & TWP rates (PFF 2025 college season)
-  // BTT = Big Time Throw rate (% of throws with elite accuracy/timing)
-  // TWP = Turnover Worthy Play rate (% of plays with bad decisions)
-  // _QB_BIG_TIME moved to data/qb_big_time.js
-  // _QB_TURNOVER_RATE moved to data/qb_turnover_rate.js
-
-  // % of throws that are perfect (PFF-graded "big time throws").
-  // Josh Allen 10.6%, Justin Herbert 9.2% (elite), Haskins 4.2% (low).
-  // Separates elite arm talent from game managers.
-  function jmBigTime(name, pos) {
-    if (pos !== 'QB' || typeof _QB_BIG_TIME === 'undefined') return null;
-    const btt = _QB_BIG_TIME[name];
-    if (btt == null) return null;
-    // Scale: 9%+ elite, 7% good, 5% avg, <4% concerning
-    if (btt >= 9) return Math.min(100, 85 + (btt - 9) / 3 * 15);
-    if (btt >= 7) return 65 + (btt - 7) / 2 * 20;
-    if (btt >= 5) return 40 + (btt - 5) / 2 * 25;
-    if (btt >= 3.5) return 20 + (btt - 3.5) / 1.5 * 20;
-    return Math.max(5, btt / 3.5 * 20);
-  }
-
-  // Sub-score: QB Turnover Worthy Play Rate → 0-100 (lower = better)
-  // % of plays with bad decisions / ball placement. Bust predictor.
-  // Jayden Daniels 0.6%, Burrow 1.7% (elite), Rosen 4.3% (bust-level).
-  function jmTurnoverRate(name, pos) {
-    if (pos !== 'QB' || typeof _QB_TURNOVER_RATE === 'undefined') return null;
-    const twp = _QB_TURNOVER_RATE[name];
-    if (twp == null) return null;
-    // Lower is better: <1.5% elite, 2-3% good, 3-4% avg, >4% bad
-    if (twp <= 1.0) return Math.min(100, 90 + (1.0 - twp) / 1.0 * 10);
-    if (twp <= 2.0) return 70 + (2.0 - twp) / 1.0 * 20;
-    if (twp <= 3.0) return 45 + (3.0 - twp) / 1.0 * 25;
-    if (twp <= 4.0) return 20 + (4.0 - twp) / 1.0 * 25;
-    if (twp <= 5.5) return 5 + (5.5 - twp) / 1.5 * 15;
-    return 5;
-  }
-
-  // jmNflYrr — REMOVED (was always null, weight=0 in all tables)
-
-  // Sub-score: QB Completion Percentage → 0-100
-  // One of the most predictive college QB stats for NFL success.
-  // Elite: 68%+ (Burrow 76%, Stroud 69%), Good: 63-67%, Avg: 58-62%, Poor: <58%
-  function jmQbAccuracy(compPct, pos) {
-    if (pos !== 'QB' || compPct == null) return null;
-    if (compPct >= 72) return 100;
-    if (compPct >= 68) return 85 + (compPct - 68) / 4 * 15;
-    if (compPct >= 65) return 70 + (compPct - 65) / 3 * 15;
-    if (compPct >= 62) return 55 + (compPct - 62) / 3 * 15;
-    if (compPct >= 58) return 35 + (compPct - 58) / 4 * 20;
-    if (compPct >= 54) return 15 + (compPct - 54) / 4 * 20;
-    return Math.max(0, compPct / 54 * 15);
-  }
-
-  // Sub-score: QB INT Rate (INTs per attempt) → 0-100 (lower INT rate = higher score)
-  // Elite: <1.5% (Burrow 1.0%, Stroud 1.2%), Good: 1.5-2.5%, Avg: 2.5-3.5%, Risky: >3.5%
-  function jmQbIntRate(intRate, pos) {
-    if (pos !== 'QB' || intRate == null) return null;
-    if (intRate <= 0.8) return 100;
-    if (intRate <= 1.5) return 85 + (1.5 - intRate) / 0.7 * 15;
-    if (intRate <= 2.0) return 70 + (2.0 - intRate) / 0.5 * 15;
-    if (intRate <= 2.5) return 55 + (2.5 - intRate) / 0.5 * 15;
-    if (intRate <= 3.0) return 40 + (3.0 - intRate) / 0.5 * 15;
-    if (intRate <= 4.0) return 20 + (4.0 - intRate) / 1.0 * 20;
-    return Math.max(0, 20 - (intRate - 4.0) * 10);
-  }
-
-  // Sub-score: College Trajectory (final year improvement) → 0-100
-  // For QBs: r=+0.423 — massive signal. Improving QBs translate much better.
-  // For WRs: r=-0.205 — INVERTED. Decline from high peak = game-planned against = elite.
-  // For RBs/TEs: minimal signal, low weight.
-  function jmColTrajectory(cs, pos) {
-    if (!cs || cs.length < 2) return null;
-    
-    const sorted = cs.slice().sort((a,b) => (a.yr||0) - (b.yr||0));
-    const last2 = sorted.slice(-2);
-    
-    // Compute PPG for each season
-    function seasonPpg(s) {
-      const gp = s.gp || 1;
-      if (pos === 'QB') return ((s.py||0)*0.04 + (s.ptd||0)*4 - (s.int||0) + (s.ry||0)*0.1 + (s.rtd||0)*6) / gp;
-      if (pos === 'RB') return ((s.ry||0)*0.1 + (s.rtd||0)*6 + (s.rec||0)*0.5 + (s.rcy||0)*0.1 + (s.rctd||0)*6) / gp;
-      return ((s.rec||0)*0.5 + (s.rcy||0)*0.1 + (s.rctd||0)*6 + (s.ry||0)*0.1 + (s.rtd||0)*6) / gp;
-    }
-    
-    const ppg1 = seasonPpg(last2[0]);
-    const ppg2 = seasonPpg(last2[1]);
-    if (ppg1 <= 0) return 50;
-    
-    const pctChange = (ppg2 - ppg1) / ppg1;
-    
-    if (pos === 'QB') {
-      // QB: improvement is strongly positive (r=+0.423)
-      if (pctChange >= 0.50) return 100;
-      if (pctChange >= 0.25) return 80 + (pctChange - 0.25) / 0.25 * 20;
-      if (pctChange >= 0.0) return 55 + pctChange / 0.25 * 25;
-      if (pctChange >= -0.20) return 35 + (pctChange + 0.20) / 0.20 * 20;
-      return Math.max(0, 35 + pctChange * 50);
-    } else if (pos === 'WR') {
-      // WR: INVERTED — decline from peak is GOOD signal (game-planned against)
-      // But only if baseline was high (ppg1 > 10)
-      if (ppg1 < 8) return 50; // low baseline, trajectory doesn't mean much
-      if (pctChange <= -0.20) return 85; // significant decline from peak = elite signal
-      if (pctChange <= -0.10) return 75;
-      if (pctChange <= 0.0) return 60;
-      if (pctChange <= 0.10) return 50;
-      if (pctChange <= 0.30) return 40; // big improvement in final year = fluke risk
-      return 30;
-    } else {
-      // RB/TE: mild positive signal for improvement
-      if (pctChange >= 0.30) return 75;
-      if (pctChange >= 0.10) return 60;
-      if (pctChange >= -0.10) return 50;
-      return 35;
-    }
-  }
-
-  // Sub-score: Total Career College Fantasy Points → 0-100
-  // RB: r=+0.340, TE: r=+0.513 — cumulative production predicts especially for TEs
-  // Rewards multi-year producers over one-year wonders (TEs develop slow)
-  function jmTotalColFpts(cs, pos) {
-    if (!cs || cs.length === 0) return null;
-    
-    let total = 0;
-    cs.forEach(s => {
-      if (pos === 'QB') total += (s.py||0)*0.04 + (s.ptd||0)*4 - (s.int||0) + (s.ry||0)*0.1 + (s.rtd||0)*6;
-      else if (pos === 'RB') total += (s.ry||0)*0.1 + (s.rtd||0)*6 + (s.rec||0)*0.5 + (s.rcy||0)*0.1 + (s.rctd||0)*6;
-      else total += (s.rec||0)*0.5 + (s.rcy||0)*0.1 + (s.rctd||0)*6 + (s.ry||0)*0.1 + (s.rtd||0)*6;
-    });
-    
-    // Scale by position
-    const thresholds = {
-      QB:  { elite: 600, good: 400, avg: 250 },
-      RB:  { elite: 400, good: 250, avg: 150 },
-      WR:  { elite: 350, good: 200, avg: 120 },
-      TE:  { elite: 200, good: 120, avg: 60 }
-    };
-    const t = thresholds[pos] || thresholds.WR;
-    
-    if (total >= t.elite) return 90 + Math.min(10, (total - t.elite) / t.elite * 20);
-    if (total >= t.good) return 65 + (total - t.good) / (t.elite - t.good) * 25;
-    if (total >= t.avg) return 35 + (total - t.avg) / (t.good - t.avg) * 30;
-    return Math.max(0, total / t.avg * 35);
-  }
-
-  // Sub-score: TE Final Season Rec YPG → 0-100
-  // r=+0.447 for TEs — receiving-focused TEs translate to fantasy
-  function jmTeFinalRecYpg(cs, pos) {
-    if (pos !== 'TE') return null;
-    if (!cs || cs.length === 0) return null;
-    
-    const sorted = cs.slice().sort((a,b) => (a.yr||0) - (b.yr||0));
-    const final = sorted[sorted.length - 1];
-    const gp = final.gp || 1;
-    const recYpg = (final.rcy || 0) / gp;
-    
-    if (recYpg >= 80) return 100;
-    if (recYpg >= 60) return 75 + (recYpg - 60) / 20 * 25;
-    if (recYpg >= 40) return 50 + (recYpg - 40) / 20 * 25;
-    if (recYpg >= 20) return 25 + (recYpg - 20) / 20 * 25;
-    return Math.max(0, recYpg / 20 * 25);
-  }
-
-  // Sub-score: DC × Age Interaction → 0-100
-  // r=0.46-0.49 for WR/RB/TE — the interaction of draft capital and age
-  // is more predictive than either alone. Young + high DC = gold standard.
-  function jmDcAgeComposite(dr, age, pos) {
-    if (dr == null || age == null || pos === 'QB') return null;
-    const pick = (typeof dr === 'number') ? dr : parseInt(dr);
-    if (isNaN(pick) || pick <= 0) return null;
-    
-    // Age component: younger = better (normalized 0-100)
-    const ageScore = Math.max(0, Math.min(100, (24 - age) * 25 + 50));
-    
-    // DC component: higher pick = better (normalized 0-100)
-    const dcComponent = Math.max(0, Math.min(100, (260 - pick) / 2.6));
-    
-    // Multiplicative interaction: both need to be good
-    return Math.sqrt(ageScore * dcComponent);
-  }
-
-  // Sub-score: TE Receiving Profile (receptions per game in college) → 0-100
-  // Separates receiving TEs (Pitts, Hockenson, Kittle) from blocking TEs
-  // who were drafted for their blocking but have low fantasy ceilings.
-  // Elite: 4.5+ rec/g (Pitts 3.7, Hockenson 4.1), Good: 3.0-4.0, Avg: 2.0-3.0
-  function jmTeReceiving(recPerGame, pos) {
-    if (pos !== 'TE' || recPerGame == null) return null;
-    if (recPerGame >= 5.0) return 100;
-    if (recPerGame >= 4.0) return 85 + (recPerGame - 4.0) / 1.0 * 15;
-    if (recPerGame >= 3.0) return 65 + (recPerGame - 3.0) / 1.0 * 20;
-    if (recPerGame >= 2.0) return 40 + (recPerGame - 2.0) / 1.0 * 25;
-    if (recPerGame >= 1.0) return 15 + (recPerGame - 1.0) / 1.0 * 25;
-    return Math.max(0, recPerGame / 1.0 * 15);
-  }
-
-  // Sub-score: PFF Film Grade → 0-100
-  // PFF grades are 0-100 but cluster 60-90. Rescale so the model spreads them.
-  // For RBs: use rushing grade. For QB: passing grade. For WR/TE: overall.
-  // Data analysis showed QB PFF grades are much more predictive (8.6pt GREAT-BAD gap)
-  // vs RB (3.2pt gap) and WR (2.3pt gap), so we weight QBs higher in the JM weights.
-  function jmPffGrade(pffGrade, pffRush, pos) {
-    const raw = (pos === 'RB') ? pffRush : pffGrade;
-    if (raw == null) return null;
-    // Rescale: 90+ = elite (95-100), 80-89 = great (70-94), 70-79 = good (45-69),
-    // 60-69 = average (20-44), <60 = below (0-19)
-    if (raw >= 90) return 95 + (raw - 90) / 10 * 5;
-    if (raw >= 80) return 70 + (raw - 80) / 10 * 25;
-    if (raw >= 70) return 45 + (raw - 70) / 10 * 25;
-    if (raw >= 60) return 20 + (raw - 60) / 10 * 25;
-    return Math.max(0, raw / 60 * 20);
-  }
-
-  // Sub-score: PFF Receiving Film Grade for RBs only → 0-100
-  // _PFF_RB_GRADES stores [rushWeighted, recvWeighted]. The receiving grade is loaded
-  // into p.pffGrade (line ~27438) but jmPffGrade only consumes pffRush for RBs, so
-  // recv was being silently discarded. This sub-score finally activates it.
-  // Pass-catching backs (Kamara, CMC, Reggie Bush archetype) win the modern PPR meta —
-  // a real receiving film grade is a meaningful upside signal beyond raw college rec/game.
-  // Same rescale curve as jmPffGrade for consistency.
-  function jmPffRecv(pffGrade, pos) {
-    if (pos !== 'RB' || pffGrade == null) return null;
-    const raw = pffGrade;
-    if (raw >= 90) return 95 + (raw - 90) / 10 * 5;
-    if (raw >= 80) return 70 + (raw - 80) / 10 * 25;
-    if (raw >= 70) return 45 + (raw - 70) / 10 * 25;
-    if (raw >= 60) return 20 + (raw - 60) / 10 * 25;
-    return Math.max(0, raw / 60 * 20);
-  }
-
-  // Sub-score: WR Yards Per Route Run (YPRR) → 0-100
-  // Data shows 21% gap between great WRs (3.04 avg) and bad WRs (2.52 avg).
-  // Strongest WR-specific predictor found — better signal than dominator or market share.
-  // Uses best qualified season (min 150 routes). WR only.
-  function jmYprr(name, pos) {
-    if ((pos !== 'WR' && pos !== 'TE') || typeof _WR_YPRR === 'undefined') return null;
-    const yprr = _WR_YPRR[name];
-    if (yprr == null) return null;
-    if (yprr >= 3.5) return Math.min(100, 85 + (yprr - 3.5) / 0.5 * 15);
-    if (yprr >= 3.0) return 70 + (yprr - 3.0) / 0.5 * 15;
-    if (yprr >= 2.5) return 50 + (yprr - 2.5) / 0.5 * 20;
-    if (yprr >= 2.0) return 30 + (yprr - 2.0) / 0.5 * 20;
-    if (yprr >= 1.5) return 15 + (yprr - 1.5) / 0.5 * 15;
-    return Math.max(5, yprr / 1.5 * 15);
-  }
-
-  // Sub-score: WR/TE Drop Rate → 0-100 (lower drops = higher score)
-  // College drop rate is sticky — high droppers in college tend to drop in the NFL.
-  // Uses best (lowest) qualified season. Min 30 targets.
-  function jmDropRate(name, pos) {
-    if ((pos !== 'WR' && pos !== 'TE') || typeof _WR_DROP_RATE === 'undefined') return null;
-    const dr = _WR_DROP_RATE[name];
-    if (dr == null) return null;
-    // Scale: 0-2% elite (100-85), 2-4% good (85-65), 4-7% avg (65-40),
-    //        7-10% concerning (40-20), 10%+ drop-prone (20-5)
-    if (dr <= 0.02) return Math.min(100, 85 + (0.02 - dr) / 0.02 * 15);
-    if (dr <= 0.04) return 65 + (0.04 - dr) / 0.02 * 20;
-    if (dr <= 0.07) return 40 + (0.07 - dr) / 0.03 * 25;
-    if (dr <= 0.10) return 20 + (0.10 - dr) / 0.03 * 20;
-    if (dr <= 0.15) return 5 + (0.15 - dr) / 0.05 * 15;
-    return 5;
-  }
-
-  // Sub-score: WR/TE Contested Catch Rate → 0-100
-  // Measures ability to win 50/50 balls. Separates alpha WRs from scheme-dependent.
-  // Jefferson 92%, Bowers 77%, Chase 50%, Ruggs 47% — clear separator.
-  // Uses best qualified season. Min 5 contested targets.
-  function jmContested(name, pos) {
-    if ((pos !== 'WR' && pos !== 'TE') || typeof _WR_CONTESTED === 'undefined') return null;
-    const ccr = _WR_CONTESTED[name];
-    if (ccr == null) return null;
-    // Scale: 75%+ elite, 60% good, 45% avg, 30% below avg
-    if (ccr >= 0.75) return Math.min(100, 90 + (ccr - 0.75) / 0.15 * 10);
-    if (ccr >= 0.60) return 70 + (ccr - 0.60) / 0.15 * 20;
-    if (ccr >= 0.45) return 45 + (ccr - 0.45) / 0.15 * 25;
-    if (ccr >= 0.30) return 20 + (ccr - 0.30) / 0.15 * 25;
-    return Math.max(5, ccr / 0.30 * 20);
-  }
-
-  // Sub-score: WR/TE YAC per Reception → 0-100
-  // Explosiveness with ball in hands. Deebo/Tyreek types vs possession receivers.
-  // CeeDee 11.0, Ruggs 10.5, Toney 9.5 (high), Olave 4.2, Pickens 3.8 (low).
-  function jmYac(name, pos) {
-    if ((pos !== 'WR' && pos !== 'TE') || typeof _WR_YAC === 'undefined') return null;
-    const yac = _WR_YAC[name];
-    if (yac == null) return null;
-    if (pos === 'TE') {
-      // TEs have lower YAC — shifted thresholds
-      if (yac >= 9) return Math.min(100, 85 + (yac - 9) / 3 * 15);
-      if (yac >= 7) return 65 + (yac - 7) / 2 * 20;
-      if (yac >= 5) return 40 + (yac - 5) / 2 * 25;
-      if (yac >= 3) return 15 + (yac - 3) / 2 * 25;
-      return Math.max(5, yac / 3 * 15);
-    }
-    // WR thresholds
-    if (yac >= 10) return Math.min(100, 85 + (yac - 10) / 4 * 15);
-    if (yac >= 7.5) return 65 + (yac - 7.5) / 2.5 * 20;
-    if (yac >= 5.5) return 40 + (yac - 5.5) / 2 * 25;
-    if (yac >= 3.5) return 15 + (yac - 3.5) / 2 * 25;
-    return Math.max(5, yac / 3.5 * 15);
-  }
-
-  // Sub-score: WR/TE Route Running Grade (PFF) → 0-100
-  // PFF's film-graded route quality. Distinct from overall receiving grade.
-  // Pitts 96.1, DeVonta 95.6, Cooper 93.3 (elite), Kittle 63.8 (raw).
-  // 99% coverage in PFF data — very reliable metric.
-  function jmRouteGrade(name, pos) {
-    if ((pos !== 'WR' && pos !== 'TE') || typeof _WR_ROUTE_GRADE === 'undefined') return null;
-    const rg = _WR_ROUTE_GRADE[name];
-    if (rg == null) return null;
-    // PFF grade scale: 90+ elite, 80-89 great, 70-79 good, 60-69 avg, <60 below
-    if (rg >= 90) return 90 + (rg - 90) / 10 * 10;
-    if (rg >= 80) return 70 + (rg - 80) / 10 * 20;
-    if (rg >= 70) return 45 + (rg - 70) / 10 * 25;
-    if (rg >= 60) return 20 + (rg - 60) / 10 * 25;
-    return Math.max(5, rg / 60 * 20);
-  }
-
-  // Sub-score: College aDOT Sweet-Spot (PFF career-weighted) → 0-100      (Apr 2026 v7)
-  // Source: data/wr_adv_career.js — career target-weighted aDOT across PFF seasons.
-  //
-  // Empirical bucket analysis on 2017-2024 WR backtest (n=191 matched to PFF):
-  //   aDOT  <7.0  n= 5  hit_rate  0%  avg curve  +2.4   — extreme dead zone
-  //   aDOT 7-8.4  n=10  hit_rate  0%  avg curve  -5.1   — dead zone (manufactured touch)
-  //   aDOT 8.5-9  n=24  hit_rate 25%  avg curve +22.6   — PEAK
-  //   aDOT 10-11  n=34  hit_rate 18%  avg curve +13.4
-  //   aDOT 11.5-13 n=42 hit_rate 24%  avg curve +17.3   — PEAK #2 (Chase/Jeff/DeVonta)
-  //   aDOT 13-14  n=35  hit_rate  6%  avg curve  +6.3   — too-deep dip (deep-threat volatile)
-  //   aDOT ≥14.5  n=41  hit_rate 15%  avg curve  +7.9   — deep-threat recovery
-  //
-  // 15 WRs with career aDOT ≤ 8.5: 0 hits, 0 studs across the backtest
-  // (Rondale Moore, Parris Campbell, Malachi Corley, Kadarius Toney, Amari Rodgers,
-  //  Anthony Schwartz, Ryan Switzer, K.J. Hill, Trent Taylor, Tre Tucker, Joe Reed,
-  //  Richie James, Kyle Philips, Jordan Whittington, Ray-Ray McCloud).
-  // Coverage is spotty for some legit hits (Puka, Cooper Kupp, Travis Hunter missing
-  // from PFF career aggregate) — null return falls through to weight-redistribution.
-  // Name lookup helper — PFF drops/adds periods and Jr./III suffixes inconsistently
-  // (e.g. "K.J. Hamler" in our model = "KJ Hamler" in PFF data; "Marvin Mims Jr." =
-  // "Marvin Mims Jr." — mostly matches, sometimes not). Try exact first, then
-  // dot-stripped, then suffix-stripped.
-  function _wrAdvLookup(name) {
-    if (typeof _WR_ADV_CAREER === 'undefined' || !name) return null;
-    let rec = _WR_ADV_CAREER[name];
-    if (rec) return rec;
-    const noDots = name.replace(/\./g, '');
-    rec = _WR_ADV_CAREER[noDots];
-    if (rec) return rec;
-    const stripped = name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, '').trim();
-    rec = _WR_ADV_CAREER[stripped];
-    if (rec) return rec;
-    const strippedNoDots = stripped.replace(/\./g, '');
-    return _WR_ADV_CAREER[strippedNoDots] || null;
-  }
-
-  function jmAdot(name, pos, mktShare) {
-    if (pos !== 'WR') return null;
-    const rec = _wrAdvLookup(name);
-    if (!rec || rec.adot == null) return null;
-    const a = rec.adot;
-    // Piecewise curve matching backtest buckets. Slightly softened in the
-    // 13-14.5 dip (from 48 → 58) because bucket n=35 had high variance and
-    // Chase lives at aDOT 13.52 — a harder dip pushed him out of Generational
-    // tier despite his curve being dominated by other signals (DC, RAS, prod).
-    // The dead-zone signal (<8.5) remains sharp because it was 0-for-15.
-    let score;
-    if      (a < 7.0)  score = 12;     // extreme dead zone
-    else if (a < 8.5)  score = 22;     // dead zone (Rondale Moore / Shenault territory)
-    else if (a < 10.0) score = 75;     // peak entry (Jefferson / DeVonta / Waddle)
-    else if (a < 11.5) score = 72;     // sweet spot
-    else if (a < 13.0) score = 80;     // peak
-    else if (a < 14.5) score = 58;     // softened dip
-    else               score = 62;     // deep-threat (≥14.5)
-
-    // ═══ aDOT × TARGET SHARE LINK (Apr 2026 v7.1) ═══
-    // Distinguishes TRUE downfield alphas from "just elite talent" deep burners.
-    // Chase aDOT 13.5 + mktShare 49% = legit X-receiver — deserves boost.
-    // Ruggs aDOT 11.3 + mktShare 19% = speed specialist at Alabama — deserves ding.
-    // Low-aDOT WRs aren't touched (dead zone already suppresses them regardless
-    // of volume — Rondale Moore had 68% mktShare but is still a bust profile).
-    if (mktShare != null && a >= 11.0) {
-      if (mktShare >= 0.45) score += 8;       // true alpha at downfield depth
-      else if (mktShare >= 0.35) score += 3;  // moderate volume
-      else if (mktShare < 0.22) score -= 7;   // speed specialist, no volume (Ruggs)
-    }
-    return Math.max(5, Math.min(95, score));
-  }
-
-  // Sub-score: College Slot Fit (PFF career-weighted snap alignment) → 0-100   (Apr 2026 v7)
-  // Source: data/wr_adv_career.js — career slot_snaps / (slot + wide + inline).
-  //
-  // Empirical bucket analysis on 2017-2024 WR backtest (n=191):
-  //   slot  <20%  n=90  hit_rate 17%  avg curve +10.4   — outside-only
-  //   slot 20-40% n=33  hit_rate 18%  avg curve +16.2   — Chase/DeVonta X-archetype
-  //   slot 40-60% n=19  hit_rate  5%  avg curve  +0.2   — identity-crisis dip
-  //   slot 60-80% n=21  hit_rate 33%  avg curve +27.2   — PEAK (Waddle/Jeff/ARSB/Egbuka)
-  //   slot 80%+   n=28  hit_rate  4%  avg curve  +6.5   — pure-slot specialist bust zone
-  //
-  // U-curve: peaks at 60-80% slot, valleys at 40-60% (identity crisis) and 80%+
-  // (K.J. Hill / Trent Taylor / Hunter Renfrow archetype — contributor ceiling at best).
-  // Complements jmAdot — backtest cross-analysis shows mid-aDOT + slot-heavy 60-80%
-  // is the strongest combined signal (29% hit rate), while low-aDOT + slot-heavy
-  // is 0-for-20.
-  function jmSlotFit(name, pos) {
-    if (pos !== 'WR') return null;
-    const rec = _wrAdvLookup(name);
-    if (!rec || rec.slotRate == null) return null;
-    const s = rec.slotRate;
-    // Note: outside-only (<20%) gets 62 rather than 55 so true X-receivers
-    // (Chase at 14%, DeVonta at 20%, CeeDee at 18%) aren't unfairly penalized.
-    if (s < 20)  return 62;    // outside-only (Chase/DeVonta/Lamb zone)
-    if (s < 40)  return 65;    // mixed-outside (Garrett Wilson, McConkey)
-    if (s < 60)  return 32;    // identity crisis (Tank Dell / Shenault)
-    if (s < 80)  return 85;    // PEAK (Waddle / Jefferson / ARSB / Egbuka)
-    return 22;                  // pure-slot specialist (Rondale Moore / Hamler / Trent Taylor)
-  }
-
-  // Sub-score: Avoided Tackles per Reception (PFF career) → 0-100    (Apr 2026 v8)
-  // Source: data/wr_adv_career.js — career avoided_tackles / receptions.
-  //
-  // Backtest 2017-2024:
-  //   TE (n=81):  Pearson r = +0.26 — third-strongest TE single signal, behind only DC
-  //               (0.33ish) and breakout (~0.30). Bucket analysis:
-  //     avoid/rec <0.20   n=68  hit_rate 22%  avg curve +17.6
-  //     avoid/rec 0.20-30 n= 9  hit_rate 33%  avg curve +30.3
-  //     avoid/rec 0.30-40 n= 3  hit_rate 67%  avg curve +58.3   ← elite YAC
-  //   WR (n=185): Pearson r = +0.20 — moderate.
-  //     avoid/rec <0.20   n=131 hit_rate 12%
-  //     avoid/rec 0.20-30 n= 49 hit_rate 25%  avg curve +20.7
-  //     avoid/rec 0.30+   n=  5 hit_rate 20%  (noisy — Drake London + Deebo win,
-  //                                             but Q. Johnston, John Ross, Toney bust)
-  //
-  // Position-separate curves because the WR signal is noisier at the extremes —
-  // a high avoid/rec for a WR can indicate either elite YAC (Deebo/DJ Moore) or
-  // manufactured-touch inflation (Ross/Toney). We cap the WR top at 80 rather
-  // than 90 to compress that noise; TE tops at 90 since the signal is cleaner.
-  function jmAvoidedTackles(name, pos) {
-    if (pos !== 'WR' && pos !== 'TE') return null;
-    const rec = _wrAdvLookup(name);
-    if (!rec || rec.avoidedPerRec == null) return null;
-    const a = rec.avoidedPerRec;
-    if (pos === 'TE') {
-      if (a < 0.08) return 25;
-      if (a < 0.12) return 40;
-      if (a < 0.16) return 55;
-      if (a < 0.20) return 68;
-      if (a < 0.25) return 80;
-      if (a < 0.30) return 88;
-      return 92;
-    }
-    // WR curve: slightly compressed at top (noisier signal)
-    if (a < 0.08) return 25;
-    if (a < 0.12) return 45;
-    if (a < 0.16) return 55;
-    if (a < 0.20) return 65;
-    if (a < 0.25) return 73;
-    if (a < 0.30) return 78;
-    return 80;
-  }
-
-  // Sub-score: PFF Pass-Block Grade (TE only) → 0-100              (Apr 2026 v8)
-  // Source: data/wr_adv_career.js — career-weighted pb_grade, only counted when
-  // player had ≥20 pass-block snaps in a given season (avoids noise from tiny samples).
-  //
-  // Backtest 2017-2024 (TE n=70 with sufficient sample):
-  //   Pearson r = +0.21 with NFL curveScore. Bucket analysis:
-  //     pbGrade <55   n= 7  hit_rate 14%  avg curve +15
-  //     pbGrade 55-65 n=23  hit_rate 17%  avg curve +17
-  //     pbGrade 65-72 n=29  hit_rate 24%  avg curve +18
-  //     pbGrade 72-80 n=10  hit_rate 50%  avg curve +40  ← CLEAR ELITE THRESHOLD
-  //
-  // Blocking signal is TE-ONLY. For WR, blocking isn't part of NFL evaluation.
-  // For TEs with insufficient sample (pure-receiver archetypes like LaPorta /
-  // Mark Andrews / David Njoku), return null so weight redistributes — they're
-  // judged on their other components rather than punished for missing data.
-  function jmPbGrade(name, pos) {
-    if (pos !== 'TE') return null;
-    const rec = _wrAdvLookup(name);
-    if (!rec || rec.pbGrade == null) return null;
-    const g = rec.pbGrade;
-    if (g < 55) return 25;
-    if (g < 65) return 45;
-    if (g < 72) return 62;
-    if (g < 78) return 82;
-    return 92;
-  }
-
-  // Sub-score: Dominator Rating (% of team TDs scored by prospect) → 0-100
-  // Different from market share (yards). A player who scores 40%+ of his team's
-  // touchdowns is the undisputed red zone weapon — translates directly to fantasy.
-  // WR/TE = (player rec TDs + rush TDs) / (all WR+TE+RB TDs on team)
-  // RB = (player rush TDs + rec TDs) / (all RB TDs on team)
-  // QB = null (QBs throw TDs, they don't "dominate" the same way)
-  function jmDominator(domRate, pos) {
-    if (domRate == null || pos === 'QB') return null;
-    // domRate is 0.0-1.0 (fraction of team-level TDs)
-    if (pos === 'RB') {
-      // RB: 50%+ of RB TDs = bellcow, 35% = good, <20% = committee
-      if (domRate >= 0.60) return 100;
-      if (domRate >= 0.50) return 85 + (domRate - 0.50) / 0.10 * 15;
-      if (domRate >= 0.35) return 55 + (domRate - 0.35) / 0.15 * 30;
-      if (domRate >= 0.20) return 25 + (domRate - 0.20) / 0.15 * 30;
-      return Math.max(5, domRate / 0.20 * 25);
-    }
-    // WR/TE: 35%+ of WR+TE TDs = alpha, 25% = good, <15% = depth
-    if (domRate >= 0.45) return 100;
-    if (domRate >= 0.35) return 85 + (domRate - 0.35) / 0.10 * 15;
-    if (domRate >= 0.25) return 55 + (domRate - 0.25) / 0.10 * 30;
-    if (domRate >= 0.15) return 25 + (domRate - 0.15) / 0.10 * 30;
-    return Math.max(5, domRate / 0.15 * 25);
-  }
-
-  // Sub-score: Early Declare → 0-100
-  // A player who left college after 2-3 seasons with strong production is a
-  // fundamentally different prospect than a 4-5 year senior. Early declares
-  // are typically more talented — they had nothing left to prove.
-  // Uses college season count + age + production to determine declare quality.
-  function jmEarlyDeclare(numSeasons, age, bestPpg, pos) {
-    if (numSeasons == null || numSeasons < 1) return null;
-    const prodThresh = { QB: 18, RB: 12, WR: 10, TE: 7 };
-    const _edScale = (typeof _jmScoringFactor === 'function') ? _jmScoringFactor(pos) : 1.0;
-    const thresh = (prodThresh[pos] || 10) * _edScale;
-    const hadProd = bestPpg != null && bestPpg >= thresh;
-    const wasYoung = age != null && age <= 21.5;
-
-    // 2 seasons + productive + young = true early declare (best signal)
-    if (numSeasons <= 2) {
-      if (hadProd && wasYoung) return 100;
-      if (hadProd) return 85;
-      if (wasYoung) return 70;
-      return 55; // 2 seasons but limited production — transferred or injury?
-    }
-    // 3 seasons = standard early declare (still good)
-    if (numSeasons === 3) {
-      if (hadProd && wasYoung) return 80;
-      if (hadProd) return 65;
-      return 45;
-    }
-    // 4 seasons = typical graduate
-    if (numSeasons === 4) {
-      return hadProd ? 35 : 25;
-    }
-    // 5+ seasons = super senior / grad transfer — needed extra time
-    return Math.max(10, 20 - (numSeasons - 4) * 5);
-  }
-
-  // Sub-score: QB Context (quality of QB throwing to WR/TE) → 0-100
-  // A WR who produced with a bad QB is a stronger prospect than one who
-  // padded stats with a Heisman-winning passer. This inverts the normal
-  // teammate logic: WORSE QB = BETTER score for the pass catcher.
-  // Only applies to WR and TE.
-  function jmQbContext(qbDrVal, pos) {
-    if ((pos !== 'WR' && pos !== 'TE') || qbDrVal == null) return null;
-    // qbDrVal = best QB teammate's draft value (overall pick estimate)
-    // Lower pick = better QB = LOWER score for the WR/TE (production was inflated)
-    // Higher pick / UDFA = worse QB = HIGHER score (production was earned)
-    if (qbDrVal >= 260) return 95;       // UDFA QB — production fully earned
-    if (qbDrVal >= 150) return 85;       // Day 3 QB — minimal help
-    if (qbDrVal >= 100) return 70;       // Round 3 QB — moderate context
-    if (qbDrVal >= 65) return 60;        // Late R2 QB — decent passer
-    if (qbDrVal >= 33) return 50;        // R2 QB — good passer, some inflation
-    if (qbDrVal >= 16) return 40;        // Mid R1 QB — strong passer
-    if (qbDrVal >= 6) return 30;         // Top 10 QB — significant inflation risk
-    if (qbDrVal >= 1) return 20;         // Top 5 QB — stats heavily inflated
-    return 50; // unknown
-  }
-
-  // Ceiling weights (elite hit rate calibrated, 40% of final blend).
-  // Shifts emphasis: athleticism & production matter MORE for elite outcomes,
-  // draft capital & conference matter LESS.
-  // Key findings from generational vs bust gap analysis:
-  //   QB: RAS 44% gap (#1), DC 82% gap (#2), Age 7% gap
-  //   RB: RAS 45% gap (#1), DC 72% gap, YPC 12% gap, Age 7%
-  //   WR: DC 63% gap (#1), YPR 10% gap, RAS only 5%! Height INVERSE
-  //   TE: YPR 41% gap (#1!), RAS 11% gap, DC only 31%
-  // NOTE: QB eff removed (jmEfficiency returns null for QBs) — 0.03 redistributed to dc/ras.
-  // JM_CEILING_WEIGHTS moved to data/jm_ceiling_weights.js
-  window._JM_CEILING_WEIGHTS = JM_CEILING_WEIGHTS;  // v9.2 — exposed for Weight Lab
-
-  // DEVY WEIGHTS — for college players who haven't been drafted yet.
-  // No DC, no RAS, no earlyDec — redistributed to production/film metrics.
-  // JM_DEVY_FLOOR moved to data/jm_devy_floor.js
-  // JM_DEVY_CEILING moved to data/jm_devy_ceiling.js
-
-  // ═══ v8.6 (Apr 23 2026): SITUATION GRADE ═══
-  // For each prospect, compute a "situation grade" = sum over SAME-POSITION
-  // college teammates (by roster overlap-year) of their NFL curveScore tier
-  // weight. Stud (curve ≥70) = 3pt, hit (≥45) = 2pt, contributor (≥22) = 1pt,
-  // bust = 0. Each teammate's contribution multiplied by years overlapping.
-  //
-  // Example: Chris Olave at OSU played 3 years with Garrett Wilson (NFL hit,
-  // curve 51.9, tier weight 2) + 2 years each with JSN (stud) and Jameson
-  // Williams (contributor) → SG = 2×3 + 3×2 + 1×2 = 14. Actual SG = 17.
-  //
-  // This is a RICHER version of the `tm` feature (which uses draft capital
-  // sums). SG uses actual NFL outcomes, which is more directly predictive.
-  // LOYO-CV on 2020-2024 recent era: SG vs curveScore r=0.286 beats current
-  // tm r=0.265 by +0.021.
-  //
-  // Applied as asymmetric bonus (WR only for now): SG ≥ 7 → +5 JM.
-  // Validated end-to-end simulation: +0.0059 Pearson, +0.0026 Spearman vs
-  // curveScore on recent-era deployed JM. Magnitude 2x stronger than the
-  // v8 G5 penalty and meaningfully improves separation between P5-loaded-
-  // room WRs (Waddle/Wilson/Olave) and G5 isolated WRs (Shenault/Davis).
-
-  let _sgRosterIdx = null;  // (schoolNorm::yr) → [{name, pos}]
-  let _sgOutcomeIdx = null; // name → {curve, pos}
-  function _sgNormSchool(s) {
-    if (!s) return '';
-    return s.trim().toLowerCase()
-      .replace(/\s+st\.$/i, ' state')
-      .replace(/\s+st$/i, ' state')
-      .replace(/[^a-z0-9 ]/g, '')
-      .trim();
-  }
-  function _sgBuildIndex() {
-    if (_sgRosterIdx) return;
-    _sgRosterIdx = {};
-    _sgOutcomeIdx = {};
-    if (typeof BACKTEST_OUTCOMES !== 'undefined') {
-      for (const yr of Object.keys(BACKTEST_OUTCOMES)) {
-        for (const r of (BACKTEST_OUTCOMES[yr] || [])) {
-          _sgOutcomeIdx[r.n] = { curve: r.curveScore, pos: r.pos };
-        }
-      }
-    }
-    if (typeof COLLEGE_STATS !== 'undefined') {
-      for (const name of Object.keys(COLLEGE_STATS)) {
-        const seasons = COLLEGE_STATS[name];
-        if (!Array.isArray(seasons)) continue;
-        const pos = _sgOutcomeIdx[name] ? _sgOutcomeIdx[name].pos : null;
-        for (const s of seasons) {
-          if (!s.yr || !s.tm) continue;
-          const key = _sgNormSchool(s.tm) + '::' + s.yr;
-          if (!_sgRosterIdx[key]) _sgRosterIdx[key] = [];
-          _sgRosterIdx[key].push({ name: name, pos: pos });
-        }
-      }
-    }
-  }
-  function _sgTierWeight(curve) {
-    if (curve == null) return 0;
-    if (curve >= 70) return 3;  // stud
-    if (curve >= 45) return 2;  // hit
-    if (curve >= 22) return 1;  // contributor
-    return 0;                   // bust
-  }
-  function computeSituationGrade(prospectName, prospectPos) {
-    _sgBuildIndex();
-    if (typeof COLLEGE_STATS === 'undefined') return 0;
-    const seasons = COLLEGE_STATS[prospectName];
-    if (!seasons || !Array.isArray(seasons)) return 0;
-
-    // v8.9: multi-position teammate filter. For WR prospects, count WR AND TE
-    // teammates (both are pass-catching skill positions sharing scheme, QB
-    // context, and development environment). Example: Ladd McConkey at Georgia
-    // had only 1 year overlap with George Pickens (WR, sgWR=2) but 3 years
-    // overlap with Brock Bowers (generational TE) → proper SG should reflect
-    // that Bowers-era Georgia was a loaded receiving program.
-    //   WR prospects: allowed teammate positions = WR + TE
-    //   TE prospects: allowed = WR + TE (same logic — shared pass-catcher context)
-    //   RB prospects: allowed = RB only (RBs don't share target trees)
-    //   QB prospects: allowed = all skill positions (QBs distribute to all)
-    let allowedTmPos;
-    if (prospectPos === 'WR' || prospectPos === 'TE') allowedTmPos = ['WR', 'TE'];
-    else if (prospectPos === 'QB') allowedTmPos = ['QB', 'WR', 'RB', 'TE'];
-    else allowedTmPos = [prospectPos];
-
-    const seen = {};
-    // Role gate: only count a year's overlap if prospect had a real on-field
-    // role that season (rec ≥ 10 AND gp ≥ 6). Prevents Trey Palmer-style
-    // inflation (sat at loaded program, transferred elsewhere to produce).
-    for (const s of seasons) {
-      if (!s.yr || !s.tm) continue;
-      const _rec = s.rec || 0;
-      const _gp = s.gp || 0;
-      if (_rec < 10 || _gp < 6) continue;
-
-      const key = _sgNormSchool(s.tm) + '::' + s.yr;
-      const roster = _sgRosterIdx[key] || [];
-      for (const t of roster) {
-        if (t.name === prospectName) continue;
-        if (!allowedTmPos.includes(t.pos)) continue;
-        const o = _sgOutcomeIdx[t.name];
-        if (!o) continue;
-        if (!seen[t.name]) seen[t.name] = { overlap: 0, curve: o.curve };
-        seen[t.name].overlap++;
-      }
-    }
-    let grade = 0;
-    for (const n in seen) {
-      const v = seen[n];
-      const w = _sgTierWeight(v.curve);
-      if (w > 0) grade += w * v.overlap;
-    }
-    return grade;
-  }
-  window._computeSituationGrade = computeSituationGrade;
-
-  const _jmCache = {};
-  // ═══ v10 (Sep 30 2026): three inputs that carry information BEYOND the draft pick ═══
-  // Found with the leave-one-draft-year-out lab (scripts/jm_robust_lab.py) on corrected
-  // birth dates. Partial rank correlation with NFL outcome after removing the pick:
-  //   careerPpg  career fantasy points per game - sustained production   (RB +.37, QB +.31)
-  //   tdRate     career touchdowns per game                               (RB +.28)
-  //   athl       raw testing composite: forty / vertical / broad z-scores (TE +.3; RAS alone +.12)
-  // [mean, sd] by position from the drafted 2017-2025 classes. Each becomes a 0-100 score
-  // (normal CDF of the z-score). A weight of 0 in the weight tables leaves grades untouched.
-  const _JM_V10 = {
-    QB: { ppg: [19.80, 5.45], td: [2.253, 0.635], forty: [4.785, 0.157], vert: [31.84, 2.96], broad: [114.4, 6.5] },
-    RB: { ppg: [14.84, 5.38], td: [0.788, 0.352], forty: [4.515, 0.090], vert: [34.90, 3.23], broad: [121.4, 4.7] },
-    WR: { ppg: [13.39, 4.67], td: [0.507, 0.234], forty: [4.484, 0.111], vert: [36.07, 3.02], broad: [123.8, 5.9] },
-    TE: { ppg: [8.48, 3.08],  td: [0.345, 0.189], forty: [4.695, 0.120], vert: [33.68, 2.94], broad: [118.9, 5.7] }
+  // Conference strength 0-100, every spelling the college data uses. Anything else (and no conference on file) = 30.
+  const CONF_TIERS = {
+    'SEC': 85, 'Big 12': 85, 'Big Ten': 82, 'Pac-12': 80, 'ACC': 75, 'Big East': 70,
+    'AAC': 55, 'American Athletic': 55, 'Mountain West': 50, 'Independent': 45, 'Ind': 45, 'FBS Independents': 45,
+    'Sun Belt': 42, 'C-USA': 40, 'Conference USA': 40, 'MAC': 38, 'Mid-American': 38, 'WAC': 35, 'Western Athletic': 35,
+    'MVC': 30, 'MVFC': 30, 'Missouri Valley': 30, 'FCS': 28, 'Big Sky': 28, 'CAA': 28, 'Coastal Athletic': 28, 'UAC': 28,
+    'Southland': 25, 'SoCon': 25, 'Southern': 25, 'OVC': 22, 'Ohio Valley': 22, 'Big South': 22, 'Big South-OVC': 22,
+    'FCS Independents': 22, 'SWAC': 20, 'MEAC': 20, 'A-Sun': 20, 'Atlantic Sun': 20, 'Ivy': 18, 'Pioneer': 15, 'NEC': 15,
+    'Northeast': 15, 'Patriot': 15, 'GLIAC': 15, 'South Atlantic': 15, 'Mountain East': 15, 'CIAA': 15, 'MIAA': 15, 'GAC': 15, 'RMAC': 15
   };
-  // Day-3 shrink strength (share of the distance above the prior that a late pick keeps).
-  const _JM_DAY3 = { l5: 0.4, l4: 0.6 };
-  // Early-receiver film flag: points off for a WR taken in the first `maxPick` picks whose PFF
-  // grade score is under `thr` or missing. k = 0 disables it.
-  const _JM_WR_FILM = { k: 0, thr: 60, maxPick: 64 };
-  function _jmV10Cdf(z) {   // standard normal CDF (Abramowitz-Stegun 7.1.26), clamped to 0-100
-    const zz = Math.max(-4, Math.min(4, z));
-    const t = 1 / (1 + 0.3275911 * Math.abs(zz) / Math.SQRT2);
-    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-zz * zz / 2);
-    return Math.round((zz >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y)) * 100);
+  const _JM_INDEPENDENTS = { 'Notre Dame': 80, 'BYU': 62, 'Brigham Young': 62 };   // graded on their schedule, not as a small school
+  function _jmConfStrength(conf, school) {
+    const c = CONF_ALIASES[conf] || conf;
+    if (/^(Ind|Independent|FBS Independents)$/.test(c || '') && _JM_INDEPENDENTS[school]) return _JM_INDEPENDENTS[school];
+    return CONF_TIERS[c] || 30;
   }
 
-  function calcJM(p, opts) {
-    opts = opts || {};
-    // v10.8: the season rows buildProspectData matched to him. Looking them up again by exact name lost three inputs for
-    // anyone filed under another spelling (Harold Fannin Jr., Mecole Hardman Jr. and others). Harness records without
-    // them still go by name.
-    const colRows = p.colRows !== undefined ? p.colRows : ((typeof COLLEGE_STATS !== 'undefined') ? COLLEGE_STATS[p.name] : null);
-    // EXPERIMENT: grade every player as a devy prospect with no pick (window._JM_EXP.asDevy) -> devy
-    // weight tables, no draft capital, no pick-based adjustments. Used by scripts/jm_optimize.js --devy
-    // to backtest JM_DEVY_FLOOR / JM_DEVY_CEILING. Inert on the site.
-    if (typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.asDevy) p = Object.assign({}, p, { dr: null, isDevy: true });
-    const _skipClassBonus = opts.skipClassBonus === true;
-    // Cache key: player name + position + dr (so DC edits bust the cache correctly).
-    // Include skipClassBonus so the recursive "base JM" lookup for class-strength doesn't
-    // collide with the full JM cached entry.
-    // Sep 30 2026: age is in the key too - the Firestore bio birth date lands AFTER the first
-    // build (rankings DEVY board), and a stale entry kept the old draft-age score (Lacy 23.1 -> 1)
-    // while the table already showed the corrected age.
-    const cacheKey = p.name + '::' + p.pos + '::' + (p.dr == null ? '' : String(p.dr)) + '::' + (p.age == null ? '' : p.age) + '::' + (p.breakoutAge ?? '') + '::' + (p.breakoutPpg ?? '') + (_skipClassBonus ? '::base' : '');
-    if (_jmCache[cacheKey] && !opts.fresh) return _jmCache[cacheKey];
+  // [input, score] points; _jmCurve draws a smooth line through them, flat past both ends.
+  const _JM = {
+    slot: {                                                            // draft pick, 0-1000 (a tenth of it is the score)
+      QB: [[1,1000],[2,775],[3,700],[5,600],[10,520],[15,470],[20,370],[32,250],[50,142],[64,86],[100,43],[150,23],[220,12.5],[262,7]],
+      RB: [[1,1000],[14,970],[22,880],[32,680],[45,550],[64,420],[86,320],[108,200],[135,145],[165,105],[205,55],[262,15]],
+      WR: [[1,1000],[6,930],[14,820],[24,740],[34,650],[46,490],[64,390],[84,310],[106,170],[132,90],[165,55],[205,28],[262,10]],
+      TE: [[1,1000],[12,970],[22,880],[33,730],[46,520],[64,360],[86,270],[108,195],[134,115],[165,45],[210,15],[262,8]]
+    },
+    late: {                                                            // points off for how late he went; 300 = undrafted
+      QB: [[55,0],[80,-7],[110,-19],[150,-29],[200,-33],[300,-36]],
+      RB: [[80,0],[115,-9],[150,-17],[195,-23],[262,-25],[300,-26]],
+      WR: [[55,0],[100,-5],[150,-10],[195,-14],[262,-17],[300,-20]],
+      TE: [[80,0],[115,-9],[150,-17],[195,-23],[262,-25],[300,-26]]
+    },
+    age: {                                                             // on draft day (nothing for RBs once the rest is known)
+      QB: [[20.8,100],[21.5,92],[22.3,72],[23,52],[24,28],[25.5,8]],
+      WR: [[20.3,100],[21,88],[21.8,68],[22.6,45],[23.5,20],[24.8,5]],
+      TE: [[20.8,100],[21.7,85],[22.6,65],[23.5,42],[24.5,20],[26,5]]
+    },
+    breakout: {                                                        // draft-day age right after the breakout season
+      QB: [[19,100],[20,99],[21.5,75],[23.5,35],[25,20]],
+      WR: [[18.5,100],[19.5,98],[20,78],[22.5,35],[24,20]],
+      TE: [[19,100],[20,99],[21.5,75],[23,35],[24.5,20]]
+    },
+    breakoutPpg: { QB: 22, WR: 12, TE: 8.5 },                          // full credit at this PPG, none at half of it
+    breakoutWaited: { QB: 20, WR: 19.5, TE: 20 },                      // past this age, drafted teammates ahead of him are an excuse
+    breakoutMates: [[6,0],[10,10]],
+    prod: {                                                            // best season, points a game
+      QB: [[0,0],[8,10],[16,40],[22,65],[28,85],[36.4,100]],
+      WR: [[0,0],[5,10],[9,40],[13,65],[19.5,85],[25.35,100]],
+      TE: [[0,0],[3,10],[7,40],[10,65],[14,85],[18.2,100]]
+    },
+    average: { QB: 16, RB: 11, WR: 9, TE: 7 },                         // a better season than this needs games behind it
+    careerPpg: { RB: [14.84, 5.38], WR: [13.39, 4.67] },               // mean, sd of drafted players: the score is his percentile
+    careerPts: {                                                       // career college fantasy points
+      QB: [[0,0],[250,35],[400,65],[600,90],[900,100]],
+      RB: [[0,0],[150,35],[250,65],[400,90],[600,100]]
+    },
+    film: [[0,0],[60,20],[70,45],[80,70],[90,95],[100,100]],           // PFF grade
+    ras: [[0,0],[3,10],[5,30],[7,55],[9,90],[9.5,100]],
+    testing: { TE: { forty: [4.695, 0.120], vert: [33.68, 2.94], broad: [118.9, 5.7] } },   // mean, sd of drafted players
+    completion: [[0,0],[54,15],[58,35],[62,55],[65,70],[68,85],[72,100]],
+    qbRush: [[0,0],[0.5,10],[2,30],[5,65],[8,90],[10,100]],            // rushing points a game
+    ypc: [[3.6,5],[4.25,15],[4.75,25],[5.25,40],[5.75,65],[6.25,88],[6.75,95],[7.5,82],[8.6,70]],
+    weight: [[185,10],[200,40],[212,60],[225,80],[240,90]],            // RB, pounds
+    catches: {                                                         // a game
+      RB: [[0,0],[0.8,20],[1.5,45],[2.5,70],[3.5,90],[4,100]],
+      TE: [[0,0],[1,15],[2,40],[3,65],[4,85],[5,100]]
+    },
+    mates: [[0,50],[4,55],[10,75],[20,100]],                           // WR: drafted receivers he shared targets with
+    schoolPicks: [[0,0],[1,22],[2,39],[4,63],[7,83],[11,94],[16,98]],  // NFL picks at his position from his school, last 11 drafts
+    contested: [[0.06,5],[0.25,20],[0.38,45],[0.51,70],[0.64,90],[0.77,100]],       // career contested catch rate
+    yprr: [[0.4,5],[1.3,15],[1.7,30],[2.1,50],[2.55,70],[3,85],[3.4,100]],          // TE career yards per route
+    depth: [[6,12],[7.75,22],[9.25,72],[10.75,74],[12.25,77],[13.75,60],[16,62]],   // WR average target depth
+    depthShare: [[0.12,-7],[0.22,-4],[0.285,0],[0.35,2],[0.45,6],[0.55,8]],         // deep targets mean more with a big yardage share
+    qbHeight: [[68.5,-8],[69.5,-7],[70,-6],[71,-4],[72,-2],[73,0]],
+    qbPocket: [[70,-4],[71,-3],[72,0]],                                // on top, for a short QB who doesn't run
+    qbGames: [[18,-3],[22.5,-1.5],[27,0]],
+    avg: {                                                             // average score of a drafted prospect 2010-2025, for blanks
+      QB: { dc: 20.6, age: 54.5, breakout: 70.3, qbRush: 47.2, prod: 70.5, totalColFpts: 90.3, pff: 64.2, ras: 59.3, qbAccuracy: 60.9, conf: 42.8 },
+      RB: { dc: 23.5, careerPpg: 54.7, pffRecv: 69.9, rbRec: 43.1, pff: 72.9, totalColFpts: 90.1, eff: 61.1, lb: 60.3, conf: 53.1 },
+      WR: { dc: 26.2, careerPpg: 54.4, pff: 52.9, tm: 61.2, breakout: 65.8, contested: 59.4, prod: 77.8, age: 50.5, conf: 58.5, adot: 68.5, ras: 65.1 },
+      TE: { dc: 22.0, age: 62.9, breakout: 70.0, yprr: 27.5, contested: 63.2, prod: 66.3, athl: 47.6, ras: 64.3, pff: 46.0, teRec: 59.0, conf: 46.8 }
+    },
+    noPick: { QB: [1.5, -44.5], RB: [1.5, -48], WR: [1.5, -40.5], TE: [1.5, -43] },   // so a grade with no pick means the same career as one with
+    scale: [[-45,0],[-10,8],[0,14],[10,21],[20,27.5],[33,35.5],[45,45],[60,59.5],[70,71.5],[80,84],[90,92.5],[100,97],[115,100]]
+  };
 
-    // Devy players use devy weight tables (no DC component) — BUT once a DC is
-    // assigned (manually by admin, or via a DraftBuzz projection), switch back
-    // to the standard weight table so the DC actually counts. This fixes the
-    // bug where setting DC='U' for a devy player didn't lower their JM score.
-    const _useDevyWeights = p.isDevy && (p.dr == null);
-    const wFloor = _useDevyWeights ? (JM_DEVY_FLOOR[p.pos] || JM_WEIGHTS[p.pos]) : JM_WEIGHTS[p.pos];
-    const wCeil = _useDevyWeights ? (JM_DEVY_CEILING[p.pos] || JM_CEILING_WEIGHTS[p.pos]) : JM_CEILING_WEIGHTS[p.pos];
-    if (!wFloor || !wCeil) return null;
-
-    const ageScore = jmAge(p.age, p.pos);
-    const breakoutScore = jmBreakout(p.breakoutAge, p.age, p.pos, p.breakoutPpg, p.boThresh, p.preBreakoutTm);
-    let prodScore = jmProduction(p.bestPpg, p.pos);
-    // aDOT production modifier (WR/TE only): high aDOT + high production = alpha WR
-    // running real routes downfield, not inflated by screens/short targets.
-    // Low aDOT + high production = potentially scheme-dependent.
-    if (prodScore != null && (p.pos === 'WR' || p.pos === 'TE') && typeof _WR_ADOT !== 'undefined') {
-      const _adot = _WR_ADOT[p.name];
-      if (_adot != null && prodScore >= 50) {
-        if (_adot >= 13) prodScore = Math.min(100, prodScore + 4);       // Deep threat + productive = alpha
-        else if (_adot >= 11) prodScore = Math.min(100, prodScore + 2);  // Solid aDOT
-        else if (_adot < 8) prodScore = Math.max(0, prodScore - 3);      // Very short aDOT = scheme inflated
-      }
+  // Smooth 0 to 1 as x goes from a to b (b may be the smaller one). Unknown = 0.
+  function _jmRamp(x, a, b) {
+    if (x == null || x !== x) return 0;
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+  // Smooth line through the points (monotone cubic: never overshoots them), flat past both ends. Unknown stays unknown.
+  function _jmCurve(x, pts) {
+    if (x == null || x === '' || isNaN(x)) return null;
+    x = +x;
+    const n = pts.length - 1;
+    if (x <= pts[0][0]) return pts[0][1];
+    if (x >= pts[n][0]) return pts[n][1];
+    if (!pts.slopes) {
+      const h = [], s = [];
+      for (let i = 0; i < n; i++) { h[i] = pts[i + 1][0] - pts[i][0]; s[i] = (pts[i + 1][1] - pts[i][1]) / h[i]; }
+      pts.slopes = pts.map((_, i) => {
+        if (i === 0 || i === n || s[i - 1] * s[i] <= 0) return 0;
+        const w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1];
+        return (w1 + w2) / (w1 / s[i - 1] + w2 / s[i]);
+      });
     }
-    const confScore = jmSchoolQuality(p.schoolDraftCount, p.lastConf);
-    let rasScore = jmRas(p.ras, p.pos);
-    const dcScoreRaw = jmDraftCapital(p.dr, p.pos);
-    // DC function returns 0-1000 for granular separation; normalize to 0-100 effective
-    // range so the weighted average stays in 0-100 and scores distribute properly.
-    // The 1000-scale precision is preserved: pick 6 WR = 88.0, pick 90 = 15.8
-    const dcScore = dcScoreRaw != null ? dcScoreRaw / 10 : null;
-    const sizeScore = jmSize(p.ht, p.wt, p.pos);
-    const effScore = jmEfficiency(p.pos, p.ypc, p.ypr);
-    const mktShareScore = jmMarketShare(p.mktShare, p.pos);
-    const improveScore = jmImprovement(p.improvSlope, p.pos);
-    const rbRecScore = jmRbReceiving(p.recPg, p.pos);
-    const qbRushScore = jmQbRushing(p.qbRushFppg, p.pos);
-    const dominatorScore = jmDominator(p.domRate, p.pos);
-    const qbCtxScore = jmQbContext(p.qbDrVal, p.pos);
-    const qbAccuracyScore = jmQbAccuracy(p.qbCompPct, p.pos);
-    const qbIntRateScore = jmQbIntRate(p.qbIntRate, p.pos);
-    const teRecScore = jmTeReceiving(p.teRecPg, p.pos);
-    const pffScore = jmPffGrade(p.pffGrade, p.pffRush, p.pos);
-    const pffRecvScore = jmPffRecv(p.pffGrade, p.pos);
-    const yprrScore = jmYprr(p.name, p.pos);
-    const dropRateScore = jmDropRate(p.name, p.pos);
-    const contestedScore = jmContested(p.name, p.pos);
-    const yacScore = jmYac(p.name, p.pos);
-    const routeGradeScore = jmRouteGrade(p.name, p.pos);
-    const adotScore = jmAdot(p.name, p.pos, p.mktShare);
-    const slotFitScore = jmSlotFit(p.name, p.pos);
-    const avoidedTacklesScore = jmAvoidedTackles(p.name, p.pos);
-    const pbGradeScore = jmPbGrade(p.name, p.pos);
-    const yacoScore = jmYaco(p.name, p.pos);
-    const forcedMissedScore = jmForcedMissed(p.name, p.pos);
-    const elusiveScore = jmElusive(p.name, p.pos);
-    const breakawayScore = jmBreakaway(p.name, p.pos);
-    const bigTimeScore = jmBigTime(p.name, p.pos);
-    const turnoverRateScore = jmTurnoverRate(p.name, p.pos);
-    const colTrajectoryScore = jmColTrajectory(colRows, p.pos);
-    const totalColFptsScore = jmTotalColFpts(colRows, p.pos);
-    const teFinalRecYpgScore = jmTeFinalRecYpg(colRows, p.pos);
-    const dcAgeCompositeScore = jmDcAgeComposite(p.dr, p.age, p.pos);
-
-    // === ELITE PROSPECT MISSING DATA HANDLING ===
-    // High draft capital players who skip the combine or have limited college data
-    // shouldn't be penalized — NFL teams invested premium picks based on private workouts,
-    // pro days, and film. Missing data ≠ bad data for these players.
-    // Strategy: leave missing scores as null so their weight redistributes to components
-    // we actually have data for, rather than imputing values that could be wrong.
-    const _dcPick = (p.dr != null && p.dr !== 'U') ? (typeof p.dr === 'number' ? p.dr : parseInt(p.dr)) : 999;
-    const _isEliteDC = !isNaN(_dcPick) && _dcPick <= 15;
-    const _isYoung = p.age != null && p.age <= 22;
-
-    // ═══ APR 2026 v9.1: SHORT-WR FEATURE CAP (flat 75) ═══
-    // Five WR features (yprr, prod, routeGrade, pff, yac) have near-zero
-    // correlation with NFL curveScore for short WRs (≤5'11") in the 2017-2024
-    // backtest (WR n=63 short vs 134 tall), vs. strong correlation (0.38 to
-    // 0.43) for tall WRs. Elite college scores on these features for small
-    // receivers tend to reflect manufactured touches, motion schemes, and
-    // one-read progressions that don't translate to NFL separation at size.
-    //
-    // Fix: flat cap at 75 on those five components for any WR with ht ≤ 5'11".
-    //   No DC tier — if you're short, your elite-range scores on these
-    //   features get capped at 75, regardless of where you were drafted.
-    //   Draft capital is still reflected separately through the `dc` component.
-    //
-    // Why flat beats tiered: tested all reasonable tier structures (R1-exempt,
-    // R1 cap 85 / D2 cap 80 / D3 cap 70, etc.). Flat 75 edged out tiered
-    // variants on ALL LOYO-P (+0.0041 vs +0.0037-0.0039) with cleaner
-    // philosophy: no WR gets a "pass" because NFL scouts also liked them.
-    // Ross (R1 bust) no longer ties Waddle (R1 hit); both get appropriately
-    // trimmed proportional to their component-score overshoots.
-    //
-    // Why 75 (not 70 or 80):
-    //   80 = underfits the signal (+0.0030 ALL LOYO-P, misses Moore-type cases)
-    //   75 = sweet spot  (+0.0041 ALL LOYO-P, preserves tier integrity)
-    //   70 = overfits   (+0.0054 ALL LOYO-P but Waddle drops out of Top Prospect
-    //                    tier; Spearman loses −0.006). Sharper at the cost of
-    //                    breaking legitimate-hit rankings.
-    //
-    // Backtest impact (2017-2024, n=525):
-    //   WR Pearson 0.5583 → 0.5670 (+0.0087)
-    //   WR Spearman 0.5443 → 0.5515 (+0.0072)
-    //   WR LOYO-P 0.5727 → 0.5792 (+0.0065)
-    //   WR LOYO-S 0.5337 → 0.5310 (−0.0027)
-    //   ALL LOYO-P 0.6110 → 0.6151 (+0.0041)
-    // RB/TE/QB unchanged. Cumulative with v9.0: ALL LOYO-P 0.601 → 0.615
-    // (~2× the total v6→v8.9 session gain).
-    //
-    // Why cap vs. weight-reduction: the cap only binds at scores above 75,
-    // where signal dies; sub-75 scores are still predictive. Reducing weight
-    // would also punish legitimate moderate scores on short WRs. Tested vs.
-    // multiplicative shrink (−0.005 Spearman loss) — the cap is strictly cleaner.
-    const _isShortWr = (p.pos === 'WR' && p.ht != null && p.ht <= 71);
-    function _capShortWr(s) {
-      if (!_isShortWr || s == null) return s;
-      return Math.min(s, 75);
+    let i = n - 1;
+    while (x < pts[i][0]) i--;
+    const h = pts[i + 1][0] - pts[i][0], t = (x - pts[i][0]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * pts[i][1] + (t3 - 2 * t2 + t) * h * pts.slopes[i] + (3 * t2 - 2 * t3) * pts[i + 1][1] + (t3 - t2) * h * pts.slopes[i + 1];
+  }
+  function _jmPercentile(z) {   // 0-100, normal curve (Abramowitz-Stegun 7.1.26)
+    const a = Math.min(4, Math.abs(z)), t = 1 / (1 + 0.3275911 * a / Math.SQRT2);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a / 2);
+    return 50 * (z >= 0 ? 1 + y : 1 - y);
+  }
+  // Every source spells some names its own way (D.J. / DJ, with or without Jr.). Exact spelling first, then letters only, and
+  // only when exactly one row fits. buildProspectData starts a fresh index, because the tables get patched after they load.
+  let _jmNameIndex = new Map();
+  function _jmKey(table, name) {
+    if (!table) return null;
+    if (table[name] != null) return name;
+    let ix = _jmNameIndex.get(table);
+    if (!ix) {
+      ix = Object.create(null);
+      for (const k in table) { const q = _pmNormName(k); ix[q] = q in ix ? null : k; }
+      _jmNameIndex.set(table, ix);
     }
+    return ix[_pmNormName(name)] || null;
+  }
+  function _jmByName(table, name) {
+    const k = _jmKey(table, name);
+    return k == null ? null : table[k];
+  }
 
-    // v10 inputs (see _JM_V10 above)
-    const _v10c = _JM_V10[p.pos] || null;
-    const careerPpgScore = (_v10c && p.fptsPerGame != null && isFinite(p.fptsPerGame) && (p.gp == null || p.gp >= 8))
-      ? _jmV10Cdf((p.fptsPerGame - _v10c.ppg[0]) / _v10c.ppg[1]) : null;
-    const tdRateScore = (_v10c && p.tdPg != null && isFinite(p.tdPg) && (p.gp == null || p.gp >= 8))
-      ? _jmV10Cdf((p.tdPg - _v10c.td[0]) / _v10c.td[1]) : null;
-    const athlScore = (() => {
-      if (!_v10c || typeof COMBINE_DATA === 'undefined') return null;
-      const cbA = COMBINE_DATA[p.name]; if (!cbA) return null;
-      const f = parseFloat(cbA.forty) || parseFloat(cbA.fortyProj) || null;   // projected forty counts until real testing lands
-      const v = parseFloat(cbA.vert) || null, b = parseFloat(cbA.broad) || null;
-      const zs = [];
-      if (f && f > 4 && f < 5.6) zs.push((_v10c.forty[0] - f) / _v10c.forty[1]);
-      if (v && v > 20 && v < 50) zs.push((v - _v10c.vert[0]) / _v10c.vert[1]);
-      if (b && b > 90 && b < 150) zs.push((b - _v10c.broad[0]) / _v10c.broad[1]);
-      if (!zs.length || (!f && zs.length < 2)) return null;   // need the forty, or both jumps
-      return _jmV10Cdf(zs.reduce((a, x) => a + x, 0) / zs.length);
-    })();
-
-    // Active scoring components only — dead entries removed:
-    //   tm (flat bonus only), nflYrr (always null), earlyDec (0 weight in all tables)
-    const scores = [
-      { key: 'age', score: ageScore },
-      { key: 'breakout', score: breakoutScore },
-      { key: 'prod', score: _capShortWr(prodScore) },
-      { key: 'conf', score: confScore },
-      { key: 'ras', score: rasScore },
-      { key: 'dc', score: dcScore },
-      { key: 'size', score: sizeScore },
-      { key: 'eff', score: effScore },
-      { key: 'mktShare', score: mktShareScore },
-      { key: 'improve', score: improveScore },
-      { key: 'rbRec', score: rbRecScore },
-      { key: 'qbRush', score: qbRushScore },
-      { key: 'dominator', score: dominatorScore },
-      { key: 'qbCtx', score: qbCtxScore },
-      { key: 'qbAccuracy', score: qbAccuracyScore },
-      { key: 'qbIntRate', score: qbIntRateScore },
-      { key: 'teRec', score: teRecScore },
-      { key: 'pff', score: _capShortWr(pffScore) },
-      { key: 'pffRecv', score: pffRecvScore },
-      { key: 'yprr', score: _capShortWr(yprrScore) },
-      { key: 'dropRate', score: dropRateScore },
-      { key: 'contested', score: contestedScore },
-      { key: 'yac', score: _capShortWr(yacScore) },
-      { key: 'routeGrade', score: _capShortWr(routeGradeScore) },
-      { key: 'adot', score: adotScore },          // NEW v7 (Apr 2026) — sweet-spot aDOT
-      { key: 'slotFit', score: slotFitScore },    // NEW v7 (Apr 2026) — slot-rate U-curve
-      { key: 'avoidedTackles', score: avoidedTacklesScore }, // NEW v8 (Apr 2026) — YAC / missed-tackle
-      { key: 'pbGrade', score: pbGradeScore },     // NEW v8 (Apr 2026) — TE-only pass-block grade
-      { key: 'yaco', score: yacoScore },
-      { key: 'forcedMissed', score: forcedMissedScore },
-      { key: 'elusive', score: elusiveScore },
-      { key: 'breakaway', score: breakawayScore },
-      { key: 'bigTime', score: bigTimeScore },
-      { key: 'turnoverRate', score: turnoverRateScore },
-      { key: 'colTrajectory', score: colTrajectoryScore },
-      { key: 'totalColFpts', score: totalColFptsScore },
-      { key: 'teFinalRecYpg', score: teFinalRecYpgScore },
-      { key: 'dcAgeComposite', score: dcAgeCompositeScore },
-      { key: 'careerPpg', score: careerPpgScore },   // v10 (Sep 30 2026)
-      { key: 'tdRate', score: tdRateScore },         // v10
-      { key: 'athl', score: athlScore },             // v10
-      // ═══ TEAMMATE-QUALITY (weighted component, April 2026) ═══
-      // p.tm carries the RAW production-blended teammate value (no multiplier).
-      // Normalize per position to a 0-100 sub-score so it plugs into the same
-      // weighted-average machinery as every other component:
-      //   WR: divide by 20 — empirical max 18.4 (Olave) → 92, with headroom for
-      //       future prospects with stronger teammate cohorts.
-      //   RB: divide by 30 — empirical max 32.2 (Brian Robinson) → 100. The
-      //       Alabama cohort is an outlier; smaller divisor would saturate the
-      //       top end, larger would compress the realistic 14-22 band too much.
-      //   TE: not used (weight=0 in JM_WEIGHTS), AUC 0.481 = noise.
-      //   QB: not used (calcTeammate returns null for QB).
-      // The cap at 100 is irrelevant for the final JM since this is one of many
-      // weighted inputs — a single component being maxed cannot push the blend
-      // to 100 unless every other component is also maxed.
-      { key: 'tm', score: (() => {
-        if (p.tm == null || p.tm <= 0) return null;
-        // WR: sqrt curve compresses the low end so low-tm prospects (Chase raw 7.1,
-        //     Davis raw 0.3, Hunter raw 1.8) aren't over-penalized, while still
-        //     rewarding elite QB rooms (raw ≥20 → 100). Resolves the Chase/Davis
-        //     tension where linear formula suppressed Chase at rank #9 despite
-        //     strong other components. Backtest: avg elite-rookie rank 9.3 → 8.7.
-        if (p.pos === 'WR') return Math.min(100, Math.sqrt(p.tm / 20) * 100);
-        if (p.pos === 'RB') return Math.min(100, p.tm / 30 * 100);
-        return null;  // TE/QB: unused
-      })() }
-    ];
-
-    // Calculate floor score (starter rate calibrated)
-    // Weight tables only contain non-zero keys, so use (w || 0) for missing entries.
-    let floorWeight = 0, floorSum = 0;
-    let totalPossibleWeight = 0;
-    scores.forEach(s => {
-      const w = wFloor[s.key] || 0;
-      totalPossibleWeight += w;
-      if (s.score != null && w > 0) {
-        floorWeight += w;
-        floorSum += s.score * w;
-      }
-    });
-
-    // Data coverage: what % of the total weight do we actually have data for?
-    const dataCoverage = totalPossibleWeight > 0 ? Math.round((floorWeight / totalPossibleWeight) * 100) : 0;
-    // v10.7 (Dec 21 2026): a tight end with no birthday on file is scored as an average-aged one (69 = mean age score of the
-    // 203 tight ends drafted 2010-2025). Leaving age out, as every other missing input is, cost them ~5 points because age
-    // scores run far above the rest. Hiding a third / two thirds of the birthdays at random: .584 / .571 with the average
-    // against .577 / .562 left out, better in 110 and 125 of 150 tries. Not counted as known data above.
-    const _teNoBday = p.pos === 'TE' && ageScore == null && !_useDevyWeights;
-    if (_teNoBday) { const w = wFloor.age || 0; floorWeight += w; floorSum += 69 * w; }
-    // Count how many of the 17 components have data
-    const dataCount = scores.filter(s => s.score != null).length;
-
-    // Calculate ceiling score (elite rate calibrated)
-    let ceilWeight = 0, ceilSum = 0;
-    scores.forEach(s => {
-      const w = wCeil[s.key] || 0;
-      if (s.score != null && w > 0) {
-        ceilWeight += w;
-        ceilSum += s.score * w;
-      }
-    });
-    if (_teNoBday) { const w = wCeil.age || 0; ceilWeight += w; ceilSum += 69 * w; }
-
-    if (floorWeight === 0) return null;
-
-    const floorRaw = floorSum / floorWeight;
-    const ceilRaw = ceilWeight > 0 ? ceilSum / ceilWeight : floorRaw;
-
-    // Blend: 60% floor (starter hit rate) + 40% ceiling (elite hit rate).
-    // Configurable via window._jmFloorPct for testing.
-    const _floorPct = window._jmFloorPct || 0.60;
-    const blended = floorRaw * _floorPct + ceilRaw * (1 - _floorPct);
-
-    // Games played bonus/penalty
-    // Only penalize very low GP (small sample concern) — this is defensible even with
-    // incomplete data because if we only have <15 games, sample IS small regardless.
-    // We don't bonus high GP or penalize high GP because GP tracking is inconsistent
-    // across eras and some players have more complete records than others.
-    // EXCEPTION: Elite draft picks who are young get reduced penalty — the team saw enough
-    // in limited reps to invest a premium pick.
-    let gpAdj = 0;
-    if (p.gp != null) {
-      if (p.gp < 15) gpAdj = -3;
-      else if (p.gp < 20) gpAdj = -1.5;
-      // Reduce penalty for elite DC + young: team invested despite small sample
-      if (gpAdj < 0 && _isEliteDC && _isYoung) {
-        gpAdj = gpAdj * 0.3; // Reduce by 70%
-      } else if (gpAdj < 0 && _isEliteDC) {
-        gpAdj = gpAdj * 0.5; // Reduce by 50% for elite DC regardless of age
-      }
-    }
-    // Also reduce penalty when GP data is completely missing (null) for elite prospects
-    // Missing GP ≠ few GP — it's just incomplete data
-    if (p.gp == null && _isEliteDC) gpAdj = 0;
-
-    // Early declare bonus: if player produced at elite level but only played 2-3 college seasons,
-    // they were so good they left early — strong upside signal for RB/WR
-    if (p.pos === 'RB' || p.pos === 'WR') {
-      const cs = colRows;
-      if (cs && cs.length <= 3 && cs.length >= 2 && p.bestPpg > 0) {
-        const prodThresh = p.pos === 'RB' ? 14 : 11;
-        if (p.bestPpg >= prodThresh && p.age != null && p.age <= 21.5) {
-          gpAdj += 2;  // Young + productive + declared early = strong signal
-        }
-      }
-    }
-
-    // ═══ BUST PENALTY SYSTEM (VISUAL/DIAGNOSTIC ONLY) ═══
-    // NOT applied to the final JM score — the underlying factors (breakout age, RAS, etc.)
-    // are already captured by the weighted components. Applying bust penalties would double-count.
-    // These values are returned in the result object for UI display (red flag indicators).
-    // Derived from Section 12 analysis of Rd 1-2 busts vs hits (2010-2022).
-    let bustAdj = 0;
-
-    const hasBo = p.breakoutAge != null || p.breakoutPpg != null;
-    const boAge = p.breakoutAge;
-    const isOld = p.age != null && p.age >= 22;
-
-    if (p.pos === 'QB') {
-      // QB: No breakout = 43% bust rate vs 18% for those with breakout (25% gap)
-      if (!hasBo) bustAdj -= 5;
-      // Late breakout compounds the risk
-      if (boAge != null && boAge >= 22.5) bustAdj -= 5;
-      else if (boAge != null && boAge >= 21.5) bustAdj -= 3;
-      // Old + no breakout is the worst combo (21% of busts vs 12% of hits)
-      if (isOld && !hasBo) bustAdj -= 4;
-      // PFF Film Risk: low final grade, regression, or one-year wonder
-      // Data showed 8.6pt gap between GREAT and BAD QBs on PFF grades
-      if (p.pffRisk >= 2) bustAdj -= 4;
-      else if (p.pffRisk === 1) bustAdj -= 2;
-
-      // ── SAMPLE-SIZE & DATA-QUALITY RED FLAGS (added Apr 2026) ──────────────
-      // Designed to catch the Trey Lance / Zach Wilson archetype: high draft
-      // capital + good surface stats but the underlying sample/grades don't
-      // support the projection. Validated against the 2017-2024 QB cohort —
-      // only fires on Lance, Wilson, Fields, and Anthony Richardson; doesn't
-      // touch any legit Day-1 QB (Lawrence, Burrow, Mahomes, Allen, Stroud,
-      // Caleb, Daniels, Maye, Bryce, etc. all have either P5 + multiple
-      // productive seasons or a real PFF grade).
-
-      // FCS competition penalty (Lance @ NDSU/MVFC is the only example in
-      // 2017-2024). FCS pass-rush, secondary, and overall tape are not NFL-
-      // translatable; production stats are fundamentally untrusted.
-      const _fcsConfs = new Set(['FCS','MVFC','Missouri Valley','Big Sky','CAA',
-        'Patriot','Ivy','OVC','MEAC','SWAC','Pioneer','SoCon','Southland',
-        'NEC','Big South','UAC']);
-      if (p.lastConf && _fcsConfs.has(p.lastConf)) bustAdj -= 7;
-
-      // Very limited college sample (~1 productive season). 22 games is the
-      // empirical threshold — Mahomes/Allen/Stroud all sit ≥25, true
-      // one-year wonders sit ≤22 (Lance 17, Fields 22, Richardson 22).
-      if (p.gp != null && p.gp <= 22) bustAdj -= 3;
-
-      // Day-1 QB drafted with NO PFF film grade = low-evaluation-confidence
-      // pick (every legitimate Day-1 QB in our dataset has a PFF grade).
-      // Catches Lance + Wilson; doesn't fire on Lawrence, Burrow, Mahomes,
-      // Stroud, Bryce, Caleb, Maye, Daniels, etc.
-      const _qbPickN = (typeof p.dr === 'number') ? p.dr : (p.dr === 'U' ? 999 : parseInt(p.dr));
-      if (!isNaN(_qbPickN) && _qbPickN <= 32 && (p.pffGrade == null || p.pffGrade === 0)) {
-        bustAdj -= 4;
-      }
-    }
-
-    if (p.pos === 'RB') {
-      // RB: No breakout = 20% bust vs 12% hit
-      if (!hasBo) bustAdj -= 3;
-      // v10.8 (Dec 21 2026): the low yards-per-carry penalty (-4 under 5.0, -2 under 5.5) is gone. Yards per carry is
-      // already in the grade (efficiency input + backfield context), so it counted twice. 323 drafted backs, 2010-25:
-      // agreement with real careers .599 -> .609 without it, dropped every time a class was left out, and random
-      // players docked the same amount beat it 593 times in 600.
-      // Old + no breakout
-      if (isOld && !hasBo) bustAdj -= 2;
-
-      // ── COMBINE-WARRIOR-NO-PRODUCTION (added Apr 2026) ────────────────────
-      // RB with elite athleticism but limited college production = workout
-      // riser without on-field translation. Catches Trey Sermon archetype.
-      // Validated: every RB stud with RAS ≥ 9.0 has bestPpg ≥ 21+
-      // (Bijan/Hall/Taylor/Etienne/Brown all clear). Cook (8.75) below threshold.
-      if (p.ras != null && p.ras >= 9.0 && p.bestPpg != null && p.bestPpg < 18) {
-        bustAdj -= 3;
-      }
-    }
-
-    if (p.pos === 'WR') {
-      // WR: No breakout = 26% bust vs 13% hit; late breakout ≥21.5 = 38% bust vs 19% hit
-      if (!hasBo) bustAdj -= 5;
-      if (boAge != null && boAge >= 22.5) bustAdj -= 6;
-      else if (boAge != null && boAge >= 21.5) bustAdj -= 4;
-      else if (boAge != null && boAge >= 20.5) bustAdj -= 2;  // NEW: borderline late (Top-50 busts avg BO 20.0 vs hits 19.1)
-      // "Athletic freak trap": high RAS + late/no breakout (Perriman, Kevin White, etc.)
-      // Busts averaged 7.8 RAS vs hits 7.5 — busts are MORE athletic but can't produce
-      if (p.ras != null && p.ras >= 9.0 && (!hasBo || (boAge != null && boAge >= 21.5))) bustAdj -= 3;
-      // Old + no breakout
-      if (isOld && !hasBo) bustAdj -= 3;
-      // Day-2 WR with sub-threshold college production is a clean bust signal
-      // (Top-32 version audited out — caught hits Ridley/Aiyuk/Jeudy/Q.Johnston,
-      // only 1 bust N'Keal Harry. First-round capital too noisy for this rule.)
-      const _pickN = (typeof p.dr === 'number') ? p.dr : (p.dr === 'U' ? 999 : parseInt(p.dr));
-      if (!isNaN(_pickN) && p.bestPpg != null && p.bestPpg > 0) {
-        if (_pickN >= 33 && _pickN <= 50 && p.bestPpg < 15) bustAdj -= 2;
-      }
-
-      // ── HIGH-PICK BURNER WITHOUT PRODUCTION (added Apr 2026) ──────────────
-      // Day 1-2 WR (pick ≤ 70) with elite RAS but college ppg < 18 = drafted
-      // on athletic profile, not on-field production. Lit case: Henry Ruggs
-      // (pick 12, RAS 9.54, ppg 15.5, ZERO NFL fpts) and Marvin Mims (pick 63,
-      // 9.41, 16.4). Pick filter (≤70) protects Nico Collins (pick 89, RAS
-      // 9.57, ppg 13.8 — late-round developmental). Production filter
-      // (ppg < 18) protects Brian Thomas (RAS 9.84, ppg 23.9).
-      if (!isNaN(_pickN) && _pickN <= 70 && p.ras != null && p.ras >= 9.0 &&
-          p.bestPpg != null && p.bestPpg < 18) {
-        bustAdj -= 4;
-      }
-    }
-
-    if (p.pos === 'TE') {
-      // TE: No breakout is the #1 signal — 38% of busts vs 0% of hits (37.5% gap!)
-      if (!hasBo) bustAdj -= 8;
-      // Late breakout
-      if (boAge != null && boAge >= 22.5) bustAdj -= 5;
-      else if (boAge != null && boAge >= 21.5) bustAdj -= 3;
-      // Low RAS for TE is significant (7.7 busts vs 8.5 hits, 9.2% gap)
-      if (p.ras != null && p.ras < 5.0) bustAdj -= 3;
-      // Old + no breakout
-      if (isOld && !hasBo) bustAdj -= 5;
-
-      // ── OLD DAY-3 TE WITH WEAK PRODUCTION (added Apr 2026) ────────────────
-      // Senior-year TEs drafted late with sub-17 ppg. Catches Hopkins
-      // (23.1/pick 136/16.9), Kolar (22.9/128/14.5), Granson, Whyle, Cole
-      // Turner. Pick filter (>100) protects LaPorta (34) and Kraft (78).
-      const _tePickN = (typeof p.dr === 'number') ? p.dr : (p.dr === 'U' ? 999 : parseInt(p.dr));
-      if (!isNaN(_tePickN) && _tePickN > 100 && p.age != null && p.age >= 22.5 &&
-          p.bestPpg != null && p.bestPpg < 17) {
-        bustAdj -= 3;
-      }
-    }
-
-    // ═══ ELITE PROSPECT MISSING DATA MITIGATION ═══
-    // When bust penalties stem from MISSING data (not bad data) and the player has
-    // elite draft capital + young age, reduce the penalty. NFL teams invested a premium
-    // pick — missing college stats ≠ bad prospect, often just incomplete data coverage.
-    // Only mitigate "no breakout" penalties, NOT "late breakout" or other red flags
-    // that come from actual data showing concerning patterns.
-    if (bustAdj < 0 && _isEliteDC && !hasBo) {
-      // Check if breakout is missing due to data gaps vs genuinely no production
-      const _hasProd = p.bestPpg != null && p.bestPpg > 0;
-      const _hasGp = p.gp != null && p.gp > 0;
-      if (!_hasGp || !_hasProd) {
-        // Missing GP or production data — penalties are from data gaps, not red flags
-        if (_isYoung) {
-          bustAdj = Math.round(bustAdj * 0.25); // Reduce by 75% — young + elite DC + data gap
-        } else {
-          bustAdj = Math.round(bustAdj * 0.5);  // Reduce by 50% — elite DC + data gap
-        }
-      }
-    }
-
-    // ═══ SLEEPER BONUS SYSTEM (VISUAL/DIAGNOSTIC ONLY) ═══
-    // NOT applied to the final JM score — used for UI display only (sleeper indicators).
-    // The underlying traits are already captured by weighted components.
-    // Derived from Section 13 analysis of Rd 3+/UDFA hits vs misses (2010-2022).
-    let sleeperAdj = 0;
-    const isLateRound = (p.dr === 'U') || (typeof p.dr === 'number' && p.dr >= 65) || (typeof p.dr === 'string' && parseInt(p.dr) >= 65);
-
-    if (isLateRound) {
-      if (p.pos === 'QB') {
-        // QB: RAS is the #1 sleeper signal (13.8% gap). Dak 8.2, Russ 8.8, Tyrod 9.7
-        if (p.ras != null && p.ras >= 8.0) sleeperAdj += 2;
-      }
-
-      if (p.pos === 'RB') {
-        // RB: Has breakout is #1 (23.1% gap!) — 93% of hits vs 70% of misses
-        // Use best-of combo logic: pick the strongest signal, don't stack everything
-        if (boAge != null && boAge <= 20.5 && p.age != null && p.age <= 22) {
-          sleeperAdj += 4; // Young + early breakout = strongest combo
-        } else if (boAge != null && boAge <= 20.5) {
-          sleeperAdj += 3; // Early breakout alone
-        } else if (hasBo) {
-          sleeperAdj += 2; // Has breakout but not early
-        }
-        // Athletic bonus (independent, smaller)
-        if (p.ras != null && p.ras >= 8.0 && p.age != null && p.age <= 22) sleeperAdj += 1;
-      }
-
-      if (p.pos === 'WR') {
-        // WR: Has breakout = 84% hits vs 65% misses (19.3% gap)
-        // Best-of combo logic
-        if (boAge != null && boAge <= 20.5 && p.age != null && p.age <= 21.5) {
-          sleeperAdj += 4; // Young + early breakout = strongest (18% hits vs 5% misses)
-        } else if (boAge != null && boAge <= 20.5) {
-          sleeperAdj += 3; // Early breakout
-        } else if (hasBo && p.age != null && p.age <= 22) {
-          sleeperAdj += 2; // Young + breakout
-        } else if (hasBo) {
-          sleeperAdj += 1; // Has breakout but nothing else special
-        }
-      }
-
-      if (p.pos === 'TE') {
-        // TE: RAS + breakout combo is the killer signal (29% vs 3%, nearly 10x)
-        if (p.ras != null && p.ras >= 7.0 && boAge != null && boAge <= 21) {
-          sleeperAdj += 4; // RAS + early breakout = strongest TE combo
-        } else if (boAge != null && boAge <= 20.5) {
-          sleeperAdj += 3; // Early breakout (29% vs 7%, 4x)
-        } else if (p.ras != null && p.ras >= 8.0 && p.age != null && p.age <= 22) {
-          sleeperAdj += 3; // High RAS + young (19% vs 4%, 4.8x)
-        } else if (hasBo) {
-          sleeperAdj += 2; // Has breakout
-        }
-      }
-
-      // Hard cap: sleeper bonus can never exceed these values
-      const sleeperCap = { QB: 2, RB: 5, WR: 4, TE: 4 };
-      sleeperAdj = Math.min(sleeperAdj, sleeperCap[p.pos] || 4);
-    }
-
-    // ═══ QB SHORT HEIGHT PENALTY ═══
-    // Data shows height is purely a threshold for QBs, not a curve.
-    // 6'1"+ all have similar success rates (50-71%) — no advantage to being taller.
-    // Below 6'1" the risk climbs sharply: only Brees (6'0") and Wilson (5'11") succeeded.
-    // Applied as a flat penalty rather than a weighted component.
-    //
-    // POCKET-ONLY MODIFIER (Apr 2026 v6): Bryce Young (5'10", qbRush 1.7) showed
-    // that the flat -6 was too generous when the QB also lacks rushing ability.
-    // Mobile sub-6'1" QBs (Kyler, Lamar) can extend plays with their legs;
-    // pocket-only short QBs have neither sight lines nor escape valves. Empirically,
-    // the only sub-6'1" QBs who hit had elite rushing (Murray) or singular accuracy
-    // outlier status (Brees). Doubling the penalty for low-rush short QBs.
-    let htPenalty = 0;
-    if (p.pos === 'QB' && p.ht != null) {
-      const _pocketOnly = p.qbRushFppg != null && p.qbRushFppg < 4;
-      if (p.ht <= 69) htPenalty = _pocketOnly ? -12 : -8;       // <5'10"
-      else if (p.ht <= 70) htPenalty = _pocketOnly ? -10 : -6;  // 5'10" (Bryce / Kyler split)
-      else if (p.ht <= 71) htPenalty = _pocketOnly ? -7  : -4;  // 5'11"
-      else if (p.ht <= 72) htPenalty = -2;                       // 6'0" (Brees territory)
-      // 6'1"+ (73+) = no penalty
-    }
-
-    // ═══ QB YOUNG-PHENOM TRIPLE-CAP PENALTY (Apr 2026 v6) ═══
-    // Caleb Williams (92.3 → curve 57.2 hit) and Bryce Young (78.2 → curve 32.1
-    // contributor) both maxed out three correlated signals — age, breakout, and
-    // PFF grade — which compound to inflate JM beyond what NFL outcomes support.
-    // Burrow (age=69), Lawrence (breakout=67), Herbert (pff=78) each had at least
-    // one of the three sub-elite, and all converted to studs. The pattern is
-    // "young pocket phenom with college film love" — a known class of overrated QBs.
-    // Apply -5 only when ALL THREE are ≥85 (true triple-max).
-    let qbPhenomTripleAdj = 0;
-    if (p.pos === 'QB' && ageScore != null && breakoutScore != null && pffScore != null) {
-      if (ageScore >= 85 && breakoutScore >= 85 && pffScore >= 85) {
-        qbPhenomTripleAdj = -5;
-      }
-    }
-
-    // ═══ TEAMMATE BONUS — BONUS-ONLY MODE (April 2026 v3) ═══
-    // tm is a one-sided additive bonus (not a weighted feature).
-    //   WR: active, de-stacked with SG (v8.7 logic below suppresses tm when
-    //     SG fires). For WRs not hitting SG's triple-gate, tm still provides
-    //     signal for Day-1-2 hits like MHJ, Odunze, McConkey that have
-    //     moderate cohorts but don't cross SG's threshold.
-    //   RB: active — tm is the RB situation signal. Empirically load-bearing:
-    //     removing hurts RB Pearson -0.006 / Spearman -0.013.
-    //   TE, QB: never used (AUC ≈ 0.48 = noise for TE; null for QB).
-    //
-    // Formulas:
-    //   WR: bonus = min(3, max(0, (raw_tm − 10) × 0.3)) — 0 below raw=10, +3 cap at raw=20
-    //   RB: bonus = min(3, max(0, (raw_tm −  5) × 0.5)) — 0 below raw=5, +3 cap at raw=11
-    //
-    // RB OUTLIER KICKER (Apr 24 2026): +2 extra when the prospect fits the
-    // "NFL saw the talent despite backup role" profile:
-    //   • dcScore ≥ 55 (roughly pick ≤ 32 for RBs — real NFL validation)
-    //   • bestPpg < 14 (production was suppressed, not just average)
-    //   • raw_tm ≥ 15 (teammate was truly elite, not moderate)
-    // Only hits when all three gates fire. Designed for profiles like
-    // Jadarian Price (pk 32 behind Love pk 3). Day-3 RBs with elite teammates
-    // (Ford, Mason, Estime) don't qualify — NFL didn't validate them the same way.
-    let tmBonus = 0;
-    // EXPERIMENT: target/carry-competition adjustment (window._JM_EXP.tmComp = {WR: k, RB: k}).
-    // k*(0.6 - share)*100 JM points, clamped +-6. Off unless the flag is set (harness LOYO test).
-    let tmCompAdj = 0;
-    {
-      const _exp = (typeof window !== 'undefined' && window._JM_EXP) ? window._JM_EXP : null;
-      if (_exp && _exp.tmComp && p.tmCompShare != null && (p.pos === 'WR' || p.pos === 'RB')) {
-        const _k = (typeof _exp.tmComp === 'object') ? (_exp.tmComp[p.pos] || 0) : Number(_exp.tmComp) || 0;
-        tmCompAdj = Math.max(-6, Math.min(6, _k * (0.6 - p.tmCompShare) * 100));
-      }
-      // EXPERIMENT: RB holding up against NFL-caliber fronts (window._JM_EXP.rbNfl = k).
-      // k*(pct - 0.5)*100 JM points, clamped +-6; pct = percentile of PPG vs defenses with many
-      // future-drafted front-seven players / overall PPG (window.JM_COMP_EXP.rbNfl, injected only by
-      // scripts/jm_optimize.js --exp comp). Inert on the site.
-      if (_exp && _exp.rbNfl && p.pos === 'RB' && window.JM_COMP_EXP && window.JM_COMP_EXP.rbNfl
-          && window.JM_COMP_EXP.rbNfl[p.name] != null) {
-        tmCompAdj += Math.max(-6, Math.min(6, Number(_exp.rbNfl) * (window.JM_COMP_EXP.rbNfl[p.name] - 0.5) * 100));
-      }
-      // v10.4 (Dec 21 2026): RB BACKFIELD CONTEXT. College yards per carry against the other backs on his
-      // own team + best-season receiving yards per team pass attempt, ranked inside his draft class
-      // (data/jm_rb_backfield.js, scripts/build_rb_backfield.py). k*(pct - 0.5)*100 JM points, clamped +-6.
-      // Backtest 2017-24 (143 RBs), k picked on 7 classes and scored on the 8th: Spearman .639 -> .663,
-      // tier penalty .287 -> .238; no-pick model .486 -> .505; 0 of 250 within-class shuffles matched it.
-      // Harness switches: window._JM_EXP.noRbCtx = true (off), window._JM_EXP.rbCtxK = k (override).
-      const _rbCtx = (typeof window !== 'undefined') ? window.JM_RB_BACKFIELD : null;
-      if (p.pos === 'RB' && _rbCtx && _rbCtx.pct && _rbCtx.pct[p.name] != null && !(_exp && (_exp.noRbCtx || _exp.rbNfl))) {
-        const _rbK = (_exp && _exp.rbCtxK != null) ? Number(_exp.rbCtxK) : (Number(_rbCtx.k) || 0);
-        tmCompAdj += Math.max(-6, Math.min(6, _rbK * (_rbCtx.pct[p.name] - 0.5) * 100));
-      }
-    }
-    if (p.tm != null && p.tm > 0) {
-      if (p.pos === 'WR') {
-        tmBonus = Math.min(3, Math.max(0, (p.tm - 10) * 0.3));
-      } else if (p.pos === 'RB') {
-        tmBonus = Math.min(3, Math.max(0, (p.tm - 5) * 0.5));
-        // Outlier kicker: high-DC + suppressed production + elite teammate
-        if (dcScore != null && dcScore >= 55 &&
-            p.bestPpg != null && p.bestPpg < 14 &&
-            p.tm >= 15) {
-          tmBonus += 2;
-        }
-      }
-    }
-
-    // ═══ QB DC×RAS INTERACTION BONUS ═══
-    // Data: HiDC+HiRAS QBs avg 966 career fpts vs HiDC+LoRAS avg 785 (+23%)
-    // But LoDC+HiRAS = 190 vs LoDC+LoRAS = 189 (zero difference).
-    // Athletic QBs with elite draft capital (Josh Allen, Justin Herbert archetype)
-    // outperform at a rate that exceeds the sum of DC + RAS individually.
-    // Only applies when BOTH are strong — RAS alone is worthless for late-round QBs.
-    let dcRasBonus = 0;
-    if (p.pos === 'QB' && dcScore != null && rasScore != null) {
-      if (dcScore >= 60 && rasScore >= 70) {
-        dcRasBonus = 3; // Strong bonus: elite DC + elite RAS
-      } else if (dcScore >= 50 && rasScore >= 60) {
-        dcRasBonus = 1.5; // Moderate bonus: good DC + good RAS
-      }
-    }
-
-    // ═══ WR DC-PRODUCTION MISMATCH PENALTY (APPLIED) — Day-2 only ═══
-    // Pick 33-50 WRs with <15 college ppg is a high-confidence bust signal
-    // (Mingo, Thornton, Hamler; zero hits in audit).
-    // The Top-32 version was tested and REMOVED: it caught Ridley, Aiyuk, Jeudy,
-    // Q. Johnston (all hits) and only N'Keal Harry (bust). First-round capital
-    // papers over sub-threshold college production often enough that penalizing
-    // it is net harmful.
-    let dcProdPenalty = 0;
-    if (p.pos === 'WR' && p.bestPpg != null && p.bestPpg > 0) {
-      const _pickWr = (typeof p.dr === 'number') ? p.dr : (p.dr === 'U' ? 999 : parseInt(p.dr));
-      if (!isNaN(_pickWr)) {
-        if (_pickWr >= 33 && _pickWr <= 50 && p.bestPpg < 15) dcProdPenalty = -2;
-      }
-    }
-
-    // ═══ v8 (Apr 23 2026): G5/FCS/Ind WR HIGH-PICK PENALTY ═══
-    // Recent-era (2020-2024) data: EVERY non-P5 WR drafted in Rd 1-2 (pick ≤ 64)
-    // busted. 6-for-6 bust rate: Claypool (49, Ind), Skyy Moore (54, MAC),
-    // Eskridge (56, MW), plus Corley (65 — just outside), Tolbert (88),
-    // McCaffrey (100). Pre-2020 era had Cooper Kupp as the legitimate small-
-    // school counterexample, but Kupp was pick 69 (outside gate) and was FCS
-    // — the gate ≤ 64 protects Kupp-archetype Rd 3+ sleepers.
-    //
-    // The mechanism the model is missing: production stats at G5/FCS schools
-    // are inflated by weak competition. The model treats Corey Davis's 28 ppg
-    // at Western Michigan identically to Justin Jefferson's at LSU. This
-    // asymmetric penalty specifically targets the overdraft failure mode
-    // (high-DC small-school WRs whose inflated college stats mislead the
-    // scouting community AND the model).
-    //
-    // Validated: applied to deployed JM, +0.0028 Pearson r and +0.0017 Spearman
-    // ρ vs curveScore on 2020-2024 backtest (n=138 recent WRs).
-    //
-    // Applied as a separate term so it doesn't get swallowed by the bustAdj
-    // -10 cap (which exists to prevent stacking of cosmetic bust flags).
-    let g5HighPickWrPenalty = 0;
-    if (p.pos === 'WR' && p.dr != null) {
-      const _pickG5 = (typeof p.dr === 'number') ? p.dr : (p.dr === 'U' ? 999 : parseInt(p.dr));
-      if (!isNaN(_pickG5) && _pickG5 <= 64) {
-        const _nonP5Confs = new Set([
-          'AAC','American Athletic','Mountain West','MW','Sun Belt','MAC',
-          'Mid-American','C-USA','Conference USA','Ind','FBS Independents',
-          'MVFC','CAA','Ivy','Patriot','Big Sky','Southern','SWAC','Big South-OVC','FCS'
-        ]);
-        if (p.lastConf && _nonP5Confs.has(p.lastConf)) {
-          g5HighPickWrPenalty = -10;
-        }
-      }
-    }
-
-    // ═══ v8.10 (Apr 23 2026): G5 RB GRADUATED PENALTY ═══
-    // RB backtest 2017-2024 (n=141): G5 hit rate 10% vs P5 27.6%. Bust rate
-    // is similar (65% vs 61%), but G5 RBs have far fewer STUDS (1/20 = 5% vs
-    // 14/98 = 14% for P5). Above contributor tier is essentially unreachable
-    // for G5 RBs drafted outside the top 10.
-    //
-    // Graduated penalty by pick range, respecting observed patterns:
-    //   pick 1-10:     0   — "Jeanty exception" (top-10 G5 RBs CAN be studs)
-    //   pick 11-32:   -3   — Penny zone (Rashaad Penny injury caveat — gentle)
-    //   pick 33-100:  -6   — PRIMARY target: Henderson/Spears/Singletary/Gibson
-    //                        /Mattison zone — the classic AAC/MW Day 2-3 trap
-    //   pick 101-200: -3   — moderate (catches some Day 3 overshoots)
-    //   pick 201+:     0   — Aaron-Jones-archetype late-Day-3 UDFA zone
-    //
-    // Notre Dame / BYU / Army / Navy are Independents per conf label but
-    // recruit at P5 level — whitelist them. Jeremiyah Love (Notre Dame) etc.
-    //
-    // Backtest validation: applying this penalty correctly drops Henderson
-    // (JM 71.4 → 65.4), Spears (65.3 → 59.3), Singletary (59.9 → 53.9),
-    // Gibson (59.4 → 53.4). No impact on Jeanty (top-10 exempt),
-    // Jeremiyah Love (ND override), or any P5 RB. Zero collateral on
-    // the 14-player P5 hit reference set.
-    // ═══ v8.11 (Apr 23 2026): QB LATE-PICK / UDFA PENALTY ═══
-    // QB backtest 2017-2024 (n=69 drafted + UDFA): hit rate is a CLIFF by pick.
-    //   pick 1-10   n=20  HR=75.0%
-    //   pick 11-32  n=8   HR=62.5%
-    //   pick 33-64  n=5   HR=20.0%  (Jalen Hurts the one hit)
-    //   pick 65-100 n=7   HR= 0.0%  (0/7 bust: Mills, Ridder, Rudolph, Willis, Webb, Grier, Mond)
-    //   pick 101-200 n=22 HR= 0.0%  (0/22 hit; 20 bust, 2 contrib)
-    //   pick 201-260 n=6  HR= 0.0%
-    //   UDFA        n=4   HR= 0.0%  (Huntley/Browning/Rypien/Rush — all backups)
-    //
-    // Naive "predict hit if pick ≤ 32" achieves 85.5% accuracy / 71.4% precision / 90.9% recall.
-    // DC is the highest-correlated QB feature (r=0.657 with NFL curveScore).
-    //
-    // Graduated penalty by pick range (validated end-to-end on focus set):
-    //   pick  1-100:     0   (normal — keep v7 weighted DC behavior)
-    //   pick 101-200:   -5   (0/22 hit historically)
-    //   pick 201-260:   -7   (0/6 hit — Mr. Irrelevant zone; Purdy outlier accepted)
-    //   pick = 'U':    -12   (NFL consensus rejection — catches Huntley et al.)
-    //
-    // Target outlier: Tyler Huntley (UDFA, JM 53.9) drops to 41.2 (Contributor tier).
-    // Other UDFAs (Browning/Rypien/Rush) drop to appropriate Depth/Lottery tier.
-    // Zero collateral on any pick 1-100 QB (Mahomes/Lamar/Hurts/Herbert all untouched).
-    let qbLatePickPenalty = 0;
-    if (p.pos === 'QB' && p.dr != null) {
-      if (p.dr === 'U') {
-        qbLatePickPenalty = -12;  // UDFA — league-wide consensus rejection
-      } else {
-        const _pickQb = (typeof p.dr === 'number') ? p.dr : parseInt(p.dr);
-        if (!isNaN(_pickQb)) {
-          if      (_pickQb >= 201) qbLatePickPenalty = -7;
-          else if (_pickQb >= 101) qbLatePickPenalty = -5;
-        }
-      }
-    }
-
-    // ═══ v8.12 (Apr 23 2026): QB CLASS-STRENGTH BONUS ═══
-    // A pick-3 QB in a stacked class (2024: Caleb/Daniels/Maye) is a different animal
-    // from a pick-3 QB in a weak class. The current DC curve treats them identically
-    // (pick 3 → dc score 70). This rule looks at QBs drafted ABOVE the current QB in
-    // the same year; if those above-QBs are elite (JM ≥ 80), give the current QB a bonus.
-    //
-    // Gated to picks 2-6 only. Extended from 2-5 to include Justin Herbert (pick 6
-    // 2020, stud) — he qualifies with Burrow as the elite above him. Pick 7+ still
-    // excluded: if a QB slides past pick 6 even in a stacked class, the pick itself
-    // signals real prospect-quality gap. (Empirically, Josh Allen at pick 7 doesn't
-    // qualify anyway — his Wyoming PFF sample fails the own-PFF gate.)
-    //
-    // Gate on own PFF ≥ 77 prevents propping up busts like Zach Wilson (own PFF ~72)
-    // or Trey Lance (FCS, limited PFF sample) who had elite QBs picked above them.
-    //
-    // Formula: bonus = min(5, eliteAboveCount × 2.5)
-    //   → 1 elite above → +2.5    2+ elite above → +5 (cap)
-    //
-    // Validated on 2017-2024 backtest at pick ≤ 5: 4 QBs qualify (Darnold, Tua,
-    // Daniels, Maye). All 4 are hit/stud. 100% hit rate with the pick-5 cap
-    // (Rosen pick 10 and Herbert pick 6 no longer apply).
-    //
-    // Implementation: fires in a second pass inside buildProspectData (_jmCache bust +
-    // re-calcJM). The in-function rule uses recursive calcJM(aq, {skipClassBonus:true})
-    // so the above-QB's bust penalties (if any) are already reflected in their JM.
-    let qbClassStrengthBonus = 0;
-    if (!_skipClassBonus && p.pos === 'QB' && p.dr != null && p.draftYr) {
-      const _pickCb = (typeof p.dr === 'number') ? p.dr : parseInt(p.dr);
-      if (!isNaN(_pickCb) && _pickCb >= 2 && _pickCb <= 6) {
-        const _ownPffCb = (p.pffGrade != null) ? p.pffGrade : 0;
-        if (_ownPffCb >= 77) {
-          const _allData = window._pmBuildCache || [];
-          let _eliteAbove = 0;
-          for (const _aq of _allData) {
-            if (_aq.pos !== 'QB' || _aq.name === p.name) continue;
-            if (_aq.draftYr !== p.draftYr) continue;
-            if (_aq.dr == null) continue;
-            const _aqPick = (typeof _aq.dr === 'number') ? _aq.dr : parseInt(_aq.dr);
-            if (isNaN(_aqPick) || _aqPick >= _pickCb) continue;
-            // Recursive call — base JM only (skip class-strength to avoid infinite loop)
-            const _aqR = calcJM(_aq, { skipClassBonus: true });
-            if (_aqR && _aqR.jm >= 80) _eliteAbove++;
-          }
-          qbClassStrengthBonus = Math.min(7, _eliteAbove * 3.5);
-        }
-      }
-    }
-
-    // ═══ TE SCHOOL FACTORY BONUS (v8.1 — Apr 23 2026) ═══
-    // TEs from schools that have historically produced multiple NFL TE hits get a
-    // modest bonus. Clearest example: Iowa (4-for-4: Kittle S, Hockenson S, Fant H,
-    // LaPorta S). Thresholds: 2 prior hits → +2 JM; 3+ prior hits → +4 JM.
-    //   Empirical lift in backtest: "1 prior hit" group had 27% hit rate
-    //   vs 21% baseline (+6 avg curveScore). Small positive signal; capped at +4.
-    let teSchoolFactoryBonus = 0;
-    if (p.pos === 'TE' && p.lastCollege && p.draftYr) {
-      teSchoolFactoryBonus = _teSchoolFactoryBonus(p.name, p.lastCollege, p.draftYr);
-    }
-
-    let g5RbPenalty = 0;
-    if (p.pos === 'RB' && p.dr != null) {
-      const _pickG5Rb = (typeof p.dr === 'number') ? p.dr : (p.dr === 'U' ? 999 : parseInt(p.dr));
-      if (!isNaN(_pickG5Rb)) {
-        const _nonP5Confs = new Set([
-          'AAC','American Athletic','Mountain West','MW','Sun Belt','MAC',
-          'Mid-American','C-USA','Conference USA','Ind','Independent','FBS Independents',
-          'MVFC','CAA','Ivy','Patriot','Big Sky','Southern','SWAC','Big South-OVC','FCS',
-          'Pioneer','OVC','NEC','Big South','Southland','UAC'
-        ]);
-        // Notre Dame / BYU / Army / Navy are technically Ind but recruit at P5 level.
-        const _indP5 = new Set(['Notre Dame','BYU','Army','Navy','Brigham Young']);
-        const _school = (p.lastCollege || '').trim();
-        const _isNonP5 = p.lastConf && _nonP5Confs.has(p.lastConf) && !_indP5.has(_school);
-        if (_isNonP5) {
-          if      (_pickG5Rb <= 10)  g5RbPenalty = 0;   // Jeanty exception
-          else if (_pickG5Rb <= 32)  g5RbPenalty = -3;  // Penny zone
-          else if (_pickG5Rb <= 100) g5RbPenalty = -6;  // primary target
-          else if (_pickG5Rb <= 200) g5RbPenalty = -3;  // moderate
-          // pick 201+ = 0 (sleeper zone — Aaron Jones archetype)
-        }
-      }
-    }
-
-    // ═══ v8.9 (Apr 23 2026): SITUATION GRADE BONUS (WR, cross-pos, DC+role-gated) ═══
-    // Asymmetric bonus: if WR's cross-position role-gated teammate score ≥ 5
-    // AND drafted in top 2 rounds (pick ≤ 64) → +7 JM.
-    //
-    // v8.9 change from v8.6: WR SG now counts WR AND TE teammates (not just
-    // WR). Captures cases like Ladd McConkey (Georgia WR, overlapped 3 yrs
-    // with Brock Bowers — generational TE). Threshold lowered from 7 → 5
-    // because cross-pos coverage inflates raw SG numbers.
-    //
-    // Triple-filter rationale:
-    //   1. SG ≥ 7 — college teammates became NFL hits/studs
-    //   2. pick ≤ 64 — NFL confirmed the prospect was worth a premium pick
-    //   3. Role gate (rec ≥ 10 AND gp ≥ 6 each year, inside computeSG) —
-    //      prospect ACTUALLY PRODUCED alongside those teammates, didn't
-    //      just sit on the bench (Trey Palmer's LSU years wouldn't count).
-    //
-    // All three signals must agree: the college room was loaded, the prospect
-    // held meaningful role in that room, AND the NFL drafted them early.
-    //
-    // Validated on recent-era WR backtest (2020-2024, n=138):
-    //   Pearson 0.6038 → 0.6109 (+0.0071)
-    //   Spearman 0.5716 → 0.5772 (+0.0056)
-    // Both metrics clean positive. ~2-3x the signal of the v8 G5 penalty.
-    //
-    // Correctly lifts: Waddle, Wilson, DeVonta, Olave, Jeudy, JSN, Jefferson,
-    //   MHJ, London, Ja'Marr Chase, Pittman Jr. (all hits/studs)
-    // Correctly filtered:
-    //   - Palmer (pick 191 + no LSU role) — role gate catches
-    //   - McMath (pick 205) — DC gate catches
-    //   - Rodgers (pick 85) — DC gate catches
-    //   - K.J. Hill (pick 220) — DC gate catches
-    // Unavoidable false positive: Henry Ruggs (pick 12, full role at Alabama).
-    //   Existing bustAdj "high-pick burner" rule already penalizes -4.
-    // Known excluded true positive: ARSB (pick 112, role=produced, but Day 3
-    //   DC means the rule can't distinguish him from Rodgers-type Day 2 busts).
-    // ═══ APR 2026 v9.0: BROADENED SG — WR / RB / TE with per-position tuning ═══
-    // v8.9 applied Situation Grade bonus only to WRs (pick ≤ 64, SG ≥ 5, +7 JM).
-    // v9.0 extends SG to RB and TE with gates empirically tuned on the 2017-2024
-    // backtest (n=525). Validated LOYO Pearson: WR unchanged at 0.573, RB 0.584→
-    // 0.589 (+0.005), TE 0.633→0.655 (+0.022), ALL 0.601→0.611 (+0.010). LOYO
-    // Spearman ALL: 0.562→0.574 (+0.012). Roughly doubles the session's total
-    // predictive gain (v6→v8.9 was +0.0115 WR-only; v9.0 is +0.010 ALL).
-    //
-    // Per-position gates:
-    //   WR: pick ≤ 64, SG ≥ 5, +7  — unchanged from v8.9 (already optimal).
-    //     Tested "remove WR pick cap": lifted 2 correct (Godwin pick 84,
-    //     ARSB pick 112) vs 18 wrong (Rodgers pick 85, K.J. Hill, Bryan
-    //     Edwards, ArDarius Stewart, Deon Cain, Dede Westbrook, etc.).
-    //     The cap catches NFL-scout-consensus late-round busts at loaded
-    //     programs that the role gate alone can't separate from ARSB-types.
-    //   RB: pick ≤ 64, SG ≥ 7, +7  — new. Threshold 7 (not 5) because RBs at
-    //     Georgia/Alabama/Ohio State routinely clear SG=5; threshold 7 isolates
-    //     genuinely loaded backfields. Correctly lifts Swift (pick 35, curve
-    //     64.9), Jacobs (pick 24, curve 96.7), Sony Michel. Keeps RB tm active
-    //     (not de-duplicated) because RB tm is production-blended and covers
-    //     cases SG misses — they compound.
-    //   TE: NO pick cap, SG ≥ 3, +7  — new. TE is the asymmetric case: most NFL
-    //     TE hits are Day 2-3 picks (Fant/20, Howard/19, Gesicki/42, Andrews/86,
-    //     Knox/96, Otton/106). Pick cap ≤ 64 would miss the majority of true
-    //     positives. Threshold 3 because TE SG values run lower (smaller shared
-    //     teammate pool at most schools). Accepts some Day-3 TE bust lifts
-    //     (Gentry, Moreau, Ruckert, Calcaterra) but those stay in 25-45 JM —
-    //     well below any tier line — while the hits/studs correctly cross into
-    //     Top Prospect / Generational bands.
-    // ═══ v10.5 (Dec 21 2026): SITUATION GRADE BONUS REMOVED ═══
-    // The +7 scored a prospect's college teammates by their NFL careers, including teammates drafted
-    // after him - hindsight a draft-day grade cannot have. 51 backtest players had it (24 WR, 2 RB,
-    // 25 TE); counting only earlier-drafted teammates on the seasons played before his draft, 7 would
-    // (4 WR, 0 RB, 3 TE). Accuracy (Spearman vs career grade, 2017-24): WR .608 with or without, RB
-    // .663 -> .662, TE .542 with hindsight -> .529 draft-day -> .526 off. 36 draft-day variants
-    // (teammate threshold, +4/+7/+10, pick-64 gate or a smooth pick curve), picked on 7 classes and
-    // scored on the 8th, never beat no bonus; a pick curve on the hindsight bonus did not help either.
-    // window._JM_EXP.sgOld = true restores the old rule (harness comparisons only).
-    let situationGradeBonus = 0;
-    const _sgOld = (typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.sgOld);
-    if (!_sgOld) {
-      // removed - see above
-    } else if (p.pos === 'WR' && p.dr != null) {
-      const _sgPick = (typeof p.dr === 'number') ? p.dr : (p.dr === 'U' ? 999 : parseInt(p.dr));
-      if (!isNaN(_sgPick) && _sgPick <= 64) {
-        const _sg = computeSituationGrade(p.name, 'WR');
-        if (_sg >= 5) situationGradeBonus = 7;
-      }
-    } else if (p.pos === 'RB' && p.dr != null) {
-      const _sgPick = (typeof p.dr === 'number') ? p.dr : (p.dr === 'U' ? 999 : parseInt(p.dr));
-      if (!isNaN(_sgPick) && _sgPick <= 64) {
-        const _sg = computeSituationGrade(p.name, 'RB');
-        if (_sg >= 7) situationGradeBonus = 7;
-      }
-    } else if (p.pos === 'TE') {
-      // No pick cap — most NFL TE hits drafted outside round 2.
-      const _sg = computeSituationGrade(p.name, 'TE');
-      if (_sg >= 3) situationGradeBonus = 7;
-    }
-
-    // ═══ v8.7 DE-DUPLICATION: WR tm and WR SG measure overlapping signals ═══
-    // (college teammate quality). When the WR SG bonus fires, WR tm is
-    // redundant — suppress it to avoid double-counting.
-    //
-    // NOT applied to RB: RB tm uses a production-blended formula that captures
-    // shared-backfield signal even when the teammate hasn't yet converted to an
-    // NFL stud. RB SG (NFL-outcome based) and RB tm (college-production based)
-    // turn out to be complementary rather than redundant in backtest — keeping
-    // both active net +0.005 LOYO Pearson for RB.
-    if (situationGradeBonus > 0 && p.pos === 'WR') {
-      tmBonus = 0;
-    }
-
-    // ═══ v10.7 (Dec 21 2026): TIGHT ENDS DROP THE HAND RULES ═══
-    // The no-breakout / late-breakout / low-RAS penalties, the sleeper bonus, the school bonus and the games
-    // rule were made up from the same classes they were judged on. On 203 drafted tight ends (2010-2025, 82 of
-    // them never used for tuning) they took agreement with the career grade from .562 to .530, the same as
-    // handing the points out at random (.531). Off for every tight end graded with a pick or a projected pick;
-    // college-only grades keep them (no difference there). Harness switch: window._JM_EXP.teRules = true.
-    if (p.pos === 'TE' && !_useDevyWeights && !(typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.teRules)) {
-      gpAdj = 0; bustAdj = 0; sleeperAdj = 0; teSchoolFactoryBonus = 0;
-    }
-
-    // ═══ APR 2026 v4: APPLY bustAdj AND sleeperAdj TO FINAL SCORE ═══
-    // Previously these were diagnostic-only. Backtest showed applying bustAdj
-    // (capped at -10) lifts stud-bust gap by 3-13 points across positions.
-    // Capping protects against penalty stacking on legitimate prospects with
-    // multiple cosmetic flags.
-    const bustAdjApplied = Math.max(-10, bustAdj);
-    const _wf = (typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.wrFilm) || _JM_WR_FILM;
-    const wrFilmAdj = (p.pos === 'WR' && _wf.k > 0 && !isNaN(_dcPick) && _dcPick <= _wf.maxPick && (pffScore == null || pffScore < _wf.thr)) ? -_wf.k : 0;
-
-    // sleeperAdj applied with STRICT GATING — must have ≥2 secondary positive
-    // signals among (early breakout, elite RAS, young age, production above pos threshold).
-    // Reasoning: a single "early breakout + nothing else" pattern matches busts
-    // like Ruggs/Abanikanda. Requiring 2+ converging signals isolates true
-    // late-round profile sleepers (Purdy, Nacua, Stevenson archetypes).
-    let sleeperAdjApplied = 0;
-    if (sleeperAdj > 0) {
-      const _prodThr = { QB: 18, RB: 14, WR: 12, TE: 9 }[p.pos] || 12;
-      let posSignals = 0;
-      if (p.breakoutAge != null && p.breakoutAge <= 20.5) posSignals++;
-      if (p.ras != null && p.ras >= 8.0) posSignals++;
-      if (p.age != null && p.age <= 21.5) posSignals++;
-      if (p.bestPpg != null && p.bestPpg >= _prodThr) posSignals++;
-      if (posSignals >= 2) {
-        sleeperAdjApplied = Math.min(3, sleeperAdj);  // Apply but cap at +3
-      } else {
-        sleeperAdjApplied = Math.min(1, sleeperAdj);  // Single-signal: token credit only
-      }
-    }
-
-    // ═══ APR 2026 v5: COMPRESSED-TOP STRETCH TRANSFORMATION ═══
-    // v4 used a symmetric quadratic that overshot 100, causing 8+ players
-    // (Caleb, Chase, Nabers, Bijan, Gibbs, Bowers, Pitts, London, Lawrence...)
-    // to pin at exactly 100 with no separation between them. v5 keeps the
-    // negative-side stretch (busts still drop to 0) but replaces the upper
-    // half with an asymptotic curve so 100 is mathematically unreachable
-    // without a perfect-on-every-component prospect.
-    //
-    // Mapping (positive side): 50→50, 60→60.4, 70→71.6, 75→77.5, 80→83.9,
-    //                          85→88.4, 90→91.7, 95→94.1, 100→95.7,
-    //                          110→97.8, 120→98.9, ∞→100.
-    // Mapping (negative side, unchanged from v4):
-    //                          40→39, 35→32, 30→25, 25→17.
-    function _jmStretch(raw) {
-      const x = raw - 50;
-      if (x <= 0) {
-        // Negative side: original v4 quadratic stretch — busts hit 0 cleanly
-        return Math.max(0, 50 + x - (x * x) / 110);
-      }
-      // Positive side: piecewise.
-      //   Phase 1 (x ≤ 25, raw ≤ 75): gentle quadratic, near-identity
-      //   Phase 2 (x  > 25, raw  > 75): asymptotic toward 100
-      if (x <= 25) {
-        return 50 + x + (x * x) / 250;
-      }
-      const bonus = 22.5 * (1 - Math.exp(-(x - 25) / 15));
-      return Math.min(100, 77.5 + bonus);
-    }
-
-    // ═══ DAY-3 SHRINK v9 (Jul 2026) ═══
-    // "The NFL watched this player and let him fall" — same philosophy as the
-    // short-WR cap: a shiny college profile on a day-3 pick is information the
-    // weighted blend can't express, because the dc component is nearly flat
-    // across day 3 (~4 JM pts between pick 70 and pick 190 at WR dc weight).
-    // Shrink the final (post-stretch) score toward a pick-based prior, ONLY
-    // when above it — low scores stay put and ordering WITHIN a pick band is
-    // preserved (affine transform), so sleeper-hunting among late picks is
-    // untouched; shiny late fliers just stop outranking R2-3 hits.
-    // LOYO-validated together with the v9 DC curves (see jmDraftCapital):
-    //   WR r .527→.563 + R5+bust-over-R3hit inversions 22.8%→6.0%
-    //   RB r .565→.595 + inversions →0%   TE r .524→.560
-    // QB exempt: QB had ZERO inversions at baseline and shrinking only
-    // demotes Purdy-types for no measured gain.
-    // Devy/undrafted (_dcPick sentinel 999) never shrink — they aren't
-    // day-3 picks, the NFL hasn't passed on them yet.
-    // v10.7 (Dec 21 2026): a player whose draft came and went without a call ('U', not a devy prospect) now gets the
-    // rounds 5-7 shrink too. They used to skip it, so undrafted players could outgrade 5th-rounders. 2017-25, every
-    // graded player incl. undrafted, agreement with the career grade: RB .599 -> .609, WR .543 -> .550, TE .590 -> .600;
-    // undrafted average career 0.7-3.9 against 2.9-7.6 for rounds 5-7. Harness switch: window._JM_EXP.noUndrafted = true.
-    const _wentUndrafted = p.dr === 'U' && !p.isDevy && !(typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.noUndrafted);
-    const _day3Shrink = (v) => {
-      if (v == null || p.pos === 'QB') return v;
-      if (isNaN(_dcPick) || (_dcPick > 300 && !_wentUndrafted)) return v;
-      // Shrink strength: shipped defaults, overridable by the harness (window._JM_EXP.day3 = {l5, l4}).
-      const _d3 = (typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.day3) || _JM_DAY3;
-      if (_dcPick >= 141 && v > 28) return 28 + _d3.l5 * (v - 28);   // R5+ : prior 28
-      if (_dcPick >= 106 && v > 36) return 36 + _d3.l4 * (v - 36);   // R4  : prior 36
-      return v;
+  // p = the prospect record (what the page shows), x = the facts behind it unrounded, from buildProspectData:
+  //   age, gp, ppg, careerPts, carries, ypc, recPg, rushPg, passAtt, compPct, share (of his team's receiving yards), filmKnown, forty,
+  //   vert, broad, seasons [{ gp, ppg, age, mates }] in order, mates = drafted-teammate score of the seasons before it.
+  function calcJM(p, x) {
+    const pos = p.pos, M = _JM, exp = window._JM_EXP || {};
+    const dr = exp.asDevy ? null : p.dr;                               // asDevy: grade everyone as if there were no pick yet
+    const pick = dr == null ? null : dr === 'U' ? 300 : parseInt(dr, 10) || null, noPick = pick == null;
+    const weights = table => {                                          // shares of 1; a name that isn't an input here is skipped
+      const w = {}, use = Object.keys(table[pos]).filter(k => k in M.avg[pos]), all = use.reduce((a, k) => a + table[pos][k], 0) || 1;
+      use.forEach(k => { w[k] = table[pos][k] / all; });
+      return w;
     };
+    const wFloor = weights(noPick ? JM_DEVY_FLOOR : JM_WEIGHTS), wCeil = weights(noPick ? JM_DEVY_CEILING : JM_CEILING_WEIGHTS);
+    const S = {}, K = {};                                              // score 0-100 and known share 0-1 of every input
+    const put = (key, score, known = 1) => {
+      const ok = score != null && !isNaN(score) && known > 0;
+      S[key] = ok ? score : null; K[key] = ok ? known : 0;
+    };
+    const points = [];
+    const add = (label, v) => { if (v) points.push([label, v]); };
+    const up = _JM_SCORING.ppr[pos] / _jmScoringFactor(pos), gp = x.gp;
+    // Big numbers at small size carry over less: a receiver's production and film top out at 75 up to 5'10", no limit from 6'1".
+    const cap = pos === 'WR' && p.ht != null ? 75 + 25 * _jmRamp(p.ht, 70.5, 73.5) : 100;
+    const capped = v => v == null ? null : Math.min(cap, v);
 
-    const _preStretch = blended + gpAdj + htPenalty + tmBonus + tmCompAdj + wrFilmAdj + dcRasBonus + dcProdPenalty + bustAdjApplied + sleeperAdjApplied + qbPhenomTripleAdj + g5HighPickWrPenalty + situationGradeBonus + g5RbPenalty + qbLatePickPenalty + qbClassStrengthBonus + teSchoolFactoryBonus;
-    const final = Math.max(0, Math.min(100, Math.round(_day3Shrink(_jmStretch(_preStretch)) * 10) / 10));
-    // Low confidence if less than 50% of weight has data, or fewer than 5 of 22 components
-    // For devy players, lower the threshold since DC/RAS/earlyDec are expected to be missing
-    const _minDataCount = p.isDevy ? 3 : 5;
-    const _minCoverage = p.isDevy ? 30 : 50;
-    const lowConfidence = dataCoverage < _minCoverage || dataCount < _minDataCount;
+    // ── every position ──
+    let slot = 0;
+    if (!noPick) {
+      const o = typeof window._jmDcOverride === 'function' ? window._jmDcOverride(pick, pos) : null;   // harness hook
+      slot = dr === 'U' ? 0 : (o != null ? o : _jmCurve(pick, M.slot[pos])) / 10;
+      put('dc', slot);
+    }
+    const strength = _jmConfStrength(p.lastConf, p.lastCollege);
+    if (p.schoolDraftCount != null) put('conf', 0.4 * strength + 0.6 * _jmCurve(p.schoolDraftCount, M.schoolPicks));   // conference, and the school's NFL picks at his position
+    put('pff', capped(_jmCurve(pos === 'RB' ? p.pffRush : p.pffGrade, M.film)), x.filmKnown);
+    let best = 0;
+    x.seasons.forEach(s => {
+      const g = s.ppg * up, a = M.average[pos];
+      best = Math.max(best, g <= a ? g : a + _jmRamp(s.gp, 0, 6) * (g - a));
+    });
+    if (pos !== 'RB') {
+      put('ras', _jmCurve(p.ras, M.ras));
+      put('age', _jmCurve(x.age, M.age[pos]));
+      put('prod', capped(_jmCurve(best, M.prod[pos])), _jmRamp(gp, 2, 10));
+      // Breakout: every season earns the part of the credit it is worth, the earliest first, so 11.9 a game is not a miss.
+      let left = 1, seen = 0, sum = 0;
+      x.seasons.forEach(s => {
+        const r = s.ppg * up / M.breakoutPpg[pos], c = left * _jmRamp(r, 0.5, 1) * _jmRamp(s.gp, 1, 7), w = M.breakoutWaited[pos];
+        left -= c;
+        if (!c || s.age == null) return;                               // no birthday on file: he broke out, at an unknown age
+        const waited = _jmCurve(s.mates, M.breakoutMates) * _jmRamp(s.age, w - 0.5, w + 0.5);
+        seen += c;
+        sum += c * Math.min(100, Math.min(100, _jmCurve(s.age, M.breakout[pos]) + waited) + 5 * _jmRamp(r, 1, 1.25));
+      });
+      const none = left * (0.5 + 0.5 * _jmRamp(gp, 3, 12));            // never broke out = 20, counted half if he hasn't played
+      put('breakout', (sum + none * 20) / (seen + none), seen + none);
+    }
+    if (M.careerPpg[pos] && x.ppg != null) put('careerPpg', _jmPercentile((x.ppg * up - M.careerPpg[pos][0]) / M.careerPpg[pos][1]), _jmRamp(gp, 3, 13));
+    if (M.careerPts[pos]) put('totalColFpts', _jmCurve(x.careerPts, M.careerPts[pos]));
 
-    // Expose raw floor/ceiling (with adjustments + stretch) for blend ratio analysis.
-    // Apply same adjustments + stretch as final so floor/ceiling display stays consistent.
-    const _floorPre = floorRaw + gpAdj + htPenalty + tmBonus + tmCompAdj + wrFilmAdj + dcRasBonus + dcProdPenalty + bustAdjApplied + sleeperAdjApplied + qbPhenomTripleAdj + g5HighPickWrPenalty + situationGradeBonus + g5RbPenalty + qbLatePickPenalty + qbClassStrengthBonus + teSchoolFactoryBonus;
-    const _ceilPre = ceilRaw + gpAdj + htPenalty + tmBonus + tmCompAdj + wrFilmAdj + dcRasBonus + dcProdPenalty + bustAdjApplied + sleeperAdjApplied + qbPhenomTripleAdj + g5HighPickWrPenalty + situationGradeBonus + g5RbPenalty + qbLatePickPenalty + qbClassStrengthBonus + teSchoolFactoryBonus;
-    // Day-3 shrink applied here too so floor/ceiling display stays consistent
-    // with the shrunk final (otherwise floor could exceed final for late picks).
-    const floorFinal = Math.max(0, Math.min(100, Math.round(_day3Shrink(_jmStretch(_floorPre)) * 10) / 10));
-    const ceilFinal = Math.max(0, Math.min(100, Math.round(_day3Shrink(_jmStretch(_ceilPre)) * 10) / 10));
-    // Expose component scores for correlation analysis
-    const _compScores = {};
-    scores.forEach(s => { _compScores[s.key] = s.score; });
-    const result = { jm: final, floorFinal, ceilFinal, bustAdj, sleeperAdj, dataCoverage, dataCount, lowConfidence, compScores: _compScores };
-    _jmCache[cacheKey] = result;
-    return result;
+    // ── by position ──
+    if (pos === 'QB') {
+      put('qbRush', _jmCurve(x.rushPg, M.qbRush), _jmRamp(gp, 2, 10));
+      put('qbAccuracy', _jmCurve(x.compPct, M.completion), _jmRamp(x.passAtt, 40, 200));
+      if (p.ht != null) add('Height', _jmCurve(p.ht, M.qbHeight) + (x.rushPg == null ? 0 : _jmCurve(p.ht, M.qbPocket) * _jmRamp(x.rushPg, 5.5, 2.5)));
+      if (!noPick && gp) add('Few college games', _jmCurve(gp, M.qbGames));
+      add('Small-school schedule', -7 * (1 - _jmRamp(strength, 30, 75)));
+    }
+    if (pos === 'RB') {
+      put('pffRecv', _jmCurve(p.pffGrade, M.film), x.filmKnown);
+      put('rbRec', _jmCurve(x.recPg, M.catches.RB), _jmRamp(gp, 2, 10));
+      put('eff', _jmCurve(x.ypc, M.ypc), _jmRamp(x.carries, 10, 90));
+      put('lb', _jmCurve(p.wt, M.weight));
+      const tm = p.tm || 0;   // drafted backs he shared carries with; two more points for an early pick whose numbers they held down
+      add('Shared the backfield with drafted backs', 3 * _jmRamp(tm, 4, 12) + 2 * _jmRamp(slot, 45, 65) * _jmRamp(best, 17, 11) * _jmRamp(tm, 11, 19));
+      // Yards a carry against his own team's other backs, and his share of the passing game, ranked inside his class
+      // (scripts/build_rb_backfield.py). Switches for the harness: noRbCtx, rbCtxK.
+      const bf = window.JM_RB_BACKFIELD, q = bf && bf.pct ? bf.pct[p.name] : null;
+      if (q != null && !exp.noRbCtx && !exp.rbNfl) {
+        const k = exp.rbCtxK != null ? +exp.rbCtxK : bf.k, ev = bf.ev && bf.ev[p.name] != null ? bf.ev[p.name] : 1;
+        add('Against his own backfield', 20 * k * (2 * _jmRamp(q, 0.1, 0.9) - 1) * ev);
+      }
+    }
+    if (pos === 'WR') {
+      const [caught, contested, depth, targets] = _jmByName(window._PFF_WR_TARGETS, p.name) || [];
+      put('tm', _jmCurve(p.tm || 0, M.mates));
+      put('contested', _jmCurve(caught, M.contested), _jmRamp(contested, 0, 30));
+      const deep = x.share == null ? 0 : _jmCurve(x.share, M.depthShare) * _jmRamp(depth, 9.5, 12.5) * _jmRamp(gp, 2, 10);
+      if (depth != null) put('adot', Math.max(5, Math.min(95, _jmCurve(depth, M.depth) + deep)), _jmRamp(targets, 5, 40));
+    }
+    if (pos === 'TE') {
+      const [caught, contested, perRoute, routes] = _jmByName(window._PFF_TE_TARGETS, p.name) || [];
+      put('teRec', _jmCurve(x.recPg, M.catches.TE), _jmRamp(gp, 2, 10));
+      put('contested', _jmCurve(caught, M.contested), _jmRamp(contested, 0, 30));
+      put('yprr', _jmCurve(perRoute, M.yprr), _jmRamp(routes, 0, 500));
+      const T = M.testing.TE, z = [];
+      if (x.forty > 4 && x.forty < 5.6) z.push((T.forty[0] - x.forty) / T.forty[1]);
+      if (x.vert > 20 && x.vert < 50) z.push((x.vert - T.vert[0]) / T.vert[1]);
+      if (x.broad > 90 && x.broad < 150) z.push((x.broad - T.broad[0]) / T.broad[1]);
+      if (z.length) put('athl', _jmPercentile(z.reduce((a, b) => a + b, 0) / z.length), x.forty || z.length > 1 ? 1 : 0.5);   // one jump alone = half known
+    }
+    // Harness experiments, off on the site: target / carry competition, and RBs against NFL-caliber fronts (scripts/jm_optimize.js).
+    if (exp.tmComp && p.tmCompShare != null && (pos === 'WR' || pos === 'RB')) {
+      const k = typeof exp.tmComp === 'object' ? exp.tmComp[pos] || 0 : +exp.tmComp || 0;
+      add('Competition', Math.max(-6, Math.min(6, k * (0.6 - p.tmCompShare) * 100)));
+    }
+    const nfl = exp.rbNfl && pos === 'RB' && window.JM_COMP_EXP && window.JM_COMP_EXP.rbNfl ? window.JM_COMP_EXP.rbNfl[p.name] : null;
+    if (nfl != null) add('NFL-caliber fronts', Math.max(-6, Math.min(6, exp.rbNfl * (nfl - 0.5) * 100)));
+
+    // ── blend ──
+    const part = window._jmFloorPct != null ? window._jmFloorPct : 0.60, mix = {};
+    for (const k in M.avg[pos]) if (wFloor[k] || wCeil[k]) mix[k] = part * (wFloor[k] || 0) + (1 - part) * (wCeil[k] || 0);
+    // With no pick on file, a player who has hardly been on the field is more likely behind someone than unlucky: his blanks fall to 60%
+    // of the average prospect's, back to all of it by 13 games.
+    const rest = noPick ? 0.6 + 0.4 * _jmRamp(gp, 0, 13) : 1;
+    const blend = w => {
+      let known = 0, score = 0;
+      for (const k in w) if (K[k]) { known += w[k] * K[k]; score += w[k] * K[k] * S[k]; }
+      const own = known ? score / known : 50, lean = known / 2;         // blanks: this much his own average, the rest the average prospect's
+      for (const k in w) score += w[k] * (1 - (K[k] || 0)) * (lean * own + (1 - lean) * rest * M.avg[pos][k]);
+      return { score, known };
+    };
+    const extra = points.reduce((a, b) => a + b[1], 0) + (noPick ? 0 : _jmCurve(pick, M.late[pos]));
+    const [stretch, shift] = noPick ? M.noPick[pos] : [1, 0];
+    const grade = b => Math.round(_jmCurve(stretch * (b.score + extra) + shift, M.scale) * 10) / 10;
+    const all = blend(mix), jm = grade(all), ends = [jm, grade(blend(wFloor)), grade(blend(wCeil))];   // the page shows them as a range, lowest first
+    const side = s => Math.round(points.reduce((a, b) => a + (b[1] * s > 0 ? b[1] : 0), 0) * 10) / 10;
+    return {
+      jm, floorFinal: Math.min(...ends), ceilFinal: Math.max(...ends),
+      bustAdj: side(-1), sleeperAdj: side(1), points, weights: mix, compScores: S,
+      dataCoverage: Math.round(all.known * 100), lowConfidence: all.known < 0.5
+    };
   }
 
   // JM Score display class — position-aware when `pos` provided (Apr 2026 +).
@@ -54820,74 +52613,20 @@ function gameDocFields(doc,keys) {
   }
   window._jmClass = jmClass;
 
-  // Prospect archetype based on floor/ceiling spread and component profile
-  function jmArchetype(p) {
-    if (p.jm == null || p.lowConfidence) return null;
-    const floor = p.jmFloor, ceil = p.jmCeil;
-    if (floor == null || ceil == null) return null;
-    const spread = ceil - floor;
-    const jm = p.jm;
+  // Drop the built list, so the next read grades everyone again (weights changed, bios or draft history landed late).
+  window._jmClearCache = function() { _pmBuildCache = null; };
 
-    // Complete Prospect: both floor and ceiling are high, close together
-    if (floor >= 70 && ceil >= 70 && spread <= 8) return { label: 'Complete', icon: '💎', color: '#34d399', tip: 'High floor (' + floor.toFixed(0) + ') + high ceiling (' + ceil.toFixed(0) + ') — elite all-around profile', sort: 1 };
-    if (floor >= 60 && ceil >= 65 && spread <= 6) return { label: 'Complete', icon: '💎', color: '#34d399', tip: 'Strong floor (' + floor.toFixed(0) + ') and ceiling (' + ceil.toFixed(0) + ') with balanced profile', sort: 1 };
-
-    // Safe Floor: floor is significantly higher than ceiling — reliable but capped
-    if (floor > ceil + 3 && floor >= 55) return { label: 'Safe Floor', icon: '🛡️', color: '#60a5fa', tip: 'Floor ' + floor.toFixed(0) + ' > Ceil ' + ceil.toFixed(0) + ' — reliable floor, limited upside', sort: 2 };
-    if (floor >= ceil && floor >= 50 && jm >= 55) return { label: 'Safe Floor', icon: '🛡️', color: '#60a5fa', tip: 'Floor-driven score (' + floor.toFixed(0) + '/' + ceil.toFixed(0) + ') — consistent but ceiling-limited', sort: 2 };
-
-    // Boom/Bust: ceiling much higher than floor — high variance
-    if (spread >= 12 && ceil >= 65) return { label: 'Boom/Bust', icon: '🎰', color: '#f59e0b', tip: 'Ceil ' + ceil.toFixed(0) + ' vs Floor ' + floor.toFixed(0) + ' — high variance prospect', sort: 4 };
-    if (spread >= 8 && ceil >= 70 && floor < 65) return { label: 'Boom/Bust', icon: '🎰', color: '#f59e0b', tip: 'Elite ceiling (' + ceil.toFixed(0) + ') but shaky floor (' + floor.toFixed(0) + ')', sort: 4 };
-
-    // Upside Project: both scores mid-range but ceiling leads
-    if (ceil > floor + 3 && jm >= 45 && jm < 65 && ceil >= 55) return { label: 'Upside', icon: '📈', color: '#a78bfa', tip: 'Ceiling-driven (' + ceil.toFixed(0) + ') with development needed (floor ' + floor.toFixed(0) + ')', sort: 5 };
-
-    // Raw Talent: low floor, decent ceiling, high RAS
-    if (floor < 50 && ceil >= 55 && p.ras != null && p.ras >= 8.0) return { label: 'Raw', icon: '⚡', color: '#fb923c', tip: 'Athletic upside (RAS ' + p.ras.toFixed(1) + ') but unrefined — development play', sort: 6 };
-
-    // Steady: mid-range scores, tight spread — what you see is what you get
-    if (spread <= 5 && jm >= 45 && jm < 70) return { label: 'Steady', icon: '📊', color: '#94a3b8', tip: 'Floor ' + floor.toFixed(0) + ' / Ceil ' + ceil.toFixed(0) + ' — predictable outcome range', sort: 3 };
-
-    // Fallback labels for uncategorized
-    if (jm >= 70 && spread > 8) return { label: 'Boom/Bust', icon: '🎰', color: '#f59e0b', tip: 'Ceil ' + ceil.toFixed(0) + ' vs Floor ' + floor.toFixed(0) + ' — high upside but variable', sort: 4 };
-    if (jm >= 55 && floor >= 50 && spread <= 8) return { label: 'Steady', icon: '📊', color: '#94a3b8', tip: 'Floor ' + floor.toFixed(0) + ' / Ceil ' + ceil.toFixed(0) + ' — moderate predictable range', sort: 3 };
-    if (ceil > floor + 5 && jm >= 35) return { label: 'Upside', icon: '📈', color: '#a78bfa', tip: 'Ceiling-leaning (' + ceil.toFixed(0) + ') over floor (' + floor.toFixed(0) + ')', sort: 5 };
-    if (jm < 45 && spread <= 5) return { label: 'Longshot', icon: '🎲', color: '#6b7280', tip: 'Floor ' + floor.toFixed(0) + ' / Ceil ' + ceil.toFixed(0) + ' — low probability outcome', sort: 7 };
-
-    return null;
+  // Age on draft day (April 28) of a year, unrounded. ONLY for exact birthdays.
+  function draftDayAge(birth, year) {
+    if (!year || typeof birth !== 'string') return null;
+    const [y, m, d] = birth.split('-').map(v => parseInt(v, 10));
+    if (!y || !(m >= 1) || !(d >= 1)) return null;
+    return (year * 365.25 + 3 * 30.44 + 28 - (y * 365.25 + (m - 1) * 30.44 + d)) / 365.25;
   }
-
-  // Expose cache clear for blend ratio testing
-  window._jmClearCache = function() { Object.keys(_jmCache).forEach(k => delete _jmCache[k]); _pmBuildCache = null; };
-
-  // BACKTEST_OUTCOMES + HISTORICAL_DRAFT_PICKS are lazy-loaded since 2026-08-04
-  // (window._ensureBacktestOutcomes / _ensureDraftPicksData in index.html). If a
-  // prospect build ran before they landed (e.g. a direct #backtest deep link calls
-  // buildProspectData synchronously), the derived caches hold partial results —
-  // the loaders call this on script load to force a clean rebuild on next access.
-  window._pmOutcomeDataReset = function() {
-    _teSchoolHitsCache = null;
-    _sgRosterIdx = null;
-    _sgOutcomeIdx = null;
-    _pmBuildCache = null;
-    _pmBuildCacheKey = null;
-  };
-
-  // Calculate age at draft to one decimal — ONLY for exact birthdays
-  // Calculate age at draft — April 28 of draft year minus exact birthday
-  // Returns one decimal like 21.4, 22.9, etc.
-  function draftAge(birthEntry, draftYear) {
-    if (!draftYear) return null;
-    if (typeof birthEntry !== 'string' || !birthEntry.includes('-')) return null;
-    const parts = birthEntry.split('-');
-    const bY = parseInt(parts[0]), bM = parseInt(parts[1]) - 1, bD = parseInt(parts[2]);
-    if (!bY || bM < 0 || bD < 1) return null;
-    const draftDays = draftYear * 365.25 + 3 * 30.44 + 28;
-    const birthDays = bY * 365.25 + bM * 30.44 + bD;
-    const ageYears = (draftDays - birthDays) / 365.25;
-    if (ageYears < 18 || ageYears > 30) return null;
-    return Math.round(ageYears * 10) / 10;
+  // The one the page shows, like 21.4
+  function draftAge(birth, draftYear) {
+    const a = draftDayAge(birth, draftYear);
+    return a == null || a < 18 || a > 30 ? null : Math.round(a * 10) / 10;
   }
 
   // Determine draft year for a player
@@ -54984,17 +52723,6 @@ function gameDocFields(doc,keys) {
     return null;
   }
 
-  // === PFF Film Grades (avg of qualified seasons, 2014-2025) ===
-  // QB: avg of seasons with 100+ pass attempts (passing grade)
-  // RB: [avg rush grade (30+ att), avg recv grade (4+ GP)] 
-  // WR: avg of seasons with 15+ targets (overall grade)
-  // TE: avg of seasons with 15+ targets (overall grade)
-  // _PFF_QB_GRADES moved to data/pff_grades.js
-// _PFF_WR_GRADES moved to data/pff_grades.js
-// _PFF_TE_GRADES moved to data/pff_grades.js
-// _PFF_RB_GRADES moved to data/pff_grades.js
-
-
     // === PFF QB Film Risk Flags (0=none, 1=mild, 2=significant) ===
   // Flags: low final grade (<70), regression (12+ drop), one-year wonder (1 season 80+, 15+ jump)
   // _PFF_QB_RISK moved to data/pff_qb_risk.js
@@ -55038,6 +52766,7 @@ function gameDocFields(doc,keys) {
     const cacheKey = pmScoring + '::' + JSON.stringify(_dcCache);
     if (_pmBuildCache && _pmBuildCacheKey === cacheKey) return _pmBuildCache;
     _pmBuildCacheKey = cacheKey;
+    _jmNameIndex = new Map();
     const allNames = new Set();
     if (typeof COMBINE_DATA !== 'undefined') Object.keys(COMBINE_DATA).forEach(n => allNames.add(n));
     if (typeof COLLEGE_STATS !== 'undefined') Object.keys(COLLEGE_STATS).forEach(n => allNames.add(n));
@@ -55172,7 +52901,7 @@ function gameDocFields(doc,keys) {
           if (!s.tm || !s.yr) return;
           const key = _normSchool(s.tm) + '::' + s.yr;
           if (!_tmIndex[key]) _tmIndex[key] = [];
-          _tmIndex[key].push({ name: n, pos: p, drVal: drVal, fpts: _seasonFpts(s) });
+          _tmIndex[key].push({ name: n, pos: p, drVal: drVal, yr: COMBINE_DATA[n]?.yr, fpts: _seasonFpts(s) });
         });
       });
     }
@@ -55182,7 +52911,7 @@ function gameDocFields(doc,keys) {
     //   QB: bonus if had elite WR/RB/TE weapons (good situation signal)
     //   WR/TE: bonus if shared targets with other drafted WRs/TEs (production was suppressed)
     //   RB: bonus if shared backfield with other drafted RBs
-    function calcTeammate(name, pos, cs) {
+    function calcTeammate(name, pos, cs, draftYr) {
       if (!cs || !cs.length) return { overall: null, seasons: [] };
 
       // QB gets no teammate bonus (situation captured elsewhere)
@@ -55215,6 +52944,9 @@ function gameDocFields(doc,keys) {
         teammates.forEach(t => {
           if (t.name === name) return;
           if (t.drVal >= 260) return;
+          // What was known on his draft day: teammates of his class, earlier ones, and the next class (its projected picks are on the
+          // page by then). Counting everyone drafted since would move old grades for years.
+          if (draftYr && t.yr > draftYr + 1) return;
           if (!posMatches(t.pos)) return;
           if (typeof t.fpts === 'number' && t.fpts > 0) _compFp += t.fpts;
           // Aggregate across years
@@ -55645,6 +53377,7 @@ function gameDocFields(doc,keys) {
       const boSoftFloor = boThresh * 0.75; // 75% of threshold = minimum for "near breakout"
       let breakoutYr = null;
       let breakoutPpg = null; // track how strong the breakout was
+      const seasons = [];     // for the grade: every season with its games and unrounded points a game
 
       // EXPERIMENT: early-season shrink (window._JM_EXP.partialShrink = k). A season row flagged
       // inProgress (set by scripts/jm_partial_season.js when it cuts a season to N games) has its PPG pulled
@@ -55665,7 +53398,7 @@ function gameDocFields(doc,keys) {
           totFpts += fp;
           if (fp > bestFpts) bestFpts = fp;
           if (gp && gp > 0) {
-            let ppg = Math.round((fp / gp) * 10) / 10;
+            let exact = fp / gp;
             // EXPERIMENT: RB opponent-adjusted PPG (window._JM_EXP.rbSos; SP+ defense z per
             // team-season in data/sp_def_z.js; scripts/jm_sos_analysis.py: RB rho .43 -> .46).
             // Season factor = sum(game pts x f(z)) / sum(game pts), f(z) = 1/(1 + 0.19 z), so the
@@ -55687,7 +53420,7 @@ function gameDocFields(doc,keys) {
                 const f = Math.max(0.7, Math.min(1.4, 1 / (1 + 0.19 * _zOf(w.opp))));
                 _num += gpts * f; _den += gpts;
               });
-              if (_den > 0) ppg = Math.round(ppg * (_num / _den) * 10) / 10;
+              if (_den > 0) exact *= _num / _den;
             }
             // EXPERIMENT: QB points vs weak defenses count for less (window._JM_EXP.qbWeak = d, the share
             // a soft-defense point keeps). Per-season [points, points vs the softest 30% of QB opponents]
@@ -55696,9 +53429,11 @@ function gameDocFields(doc,keys) {
             if (window._JM_EXP && window._JM_EXP.qbWeak != null && pos === 'QB' && window.JM_COMP_EXP
                 && window.JM_COMP_EXP.qbWeak && window.JM_COMP_EXP.qbWeak[name] && window.JM_COMP_EXP.qbWeak[name][s.yr]) {
               const _qw = window.JM_COMP_EXP.qbWeak[name][s.yr];
-              if (_qw[0] > 0) ppg = Math.round(ppg * ((_qw[0] - (1 - window._JM_EXP.qbWeak) * _qw[1]) / _qw[0]) * 10) / 10;
+              if (_qw[0] > 0) exact *= (_qw[0] - (1 - window._JM_EXP.qbWeak) * _qw[1]) / _qw[0];
             }
-            if (_psK && s.inProgress && _psPrior != null) ppg = Math.round(((gp * ppg + _psK * _psPrior) / (gp + _psK)) * 10) / 10;
+            if (_psK && s.inProgress && _psPrior != null) exact = (gp * exact + _psK * _psPrior) / (gp + _psK);
+            seasons.push({ yr: s.yr, gp, ppg: exact });
+            const ppg = Math.round(exact * 10) / 10;
             if (ppg > bestPpg) bestPpg = ppg;
             // Track earliest breakout season using graduated threshold
             // Full breakout: ppg >= threshold. Near breakout: ppg >= 75% of threshold.
@@ -55740,6 +53475,7 @@ function gameDocFields(doc,keys) {
           const fp = cfpts(s);
           const estGp = _EST_GP_PER_SEASON;
           totalGp += estGp;
+          seasons.push({ yr: s.yr, gp: estGp, ppg: fp / estGp });
           const ppg = Math.round((fp / estGp) * 10) / 10;
           if (ppg > bestPpg) bestPpg = ppg;
           if (ppg >= boSoftFloor && (!breakoutYr || s.yr < breakoutYr)) {
@@ -55845,19 +53581,12 @@ function gameDocFields(doc,keys) {
       // Breakout age: age at April 28 of the year AFTER breakout season (draft time reference)
       // This matches draft age's reference point so the two are directly comparable
       let breakoutAge = null;
-      if (breakoutYr && birth) {
-        const parts = birth.split('-');
-        const bY = parseInt(parts[0]), bM = parseInt(parts[1]) - 1, bD = parseInt(parts[2]);
-        if (bY && bM >= 0 && bD >= 1) {
-          const refYr = breakoutYr + 1; // draft after breakout season
-          const refDays = refYr * 365.25 + 3 * 30.44 + 28; // April 28
-          const birthDays = bY * 365.25 + bM * 30.44 + bD;
-          const ba = (refDays - birthDays) / 365.25;
-          if (ba >= 17 && ba <= 26) breakoutAge = Math.round(ba * 10) / 10;
-        }
+      if (breakoutYr) {
+        const ba = draftDayAge(birth, breakoutYr + 1); // draft after breakout season
+        if (ba >= 17 && ba <= 26) breakoutAge = Math.round(ba * 10) / 10;
       }
 
-      const tmResult = calcTeammate(name, pos, cs);
+      const tmResult = calcTeammate(name, pos, cs, draftYr);
       const tmScoreRaw = tmResult.overall;
       const tmCompShare = (tmResult.share != null) ? tmResult.share : null;  // experiment input (see calcTeammate)
       // ═══ TEAMMATE-QUALITY DISPLAY (April 2026) ═══
@@ -55875,51 +53604,18 @@ function gameDocFields(doc,keys) {
         : tmScoreRaw;
       const tmSeasons = tmResult.seasons;
 
-      // School/Program Quality: count unique drafted players at the same school
-      // at the SAME POSITION GROUP within a window of the prospect's years ± 2
-      // QB: counts all skill positions (QB+WR+RB+TE — offensive talent around him)
-      // WR: counts drafted WRs only (WR pipeline)
-      // TE: counts drafted TEs only (TE pipeline)
-      // RB: counts drafted RBs only (RB pipeline)
-      let schoolDraftCount = null;
-      if (cs && cs.length) {
-        const prospectYears = cs.map(s => s.yr).filter(y => y);
-        if (prospectYears.length) {
-          const minYr = Math.min(...prospectYears) - 2;
-          const maxYr = Math.max(...prospectYears) + 2;
-          const schools = [...new Set(cs.map(s => s.tm).filter(t => t).map(t => _normSchool(t)))];
-          const draftedNames = new Set();
-          // Position filter: which positions count for this prospect's school quality
-          const posFilter = pos === 'QB' ? ['QB','WR','RB','TE'] : [pos];
-          schools.forEach(school => {
-            for (let yr = minYr; yr <= maxYr; yr++) {
-              const key = school + '::' + yr;
-              const teammates = _tmIndex[key];
-              if (teammates) {
-                teammates.forEach(t => {
-                  if (t.name !== name && t.drVal < 260 && posFilter.includes(t.pos)) {
-                    draftedNames.add(t.name);
-                  }
-                });
-              }
-            }
-          });
-          schoolDraftCount = draftedNames.size;
-        }
-      }
+      // The school's record: its NFL picks at his position in the 11 drafts that end two years before his own. Only drafts already
+      // held: the count here before took in players drafted after him. The table (scripts/build_pff_inputs.py) has two digits a pick.
+      const _picked = window._JM_SCHOOL_PICKS && ((window._JM_SCHOOL_PICKS[_normSchool(lastCollege)] || [])[['QB', 'RB', 'WR', 'TE'].indexOf(pos)] || '');
+      const schoolDraftCount = _picked == null ? null : (_picked.match(/../g) || []).filter(y => +y >= draftYr - 2012 && +y <= draftYr - 2002).length;
 
-      // Teammate-adjusted breakout context:
-      // If a player broke out late BUT had high teammate scores in early seasons
-      // (meaning elite same-position teammates were suppressing their production),
-      // the late breakout is less concerning. We store the pre-breakout teammate
-      // average so jmBreakout can factor it in.
-      let preBreakoutTm = null;
-      if (breakoutYr != null && tmSeasons.length > 0) {
-        const preBo = tmSeasons.filter(ts => ts.yr < breakoutYr);
-        if (preBo.length > 0) {
-          preBreakoutTm = Math.round((preBo.reduce((s, ts) => s + ts.score, 0) / preBo.length) * 10) / 10;
-        }
-      }
+      // His age right after each season, and how much drafted talent he had shared the ball with before it: a late breakout
+      // behind drafted teammates is less of a worry.
+      seasons.sort((a, b) => a.yr - b.yr).forEach(s => {
+        const before = tmSeasons.filter(ts => ts.yr < s.yr);
+        s.age = draftDayAge(birth, s.yr + 1);
+        s.mates = before.length ? before.reduce((sum, ts) => sum + ts.score, 0) / before.length : 0;
+      });
 
       // Height & weight — prefer combine data, fall back to D array
       // cb.ht is a string like "6-2", d._height is inches (e.g. 74)
@@ -55951,8 +53647,8 @@ function gameDocFields(doc,keys) {
 
       // 1) Market Share: position-group yard share from teammate index
       // WR/TE = receiving yard share, RB = rushing yard share
-      let mktShare = null;
-      if (cs && cs.length && !_tooFewGames && (pos === 'WR' || pos === 'TE' || pos === 'RB')) {
+      let mktShare = null, share = null;
+      if (cs && cs.length && (pos === 'WR' || pos === 'TE' || pos === 'RB')) {
         let bestShare = 0;
         cs.forEach(s => {
           if (!s.tm || !s.yr) return;
@@ -55990,7 +53686,8 @@ function gameDocFields(doc,keys) {
             if (share > bestShare) bestShare = share;
           }
         });
-        if (bestShare > 0) mktShare = Math.round(bestShare * 1000) / 1000;
+        if (bestShare > 0) share = bestShare;
+        if (share && !_tooFewGames) mktShare = Math.round(share * 1000) / 1000;
       }
 
       // 2) Improvement Curve: YoY PPG slope via linear regression
@@ -56054,67 +53751,15 @@ function gameDocFields(doc,keys) {
         teRecPg = Math.round((totRec / totalGp) * 10) / 10;
       }
 
-      // 5d) PFF Film Grade — best season PFF grades from college stats
-      // pffGrade = overall/offensive grade (used for WR/TE/QB)
-      // pffRush = rushing grade (used for RB on main page, both shown on card)
-      let pffGrade = null;
-      let pffRush = null;
-      // Admin PFF override (from prospect_bio edits)
-      if (window._PFF_OVERRIDES && window._PFF_OVERRIDES[name] != null) {
-        pffGrade = window._PFF_OVERRIDES[name];
-      }
-      if (cs && cs.length) {
-        cs.forEach(s => {
-          if (s.pff && s.pff > 0 && (pffGrade == null || s.pff > pffGrade)) {
-            pffGrade = s.pff;
-          }
-          if (s.pffRush && s.pffRush > 0 && (pffRush == null || s.pffRush > pffRush)) {
-            pffRush = s.pffRush;
-          }
-        });
-      }
-      // Fallback: check historical PFF grades lookups (weighted avg, 2014-2025)
-      if (pos === 'RB' && window._PFF_RB_GRADES && window._PFF_RB_GRADES[name]) {
-        const _rbG = window._PFF_RB_GRADES[name]; // [rushWeighted, recvWeighted]
-        if (_rbG[0] != null && (pffRush == null || _rbG[0] > pffRush)) pffRush = _rbG[0];
-        if (_rbG[1] != null && (pffGrade == null || _rbG[1] > pffGrade)) pffGrade = _rbG[1];
-      }
-      if (pos === 'WR' && window._PFF_WR_GRADES && window._PFF_WR_GRADES[name]) {
-        const _wrG = window._PFF_WR_GRADES[name];
-        if (pffGrade == null || _wrG > pffGrade) pffGrade = _wrG;
-      }
-      if (pos === 'TE' && window._PFF_TE_GRADES && window._PFF_TE_GRADES[name]) {
-        const _teG = window._PFF_TE_GRADES[name];
-        if (pffGrade == null || _teG > pffGrade) pffGrade = _teG;
-      }
-      if (pos === 'QB' && window._PFF_QB_GRADES && window._PFF_QB_GRADES[name]) {
-        const _qbG = window._PFF_QB_GRADES[name];
-        if (pffGrade == null || _qbG > pffGrade) pffGrade = _qbG;
-      }
-      // Cross-position fallback: some players are miscategorized in PFF data
-      // (e.g., KC Concepcion listed as RB but is a WR). Check all maps if still null.
-      if (pffGrade == null) {
-        if (window._PFF_WR_GRADES && window._PFF_WR_GRADES[name]) pffGrade = window._PFF_WR_GRADES[name];
-        else if (window._PFF_QB_GRADES && window._PFF_QB_GRADES[name]) pffGrade = window._PFF_QB_GRADES[name];
-        else if (window._PFF_TE_GRADES && window._PFF_TE_GRADES[name]) pffGrade = window._PFF_TE_GRADES[name];
-        else if (window._PFF_RB_GRADES && window._PFF_RB_GRADES[name]) {
-          const _rbF = window._PFF_RB_GRADES[name];
-          pffGrade = Array.isArray(_rbF) ? (_rbF[1] != null ? _rbF[1] : _rbF[0]) : _rbF;
-        }
-      }
-      // Alias-aware PFF fallback: try alternate name (Jr./no Jr., dots, etc.)
-      if (pffGrade == null) {
-        const _altN = _PROSPECT_ALIASES[name] || _PROSPECT_REVERSE[name] || null;
-        if (_altN) {
-          const _pffMaps = [window._PFF_TE_GRADES, window._PFF_WR_GRADES, window._PFF_QB_GRADES, window._PFF_RB_GRADES];
-          for (let _pm of _pffMaps) {
-            if (_pm && _pm[_altN]) {
-              const _v = _pm[_altN];
-              pffGrade = Array.isArray(_v) ? (_v[1] != null ? _v[1] : _v[0]) : _v;
-              break;
-            }
-          }
-        }
+      // 5d) PFF film grade: his college seasons averaged, each counting more the more he played (scripts/build_pff_inputs.py).
+      // Backs have two: pffRush = rushing, pffGrade = overall offense, like the one number of everyone else.
+      const _filmTable = window['_PFF_' + pos + '_GRADES'], _filmKey = _jmKey(_filmTable, name), _film = _filmKey == null ? null : _filmTable[_filmKey];
+      let [pffRush, pffGrade] = Array.isArray(_film) ? _film : [null, _film];
+      let filmKnown = window._PFF_FILM_KNOWN?.[_filmKey] ?? 1;         // under 1 = less than one full season on film
+      const _typedFilm = window._PFF_OVERRIDES?.[name];                // typed into the FILM column by an admin
+      if (_typedFilm != null) {
+        if (pos === 'RB') pffRush = _typedFilm; else pffGrade = _typedFilm;
+        filmKnown = 1;
       }
 
       // 6) Dominator Rating: % of team TDs scored by this prospect
@@ -56172,7 +53817,7 @@ function gameDocFields(doc,keys) {
 
       const prospectRecord = {
         name, pos, draftYr, age, lastCollege, lastConf, ras, rasProjected, tmCompShare, gp: totalGp || null,
-        dr, breakoutAge, breakoutPpg, boThresh, tm: tmScore, preBreakoutTm, ht: htInches, wt: wt,
+        dr, breakoutAge, breakoutPpg, tm: tmScore, ht: htInches, wt: wt,
         bestPpg, bestFpts, totFpts, fptsPerGame,
         totPy, totRy, totRcy, totRec, totalTd, totRa,
         pasYpg, rushYpg, recYpg, recPg, tdPg,
@@ -56202,59 +53847,35 @@ function gameDocFields(doc,keys) {
           return null;
         })()
       };
-      // not enumerable: a copy or a JSON dump of the record shouldn't carry every season along
-      Object.defineProperty(prospectRecord, 'colRows', { value: cs || null });
       // For 2026 prospects, use Firestore draft capital if available
       if (draftYr === 2026 && _dcCache[name]) {
         const dcVal = _dcCache[name];
         prospectRecord.dr = dcVal === 'U' ? 'U' : (parseInt(dcVal) || prospectRecord.dr);
       }
-      const _jmResult = calcJM(prospectRecord);
-      if (_jmResult && typeof _jmResult === 'object') {
-        prospectRecord.jm = _jmResult.jm;
-        prospectRecord.jmFloor = _jmResult.floorFinal;
-        prospectRecord.jmCeil = _jmResult.ceilFinal;
-        prospectRecord.compScores = _jmResult.compScores;
-        prospectRecord.bustAdj = _jmResult.bustAdj;
-        prospectRecord.sleeperAdj = _jmResult.sleeperAdj;
-        prospectRecord.dataCoverage = _jmResult.dataCoverage;
-        prospectRecord.lowConfidence = _jmResult.lowConfidence;
-        prospectRecord._archetype = jmArchetype(prospectRecord);
-      } else {
-        prospectRecord.jm = _jmResult;
-        prospectRecord.bustAdj = 0;
-        prospectRecord.sleeperAdj = 0;
-        prospectRecord.dataCoverage = 0;
-        prospectRecord.lowConfidence = true;
-      }
+      const perGame = v => gp ? v / gp : null, _cbT = _cbAny || {};
+      const _jm = calcJM(prospectRecord, {
+        age: age == null ? null : draftDayAge(birth, draftYr), gp, ppg: perGame(totFpts), seasons, share,
+        careerPts: !(cs && cs.length) ? null : totRy * 0.1 + totRtd * 6 + (pos === 'QB' ? totPy * 0.04 + totPtd * 4 - totInt : totRec * 0.5 + totRcy * 0.1 + totRctd * 6),
+        carries: totRa, ypc: totRa ? totRy / totRa : null, recPg: perGame(totRec), rushPg: perGame(totRy / 10 + totRtd * 6),
+        passAtt: totPa, compPct: totPa ? totPc / totPa * 100 : null, filmKnown,
+        forty: _cbT.forty || _cbT.fortyProj, vert: _cbT.vert, broad: _cbT.broad
+      });
+      prospectRecord.jm = _jm.jm;
+      prospectRecord.jmFloor = _jm.floorFinal;
+      prospectRecord.jmCeil = _jm.ceilFinal;
+      prospectRecord.compScores = _jm.compScores;
+      prospectRecord.compWeights = _jm.weights;
+      prospectRecord.jmPoints = _jm.points;
+      prospectRecord.bustAdj = _jm.bustAdj;
+      prospectRecord.sleeperAdj = _jm.sleeperAdj;
+      prospectRecord.dataCoverage = _jm.dataCoverage;
+      prospectRecord.lowConfidence = _jm.lowConfidence;
 
       results.push(prospectRecord);
     });
 
     _pmBuildCache = results;
     window._pmBuildCache = results; // Expose for console backtest access
-
-    // ═══ QB CLASS-STRENGTH BONUS — SECOND PASS ═══
-    // calcJM() above ran during the build loop before _pmBuildCache was populated,
-    // so the class-strength rule inside calcJM couldn't see same-year QBs' JM scores.
-    // Now that _pmBuildCache exists, bust the _jmCache for affected QBs (pick 2-5) and
-    // re-run calcJM so the rule can fire. Only picks 2-5 — Jack's gate: if a QB is
-    // outside the top 5 even in a stacked class, the class-strength narrative doesn't
-    // apply (pick 6+ means scouts saw real prospect-quality gap).
-    for (const _qbRec of results) {
-      if (_qbRec.pos !== 'QB' || _qbRec.dr == null) continue;
-      const _qp = (typeof _qbRec.dr === 'number') ? _qbRec.dr : parseInt(_qbRec.dr);
-      if (isNaN(_qp) || _qp < 2 || _qp > 6) continue;
-      // fresh = ignore the cached pre-bonus grade. This used to delete the cache entry by a key that stopped matching
-      // when age joined the key (Sep 30 2026), so a first visit showed 7 QBs without the bonus (Maye 84, not 90).
-      const _r2 = calcJM(_qbRec, { fresh: true });
-      if (_r2 && typeof _r2 === 'object') {
-        _qbRec.jm = _r2.jm;
-        _qbRec.jmFloor = _r2.floorFinal;
-        _qbRec.jmCeil = _r2.ceilFinal;
-        _qbRec.compScores = _r2.compScores;
-      }
-    }
 
     // ═══ LANDING-SPOT v3 SIGNALS — WARNING CHIPS ONLY (no JM adjustment) ═══
     // Three independent contextual signals surfaced as visual chips next to the
@@ -57532,22 +55153,19 @@ function gameDocFields(doc,keys) {
 
     // Get floor-only scores (100% floor)
     window._jmFloorPct = 1.0;
-    Object.keys(_jmCache).forEach(k => delete _jmCache[k]);
-    _pmBuildCache = null; _pmBuildCacheKey = null;
+    _pmBuildCache = null;
     const floorScores = {};
     buildProspectData().forEach(p => { if (p.jm != null) floorScores[p.name] = p.jm; });
 
     // Get ceiling-only scores (0% floor)
     window._jmFloorPct = 0.0;
-    Object.keys(_jmCache).forEach(k => delete _jmCache[k]);
-    _pmBuildCache = null; _pmBuildCacheKey = null;
+    _pmBuildCache = null;
     const ceilScores = {};
     buildProspectData().forEach(p => { if (p.jm != null) ceilScores[p.name] = p.jm; });
 
     // Restore and get base data for prospect list
-    window._jmFloorPct = 0.60;
-    Object.keys(_jmCache).forEach(k => delete _jmCache[k]);
-    _pmBuildCache = null; _pmBuildCacheKey = null;
+    window._jmFloorPct = savedFloor;
+    _pmBuildCache = null;
     const baseData = buildProspectData();
 
     // Collect testable prospects
@@ -57597,327 +55215,9 @@ function gameDocFields(doc,keys) {
     console.log('\n=== OPTIMAL: ' + bestPct + '% floor / ' + (100 - bestPct) + '% ceiling (score=' + Math.round(bestScore) + ') ===');
 
     // Restore
-    window._jmFloorPct = savedFloor || 0.60;
-    Object.keys(_jmCache).forEach(k => delete _jmCache[k]);
-    _pmBuildCache = null; _pmBuildCacheKey = null;
+    window._jmFloorPct = savedFloor;
+    _pmBuildCache = null;
     window._pmBuildCache = buildProspectData();
-  };
-
-  // === BUST/SLEEPER RETROSPECTIVE ===
-  // Measures whether applying bustAdj + sleeperAdj to JM scores improves hit
-  // prediction on recent held-out classes (2023-2024). Prints to console,
-  // returns summary object. Run from console: window._bustSleeperRetrospect()
-  //
-  // Methodology:
-  //   1. Take every 2023-2024 drafted non-devy/non-college prospect with JM + career data
-  //   2. Define HIT = best fpts in first 2 NFL seasons >= pos threshold
-  //      (2 yrs not 3 — 2024 class only has 1 NFL year yet; we use seasons
-  //      available and normalize)
-  //   3. Compare mean-hit-rate when top-N ranked by rawJM vs adjustedJM = rawJM + bustAdj + sleeperAdj
-  //   4. Also split: high-bust (bustAdj <= -5) hit rate vs rest of their JM tier
-  //      high-sleeper (sleeperAdj >= 3) hit rate vs rest of their JM tier
-  //   5. Report per-position results
-  window._bustSleeperRetrospect = function() {
-    if (!window._pmBuildCache || !window._pmBuildCache.length) {
-      console.error('[Retrospect] _pmBuildCache not ready. Visit the prospect model page first.');
-      return null;
-    }
-    const _hitThreshR = { QB: 200, RB: 170, WR: 170, TE: 120 };
-    const _dMapR = {};
-    D.forEach(d => { if (d.n) _dMapR[d.n] = d; });
-
-    // Build sample pool
-    const pool = [];
-    window._pmBuildCache.forEach(p => {
-      if (p.jm == null || p.lowConfidence) return;
-      if (p.isDevy || p.isCollege) return;
-      if (p.draftYr !== 2023 && p.draftYr !== 2024) return;
-      const d = _dMapR[p.name];
-      if (!d || !d.career || !d.career.length) return;
-      const early = d.career.filter(s => s.yr >= p.draftYr && s.yr < p.draftYr + 2);
-      if (!early.length) return;
-      const bestSzn = Math.max(...early.map(s => s.fpts || 0));
-      const thresh = _hitThreshR[p.pos] || 170;
-      // Normalize 2024 (1 yr) vs 2023 (2 yr) — allow 70% of threshold for 2024
-      const adjThresh = (p.draftYr === 2024) ? thresh * 0.70 : thresh;
-      const isHit = bestSzn >= adjThresh;
-      const rawJm = p.jm;
-      const adjJm = p.jm + (p.bustAdj || 0) + (p.sleeperAdj || 0);
-      pool.push({
-        name: p.name, pos: p.pos, draftYr: p.draftYr, dr: p.dr,
-        rawJm, adjJm, bustAdj: p.bustAdj || 0, sleeperAdj: p.sleeperAdj || 0,
-        bestSzn, adjThresh, isHit
-      });
-    });
-    if (!pool.length) {
-      console.error('[Retrospect] No qualifying prospects in 2023-2024 pool');
-      return null;
-    }
-
-    function topNHitRate(arr, scoreKey, nPct) {
-      const s = arr.slice().sort((a, b) => b[scoreKey] - a[scoreKey]);
-      const n = Math.max(1, Math.round(s.length * nPct));
-      const top = s.slice(0, n);
-      const hits = top.filter(x => x.isHit).length;
-      return { n: top.length, hits, rate: Math.round(hits / top.length * 1000) / 10 };
-    }
-    function splitRate(arr, predFn) {
-      const match = arr.filter(predFn);
-      const other = arr.filter(x => !predFn(x));
-      const rate = a => a.length ? Math.round(a.filter(x => x.isHit).length / a.length * 1000) / 10 : null;
-      return { match: { n: match.length, hits: match.filter(x => x.isHit).length, rate: rate(match) },
-               other: { n: other.length, hits: other.filter(x => x.isHit).length, rate: rate(other) } };
-    }
-
-    const positions = ['ALL', 'QB', 'RB', 'WR', 'TE'];
-    const summary = {};
-    console.log('\n═══ BUST/SLEEPER RETROSPECTIVE (2023-2024 CLASSES) ═══');
-    console.log('Sample: ' + pool.length + ' prospects | Hit = best first-2yr fpts >= pos threshold');
-    console.log('');
-
-    positions.forEach(pos => {
-      const subset = pos === 'ALL' ? pool : pool.filter(x => x.pos === pos);
-      if (subset.length < 6) {
-        console.log('[' + pos + '] n=' + subset.length + ' (too small, skipping)');
-        return;
-      }
-      const baseHit = Math.round(subset.filter(x => x.isHit).length / subset.length * 1000) / 10;
-      // Top quartile rank tests
-      const rawTop = topNHitRate(subset, 'rawJm', 0.25);
-      const adjTop = topNHitRate(subset, 'adjJm', 0.25);
-      const rawTop50 = topNHitRate(subset, 'rawJm', 0.50);
-      const adjTop50 = topNHitRate(subset, 'adjJm', 0.50);
-      // Bust/sleeper signal tests
-      const bustSplit = splitRate(subset, x => x.bustAdj <= -5);
-      const sleeperSplit = splitRate(subset, x => x.sleeperAdj >= 3);
-      summary[pos] = {
-        n: subset.length, baseHitRate: baseHit,
-        topQByRawJm: rawTop, topQByAdjJm: adjTop,
-        topHalfByRawJm: rawTop50, topHalfByAdjJm: adjTop50,
-        highBust: bustSplit, highSleeper: sleeperSplit
-      };
-      console.log('─── ' + pos + ' (n=' + subset.length + ', base hit rate ' + baseHit + '%) ───');
-      console.log('  Top 25% by rawJm:  ' + rawTop.hits + '/' + rawTop.n + ' = ' + rawTop.rate + '%');
-      console.log('  Top 25% by adjJm:  ' + adjTop.hits + '/' + adjTop.n + ' = ' + adjTop.rate + '% ' + (adjTop.rate > rawTop.rate ? '(↑ ' + (adjTop.rate - rawTop.rate).toFixed(1) + ')' : adjTop.rate < rawTop.rate ? '(↓ ' + (rawTop.rate - adjTop.rate).toFixed(1) + ')' : '(=)'));
-      console.log('  Top 50% by rawJm:  ' + rawTop50.hits + '/' + rawTop50.n + ' = ' + rawTop50.rate + '%');
-      console.log('  Top 50% by adjJm:  ' + adjTop50.hits + '/' + adjTop50.n + ' = ' + adjTop50.rate + '% ' + (adjTop50.rate > rawTop50.rate ? '(↑ ' + (adjTop50.rate - rawTop50.rate).toFixed(1) + ')' : adjTop50.rate < rawTop50.rate ? '(↓ ' + (rawTop50.rate - adjTop50.rate).toFixed(1) + ')' : '(=)'));
-      if (bustSplit.match.n >= 3) {
-        console.log('  High-bust (≤-5):  ' + bustSplit.match.hits + '/' + bustSplit.match.n + ' = ' + bustSplit.match.rate + '% vs rest ' + bustSplit.other.rate + '% (Δ ' + (bustSplit.match.rate - bustSplit.other.rate).toFixed(1) + ')');
-      }
-      if (sleeperSplit.match.n >= 3) {
-        console.log('  High-sleeper (≥3): ' + sleeperSplit.match.hits + '/' + sleeperSplit.match.n + ' = ' + sleeperSplit.match.rate + '% vs rest ' + sleeperSplit.other.rate + '% (Δ +' + (sleeperSplit.match.rate - sleeperSplit.other.rate).toFixed(1) + ')');
-      }
-      console.log('');
-    });
-
-    // Recommendation heuristic
-    const all = summary.ALL;
-    if (all) {
-      const diff25 = all.topQByAdjJm.rate - all.topQByRawJm.rate;
-      const diff50 = all.topHalfByAdjJm.rate - all.topHalfByRawJm.rate;
-      console.log('═══ VERDICT ═══');
-      if (diff25 >= 3 && diff50 >= 1) {
-        console.log('✓ APPLY: adjJm improves top-quartile hit rate by ' + diff25.toFixed(1) + 'pp and top-half by ' + diff50.toFixed(1) + 'pp');
-      } else if (diff25 <= -3 || diff50 <= -3) {
-        console.log('✗ DO NOT APPLY: adjJm materially worsens prediction (top-25: ' + diff25.toFixed(1) + 'pp, top-50: ' + diff50.toFixed(1) + 'pp)');
-      } else {
-        console.log('~ NEUTRAL: adjJm does not meaningfully shift prediction (top-25: ' + diff25.toFixed(1) + 'pp, top-50: ' + diff50.toFixed(1) + 'pp). Keep as diagnostic-only.');
-      }
-    }
-    return summary;
-  };
-
-  // === PFF RB RECEIVING WEIGHT BACKTEST ===
-  // Compares JM RB performance with vs without the new pffRecv sub-score (added to
-  // JM_WEIGHTS.RB and JM_CEILING_WEIGHTS.RB). Cross-references BACKTEST_OUTCOMES
-  // (precomputed Stud/Hit/Bust verdicts for 2020-2024 RB rookies).
-  //
-  // Methodology:
-  //   1. Capture current weights (with pffRecv: 0.02 floor & ceiling).
-  //   2. Build prospect data → snapshot RB JM scores (NEW config).
-  //   3. Swap in OLD weights (pff: 0.04, totalColFpts: 0.04, no pffRecv on floor;
-  //      breakout: 0.11, mktShare: 0.03, no pffRecv on ceiling).
-  //   4. Rebuild → snapshot RB JM scores (OLD config).
-  //   5. Restore NEW weights and rebuild cache (so the rest of the app is unaffected).
-  //   6. For each BACKTEST_OUTCOMES RB with both scores, place into JM tier under each
-  //      config and tabulate hit/stud rates side-by-side.
-  // Run from console: window._pffRecvRetrospect()
-  window._pffRecvRetrospect = function() {
-    if (typeof BACKTEST_OUTCOMES === 'undefined') {
-      console.error('[pffRecv backtest] BACKTEST_OUTCOMES not loaded.');
-      return null;
-    }
-    if (typeof JM_WEIGHTS === 'undefined' || typeof JM_CEILING_WEIGHTS === 'undefined') {
-      console.error('[pffRecv backtest] JM weight tables not in scope.');
-      return null;
-    }
-    // Tier bins from POS_TIERS (RB-specific since this function processes only RBs)
-    const TIERS = (window._POS_TIERS && window._POS_TIERS.RB
-      ? window._POS_TIERS.RB.map(t => ({ min: t.min, name: t.label }))
-      : [
-          { min: 84, name: 'Generational' },
-          { min: 74, name: 'Top Prospect' },
-          { min: 50, name: 'Starter' },
-          { min: 43, name: 'Contributor' },
-          { min: 36, name: 'Depth' },
-          { min: 30, name: 'Lottery Ticket' },
-          { min: 0,  name: 'Long Shot' }
-        ]);
-    function tierOf(jm) { return (window._tierForJm ? window._tierForJm(jm, 'RB').label : (function(){ for (const t of TIERS) if (jm >= t.min) return t.name; return 'Long Shot'; })()); }
-
-    // Snapshot current weights (NEW config — with pffRecv)
-    const NEW_RB_FLOOR = Object.assign({}, JM_WEIGHTS.RB);
-    const NEW_RB_CEIL  = Object.assign({}, JM_CEILING_WEIGHTS.RB);
-
-    // OLD weights (pre-fix). pff 4%/3%, totalColFpts 4%/-, no pffRecv;
-    // breakout 9%/11%, mktShare 2%/3%.
-    const OLD_RB_FLOOR = {
-      dc: 0.30, prod: 0.14, breakout: 0.09, age: 0.08, dcAgeComposite: 0.06, rbRec: 0.05,
-      ras: 0.05, pff: 0.04, totalColFpts: 0.04, mktShare: 0.02, improve: 0.02,
-      elusive: 0.02, forcedMissed: 0.02, breakaway: 0.02, size: 0.01, yaco: 0.01,
-      dominator: 0.01, colTrajectory: 0.01, conf: 0.01
-    };
-    const OLD_RB_CEIL = {
-      dc: 0.36, breakout: 0.11, prod: 0.10, ras: 0.10, age: 0.08, rbRec: 0.06,
-      pff: 0.03, mktShare: 0.03, elusive: 0.03, improve: 0.02, forcedMissed: 0.02,
-      breakaway: 0.02, size: 0.01, dominator: 0.01, yaco: 0.01, conf: 0.01
-    };
-
-    function rebuildRBs() {
-      Object.keys(_jmCache).forEach(k => delete _jmCache[k]);
-      _pmBuildCache = null; _pmBuildCacheKey = null;
-      const out = {};
-      buildProspectData().forEach(p => {
-        if (p.pos === 'RB' && p.jm != null && !p.lowConfidence) out[p.name] = p.jm;
-      });
-      return out;
-    }
-
-    // 1) NEW config snapshot (current weights are already NEW)
-    const newScores = rebuildRBs();
-
-    // 2) OLD config snapshot (overwrite weight keys)
-    JM_WEIGHTS.RB         = OLD_RB_FLOOR;
-    JM_CEILING_WEIGHTS.RB = OLD_RB_CEIL;
-    const oldScores = rebuildRBs();
-
-    // 3) Restore NEW config + rebuild so the rest of the app sees the right scores
-    JM_WEIGHTS.RB         = NEW_RB_FLOOR;
-    JM_CEILING_WEIGHTS.RB = NEW_RB_CEIL;
-    Object.keys(_jmCache).forEach(k => delete _jmCache[k]);
-    _pmBuildCache = null; _pmBuildCacheKey = null;
-    window._pmBuildCache = buildProspectData();
-
-    // 4) Cross-reference BACKTEST_OUTCOMES for RBs (2020-2024)
-    function nrm(s) { return s.toLowerCase().replace(/\b(jr\.?|sr\.?|ii|iii|iv|v)\b/g, '').replace(/[^a-z0-9]/g, ''); }
-    const newByNrm = {}; Object.keys(newScores).forEach(n => newByNrm[nrm(n)] = newScores[n]);
-    const oldByNrm = {}; Object.keys(oldScores).forEach(n => oldByNrm[nrm(n)] = oldScores[n]);
-
-    const sample = [];
-    Object.keys(BACKTEST_OUTCOMES).forEach(yr => {
-      BACKTEST_OUTCOMES[yr].forEach(r => {
-        if (r.pos !== 'RB') return;
-        const nr = nrm(r.n);
-        const newJm = newScores[r.n] != null ? newScores[r.n] : newByNrm[nr];
-        const oldJm = oldScores[r.n] != null ? oldScores[r.n] : oldByNrm[nr];
-        if (newJm == null || oldJm == null) return;
-        sample.push({
-          name: r.n, yr: parseInt(yr), pick: r.pick, verdict: r.verdict,
-          newJm, oldJm, delta: newJm - oldJm,
-          newTier: tierOf(newJm), oldTier: tierOf(oldJm),
-          isStud: r.verdict === 'stud',
-          isHit:  r.verdict === 'stud' || r.verdict === 'hit',
-          isBust: r.verdict === 'bust',
-          evald:  r.verdict !== 'pending'
-        });
-      });
-    });
-
-    if (!sample.length) {
-      console.error('[pffRecv backtest] No matching RBs in BACKTEST_OUTCOMES.');
-      return null;
-    }
-
-    // 5) Per-tier hit/stud rates for both configs
-    function tierStats(scoreKey) {
-      const stats = {};
-      TIERS.forEach(t => stats[t.name] = { n: 0, evald: 0, stud: 0, hit: 0, bust: 0 });
-      sample.forEach(s => {
-        const tn = scoreKey === 'newJm' ? s.newTier : s.oldTier;
-        const r = stats[tn];
-        r.n++;
-        if (s.evald) {
-          r.evald++;
-          if (s.isStud) r.stud++;
-          if (s.isHit)  r.hit++;
-          if (s.isBust) r.bust++;
-        }
-      });
-      return stats;
-    }
-    const newStats = tierStats('newJm');
-    const oldStats = tierStats('oldJm');
-
-    // 6) Print
-    function pct(n, d) { return d > 0 ? Math.round(n / d * 100) + '%' : '—'; }
-    console.log('\n═══ PFF RECEIVING WEIGHT RETROSPECTIVE — RB ONLY (' + sample.length + ' players, 2020-2024) ═══');
-    console.log('OLD = pre-fix (pff 4/3, totalColFpts 4/-, no pffRecv)');
-    console.log('NEW = current (pff 3/3, totalColFpts 3/-, pffRecv 2/2)');
-    console.log('');
-    const evaldTotal = sample.filter(s => s.evald).length;
-    const newStud = sample.filter(s => s.evald && s.isStud).length;
-    const newHit  = sample.filter(s => s.evald && s.isHit).length;
-    const newBust = sample.filter(s => s.evald && s.isBust).length;
-    console.log('OVERALL (sample-wide, identical players in both configs):');
-    console.log('  Evaluated: ' + evaldTotal + ' | Stud: ' + newStud + ' (' + pct(newStud, evaldTotal) + ') | Hit+: ' + newHit + ' (' + pct(newHit, evaldTotal) + ') | Bust: ' + newBust + ' (' + pct(newBust, evaldTotal) + ')');
-    console.log('');
-    console.log('TIER CALIBRATION — Hit+ rate per tier (higher in elite tiers, lower in low tiers = better calibration):');
-    console.log('  Tier            | OLD n  hit% stud% bust% | NEW n  hit% stud% bust% | Δhit  Δstud Δbust');
-    console.log('  ' + '-'.repeat(105));
-    TIERS.forEach(t => {
-      const o = oldStats[t.name], n = newStats[t.name];
-      if (o.n === 0 && n.n === 0) return;
-      const dHit  = (n.evald > 0 ? n.hit / n.evald : 0)  - (o.evald > 0 ? o.hit / o.evald : 0);
-      const dStud = (n.evald > 0 ? n.stud / n.evald : 0) - (o.evald > 0 ? o.stud / o.evald : 0);
-      const dBust = (n.evald > 0 ? n.bust / n.evald : 0) - (o.evald > 0 ? o.bust / o.evald : 0);
-      function arrow(d) { if (Math.abs(d) < 0.01) return '  ='; return (d > 0 ? '+' : '') + Math.round(d * 100) + 'pp'; }
-      console.log('  ' + t.name.padEnd(15) + ' | ' +
-        String(o.n).padStart(2) + '  ' + pct(o.hit, o.evald).padStart(4) + ' ' + pct(o.stud, o.evald).padStart(5) + ' ' + pct(o.bust, o.evald).padStart(5) + ' | ' +
-        String(n.n).padStart(2) + '  ' + pct(n.hit, n.evald).padStart(4) + ' ' + pct(n.stud, n.evald).padStart(5) + ' ' + pct(n.bust, n.evald).padStart(5) + ' | ' +
-        arrow(dHit).padStart(5) + ' ' + arrow(dStud).padStart(5) + ' ' + arrow(dBust).padStart(5));
-    });
-
-    // 7) Top-N gradient: do better-ranked players hit more under NEW vs OLD?
-    function topNHits(scoreKey, nPct) {
-      const sorted = sample.slice().filter(s => s.evald).sort((a, b) => b[scoreKey] - a[scoreKey]);
-      const n = Math.max(1, Math.round(sorted.length * nPct));
-      const top = sorted.slice(0, n);
-      return { n: top.length, stud: top.filter(s => s.isStud).length, hit: top.filter(s => s.isHit).length };
-    }
-    console.log('');
-    console.log('TOP-N HIT RATES (rank by JM, count actual outcomes):');
-    [0.10, 0.20, 0.33, 0.50].forEach(p => {
-      const o = topNHits('oldJm', p);
-      const n = topNHits('newJm', p);
-      console.log('  Top ' + Math.round(p*100) + '%  | OLD: ' + o.hit + '/' + o.n + ' hit (' + pct(o.hit, o.n) + '), ' + o.stud + ' stud | NEW: ' + n.hit + '/' + n.n + ' hit (' + pct(n.hit, n.n) + '), ' + n.stud + ' stud');
-    });
-
-    // 8) Biggest movers
-    const movers = sample.slice().sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 12);
-    console.log('');
-    console.log('BIGGEST MOVERS (|Δ| > 0):');
-    console.log('  Player                  Yr Pick  OLD→NEW   Δ     Verdict     Tier shift');
-    console.log('  ' + '-'.repeat(90));
-    movers.forEach(s => {
-      const tierShift = s.oldTier !== s.newTier ? (s.oldTier + ' → ' + s.newTier) : '(same)';
-      const arrow = s.delta > 0 ? '+' : '';
-      console.log('  ' + s.name.padEnd(22) + ' ' + s.yr + ' #' + String(s.pick || '—').padEnd(4) +
-        '  ' + s.oldJm.toFixed(1).padStart(5) + '→' + s.newJm.toFixed(1).padStart(5) +
-        '  ' + (arrow + s.delta.toFixed(1)).padStart(5) +
-        '  ' + (s.verdict || '').padEnd(10) + '  ' + tierShift);
-    });
-
-    return { sample, newStats, oldStats };
   };
 
   // === TEAM DRAFT GRADE ===
@@ -58825,7 +56125,7 @@ function gameDocFields(doc,keys) {
       { key: 'name', label: 'PLAYER', sortable: true },
       { key: 'jm', label: '<span data-gloss="JM Score (0-100) — Jack\'s prospect grade combining draft age, breakout age, production, conference, RAS, draft capital, size &amp; teammate quality. Higher = better.">JM</span>', sortable: true },
       { key: 'tier', label: '<span data-gloss="Position-specific tier (Generational → Lottery) derived from JM. The number is the average NFL career grade (0-100) of past prospects in that tier: best four of the first six seasons, so elite years and consistency count and one big year does not.">TIER</span>', sortable: true },
-      { key: 'risk', label: '<span data-gloss="Risk indicator — adjustment applied to JM based on bust/sleeper signals (age extremes, low breakout, athletic outliers).">RISK</span>', sortable: true },
+      ...(pos === 'WR' || pos === 'TE' ? [] : [{ key: 'risk', label: '<span data-gloss="Points on top of the weighted inputs. QB: short, few college games, small-school schedule. RB: shared the backfield with drafted backs, and how he did against his own backfield. Hover a value for the reasons.">RISK</span>', sortable: true }]),
       { key: 'dc', label: '<span data-gloss="Draft Capital — NFL overall pick number. Lower = earlier pick = more team investment. UDFA = undrafted.">DC</span>', sortable: true },
       { key: 'age', label: '<span data-gloss="Age on draft day. Younger declarations historically hit at higher rates.">DRAFT AGE</span>', sortable: true },
       { key: 'breakoutAge', label: '<span data-gloss="Breakout age — youngest college season where the player crossed the position\'s dominator threshold.">BREAKOUT</span>', sortable: true },
@@ -58853,7 +56153,7 @@ function gameDocFields(doc,keys) {
     }
 
     cols.push({ key: 'tm', label: '<span data-gloss="Teammate score — quality of the college supporting cast (offensive line, surrounding skill players, QB play).">TM</span>', sortable: true });
-    cols.push({ key: 'pff', label: '<span data-gloss="PFF Film grade — Pro Football Focus tape grade for the player\'s final college season.">FILM</span>', sortable: true });
+    cols.push({ key: 'pff', label: '<span data-gloss="PFF Film grade — the average Pro Football Focus tape grade of the player\'s college seasons, each counting more the more he played. Running backs: their rushing grade.">FILM</span>', sortable: true });
     return cols;
   }
 
@@ -59543,11 +56843,11 @@ function gameDocFields(doc,keys) {
             break;
           }
           case 'risk': {
-            const _riskVal = (p.bustAdj || 0) + (p.sleeperAdj || 0);
-            if (_riskVal < 0) {
-              rows += `<td style="text-align:center"><span style="font-size:.75rem;font-weight:700;color:var(--red)" title="Bust penalty: ${p.bustAdj}${p.sleeperAdj ? ', Sleeper: +' + p.sleeperAdj : ''}">▼${Math.abs(_riskVal)}</span></td>`;
-            } else if (_riskVal > 0) {
-              rows += `<td style="text-align:center"><span style="font-size:.75rem;font-weight:700;color:var(--green)" title="Sleeper bonus: +${p.sleeperAdj}${p.bustAdj ? ', Bust: ' + p.bustAdj : ''}">▲${_riskVal}</span></td>`;
+            const _pts = (p.jmPoints || []).filter(([, v]) => Math.abs(v) >= 0.05);
+            const _riskVal = Math.round(_pts.reduce((sum, [, v]) => sum + v, 0) * 10) / 10;
+            if (_pts.length) {
+              const _why = _pts.map(([label, v]) => label + ': ' + (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1)).join(', ');
+              rows += `<td style="text-align:center"><span style="font-size:.75rem;font-weight:700;color:var(--${_riskVal < 0 ? 'red' : 'green'})" title="${_why}">${_riskVal < 0 ? '▼' : '▲'}${Math.abs(_riskVal)}</span></td>`;
             } else {
               rows += `<td style="text-align:center;color:var(--text2);opacity:.4">—</td>`;
             }
@@ -59828,11 +57128,6 @@ function gameDocFields(doc,keys) {
             // gets restored to its original (null) value — otherwise the old 'U'/pick persists.
             else _bioClear(name, 'draft');
             _pmBuildCache = null;
-            // Clear _jmCache for this player (key is name::pos::dr, so match by prefix)
-            if (typeof _jmCache !== 'undefined') {
-              const _prefix = name + '::';
-              Object.keys(_jmCache).forEach(k => { if (k.indexOf(_prefix) === 0) delete _jmCache[k]; });
-            }
             pmBuiltData = buildProspectData();
             renderTable();
           }
@@ -59873,23 +57168,15 @@ function gameDocFields(doc,keys) {
           const _origVal = curVal;
           function commit() {
             const val = inp.value.trim();
-            // _jmCache key is name::pos::dr, so match by name prefix
-            function _clearJmCache() {
-              if (typeof _jmCache === 'undefined') return;
-              const _prefix = name + '::';
-              Object.keys(_jmCache).forEach(k => { if (k.indexOf(_prefix) === 0) delete _jmCache[k]; });
-            }
             if (val) {
               if (val !== _origVal) {
                 _bioSave(name, field, val);
                 _pmBuildCache = null;
-                _clearJmCache();
               }
             } else {
               // Empty input → clear the override (restore original)
               _bioClear(name, field);
               _pmBuildCache = null;
-              _clearJmCache();
             }
             pmBuiltData = buildProspectData();
             renderTable();
@@ -59939,10 +57226,8 @@ function gameDocFields(doc,keys) {
       // until this gate landed.
       const _pffP = (typeof window._ensurePffData === 'function') ? window._ensurePffData() : Promise.resolve();
       const _csP = window._ensureCollegeStatsData?.({modelOnly:true});
-      const _psP = (typeof window._ensureProspectStats === 'function') ? window._ensureProspectStats() : Promise.resolve();
-      const _btP = (typeof window._ensureBacktestOutcomes === 'function') ? window._ensureBacktestOutcomes() : Promise.resolve();
       const _hdP = (typeof window._ensureDraftPicksData === 'function') ? window._ensureDraftPicksData() : Promise.resolve();
-      Promise.all([_dcLoad(), _bioLoad(), _roLoad(), _pffP, _csP, _psP, _btP, _hdP, window._retiredDataPromise]).then(function() {
+      Promise.all([_dcLoad(), _bioLoad(), _roLoad(), _pffP, _csP, _hdP, window._retiredDataPromise]).then(function() {
         _pmDiagnostic(pmBuiltData);
         // Defer heavy computation so browser can paint and handle events
         setTimeout(_pmRebuildSync, 50);
@@ -60046,7 +57331,6 @@ function gameDocFields(doc,keys) {
     btn.classList.add('active');
     pmScoring = btn.dataset.pmscoring;
     _pmBuildCache = null; // Force rebuild on scoring mode change
-    if (typeof _jmCache !== 'undefined') Object.keys(_jmCache).forEach(k => delete _jmCache[k]);
     rebuildAndRender();
   });
 
@@ -60084,16 +57368,11 @@ function gameDocFields(doc,keys) {
   // ═══════════════════════════════════════════════════════════════════════
 
   const _PM_WL_LABELS = {
-    dc: 'Draft Capital', prod: 'Production', age: 'Draft Age', breakout: 'Breakout Age',
-    ras: 'RAS (Athleticism)', pff: 'Film Grade (PFF)', qbRush: 'QB Rushing',
-    qbAccuracy: 'QB Accuracy', qbInt: 'QB INT Rate', qbCtx: 'QB Context',
-    conf: 'Conference / School', size: 'Size', tm: 'Teammate Quality',
-    improvement: 'Y-over-Y Improvement', earlyDeclare: 'Early Declare',
-    dominator: 'Dominator', marketShare: 'Market Share', rbRec: 'RB Receiving',
-    yaco: 'Yards After Contact', yprr: 'Yards Per Route Run', routeGrade: 'Route Grade',
-    contested: 'Contested Catch', efficiency: 'Efficiency', colTrajectory: 'College Trajectory',
-    careerPpg: 'Career PPG', tdRate: 'TD Rate', athl: 'Athletic Testing (forty / jumps)', totalColFpts: 'Career Fantasy Points',
-    pffRecv: 'PFF Receiving Grade', eff: 'Efficiency', adot: 'aDOT', teRec: 'TE Receiving'
+    dc: 'Draft Capital', prod: 'Production', age: 'Draft Age', breakout: 'Breakout Age', ras: 'RAS (Athleticism)',
+    pff: 'Film Grade (PFF)', pffRecv: 'RB Overall Film Grade (PFF)', qbRush: 'QB Rushing', qbAccuracy: 'QB Accuracy',
+    conf: 'Conference / School', tm: 'Teammate Quality', rbRec: 'RB Receiving', teRec: 'TE Receiving', yprr: 'Yards Per Route Run',
+    contested: 'Contested Catch', careerPpg: 'Career PPG', totalColFpts: 'Career Fantasy Points', eff: 'Efficiency (YPC)',
+    athl: 'Athletic Testing (forty / jumps)', adot: 'aDOT', lb: 'Body Weight'
   };
   const _PM_WL_TIERS = ['Generational','Top Prospect','Starter','Contributor','Depth','Lottery Ticket','Long Shot'];
   const _PM_WL_TIER_COLORS = {
@@ -60820,14 +58099,14 @@ function gameDocFields(doc,keys) {
         document.body.classList.toggle('pm-wl-docked', lab.open);
         if (lab.open) {
           _pmWlBuildSliders();
-          _pmWlRenderSummary();
+          Promise.resolve(window._ensureBacktestOutcomes?.()).then(_pmWlRenderSummary);
         }
       });
     }
     // Sync body class on init in case lab is already open
     document.body.classList.toggle('pm-wl-docked', !!lab.open);
     _pmWlRenderPresetDropdown();
-    if (lab.open) _pmWlRenderSummary();
+    if (lab.open) Promise.resolve(window._ensureBacktestOutcomes?.()).then(_pmWlRenderSummary);
   }
 
   // Expose admin sync so the auth-state hook below can re-run it
@@ -60972,11 +58251,6 @@ function gameDocFields(doc,keys) {
       else _bioClear(n, 'draft');
       // Save team (only when provided; never clear an existing team via blank)
       if (entry.team) _bioSave(n, 'team', entry.team);
-      // Clear the JM cache for this player (all positions + dr variants)
-      if (typeof _jmCache !== 'undefined') {
-        const prefix = n + '::';
-        Object.keys(_jmCache).forEach(k => { if (k.indexOf(prefix) === 0) delete _jmCache[k]; });
-      }
     });
     _pmBuildCache = null;
     pmBuiltData = buildProspectData();
@@ -61000,10 +58274,6 @@ function gameDocFields(doc,keys) {
     targets.forEach(function(n) {
       _dcSave(n, 'U');
       _bioSave(n, 'draft', 'U');
-      if (typeof _jmCache !== 'undefined') {
-        const prefix = n + '::';
-        Object.keys(_jmCache).forEach(k => { if (k.indexOf(prefix) === 0) delete _jmCache[k]; });
-      }
     });
     _pmBuildCache = null;
     pmBuiltData = buildProspectData();
@@ -61205,11 +58475,6 @@ function gameDocFields(doc,keys) {
       const val = byName[n];
       // _bioSave stores the edit in Firestore AND updates COMBINE_DATA at runtime
       _bioSave(n, 'ras', String(val));
-      // JM cache is keyed by name + pos + dr — clear all entries for this player
-      if (typeof _jmCache !== 'undefined') {
-        const prefix = n + '::';
-        Object.keys(_jmCache).forEach(k => { if (k.indexOf(prefix) === 0) delete _jmCache[k]; });
-      }
     });
     _pmBuildCache = null;
     pmBuiltData = buildProspectData();

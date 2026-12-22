@@ -263,12 +263,17 @@
         if (!state.pending) setMsg('Waiting for the server to confirm the latest projections…');
         return;
       }
-      if (!state.pending) setMsg('');
+      if (!state.pending && !state.deferred) setMsg('');
       if (!snap.exists) { state.saved = null; if (!state.pending) showEmpty(NO_SAVED[0], NO_SAVED[1]); return; }
       var d = snap.data();
       if (state.saved && d.savedAt === state.saved.savedAt && d.csv === state.saved.csv) return;
       state.saved = d;
       if (state.pending) return; // a file preview is on screen; don't replace it
+      if (state.rows.length && opts.holdFeed && opts.holdFeed()) {
+        state.deferred = true;
+        setMsg('New projections received. They’ll load once you save your ranking edits.');
+        return;
+      }
       try { showData(toRows(d.csv || ''), d, false); }
       catch (e) { showEmpty('The saved file couldn\'t be read.', e.message, 'error'); }
     }, function (e) {
@@ -354,6 +359,7 @@
     rd.readAsText(f);
   }
   function onDiscard() {
+    state.deferred = false;
     state.pending = null; $('file').value = ''; setPreviewButtons(false); setMsg('');
     $('previewTag').hidden = true;
     if (state.saved) { try { showData(toRows(state.saved.csv || ''), state.saved, false); } catch (e) { showEmpty('The saved file couldn\'t be read.', e.message); } }
@@ -443,5 +449,13 @@
     drawEmpty(); drawFmt(); drawInfo();
   }
 
-  window.MFFSim2027 = { mount: mount, unmount: unmount, setNote: setNote, setView: setView, saveJacks: saveJacks };
+  function resumeFeed() {
+    if (root && state.deferred && !state.pending && state.saved) {
+      state.deferred = false;
+      setMsg('');
+      try { showData(toRows(state.saved.csv || ''), state.saved, false); }
+      catch (e) { setMsg('Unable to load the new projections. Reopen the 2027 tab.', 'err'); }
+    }
+  }
+  window.MFFSim2027 = { mount: mount, unmount: unmount, setNote: setNote, setView: setView, saveJacks: saveJacks, resumeFeed: resumeFeed };
 })();

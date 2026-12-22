@@ -139,11 +139,11 @@
           }
           if (blended) {
             const change = original - i;
-            const movement = change > 0 ? '↑' + change : change < 0 ? '↓' + (-change) : '=';
+            const movement = change > 0 ? '↑' + change : change < 0 ? '↓' + (-change) : '';
             const metrics = node('small', 'rv-metrics');
             if (!r.rookie) metrics.append(node('span', '', 'Skill ' + (r.skill ?? '—')));
             if (r.risk != null) metrics.append(node('span', '', 'Risk ' + r.risk + '%'));
-            if (r.upside != null) metrics.append(node('span', '', 'Up ' + r.upside + '%'));
+            if (r.upside != null) metrics.append(node('span', '', 'Upside ' + r.upside + '%'));
             who.append(metrics, node('small', change > 0 ? 'rv-up' : change < 0 ? 'rv-down' : '', 'Sims #' + (original+1) + '  ' + movement));
           }
           b.title = '#' + (i + 1) + ' · ' + r.name + ' · ' + sub;
@@ -169,7 +169,8 @@
         isSim = sim;
         if (!isSim) blended = false;
         const waiting = rows.filter(r => r.rookie && !r.team).length;
-        view.info.textContent = rows.length + ' players · ' + rows.filter(r => r.rookie).length + ' rookies' + (waiting ? ' · ' + waiting + ' awaiting teams' : '');
+        view.info.textContent = rows.length + ' players · ' + rows.filter(r => r.rookie).length + ' rookies' +
+          (isSim && rows.every(r => Number.isFinite(r.blend)) ? ' · Sims / Blend' : waiting ? ' · ' + waiting + ' awaiting teams' : '');
         if (box.open) {
           const scroll = grid.scrollTop;
           paint();

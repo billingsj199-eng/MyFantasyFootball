@@ -14998,6 +14998,7 @@ async function _j27Save() {
     const at = await B.saveJacks(json);
     if (at === false) { toast("Jack's 2027 board not saved"); return false; }   // declined the newer-save warning
     _j27.dirty = false; _j27.state = 'saved'; _j27.meta = { updatedAt: at }; _j27.savedLen = n; _j27.saved = payload.jacks;
+    B.resumeFeed?.();
     _s27BarNote();
     toast("Jack's 2027 board saved (admin only)");
     return true;
@@ -15192,7 +15193,8 @@ function _sim2027Open() {
       host.innerHTML = '<div style="padding:10px 2px;color:var(--text2);font-size:.8rem">Couldn\'t load the 2027 rankings. Reload the site and try again.</div>';
       return;
     }
-    window.MFFSim2027.mount(host, { sf: _s27Sf(), onRows: _s27SetRows, onFmt: _s27SetSf, onJacks: _j27OnDoc, onSeed: _j27Reseed });
+    window.MFFSim2027.mount(host, { sf: _s27Sf(), onRows: _s27SetRows, onFmt: _s27SetSf,
+      onJacks: _j27OnDoc, onSeed: _j27Reseed, holdFeed: () => _j27.dirty });
     _s27BarNote();
   });
 }

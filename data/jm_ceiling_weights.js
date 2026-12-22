@@ -75,5 +75,12 @@
     // selected in all eight leave-one-year-out folds (partial +.3 beyond the pick; RAS alone +.12).
     // Spearman .536 -> .574, per-class .562 -> .611; top-100 picks unchanged (.672 -> .674).
     // (previous) TE:  { dc: 0.23, breakout: 0.14, yprr: 0.14, prod: 0.09, routeGrade: 0.07, pff: 0.06, contested: 0.06, avoidedTackles: 0.05, ras: 0.05, teRec: 0.04, pbGrade: 0.03, dominator: 0.02, conf: 0.01, qbCtx: 0.01, eff: 0, size: 0 }  // sum=1.00
-    TE:  { dc: 0.1932, breakout: 0.1176, yprr: 0.1176, prod: 0.0756, routeGrade: 0.0588, pff: 0.0504, contested: 0.0504, avoidedTackles: 0.042, ras: 0.042, teRec: 0.0336, pbGrade: 0.0252, dominator: 0.0168, conf: 0.0084, qbCtx: 0.0084, athl: 0.16 }  // sum=1.00
+    // v10.7 (Dec 21 2026): draft slot .185 -> .307 and age at the draft .033 -> .154, athletic testing .160 -> .061, everything else scaled
+    //   down together. Ships with the tight end hand rules switched off (see v10.7 in calcJM). Tested on 203 drafted tight ends, 2010-2025,
+    //   each class graded with that class left out; the 82 from 2010-16 had never been used to tune anything. Agreement with the career grade
+    //   (all together / inside a class): 2010-16 .550/.458 -> .598/.546, 2017-25 .551/.545 -> .597/.622; draft slot alone .639/.628 and
+    //   .577/.544. The same setting won all 16 folds out of 181. Shuffling ages inside a class matched the gain 1 time in 120. A free search
+    //   over every weight did NOT hold up on held-out classes, so nothing else was touched. CEILING track.
+    // (previous) TE:  { dc: 0.1932, breakout: 0.1176, yprr: 0.1176, prod: 0.0756, routeGrade: 0.0588, pff: 0.0504, contested: 0.0504, avoidedTackles: 0.042, ras: 0.042, teRec: 0.0336, pbGrade: 0.0252, dominator: 0.0168, conf: 0.0084, qbCtx: 0.0084, athl: 0.16 }  // sum=1.00
+    TE:  { dc: 0.30147, age: 0.15074, breakout: 0.08863, yprr: 0.08863, athl: 0.0603, prod: 0.05698, routeGrade: 0.04432, pff: 0.03799, contested: 0.03799, avoidedTackles: 0.03166, ras: 0.03166, teRec: 0.02532, pbGrade: 0.01899, dominator: 0.01266, conf: 0.00633, qbCtx: 0.00633 }  // sum=1.00
   };

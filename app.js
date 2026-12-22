@@ -52270,6 +52270,9 @@ function gameDocFields(doc,keys) {
       //   flip: bottom is now 9/8/7% — monotone. Kittle (28) sits in Lottery,
       //   Schultz (14) in Long Shot; still irreducible noise, no longer inverted.
       //   Gradients: hit 100/86/57/11/9/8/7, bust 0/14/36/44/87/88/87 (≈flat floor).
+      // v10.7 (Dec 21 2026): cuts kept for the new tight end weights (moving them did not score better). All 126
+      //   tight ends drafted 2017-2025, starter-level careers (career grade 40+) per tier: 2 of 2, 3 of 7, 10 of 21,
+      //   1 of 13, 0 of 38, 2 of 40, 0 of 5. The hit rates below are the July ones.
       { min: 90, label: 'Generational',  color: '#fbbf24' },  // 100% hit (n=2)
       { min: 74, label: 'Top Prospect',  color: '#34d399' },  //  86% hit (n=7)
       { min: 54, label: 'Starter',       color: '#60a5fa' },  //  57% hit (n=14)
@@ -53948,6 +53951,12 @@ function gameDocFields(doc,keys) {
 
     // Data coverage: what % of the total weight do we actually have data for?
     const dataCoverage = totalPossibleWeight > 0 ? Math.round((floorWeight / totalPossibleWeight) * 100) : 0;
+    // v10.7 (Dec 21 2026): a tight end with no birthday on file is scored as an average-aged one (69 = mean age score of the
+    // 203 tight ends drafted 2010-2025). Leaving age out, as every other missing input is, cost them ~5 points because age
+    // scores run far above the rest. Hiding a third / two thirds of the birthdays at random: .584 / .571 with the average
+    // against .577 / .562 left out, better in 110 and 125 of 150 tries. Not counted as known data above.
+    const _teNoBday = p.pos === 'TE' && ageScore == null && !_useDevyWeights;
+    if (_teNoBday) { const w = wFloor.age || 0; floorWeight += w; floorSum += 69 * w; }
     // Count how many of the 17 components have data
     const dataCount = scores.filter(s => s.score != null).length;
 
@@ -53960,6 +53969,7 @@ function gameDocFields(doc,keys) {
         ceilSum += s.score * w;
       }
     });
+    if (_teNoBday) { const w = wCeil.age || 0; ceilWeight += w; ceilSum += 69 * w; }
 
     if (floorWeight === 0) return null;
 
@@ -54627,6 +54637,16 @@ function gameDocFields(doc,keys) {
     // both active net +0.005 LOYO Pearson for RB.
     if (situationGradeBonus > 0 && p.pos === 'WR') {
       tmBonus = 0;
+    }
+
+    // ═══ v10.7 (Dec 21 2026): TIGHT ENDS DROP THE HAND RULES ═══
+    // The no-breakout / late-breakout / low-RAS penalties, the sleeper bonus, the school bonus and the games
+    // rule were made up from the same classes they were judged on. On 203 drafted tight ends (2010-2025, 82 of
+    // them never used for tuning) they took agreement with the career grade from .562 to .530, the same as
+    // handing the points out at random (.531). Off for every tight end graded with a pick or a projected pick;
+    // college-only grades keep them (no difference there). Harness switch: window._JM_EXP.teRules = true.
+    if (p.pos === 'TE' && !_useDevyWeights && !(typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.teRules)) {
+      gpAdj = 0; bustAdj = 0; sleeperAdj = 0; teSchoolFactoryBonus = 0;
     }
 
     // ═══ APR 2026 v4: APPLY bustAdj AND sleeperAdj TO FINAL SCORE ═══

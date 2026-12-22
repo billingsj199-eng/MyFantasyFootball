@@ -1064,6 +1064,100 @@ if (_kickWeek?.week && _kickWeek.week === window.SIM_PROJ_2026.currentWeek) {
   }
 }
 
+// Only the current simulation week's confirmed absences bypass the weekly
+// injury freeze. Keep the starter searchable and on the season board.
+const _qbWeek = window.SIM_PROJ_2026?.weeklyQBs;
+const _qbSubs = [];
+if (_qbWeek?.week && _qbWeek.week === window.SIM_PROJ_2026.currentWeek) {
+  const sp = window.SIM_PROJ_2026, rows = sp.weeks?.[_qbWeek.week] || {};
+  // The roster drops some suffixes that the sim keeps (Joe Milton III).
+  const key = n => _campNewsNorm(n).replace(/^cameron ward$/, 'cam ward');
+  const qb = n => D.find(d => d.s === 'QB' && d.n === n)
+    || D.find(d => d.s === 'QB' && key(d.n) === key(n));
+  for (const [tm, {out, name}] of Object.entries(_qbWeek.teams || {})) {
+    const starter = qb(out);
+    if (!starter || rows[out]?.[0] !== 0 || sp.teamOf?.[out] !== tm) continue;
+    starter._qbOutWeek = _qbWeek.week;
+    starter._qbSimName = out;
+    if (!name || !(rows[name]?.[0] > 0) || sp.teamOf?.[name] !== tm) continue;
+    let sub = qb(name);
+    if (sub && sub.t !== starter.t) continue;
+    if (!sub) {
+      sub = {n:name, s:'QB', t:starter.t, idx:D.length, r:'QB99', a:999, p:0,
+        round:84, notes:'', career:[], _qbWeekOnly:_qbWeek.week};
+      D.push(sub);
+    }
+    sub._qbSimName = name;
+    sub._qbReplacement = _qbWeek.week;
+    _qbSubs.push(sub);
+  }
+}
+// A final game designation is distinct from a discretionary ASSUME OUT.
+// An absence can change the order of several players at the same position.
+const _skillMoves = [];
+const _skillWeek = window.SIM_PROJ_2026?.weeklySkills;
+if (_skillWeek?.week && _skillWeek.week === window.SIM_PROJ_2026.currentWeek) {
+  const sp = window.SIM_PROJ_2026, wk = _skillWeek.week, rows = sp.weeks?.[wk] || {};
+  const find = (name,tm) => {
+    if (sp.teamOf?.[name] !== tm) return null;
+    const n = _campNewsNorm(name);
+    return D.find(d => ['RB','WR','TE'].includes(d.s) && _campNewsNorm(d.n) === n && teamAbbr(d.t) === tm);
+  };
+  for (const [tm, team] of Object.entries(_skillWeek.teams || {})) {
+    for (const name of team.out || []) {
+      const d = find(name,tm);
+      if (d && rows[name]?.[0] === 0) d._skillOutWeek = wk;
+    }
+    for (const [out, names] of Object.entries(team.moves || {})) {
+      if (rows[out]?.[0] !== 0 || sp.teamOf?.[out] !== tm) continue;
+      for (const name of names) {
+        const d = find(name,tm);
+        if (!d || !(rows[name]?.[0] > 0)) continue;
+        d._roleWeek = wk;
+        d._roleName = name;
+        _skillMoves.push({d, id:tm+'|'+out+'|'+name});
+      }
+    }
+  }
+}
+function _weeklyRoleIds(wk) {
+  return _skillMoves.filter(m => m.d._roleWeek === wk).map(m => m.id);
+}
+function _weeklySkillOrder(order, wk, saved) {
+  const fresh = new Set();
+  for (const {d,id} of _skillMoves) {
+    if (d._roleWeek === wk && !saved?.includes(id) && !window._weeklyAssumedOut?.(d.n,wk)) fresh.add(d);
+  }
+  for (const pos of ['RB','WR','TE']) {
+    const moves = [...fresh].filter(d => d.s === pos && window._weeklyProjPprOf(d) > 0);
+    if (moves.length) order = _weeklyInsertReplacements(order,wk,moves,pos);
+  }
+  return order;
+}
+function _weeklyQbNames(wk) {
+  return _qbSubs.filter(d => d._qbReplacement === wk).map(d => d.n);
+}
+// Backup QBs usually already exist near the bottom of a saved order. Insert
+// a changed starter once. Keep all other QB pairs and non-QB slots intact.
+function _weeklyQbOrder(order, wk, ranked) {
+  const move = _qbSubs.filter(d => d._qbReplacement === wk && !ranked?.includes(d.n));
+  return _weeklyInsertReplacements(order,wk,move,'QB');
+}
+function _weeklyInsertReplacements(order, wk, move, position) {
+  if (!move.length) return order;
+  const slots = order.slice();
+  for (const d of move) if (!slots.includes(d.idx)) slots.push(d.idx);
+  const ids = slots.filter(i => D[i]?.s === position && !move.includes(D[i]));
+  const points = i => window._weeklyProjPprOf(D[i]) ?? -1;
+  for (const d of move) {
+    const pts = points(d.idx);
+    const pos = ids.findIndex(i => D[i]._qbOutWeek !== wk && D[i]._skillOutWeek !== wk && points(i) < pts);
+    ids.splice(pos < 0 ? ids.length : pos, 0, d.idx);
+  }
+  let j = 0;
+  return slots.map(i => D[i]?.s === position ? ids[j++] : i);
+}
+
 function _kOnBoard(d, wk) {
   return !(d._kWeekOnly && d._kWeekOnly !== wk) && !(d._kOutWeek && d._kOutWeek === wk);
 }
@@ -2120,6 +2214,8 @@ function saveLocal() {
       // order is worth persisting.
       weekly: { _order: boardToNames(versionBoards[ver].weekly), _posTiers: _serPT(versionTiers[ver].weekly), _week: (window._weeklyActiveWeek || 1),
         _ownedPos: Object.keys((window._weeklyOwnedPos && window._weeklyOwnedPos[ver] && window._weeklyOwnedPos[ver][window._weeklyActiveWeek || 1]) || {}),
+        _qbStarts: _weeklyQbNames(window._weeklyActiveWeek || 1),
+        _roleMoves: _weeklyRoleIds(window._weeklyActiveWeek || 1),
         _cut: (typeof window._weeklyCutoffFor === 'function' ? window._weeklyCutoffFor(ver) : null),
         // Per-group QB/K/DST position-rank cut lines (only set groups saved)
         _cutPos: _cutPosOf(ver, 'weekly') }
@@ -8412,6 +8508,10 @@ function getFiltered(applyTopN) {
     }
   }
   let f = _boardSrc.map(idx => D[idx]);
+  if (_qbWeek?.week) {
+    const wk = currentMode === 'weekly' ? window._weeklyActiveWeek : null;
+    f = f.filter(d => !d._qbWeekOnly || d._qbWeekOnly === wk);
+  }
   if (_kickSubs.length) {
     const wk = currentMode === 'weekly' ? window._weeklyActiveWeek : null;
     f = f.filter(d => d.s !== 'K' || _kOnBoard(d, wk));
@@ -8444,7 +8544,8 @@ function getFiltered(applyTopN) {
   // WEEKLY: players Jack assumed out this week ride the BYE / OUT row instead
   // (slot kept; a typed search and the INJURIES view still surface them).
   if (currentMode === 'weekly' && (!query || window._rankBaseMode) && !window._injOnly && typeof window._weeklyAssumedOut === 'function') {
-    f = f.filter(d => !window._weeklyAssumedOut(d.n));
+    const wk = window._weeklyActiveWeek || 1;
+    f = f.filter(d => d._qbOutWeek !== wk && d._skillOutWeek !== wk && !window._weeklyAssumedOut(d.n));
   }
   // Defensive dedupe: a player should never appear twice in the rankings.
   // Some board sync paths can occasionally produce duplicate indices pointing
@@ -8934,7 +9035,7 @@ window._weeklyAutoOutCall = function(d, wk) {
 // True = the feed / sim would call him out, but the week is frozen and he is not on Jack's list: he stays in.
 window._weeklyOutHeldIn = function(d, wk) {
   wk = wk || window._weeklyActiveWeek || 1;
-  if (!d || !window._weeklyOutFrozen(wk) || window._weeklyAssumedOut(d.n, wk)) return false;
+  if (!d || d._qbOutWeek === wk || d._skillOutWeek === wk || d._qbReplacement === wk || !window._weeklyOutFrozen(wk) || window._weeklyAssumedOut(d.n, wk)) return false;
   if (typeof _isOffseasonNow === 'function' && _isOffseasonNow()) return false;
   return window._weeklyAutoOutCall(d, wk);
 };
@@ -16314,7 +16415,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     if (WP && WP.players && +WP.week === +wk) {
       const row = _weeklyProjRowFor(d.n);
       // A newly elevated kicker can be absent from the consensus file until kickoff.
-      if (d._kReplacement !== +wk && (!row || !(row.h > 0 || row.p > 0))) return true;
+      if (d._kReplacement !== +wk && d._qbReplacement !== +wk && (!row || !(row.h > 0 || row.p > 0))) return true;
     }
     if (typeof _simProjRow === 'function') {
       const sr = _simProjRow(d, wk);
@@ -16355,6 +16456,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     const entry = sched[wk];
     if (!entry) return basePpg;
     if (entry.bye) { _tag('bye'); return 0; }
+    if (d._qbOutWeek === wk || d._skillOutWeek === wk) { _tag('out'); return 0; }
     if (!_mt && typeof window._weeklyAssumedOut === 'function' && window._weeklyAssumedOut(d.n, wk)) { _tag('out'); return 0; }
     const _held = !_mt && typeof window._weeklyOutHeldIn === 'function' && window._weeklyOutHeldIn(d, wk);
     // Injury gate (in-season only — offseason tags are stale)
@@ -17269,9 +17371,10 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       if (!d || !d.n || d._retired || d._isFuturePick) continue;
       if (d.s !== 'QB' && d.s !== 'RB' && d.s !== 'WR' && d.s !== 'TE' && d.s !== 'K' && d.s !== 'DST') continue;
       if (d.s === 'K' && !_kOnBoard(d, wk)) continue;
+      if (d._qbOutWeek === wk || d._skillOutWeek === wk || (d._qbWeekOnly && d._qbWeekOnly !== wk)) continue;
       const row = rowOf(d);
       const base = (typeof adjProjPpg === 'function') ? adjProjPpg(d) : null;
-      if (!row && !(base > 0) && d._kReplacement !== wk) continue;
+      if (!row && !(base > 0) && d._kReplacement !== wk && d._qbReplacement !== wk && d._roleWeek !== wk) continue;
       const pts = {};
       if (row) {
         const sl = num(row[pk]); if (sl != null) pts['Sleeper'] = sl;
@@ -17286,9 +17389,9 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
         if (out.src === 'props' || out.src === 'dst') { const b = num(bv); if (b != null) pts['Books (UD/DK)'] = b; }
         else if (out.src === 'bye' || out.src === 'out') status = out.src;
       }
-      if (d._kReplacement === wk && !Object.values(pts).some(v => v > 0)) {
+      if ((d._kReplacement === wk || d._qbReplacement === wk || d._roleWeek === wk) && !Object.values(pts).some(v => v > 0)) {
         for (const k of Object.keys(pts)) delete pts[k];
-        pts['Sim Lab'] = window.SIM_PROJ_2026.weeks[wk][d.n][fi];
+        pts['Sim Lab'] = window.SIM_PROJ_2026.weeks[wk][d._qbSimName || d._roleName || d.n][fi];
       }
       const labels = Object.keys(pts);
       let v = null, n = labels.length;
@@ -17521,6 +17624,10 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     const edited = sessionBoard ? new Set(sessionBoard.map(i => D[i]?.n))
       : saved?._week === wk && Array.isArray(saved._order) ? new Set(saved._order) : null;
     versionBoards[ver].weekly = _weeklyKickerOrder(versionBoards[ver].weekly, wk, edited);
+    if (!sessionBoard && saved?._week === wk) {
+      versionBoards[ver].weekly = _weeklyQbOrder(versionBoards[ver].weekly, wk, saved._qbStarts);
+      versionBoards[ver].weekly = _weeklySkillOrder(versionBoards[ver].weekly, wk, saved._roleMoves);
+    }
     // FLEX interleave derives from positional order + weekly PROJ PPG.
     window._weeklyAutoFlex(ver);
     window._weeklyBaseline[ver] = versionBoards[ver].weekly.slice();
@@ -18838,7 +18945,7 @@ function _simProjRowRaw(d, wk) {
   if (!SP || !SP.weeks || !SP.weeks[wk]) return null;
   const wkMap = SP.weeks[wk];
   if (d.s === 'DST') return wkMap['DST_' + teamAbbr(d.t)] || null;
-  let r = wkMap[d.n];
+  let r = wkMap[d._qbSimName && (d._qbReplacement === wk || d._qbOutWeek === wk) ? d._qbSimName : d.n];
   if (!r && typeof _campNewsNorm === 'function') {
     let idx = window._simProjIdx;
     if (!idx || idx._src !== SP) {
@@ -45945,6 +46052,8 @@ function gameDocFields(doc,keys) {
         dynastysf: { _order: boardToNames(versionBoards.mine.dynastysf), _posTiers: _serPT(versionTiers.mine.dynastysf), _cut: _cutOf('dynastysf') },
         weekly: { _order: boardToNames(versionBoards.mine.weekly), _posTiers: _serPT(versionTiers.mine.weekly), _week: (window._weeklyActiveWeek || 1),
           _ownedPos: Object.keys((window._weeklyOwnedPos && window._weeklyOwnedPos.mine && window._weeklyOwnedPos.mine[window._weeklyActiveWeek || 1]) || {}),
+          _qbStarts: _weeklyQbNames(window._weeklyActiveWeek || 1),
+          _roleMoves: _weeklyRoleIds(window._weeklyActiveWeek || 1),
           _cut: _cutOf('weekly'), _cutPos: _cutPosOf('weekly') }
       }
     };
@@ -46102,6 +46211,8 @@ function gameDocFields(doc,keys) {
       });
       if (m === 'weekly' && src._week != null) slice._week = src._week;
       if (m === 'weekly' && Array.isArray(src._ownedPos)) slice._ownedPos = src._ownedPos.slice();
+      if (m === 'weekly' && Array.isArray(src._qbStarts)) slice._qbStarts = src._qbStarts.slice();
+      if (m === 'weekly' && Array.isArray(src._roleMoves)) slice._roleMoves = src._roleMoves.slice();
       // Cut lines ride along: loadModeData / _weeklyStashSaved apply them, and
       // getFiltered then hides below-cut players from non-editors.
       if (src._cut >= 1) slice._cut = src._cut;
@@ -46368,6 +46479,8 @@ function gameDocFields(doc,keys) {
           dynastysf: { _order: boardToNames(versionBoards.jacks.dynastysf), _posTiers: _serPT(versionTiers.jacks.dynastysf), _cut: _cutOf('dynastysf') },
           weekly: { _order: boardToNames(versionBoards.jacks.weekly), _posTiers: _serPT(versionTiers.jacks.weekly), _week: (window._weeklyActiveWeek || 1),
             _ownedPos: Object.keys((window._weeklyOwnedPos && window._weeklyOwnedPos.jacks && window._weeklyOwnedPos.jacks[window._weeklyActiveWeek || 1]) || {}),
+            _qbStarts: _weeklyQbNames(window._weeklyActiveWeek || 1),
+            _roleMoves: _weeklyRoleIds(window._weeklyActiveWeek || 1),
             _cut: _cutOf('weekly'), _cutPos: _cutPosOf('weekly') }
         },
         _prev: prevSnapshot

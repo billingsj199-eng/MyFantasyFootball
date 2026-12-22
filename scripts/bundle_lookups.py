@@ -3,7 +3,7 @@
 
 Outputs:
     data/_bundle_lookups.js — boot bundle, replaces the individual script tags
-        in index.html (36 files).
+        in index.html (38 files).
     data/_bundle_bbm.js — BBM tournament tables (6 bbm_* files), lazy-loaded via
         window._ensureBbmData() only when the My Teams construction-score path
         runs. Split out 2026-08-04 so the ~280 KB of BBM data stops shipping on
@@ -26,6 +26,7 @@ import sys
 # Order matches the order these scripts currently load in index.html (lines 3351-3392).
 # If you reorder, edit both this list AND the script tag in index.html in lockstep.
 BUNDLED_FILES = [
+    "same_player.js",
     "ktc_rankings.js",
     # underdog_ids.js left out 2026-12-16 (site speed): ~35 KB gz read only by the
     # EXPORT -> Underdog button, which loads it on click (index.html _loadUnderdogIds).

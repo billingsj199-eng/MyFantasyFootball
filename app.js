@@ -194,6 +194,11 @@ function validateImportData(obj) {
   Object.keys(_BASE_RETIRED_IDS).forEach(k => {
     if (!window.RETIRED_ESPN_IDS[k]) window.RETIRED_ESPN_IDS[k] = _BASE_RETIRED_IDS[k];
   });
+  // Filed under a second spelling ("Mark Ingram")? Then under the name on his card too ("Mark Ingram II").
+  [window.RETIRED_ESPN_IDS, window._RETIRED_TEAM_MAP].forEach(t => {
+    const same = window.SAME_PLAYER || {};
+    if (t) for (const k in same) if (t[k] && !t[same[k]]) t[same[k]] = t[k];
+  });
 
   // Rebuild DAILY_RETIRED_POOL with the now-merged ID set. The pool was
   // assembled at file-load time inside daily_retired_pool.js using only the
@@ -403,6 +408,81 @@ window._logoSrc = function(d, logoId) {
   if (d && d._isDevy && d._devyLogo) return d._devyLogo;
   return logoId ? 'https://a.espncdn.com/i/teamlogos/nfl/500/' + logoId + '.png' : '';
 };
+// === ONE PLAYER, SEVERAL SPELLINGS - AND SEVERAL PLAYERS, ONE NAME (2026-12-22) ===
+// window.SAME_PLAYER (data/same_player.js, written by scripts/fill_missing_seasons.js): every second
+// spelling the tables still use -> the name on his card ("Mark Ingram" -> "Mark Ingram II"). The other
+// way round, namesakes have cards of their own ("Mike Williams", "Mike Williams (TB)"), so pass the
+// season whenever there is one.
+(function() {
+  const same = Object.assign(Object.create(null), window.SAME_PLAYER), others = Object.create(null);
+  for (const k in same) (others[same[k]] = others[same[k]] || []).push(k);
+  window._otherSpellings = name => others[name] || [];
+  // The name on his card. With a season: only if that player was around then.
+  window._cardName = function(name, yr) {
+    const to = same[name];
+    if (!to) return name;
+    const s = yr ? window._seasonsOf(to) : null;
+    return s && (yr < s[0] - 1 || yr > s[1] + 1) ? name : to;
+  };
+  // A fact from a table that goes by name, filed under his card name or another spelling.
+  window._factFor = function(table, name) {
+    if (!table || !name) return undefined;
+    if (table[name] != null) return table[name];
+    const k = window._otherSpellings(name).find(o => table[o] != null);
+    return k ? table[k] : undefined;
+  };
+  // Search: 2 = his name starts with the text, 1 = contains it, 0 = no. Dots, apostrophes and
+  // hyphens don't count, and an old spelling finds him as well ("stevie johnson").
+  const plain = s => String(s || '').toLowerCase().replace(/[.'\u2019`]/g, '').replace(/-/g, ' '), forms = new Map();
+  window._nameHit = function(name, text) {
+    const q = plain(text);
+    if (!q.trim()) return 0;
+    let f = forms.get(name);
+    if (!f) forms.set(name, f = [name].concat(window._otherSpellings(name)).map(plain));
+    return f.some(s => s.startsWith(q)) ? 2 : f.some(s => s.includes(q)) ? 1 : 0;
+  };
+  // The man a dated row means: "Mike Williams" 2012 -> "Mike Williams (TB)". '' = two of them played
+  // that season; the name itself when no career on file has it.
+  const bare = n => plain(n).replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+(jr|sr|ii|iii|iv|v)$/, '').trim();
+  let men = null, built = '';
+  window._manOf = function(name, yr, pos) {
+    const ap = typeof ALL_PLAYERS_DB !== 'undefined' ? ALL_PLAYERS_DB : [], lc = typeof LEGEND_CAREERS !== 'undefined' ? LEGEND_CAREERS : {};
+    const now = D.length + '|' + ap.length + '|' + (typeof LEGEND_CAREERS !== 'undefined');
+    if (now !== built) {
+      built = now; men = new Map();
+      const add = (n, p, rows) => {
+        const b = bare(n);
+        if (!men.has(b)) men.set(b, new Map());
+        const m = men.get(b);
+        if (!m.has(n)) m.set(n, { pos: p, yrs: new Set() });
+        (rows || []).forEach(r => { if (r && r.yr) m.get(n).yrs.add(r.yr); });
+      };
+      D.forEach(d => { if (d.n) add(d.n, d.s, d.career); });
+      ap.forEach(p => add(p.name, p.pos, p.career));
+      for (const n in lc) add(n, '', lc[n]);
+    }
+    const to = window._cardName(name, yr), m = men.get(bare(name));
+    if (!m) return to;
+    const is = (n, ok) => { const e = m.get(n); return !!e && e.yrs.size > 0 && (!pos || !e.pos || e.pos === pos) && ok([...e.yrs]); };
+    const played = n => is(n, y => y.includes(+yr)), around = n => is(n, y => +yr >= Math.min(...y) - 1 && +yr <= Math.max(...y) + 1);
+    for (const ok of [played, around]) {
+      if (ok(name)) return name;
+      if (ok(to)) return to;
+      const fit = [...m.keys()].filter(ok);
+      if (fit.length) return fit.length > 1 ? '' : fit[0];
+    }
+    return to;
+  };
+  // Birthday ("YYYY-MM-DD", or just the year) of a retired player. LEGEND_BIRTH_YEARS goes by name, so
+  // a namesake's can sit there (the son's under "Marvin Harrison"): his own career file first, and
+  // never one that has him under 19 or over 45 in his first season.
+  window._birthdayOf = function(name, first) {
+    const ap = typeof _apdbGet === 'function' ? _apdbGet(name) : null, by = typeof LEGEND_BIRTH_YEARS !== 'undefined' ? LEGEND_BIRTH_YEARS : {};
+    const bio = typeof LEGEND_BIO !== 'undefined' && LEGEND_BIO[name];
+    const fits = b => { const y = parseInt(b, 10); return y > 1900 && (!first || (first - y >= 19 && first - y <= 45)); };
+    return [bio && bio.b, ap && ap.name === name && ap.birthYear, by[name]].concat(window._otherSpellings(name).map(o => by[o])).find(fits) || null;
+  };
+})();
 // Does this ESPN id belong to THIS player? ESPN ids run roughly in order of entry: the
 // 4-million range starts around 2017, so such an id cannot be a player whose last season
 // was 2014 or earlier — the namesake trap (RETIRED_ESPN_IDS["Marvin Harrison"] showed
@@ -491,6 +571,7 @@ window._thumbHeadshotUrl = function(url) {
     add(slugA(n)); add(slugB(n));
     // "Marvin Harrison" (the retired one) is filed as marvin-harrison-sr.
     if (!SFX_RE.test(String(n || '').trim())) { add(slugA(n) + '-sr'); }
+    window._otherSpellings(n).forEach(o => { add(slugA(o)); add(slugB(o)); });
     return out;
   };
   const canon = t => { const u = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return TM_CANON[u] || u; };
@@ -620,6 +701,8 @@ window._thumbHeadshotUrl = function(url) {
     if (s) out.push(s);
     const c = cutoutFor(slugs, opts.team, opts.portrait);
     if (c) out.push(c);
+    const o = r ? '' : window._otherSpellings(name).map(rescued).find(Boolean);
+    if (o) out.push(opts.size === 'sm' ? window._thumbHeadshotUrl(o) : window._fixHeadshotUrl(o));
     return out;
   };
 
@@ -14289,11 +14372,11 @@ document.getElementById('search').addEventListener('input', e => {
     const matches = [];
     for (const d of D) {
       if (!d || !d.n || d._isFuturePick) continue;
-      const name = d.n.toLowerCase();
+      const hit = window._nameHit(d.n, lc);
       const team = (d.t || '').toLowerCase();
       let score = 0;
-      if (name.startsWith(lc)) score = 100;
-      else if (name.includes(lc)) score = 60;
+      if (hit === 2) score = 100;
+      else if (hit) score = 60;
       else if (team === lc) score = 50;
       else if (team.startsWith(lc)) score = 30;
       if (score > 0) matches.push({ d, score });
@@ -18231,6 +18314,7 @@ function bestPpg(d) {
 // Checks: _2025_TEAM_FIX → ACTIVE_TEAM_HISTORY → PLAYER_TEAM_HISTORY → WEEKLY_STATS → D array
 function _getTeamForPlayerYear(playerName, yr) {
   if (!playerName || !yr) return null;
+  playerName = window._cardName(playerName, yr);
   // 1. ACTIVE_TEAM_HISTORY (curated y1..y2 ranges, full team names → abbr). Checked
   // FIRST (10-28): it is the only table that still holds LAST season's team after
   // an offseason move — the 2025 override map, PLAYER_TEAM_HISTORY, the active
@@ -18275,12 +18359,13 @@ function _getTeamForPlayerYear(playerName, yr) {
 // different teams stays unknown rather than guessed.
 function _careerTmNear(career, yr) {
   if (!career || !career.length) return null;
+  career = career.filter(s => !_isTotalRow(s));   // "2TM" is no club: the rows after it name them
   const row = career.find(s => s.yr === yr);
   if (row && row.tm) return row.tm;
   let prev = null, next = null;
   career.forEach(s => {
     if (!s.tm || !s.yr) return;
-    if (s.yr < yr && (!prev || s.yr > prev.yr)) prev = s;
+    if (s.yr < yr && (!prev || s.yr >= prev.yr)) prev = s;
     if (s.yr > yr && (!next || s.yr < next.yr)) next = s;
   });
   if (prev && next) return prev.tm === next.tm ? prev.tm : null;
@@ -18301,7 +18386,7 @@ function _triviaFixItemTeams(items) {
     const pName = nameMatch ? nameMatch[1].trim() : item.answer.trim();
     const pYear = yearMatch ? parseInt(yearMatch[1]) : null;
     if (pName && pYear) {
-      const correctTeam = _getTeamForPlayerYear(pName, pYear);
+      const correctTeam = _getTeamForPlayerYear(window._manOf(pName, pYear) || pName, pYear);
       if (correctTeam) item.team = correctTeam;
     }
   });
@@ -20732,9 +20817,12 @@ function _weeklyPosRank(pos, season, wk, adjFpts, fmt) {
   if (!byWk) {
     const recAdj = fmt === 'ppr' ? 0.5 : fmt === 'std' ? -0.5 : 0;
     byWk = {};
+    const seen = new Set();   // two spellings can share one log: count him once
     for (const pn in WEEKLY_STATS) {
       const pd = WEEKLY_STATS[pn];
-      if (!pd || pd.pos !== pos || !pd.seasons || !pd.seasons[season]) continue;
+      if (!pd || !pd.seasons || !pd.seasons[season] || seen.has(pd)) continue;
+      seen.add(pd);
+      if ((pd.pos || (_apdbGet(pn) || {}).pos) !== pos) continue;   // all_players_weekly_* logs carry no position
       for (const w of pd.seasons[season]) {
         if (w.fpts == null) continue;
         const f = w.fpts + (w.rec || 0) * recAdj;
@@ -21219,11 +21307,12 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   const fmt = scoringFormat || 'half';
   const recAdj = fmt === 'ppr' ? 0.5 : fmt === 'std' ? -0.5 : 0;
 
-  const adjusted = weeks.map(w => {
+  const inFmt = w => {
     const recs = w.rec || 0;
     const adjFpts = Math.round((w.fpts + recs * recAdj) * 10) / 10;
     return { ...w, fpts: adjFpts };
-  });
+  };
+  const adjusted = weeks.map(inFmt);
 
   // Find best week fpts for highlighting
   const bestFpts = adjusted.length ? Math.max(...adjusted.map(w => w.fpts)) : 0;
@@ -21275,7 +21364,7 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   hdr += '</tr>';
 
   const _posStatCols = isQB ? 8 : isRB ? 10 : 8;   // RB/WR/TE include RT% (2026-09-14)
-  let rows = full.map(w => {
+  const rowOf = w => {
     if (w._bye || w._dnp || w._upcoming) {
       const oppCell = w._bye ? '<span style="font-style:italic">BYE</span>'
         : w._upcoming ? w.opp : '—';
@@ -21340,7 +21429,8 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
     }
     row += '</tr>';
     return row;
-  }).join('');
+  };
+  let rows = full.map(rowOf).join('');
 
   // Add totals row
   const totals = {fpts:0,py:0,ptd:0,int:0,pa:0,pc:0,ry:0,rtd:0,ra:0,fl:0,rec:0,rcy:0,rctd:0,tgt:0};
@@ -21376,6 +21466,14 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   else totalRow += _totTsCell+_totRtCell+'<td>'+totals.tgt+'</td><td>'+totals.rec+'</td><td>'+totals.rcy+'</td><td>'+_totTd+'</td><td>'+totals.ry+'</td><td>'+totals.fl+'</td>';
   totalRow += '</tr>';
   if (adjusted.length) rows += totalRow;
+
+  // Playoff games stand below the total and count in none of it (index.html _setPlayoffGamesApart).
+  const playoffs = (wd && wd.playoffs && wd.playoffs[season]) || [];
+  if (playoffs.length) {
+    const wildCard = +season >= 2021 ? 19 : playoffs[0].po ? 19 : 18;   // the 1970-98 logs number the rounds 19-22
+    rows += '<tr><td colspan="' + (hdr.split('<th').length - 1) + '" style="text-align:left;color:var(--text2);font-weight:700;letter-spacing:.5px">PLAYOFFS (not in the total)</td></tr>'
+      + playoffs.map(inFmt).sort((a, b) => a.wk - b.wk).map(w => rowOf(w).replace('>' + w.wk + '</td>', '>' + (['WC', 'DIV', 'CONF', 'SB'][w.wk - wildCard] || w.wk) + '</td>')).join('');
+  }
 
   let chart = '';
   if (withChart) {
@@ -21511,6 +21609,11 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
   const mode = statMode || 'tot';
   const recAdj = fmt === 'ppr' ? 0.5 : fmt === 'std' ? -0.5 : 0;
 
+  // A season with a move: total row ("2TM"), then a row per club. The club rows name their own club;
+  // rank, snaps, targets and shares are known for the whole season only and stay on the total row.
+  const _inYear = {}, _whole = new Set(c.filter(_isTotalRow).map(y => y.yr));
+  c.forEach(y => { _inYear[y.yr] = (_inYear[y.yr] || 0) + 1; });
+
   const adjusted = c.map(y => {
     const recs = y.rc || 0;
     const adjFpts = Math.round((y.fpts + recs * recAdj) * 10) / 10;
@@ -21518,7 +21621,9 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
     // K/DST: stored fpts can be 0/garbage while ppg is real (same trust rule
     // as adj25ppg) — keep the stored ppg instead of the recomputed one.
     if (isK && y.ppg != null && y.ppg !== 0 && !y._k) adjPpg = y.ppg;
-    return { ...y, fpts: adjFpts, ppg: adjPpg, _ex: _careerExtras(d.n, y.yr) };
+    const part = _whole.has(y.yr) && !_isTotalRow(y);
+    return { ...y, fpts: adjFpts, ppg: adjPpg, _part: part,
+      _ex: part ? { tgt: null, pc: y.pc != null ? y.pc : null, pa: y.pa != null ? y.pa : null } : _careerExtras(d.n, y.yr) };
   });
 
   // Fill in missing years with zero rows
@@ -21535,7 +21640,7 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
   }
 
   // A few-game current season doesn't get the best-year highlight.
-  const _done = filled.filter(y => !y._gap && !y._toDate);
+  const _done = filled.filter(y => !y._gap && !y._toDate && !y._part);
   const bestPPG = Math.max(...(_done.length ? _done : filled.filter(y => !y._gap)).map(y => y.ppg));
 
   const _avg = (v, gp) => gp > 0 ? ((v || 0) / gp).toFixed(1) : '—';
@@ -21677,7 +21782,7 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
       ['Y/RR', 'Yards per route run', _yrrF, rc.yrr]
     ];
     // Rushing block: colored + CAR% for RBs; neutral context stats for WR/TE
-    const _carVal = (y, tm) => _carPctSeason(tm, y.yr, y.ra, d.n);
+    const _carVal = (y, tm) => y._part ? null : _carPctSeason(tm, y.yr, y.ra, d.n);
     const _carCol = ['RUSH%', 'Share of team carries that season (weeks played)', (y, tm) => {
       const v = _carVal(y, tm);
       return v != null ? v.toFixed(1) + '%' : '—';
@@ -21715,14 +21820,15 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
 
   let rows = filled.map(y => {
     const isGap = y._gap;
-    const isBest = !isGap && y.ppg === bestPPG ? ' class="best-yr"' : '';
+    const isBest = !isGap && !y._part && y.ppg === bestPPG ? ' class="best-yr"' : '';
     const tm = isGap ? getCareerTeamAbbr(d.n, y.yr, curAbbr) : (_getWeeklyTeam(d.n, y.yr) || y.tm || getCareerTeamAbbr(d.n, y.yr, curAbbr));
-    const dimStyle = isGap ? ' style="color:var(--text2);opacity:.45"' : '';
+    const club = !isGap && _inYear[y.yr] > 1 && y.tm ? _cardClub(y.tm, y.yr) : tm;
+    const dimStyle = isGap ? ' style="color:var(--text2);opacity:.45"' : y._part ? ' style="opacity:.65"' : '';
     let row = '<tr' + dimStyle + '>';
     row += y._toDate
       ? '<td title="Season to date — ' + y.gp + ' game' + (y.gp > 1 ? 's' : '') + ' played">' + y.yr + '</td>'
       : '<td' + isBest + '>' + y.yr + '</td>';
-    row += '<td style="color:var(--text2)">' + tm + '</td>';
+    row += '<td style="color:var(--text2)">' + club + '</td>';
     const ageInSeason = d.age != null ? d.age - (2026 - y.yr) : (d.birthYear != null ? y.yr - d.birthYear : '—');
     row += '<td style="color:var(--text2)">' + ageInSeason + '</td>';
     row += isGap ? '<td>—</td>' : _statCell(y.gp, y.gp, 6, 16);
@@ -21734,7 +21840,7 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
       if (_fptsColor) {
         row += '<td class="fpts-cell" style="color:' + _fptsColor + ';font-weight:700">' + y.ppg + '</td>';
       } else {
-        const ppgClass = y.ppg === bestPPG ? ' class="fpts-cell best-yr"' : ' class="fpts-cell"';
+        const ppgClass = y.ppg === bestPPG && !y._part ? ' class="fpts-cell best-yr"' : ' class="fpts-cell"';
         row += '<td' + ppgClass + '>' + y.ppg + '</td>';
       }
       if (mode === 'tot') row += '<td class="fpts-cell">' + y.fpts + '</td>';
@@ -21744,11 +21850,11 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
         : (y.gp >= (y._toDate ? _season26MinGp(d.s, fmt) : 8) ? y.ppg : null);
       const _histFin = (y._k && y._k.fin != null) ? y._k.fin
         : (y._d && y._d.fin != null) ? y._d.fin : null;
-      const _seasonRk = _histFin != null ? _histFin
+      const _seasonRk = y._part ? null : _histFin != null ? _histFin
         : y._toDate ? _seasonPosRank2026(d.s, _rkVal, fmt, mode === 'tot' ? 'tot' : 'ppg')
         : _seasonPosRank(d.s, y.yr, d.n, _rkVal, fmt, mode === 'tot' ? 'tot' : 'ppg');
       row += '<td' + _posRankStyle(_seasonRk, d.s) + '>' + (_seasonRk != null ? _seasonRk : '—') + '</td>';
-      const _snp = _snapSeason(d.n, y.yr);
+      const _snp = y._part ? null : _snapSeason(d.n, y.yr);
       row += _statCell(_snp != null ? Math.round(_snp) + '%' : '—', _snp, 40, 90);
       row += cols.map(col => {
         const disp = col[2](y, tm);
@@ -21763,7 +21869,7 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
 
   let chart = '';
   if (withChart) {
-    chart = _fptsBarChartHtml(filled.map(y => ({
+    chart = _fptsBarChartHtml(filled.filter(y => !y._part).map(y => ({
       label: "'" + String(y.yr).slice(2),
       value: y._gap ? 0 : (mode === 'tot' ? y.fpts : y.ppg),
       color: y._gap ? null : posFptsColor(y.ppg, d.s),
@@ -25335,10 +25441,10 @@ function _renderCardPinStrip(d, ctxMode) {
     for (const p of D) {
       if (!p || !p.n || p._isFuturePick) continue;
       if (p.n === d.n || _cardPins.includes(p.n)) continue;
-      const name = p.n.toLowerCase(), team = (p.t || '').toLowerCase();
+      const hit = window._nameHit(p.n, lc), team = (p.t || '').toLowerCase();
       let score = 0;
-      if (name.startsWith(lc)) score = 100;
-      else if (name.includes(lc)) score = 60;
+      if (hit === 2) score = 100;
+      else if (hit) score = 60;
       else if (team === lc) score = 50;
       else if (team.startsWith(lc)) score = 30;
       if (score > 0) out.push({ p, score });
@@ -25409,8 +25515,8 @@ function _ageCompsD(name) {
   return _ageCompsDIdx.m[name] || null;
 }
 function _ageAtSeason(name, ap, yr) {
-  let bd = (typeof LEGEND_BIRTH_YEARS !== 'undefined' && LEGEND_BIRTH_YEARS && LEGEND_BIRTH_YEARS[name]) || (ap && ap.birthYear) || null;
   const d = _ageCompsD(name);
+  let bd = (d && !d._retired && LEGEND_BIRTH_YEARS[name]) || window._birthdayOf(name, ap && ap.career && ap.career.length ? ap.career[0].yr : yr);
   if (!bd && d && d.birthDate) bd = d.birthDate;
   if (bd) {
     const s = String(bd);
@@ -25672,7 +25778,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
       // opened, modal still open). Guarded by _cardExtrasReady so a failed load
       // can't re-enter this branch and loop.
       if (window._cardExtrasSeq === _ceSeq && modal && modal.classList.contains('open')) {
-        try { openPlayerCard(d, ctxMode); } catch (e) {}
+        try { _reopenCardInPlace(d, ctxMode); } catch (e) {}
       }
     });
   }
@@ -25718,7 +25824,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
     const _utName = d && d.n;
     window._ensureUsageTrend().then(function() {
       if (window.USAGE_TREND && window._cardOpenName === _utName && modal && modal.classList.contains('open')) {
-        try { openPlayerCard(d, ctxMode); } catch (e) {}
+        try { _reopenCardInPlace(d, ctxMode); } catch (e) {}
       }
     });
   }
@@ -27294,9 +27400,9 @@ function _cmpWireSplits(root) {
       const baseName = _cmpKeyName(name);
       for (const pn in WEEKLY_STATS) {
         if (pn === baseName) continue;
-        const l = pn.toLowerCase();
-        if (l.startsWith(q)) { starts.push(pn); if (starts.length >= 8) break; }
-        else if (incl.length < 8 && l.includes(q)) incl.push(pn);
+        const hit = window._nameHit(pn, q);
+        if (hit === 2) { starts.push(pn); if (starts.length >= 8) break; }
+        else if (incl.length < 8 && hit) incl.push(pn);
       }
       const list = starts.concat(incl).slice(0, 8);
       if (!list.length) { drop.style.display = 'none'; return; }
@@ -27454,10 +27560,7 @@ function renderCompareGrid() {
     }
     // Retired-player headshot fallback: if _slImg is missing but we have an ESPN id lookup, fill it in
     if (d && !d._slImg && d.n && window.RETIRED_ESPN_IDS) {
-      const rid = window.RETIRED_ESPN_IDS[d.n]
-        || window.RETIRED_ESPN_IDS[d.n + ' Jr.']
-        || window.RETIRED_ESPN_IDS[d.n + ' III']
-        || window.RETIRED_ESPN_IDS[(d.n || '').replace(/ Jr\.?$/i, '').replace(/ III$/i, '').trim()];
+      const rid = window.RETIRED_ESPN_IDS[d.n];
       if (rid && window._espnIdFits(d.n, rid)) d._slImg = 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/' + rid + '.png&w=350';
     }
 
@@ -27504,7 +27607,7 @@ function renderCompareGrid() {
       const removeBtn = isSearch 
         ? `<button class="remove-from-search" data-key="${sr._key}">&times;</button>`
         : `<button class="remove-from-compare" data-idx="${d.idx}">&times;</button>`;
-      const career = d.career || [];
+      const career = _careerSeasons(d.career);
       const bestSzn = career.reduce((b, s) => (s.fpts && (!b || s.fpts > b.fpts)) ? s : b, null);
       const totalGp = career.reduce((sum, s) => sum + (s.gp || 0), 0);
       const totalFpts = career.reduce((sum, s) => sum + (s.fpts || 0), 0);
@@ -27533,7 +27636,7 @@ function renderCompareGrid() {
               <div class="card-rank-box"><div class="lbl">Best PPG</div><div class="num green">${bestSzn.ppg}</div></div>
               <div class="card-rank-box"><div class="lbl">Best Pts</div><div class="num green">${bestSzn.fpts}</div></div>
               <div class="card-rank-box"><div class="lbl">Best Yr</div><div class="num accent">${bestSzn.yr}</div></div>
-              <div class="card-rank-box"><div class="lbl">Seasons</div><div class="num accent">${career.length}</div></div>
+              <div class="card-rank-box"><div class="lbl">Seasons</div><div class="num accent">${new Set(career.map(s => s.yr)).size}</div></div>
             </div>
             <div class="card-rank-row" style="grid-template-columns:1fr 1fr;margin-top:.4rem">
               <div class="card-rank-box"><div class="lbl">Career GP</div><div class="num accent">${totalGp}</div></div>
@@ -28624,7 +28727,7 @@ document.addEventListener('click', function(e) {
   if (!link) return;
   const name = link.dataset.epcard;
   if (!name) return;
-  const d = D.find(p => p.n.toLowerCase() === name.toLowerCase());
+  const d = D.find(p => p.n.toLowerCase() === name.toLowerCase()) || D.find(p => p.n === window._cardName(name));
   if (d && typeof openPlayerCard === 'function') {
     openPlayerCard(d);
   }
@@ -28656,7 +28759,10 @@ function _epAppendRetiredToD() {
       D.push({n:p.name,a:999,p:0,s:p.pos,r:p.pos+"\u2014",t:"Retired",p25:null,p24:null,p23:null,age:null,cyr:null,out:null,sal:null,dr:null,exp:seasons,role:null,inj:null,s25:null,career:p.career||[],da:999,sa:999,idx:D.length,myRank:D.length+1,round:99,notes:"",_retired:true,_debut:p.debut,_last:p.last});
       // Unified resolver (2026-12-16): rescued / StatMuse / cutout headshot when one exists.
       const _epHs = window._mffHeadshotUrl && window._mffHeadshotUrl(p.name, { size: 'lg', team: (p.career && p.career.length) ? p.career[p.career.length - 1].tm : '' });
+      // ...else his own ESPN photo (57 of them had a number on file but showed no picture)
+      const _epId = window.RETIRED_ESPN_IDS && window.RETIRED_ESPN_IDS[p.name];
       if (_epHs) D[D.length - 1]._slImg = _epHs;
+      else if (_epId && window._espnIdFits(p.name, _epId)) D[D.length - 1]._slImg = 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/' + _epId + '.png&w=350';
       _existingNames.add(p.name);
       window._RETIRED_NAMES.add(p.name);
     }
@@ -28726,14 +28832,20 @@ window._mffGuessMatches = function(pool, val, guessed, limit) {
   const out = [];
   for (const p of pool || []) {
     const n = window._mffGuessNorm(p.name);
-    if (n.includes(q) && !used.has(n)) { out.push(p); if (limit && out.length >= limit) break; }
+    if (used.has(n)) continue;
+    if (n.includes(q) || window._otherSpellings(p.name).some(o => window._mffGuessNorm(o).includes(q))) { out.push(p); if (limit && out.length >= limit) break; }
   }
   return out;
+};
+// The full name, in the spelling on his card or an older one ("Jeff Wilson" = "Jeffery Wilson").
+window._mffExactGuess = function(pool, val) {
+  const q = window._mffGuessNorm(val), is = n => window._mffGuessNorm(n) === q;
+  return !q ? null : (pool || []).find(p => is(p.name)) || (pool || []).find(p => window._otherSpellings(p.name).some(is)) || null;
 };
 window._mffFindGuess = function(pool, val, guessed) {
   const q = window._mffGuessNorm(val);
   if (!q) return null;
-  const exact = (pool || []).find(p => window._mffGuessNorm(p.name) === q);
+  const exact = window._mffExactGuess(pool, val);
   if (exact) return exact;
   const m = window._mffGuessMatches(pool, val, guessed, 2);
   return m.length === 1 ? m[0] : null;
@@ -29822,10 +29934,8 @@ window.MffArcade.watch();
     if (!val || gameOver) return;
 
     // Check if it matches a real player name from our database (forgiving of punctuation/accents/spacing)
-    const _normVal = window._normalizeGuessWhoName(val);
     // Exact name, or a partial that matches exactly one player (Enter on "Puka").
-    const matched = allNames.find(p => window._normalizeGuessWhoName(p.name) === _normVal)
-      || window._mffFindGuess(allNames, val, guesses);
+    const matched = window._mffFindGuess(allNames, val, guesses);
     if (!matched) {
       // Flash the input red briefly
       epInput.style.borderColor = 'var(--red)';
@@ -29856,12 +29966,7 @@ window.MffArcade.watch();
       epSuggestions.classList.remove('show');
       return;
     }
-    const _normQ = window._normalizeGuessWhoName(q);
-    const _normGuesses = guesses.map(g => window._normalizeGuessWhoName(g));
-    const matches = allNames.filter(p => {
-      const _np = window._normalizeGuessWhoName(p.name);
-      return _np.includes(_normQ) && !_normGuesses.includes(_np);
-    }).slice(0, 8);
+    const matches = window._mffGuessMatches(allNames, q, guesses, 8);
 
     if (!matches.length) {
       epSuggestions.classList.remove('show');
@@ -30286,8 +30391,7 @@ window.MffArcade.watch();
   function submitGuessU() {
     const val = epuInput.value.trim();
     if (!val || gameOverU) return;
-    const _normValU = window._normalizeGuessWhoName(val);
-    const matched = allNamesU.find(p => window._normalizeGuessWhoName(p.name) === _normValU);
+    const matched = window._mffExactGuess(allNamesU, val);
     if (!matched) {
       epuInput.style.borderColor = 'var(--red)';
       setTimeout(() => { epuInput.style.borderColor = ''; }, 600);
@@ -30312,12 +30416,7 @@ window.MffArcade.watch();
 
   function showSuggestionsU(q) {
     if (!q || q.length < 2 || gameOverU) { epuSuggestions.classList.remove('show'); return; }
-    const _normQU = window._normalizeGuessWhoName(q);
-    const _normGuessesU = guessesU.map(g => window._normalizeGuessWhoName(g));
-    const matches = allNamesU.filter(p => {
-      const _np = window._normalizeGuessWhoName(p.name);
-      return _np.includes(_normQU) && !_normGuessesU.includes(_np);
-    }).slice(0, 8);
+    const matches = window._mffGuessMatches(allNamesU, q, guessesU, 8);
     if (!matches.length) { epuSuggestions.classList.remove('show'); return; }
     epuSuggestions.innerHTML = '';
     matches.forEach(m => {
@@ -31010,7 +31109,7 @@ window.MffArcade.watch();
         D.push({
           n: p.name, a: 999, p: 0, s: p.pos, r: p.pos + '\u2014', t: p.team || 'Retired',
           p25: bestPpgVal, p24: null, p23: null,
-          age: (ldb && ldb.birthYear) ? (typeof _calcAge === 'function' ? _calcAge((typeof LEGEND_BIRTH_YEARS !== 'undefined' && LEGEND_BIRTH_YEARS && LEGEND_BIRTH_YEARS[p.name]) || ldb.birthYear) : (new Date().getFullYear() - ldb.birthYear)) : null,
+          age: (ldb && ldb.birthYear) ? (typeof _calcAge === 'function' ? _calcAge(window._birthdayOf(p.name, debut) || ldb.birthYear) : (new Date().getFullYear() - ldb.birthYear)) : null,
           cyr: null, out: null, sal: null, dr: null, exp: career.length || null, role: null, inj: null,
           s25: null, career: career, da: 999, sa: 999, idx: D.length, myRank: D.length + 1,
           round: 99, notes: '', _retired: true, _debut: debut, _last: last,
@@ -35530,6 +35629,22 @@ window.MffArcade.watch();
 // category has strictly LOWER fpts, so it loses — while the documented
 // "fresher PFR totals win" RB cases (Freeman McNeil 6293→7146 rush yds) have
 // HIGHER totals and still win.
+// A season with a mid-season move has its total row first ("2TM") and a row per club after it. Adding up a
+// career or counting its seasons takes every season once: the total row where there is one.
+function _isTotalRow(s){ return !!(s && /^\dTM$/i.test(s.tm || '')); }
+function _careerSeasons(career){
+  if (!career || !career.some(_isTotalRow)) return career || [];
+  const split = new Set(career.filter(_isTotalRow).map(s => s.yr));
+  return career.filter(s => _isTotalRow(s) || !split.has(s.yr));
+}
+// The club code a card shows, from any code of the older lists ("NOR", "SDG", "STL" in 1985 = the Cardinals).
+function _cardClub(code, yr){
+  const u = String(code || '').toUpperCase();
+  if (u === 'STL' && yr <= 1987) return 'ARI';
+  if ((u === 'BAL' || u === 'BLT') && yr <= 1983) return 'IND';
+  if (u === 'HOU' && yr <= 1996) return 'TEN';
+  return _FACE_TEAM_ALIAS[u] || (u.length > 4 ? code : u);
+}
 function _careerFptsSum(c){ let s = 0; if (c && c.length) for (let i = 0; i < c.length; i++) s += (c[i].fpts || 0); return s; }
 function _careerReplaces(cand, cur){
   const cl = (cand && cand.length) || 0, ul = (cur && cur.length) || 0;
@@ -35545,16 +35660,16 @@ function _careerReplaces(cand, cur){
 // Per-season Y/RR only exists in the d.js careers (PFF exports + the
 // scripts/build_nfl_yprr.py backfill) — LEGEND_CAREERS / ALL_PLAYERS_DB
 // careers don't carry it. When a replacement career wins, copy yrr across
-// by year so the card's Career Stats column survives the swap. Years the
-// replacement splits into multiple stint rows (mid-season trades) are left
-// blank: the d.js value is full-season and would mislabel a partial stint.
+// by year so the card's Career Stats column survives the swap. Where the
+// replacement splits a year into a row per club (mid-season trades) only its
+// total row gets it: the d.js value is full-season and would mislabel a partial stint.
 function _carryYrr(from, to){
   if (!from || !to || from === to || !from.length || !to.length) return to;
   const byYr = {}, stints = {};
   from.forEach(s => { if (s && s.yr != null && s.yrr != null) byYr[s.yr] = s.yrr; });
   to.forEach(s => { if (s && s.yr != null) stints[s.yr] = (stints[s.yr] || 0) + 1; });
   to.forEach(s => {
-    if (s && s.yr != null && s.yrr == null && stints[s.yr] === 1 && byYr[s.yr] != null) s.yrr = byYr[s.yr];
+    if (s && s.yr != null && s.yrr == null && (stints[s.yr] === 1 || _isTotalRow(s)) && byYr[s.yr] != null) s.yrr = byYr[s.yr];
   });
   return to;
 }
@@ -35677,6 +35792,13 @@ function _enrichFromAllPlayers() {
   // Frank Gore Jr. ← Frank Gore).
   function _aliasWeeklyKeys() {
     if (typeof WEEKLY_STATS === 'undefined' || typeof D === 'undefined') return;
+    // Filed under a second spelling: the log goes to the name on his card, and stands there once.
+    for (const k in window.SAME_PLAYER || {}) {
+      if (!WEEKLY_STATS[k]) continue;
+      const to = window.SAME_PLAYER[k];
+      if (!WEEKLY_STATS[to]) WEEKLY_STATS[to] = WEEKLY_STATS[k];
+      delete WEEKLY_STATS[k];
+    }
     const norm = n => String(n).toLowerCase()
       .replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, '')
       .replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
@@ -35737,8 +35859,11 @@ function _enrichFromAllPlayers() {
   ALL_PLAYERS_DB.forEach(p => {
     if (_dNames.has(p.name) || _dHasPlayerName(p.name, p.pos, p.last)) return;
     if (p.pos === 'K' || p.pos === 'DST') return;
-    // Only add players who are actually retired (last season before 2024)
-    if (p.last >= 2024) return;
+    // Everybody on an NFL team is in d.js (roster sync every morning), so whoever is left is out of the
+    // league, also when he played last season (until 2026-12-22 Dalvin Cook had no card). Recent
+    // special-teams players without a single touch stay out.
+    if (_dNames.has(window._cardName(p.name))) return;
+    if (p.last >= 2024 && !(p.career || []).some(s => s.fpts || s.tgt || s.ra || s.pa)) return;
     const seasons = p.last - p.debut + 1;
     const _rid = window.RETIRED_ESPN_IDS && window.RETIRED_ESPN_IDS[p.name];
     const imgUrl = (_rid && window._espnIdFits(p.name, _rid))
@@ -35761,8 +35886,8 @@ function _enrichFromAllPlayers() {
       sal: null, dr: null, exp: seasons, role: null, inj: null, s25: null,
       career: _bestCar, da: 999, sa: 999, idx: D.length,
       myRank: D.length + 1, round: 99, notes: '',
-      _retired: true, _debut: p.debut, _last: p.last, _slImg: imgUrl,
-      birthYear: by
+      _retired: true, _debut: p.debut, _last: Math.max(p.last, ..._bestCar.map(s => s.yr || 0)), _slImg: imgUrl,
+      _noPm: p.last === 2024 || p.last === 2025 || undefined, birthYear: by
     });
     _apAdded++;
   });
@@ -35819,9 +35944,12 @@ document.addEventListener('mff:retireddata', _rerunAllPlayersEnrich);
   var clearedSet = {};
   (data.cleared || []).forEach(function(name) { clearedSet[norm(name)] = true; });
 
+  // The feed knows names only: a man who stopped long ago is not the one it means
+  // (Irv Smith, last game 1999, wore his son's ankle injury).
+  var oldest = new Date(data.updated).getFullYear() - 3;
   var updated = 0, cleared = 0;
   D.forEach(function(d) {
-    if (!d.n) return;
+    if (!d.n || (d._retired && d._last && d._last < oldest)) return;
     var tag = data.players[d.n] !== undefined ? data.players[d.n] : byNorm[norm(d.n)];
     if (tag) {
       // Never overwrite a hand-set tag; only refresh tags this feed applied.
@@ -35923,7 +36051,7 @@ if (typeof LEGEND_CAREERS !== 'undefined') HP.forEach(p => {
   D.push({
     n: p.n, a: 999, p: 0, s: p.s, r: p.s + '\u2014', t: primaryTeam,
     p25: null, p24: null, p23: null, age: null,
-    cyr: null, out: null, sal: null, dr: null, exp: career.length || null, role: null, inj: null,
+    cyr: null, out: null, sal: null, dr: null, exp: _careerSeasons(career).length || null, role: null, inj: null,
     s25: null, career: career, da: 999, sa: 999, idx: D.length, myRank: D.length + 1,
     round: 99, notes: '', _retired: true, _debut: debut, _last: last,
     _slImg: (window._mffHeadshotUrl && window._mffHeadshotUrl(p.n, { size: 'lg', team: primaryTeam })) || null
@@ -35967,12 +36095,14 @@ function _applyLegendCareerBindings() {
       const teams = (p._teams || []);
       const primaryTeam = teams.length ? teams[0] : 'Retired';
       const yrsMatch = (p._yrs || '').match(/(\d{4})-(\d{4})/);
-      const debut = yrsMatch ? parseInt(yrsMatch[1]) : (career.length ? career[0].yr : null);
-      const last = yrsMatch ? parseInt(yrsMatch[2]) : (career.length ? career[career.length - 1].yr : null);
+      const played = career.map(s => s.yr).filter(Boolean).concat(yrsMatch ? [+yrsMatch[1], +yrsMatch[2]] : []);
+      const debut = played.length ? Math.min(...played) : null, last = played.length ? Math.max(...played) : null;
+      const bio = (typeof LEGEND_BIO !== 'undefined' && LEGEND_BIO[p.n]) || {};
       D.push({
         n: p.n, a: 999, p: 0, s: p.s, r: p.s + '—', t: primaryTeam,
-        p25: null, p24: null, p23: null, age: null,
-        cyr: null, out: null, sal: null, dr: null, exp: career.length || null, role: null, inj: null,
+        p25: null, p24: null, p23: null, age: bio.b ? _calcAge(bio.b) : null,
+        _height: bio.h || null, _weight: bio.w || null, _college: bio.c || null, _number: bio.j != null ? bio.j : null,
+        cyr: null, out: null, sal: null, dr: bio.dr || null, exp: _careerSeasons(career).length || null, role: null, inj: null,
         s25: null, career: career, da: 999, sa: 999, idx: D.length, myRank: D.length + 1,
         round: 99, notes: '', _retired: true, _debut: debut, _last: last,
         _slImg: (window._mffHeadshotUrl && window._mffHeadshotUrl(p.n, { size: 'lg', team: primaryTeam })) || null
@@ -35997,7 +36127,7 @@ document.addEventListener('mff:retireddata', function(){
 });
 
 // LEGEND_BIRTH_YEARS moved to data/legend_birth_years.js
-LDB.forEach(p => { if (LEGEND_BIRTH_YEARS[p.n]) p.birthYear = typeof LEGEND_BIRTH_YEARS[p.n] === 'string' ? parseInt(LEGEND_BIRTH_YEARS[p.n]) : LEGEND_BIRTH_YEARS[p.n]; });
+LDB.forEach(p => { const b = window._birthdayOf(p.n, parseInt(p.yrs, 10)); if (b) p.birthYear = parseInt(b, 10); });
 
 // === 2025 ROOKIE BIRTHDAYS PATCH ===
 // Auto-generated from ESPN roster API
@@ -39278,10 +39408,18 @@ function _calcAge(entry) {
 // D (d.js/HP/LEGEND sources), and is re-run on DOMContentLoaded by the _enrichFromAllPlayers
 // handler above so the retired players injected from the deferred all_players.js also get it.
 function _applyRetiredBioTeam() {
-  D.forEach(d => { if (d._retired && d.age == null && LEGEND_BIRTH_YEARS[d.n]) d.age = _calcAge(LEGEND_BIRTH_YEARS[d.n]); });
+  D.forEach(d => {
+    if (!d._retired) return;
+    // Years on the card: at least the seasons in its table
+    const yrs = (d.career || []).map(s => s.yr).filter(Boolean);
+    if (yrs.length) { d._debut = Math.min(d._debut || 9999, ...yrs); d._last = Math.max(d._last || 0, ...yrs); }
+    const b = window._birthdayOf(d.n, d._debut);
+    if (d.birthDate && d.birthDate !== b) d.birthDate = null;
+    if (b) { d.age = _calcAge(b); if (d.birthYear != null) d.birthYear = parseInt(b, 10); }
+  });
   // Apply bio data (height, weight, draft, college, jersey) to retired D entries
   D.forEach(d => {
-    const bio = LEGEND_BIO[d.n];
+    const bio = window._factFor(LEGEND_BIO, d.n);
     if (!bio) return;
     if (bio.h && d._height == null) d._height = bio.h;
     if (bio.w && d._weight == null) d._weight = bio.w;
@@ -39290,12 +39428,12 @@ function _applyRetiredBioTeam() {
     if (bio.j != null && d._number == null) d._number = bio.j;
   });
   // Fix team display for retired D entries: use first team from PLAYER_TEAM_HISTORY instead of "Retired" or joined teams
+  const ABBR_TO_FULL = {};
+  Object.entries(TEAM_ABBR_MAP).forEach(([full, abbr]) => { ABBR_TO_FULL[abbr] = full; });
   D.forEach(d => {
     if (!d._retired) return;
     const hist = PLAYER_TEAM_HISTORY[d.n];
-    if (hist && hist.length) {
-      const ABBR_TO_FULL = {};
-      Object.entries(TEAM_ABBR_MAP).forEach(([full, abbr]) => { ABBR_TO_FULL[abbr] = full; });
+    if (hist && hist.length && !(d._debut && d._last && hist.every(h => h.y2 < d._debut || h.y1 > d._last))) {   // not a namesake's
       const firstAbbr = hist[0].t;
       d.t = ABBR_TO_FULL[firstAbbr] || firstAbbr;
     }
@@ -39327,7 +39465,7 @@ function allSearchable(){
 // Resolve names through Compare's own search pool, including retired players.
 window._cmpResume = function(names) {
   const pool = allSearchable();
-  const match = names.map(n => pool.find(p => p.n === n));
+  const match = names.map(n => pool.find(p => p.n === n) || pool.find(p => p.n === window._cardName(n)));
   if (match.some(p => !p)) return toast('One of these players is unavailable on this board.');
   compareSet.clear();
   searchAdded = match;
@@ -39352,7 +39490,7 @@ function sRD(){
   let list=allSearchable();
   if(sPos!=="ALL")list=list.filter(p=>p.s===sPos);
   const q=sSE.value.toLowerCase().trim();
-  if(q)list=list.filter(p=>p.n.toLowerCase().includes(q));
+  if(q)list=list.filter(p=>window._nameHit(p.n,q));
   list=list.slice(0,25);
   if(!list.length||!sDropOpen){sDE.style.display='none';return;}
   sDE.style.display='block';
@@ -47172,14 +47310,21 @@ function gameDocFields(doc,keys) {
       .trim()
       .replace(/\s+/g, '-');
   }
-  function _applyPlayerProfileUrl() {
+  function _applyPlayerProfileUrl(again) {
     try {
       const params = new URLSearchParams(window.location.search);
       const slug = params.get('player');
       if (!slug) return;
       if (typeof D === 'undefined' || !Array.isArray(D)) return;
-      const target = D.find(d => d && d.n && _playerSlug(d.n) === slug);
+      const target = D.find(d => d && d.n && _playerSlug(d.n) === slug) ||
+        D.find(d => d && d.n && window._otherSpellings(d.n).some(o => _playerSlug(o) === slug));
       if (!target) {
+        // Most retired players only have a card once the career files are in: load those, look once more.
+        if (!again && typeof window._loadRetiredData === 'function') {
+          const look = () => _applyPlayerProfileUrl(true);
+          window._loadRetiredData().then(look, look);
+          return;
+        }
         if (typeof toast === 'function') toast('Player not found');
         return;
       }
@@ -52896,9 +53041,14 @@ function gameDocFields(doc,keys) {
     const allNames = new Set();
     if (typeof COMBINE_DATA !== 'undefined') Object.keys(COMBINE_DATA).forEach(n => allNames.add(n));
     if (typeof COLLEGE_STATS !== 'undefined') Object.keys(COLLEGE_STATS).forEach(n => allNames.add(n));
+    // Men who left the league in 2024 or 2025 got their card on Dec 22 2026, after the grades were tuned: left out
+    // here until the next retune, so no grade moves. Those the model knew before stay (the games' player list, and
+    // four who came back in 2025).
+    const _knew = new Set(['Avery Williams', 'Giovanni Ricci', 'Jakob Johnson', 'Trayveon Williams'].concat(typeof HP !== 'undefined' ? HP.map(h => h.n) : []));
+    const cards = D.filter(d => !d._noPm || _knew.has(d.n));
     // Add active/recent players from D array who might not be in COMBINE/COLLEGE data
     // but still need to be in the prospect model (e.g., for teammate scoring, card display)
-    D.forEach(d => {
+    cards.forEach(d => {
       if (d.n && d.s && ['QB','RB','WR','TE'].includes(d.s) && !d.n.includes('D/ST')) {
         // Skip if name collides with a devy player (e.g., old Ryan Williams RB vs new devy WR)
         if (typeof COMBINE_DATA !== 'undefined' && COMBINE_DATA[d.n] && COMBINE_DATA[d.n].devy) return;
@@ -52908,11 +53058,18 @@ function gameDocFields(doc,keys) {
     });
 
     // Keep the first exact match separate from the last-match, aliased model lookup.
-    const exactPlayers = firstPlayersByName(D, 'n');
+    const exactPlayers = firstPlayersByName(cards, 'n');
     const nflPlayers = typeof ALL_PLAYERS_DB !== 'undefined' && Array.isArray(ALL_PLAYERS_DB)
       ? firstPlayersByName(ALL_PLAYERS_DB, 'name') : null;
     const _dMap = {};
-    D.forEach(d => { if (d.n) _dMap[d.n] = d; });
+    cards.forEach(d => { if (d.n) _dMap[d.n] = d; });
+    // Two men, one name: a card whose last season came before the prospect's draft is the older man's
+    // (Joe Reed the 1970s quarterback, not the 2020 receiver, whose card is "Joe Reed (WR)").
+    if (typeof COMBINE_DATA !== 'undefined') cards.forEach(d => {
+      const c = d._retired && d._last && COMBINE_DATA[d.n];
+      const his = c && d._last < c.yr && _dMap[d.n] === d && _dMap[window._manOf(d.n, c.yr, c.pos)];
+      if (his) _dMap[d.n] = his;
+    });
     // Add alias entries so "Michael Penix Jr." finds D["Michael Penix"], etc.
     Object.entries(_PROSPECT_ALIASES).forEach(([alt, canonical]) => {
       if (!_dMap[canonical] && _dMap[alt]) _dMap[canonical] = _dMap[alt];
@@ -53288,7 +53445,7 @@ function gameDocFields(doc,keys) {
       // COMBINE_DATA entry lacks `pos`. This prevents TEs from being defaulted
       // to WR by the receiving-stats branch below.
       if (!pos && typeof ALL_PLAYERS_DB !== 'undefined') {
-        const _ap = nflPlayers ? nflPlayers.get(name) : ALL_PLAYERS_DB[name];
+        const _ap = nflPlayers ? nflPlayers.get(name) || nflPlayers.get(window._cardName(name)) : ALL_PLAYERS_DB[name];
         if (_ap && _ap.pos && ['QB','RB','WR','TE'].includes(_ap.pos)) pos = _ap.pos;
       }
       // Infer position from college stats for players not in COMBINE_DATA, D array,
@@ -58765,7 +58922,7 @@ function gameDocFields(doc,keys) {
 
     D.forEach(d => {
       if (!d.n || !d.s || !['QB','RB','WR','TE'].includes(d.s)) return;
-      const career = d.career || (typeof LEGEND_CAREERS !== 'undefined' && LEGEND_CAREERS[d.n] ? LEGEND_CAREERS[d.n] : []);
+      const career = _careerSeasons(d.career || (typeof LEGEND_CAREERS !== 'undefined' && LEGEND_CAREERS[d.n] ? LEGEND_CAREERS[d.n] : []));
       if (!career.length) return;
       _addedNames.add(d.n);
 
@@ -59323,7 +59480,7 @@ function gameDocFields(doc,keys) {
       const career = [];
       const d = D.find(dd => dd.n === p.name);
       if (d) {
-        const c = d.career || (typeof LEGEND_CAREERS !== 'undefined' && LEGEND_CAREERS[d.n] ? LEGEND_CAREERS[d.n] : []);
+        const c = _careerSeasons(d.career || (typeof LEGEND_CAREERS !== 'undefined' && LEGEND_CAREERS[d.n] ? LEGEND_CAREERS[d.n] : []));
         c.forEach(s => {
           if (s.gp && s.gp > 0 && s.fpts) career.push(s);
         });
@@ -60048,7 +60205,7 @@ function gameDocFields(doc,keys) {
     const pYear = yearMatch ? parseInt(yearMatch[1]) : null;
     if (!pName) return;
     // Try _getTeamForPlayerYear
-    const tm = pYear ? (typeof _getTeamForPlayerYear === 'function' ? _getTeamForPlayerYear(pName, pYear) : null) : null;
+    const tm = pYear ? _getTeamForPlayerYear(window._manOf(pName, pYear) || pName, pYear) : null;
     if (tm) { it.team = tm; return; }
     // Try D array current team as absolute last resort
     if (typeof D !== 'undefined') {
@@ -60709,7 +60866,14 @@ function gameDocFields(doc,keys) {
     sweetness: 'Walter Payton', thebus: 'Jerome Bettis', bjge: 'BenJarvus Green-Ellis',
     arsb: 'Amon-Ra St. Brown', jsn: 'Jaxon Smith-Njigba', primetime: 'Deion Sanders'
   };
+  // Boards keep the spelling they were built with; any spelling of that player is right
+  // ("Nyheim Hines" for "Nyheim Miller-Hines").
   function _triviaNameMatch(guess, answer) {
+    if (_triviaSameName(guess, answer)) return true;
+    const n = String(answer || '').split(/\s*[\(,]|\s[-–—]\s/)[0].trim(), card = window._cardName(n);
+    return [card].concat(window._otherSpellings(card)).some(o => o !== n && _triviaSameName(guess, o));
+  }
+  function _triviaSameName(guess, answer) {
     if (!guess || !answer) return false;
     guess = _TRIVIA_NICKNAMES[String(guess).toLowerCase().replace(/[^a-z0-9]/g, '')] || guess;
     // Normalize both strings
@@ -60950,7 +61114,7 @@ function gameDocFields(doc,keys) {
       const seen = new Set(out.map(p => p.name.toLowerCase()));
       _triviaData.items.forEach(it => {
         const n = (it.answer || '').split(/\s*[\(,]|\s[-–—]\s/)[0].trim();
-        if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); out.push({ name: n, pos: '', team: it.team || '', y1: null, y2: null }); }
+        if (n && !seen.has(n.toLowerCase()) && !seen.has(window._cardName(n).toLowerCase())) { seen.add(n.toLowerCase()); out.push({ name: n, pos: '', team: it.team || '', y1: null, y2: null }); }
       });
     }
     return out;
@@ -60996,7 +61160,7 @@ function gameDocFields(doc,keys) {
       // Only players who played inside the board's year window.
       if (win && p.y1 && p.y2 && (p.y2 < win[0] || p.y1 > win[1])) return;
       // Match anywhere in name
-      if (nameLow.includes(query) && !answeredNames.has(name)) {
+      if (window._nameHit(name, query) && !answeredNames.has(name)) {
         seen.add(nameLow);
         matches.push(p);
       }
@@ -61174,13 +61338,16 @@ function gameDocFields(doc,keys) {
     // Strip "(1991–1999)" / ", 2004" / " - Wk 4" suffixes. A dash counts only
     // with spaces around it: "Amon-Ra St. Brown" must not become "Amon"
     // (hyphenated names had no photo — Jack 10-28).
-    const name = (answerText || '').split(/\s*[\(,]|\s[-–—]\s/)[0].trim();
-    if (!name) return none;
+    const said = (answerText || '').split(/\s*[\(,]|\s[-–—]\s/)[0].trim();
+    if (!said) return none;
+    const _yrEarly = _triviaYearOf(answerText, yr);
+    // Photos are filed under the name on his card; older boards may use another spelling.
+    const name = window._cardName(said, _yrEarly);
     // Try name plus common suffix variants
     // A suffix variant that debuted after this player's last season is someone else (the son:
     // "Michael Pittman" must not get Michael Pittman Jr.'s photo) — dropped from every lookup.
     const _own = window._seasonsOf(name);
-    const nameVariants = [name, name + ' Jr.', name + ' III', name + ' II', name + ' Sr.',
+    const nameVariants = [name, ...window._otherSpellings(name), name + ' Jr.', name + ' III', name + ' II', name + ' Sr.',
                           name.replace(/ Jr\.?$/i,'').replace(/ III$/i,'').replace(/ II$/i,'').replace(/ Sr\.?$/i,'').trim()]
       .filter(v => { if (v === name || !_own) return true; const o = window._seasonsOf(v); return !(o && o[0] > _own[1]); });
 
@@ -61217,8 +61384,7 @@ function gameDocFields(doc,keys) {
     // An exact-name row wins; a suffix variant ("Marvin Harrison" -> "Marvin Harrison Jr.") counts
     // only if that player had debuted by the board's year, else a 1990s answer showed the son's
     // roster photo (Marvin Harrison, Michael Pittman: 11-02 audit).
-    const _yrEarly = _triviaYearOf(answerText, yr);
-    const illustration = window._triviaPortrait(name, _yrEarly);
+    const illustration = window._triviaPortrait(said, _yrEarly) || window._triviaPortrait(name, _yrEarly);
     if (illustration) return {url:illustration, gemini:true};
     const _debut = p => { let m = 9999; (p.career || []).forEach(s => { if (s && s.yr && s.yr < m) m = s.yr; }); return m === 9999 ? 0 : m; };
     // Neither may be a player who debuted after the board's year, by D's own career or by
@@ -61518,7 +61684,7 @@ function gameDocFields(doc,keys) {
   function _triviaMissReason(guess) {
     const strip = s => String(s || '').toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
     const g = strip(guess), gs = g.replace(/\s+(jr|sr|ii|iii|iv|v)$/, '');
-    const p = _triviaBuildPlayerList().find(x => { const n = strip(x.name); return n === g || n.replace(/\s+(jr|sr|ii|iii|iv|v)$/, '') === gs; });
+    const p = _triviaBuildPlayerList().find(x => [x.name].concat(window._otherSpellings(x.name)).some(o => { const n = strip(o); return n === g || n.replace(/\s+(jr|sr|ii|iii|iv|v)$/, '') === gs; }));
     if (!p) return 'not a player we know';
     const f = (_triviaData && _triviaData._filter) || null;
     const cur = new Date().getFullYear();
@@ -84130,8 +84296,30 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
 
   function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function _norm(n) { return String(n || '').toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\.?$/,'').replace(/[^a-z]/g,''); }
-  function _hist() { return (typeof window.RESEARCH_HIST === 'object' && window.RESEARCH_HIST) || {}; }
-  function _contracts() { return (typeof window.CONTRACTS_DB === 'object' && window.CONTRACTS_DB) || {}; }
+  // Both files go by the source's spelling. Every preseason rank and contract is filed here under the
+  // name on that man's card, by its year ("Mike Williams" 2010 -> "Mike Williams (TB)").
+  let _histMan = null, _conMan = null;
+  function _hist() {
+    const raw = (typeof window.RESEARCH_HIST === 'object' && window.RESEARCH_HIST) || {};
+    if (!_db().length) return raw;
+    if (!_histMan) {
+      _histMan = {};
+      for (const n in raw) for (const yr in raw[n].y) {
+        const who = window._manOf(n, +yr, raw[n].pos) || n, e = _histMan[who] = _histMan[who] || { pos: raw[n].pos, y: {} };
+        e.y[yr] = Object.assign({}, raw[n].y[yr], e.y[yr]);
+      }
+    }
+    return _histMan;
+  }
+  function _contracts() {
+    const raw = (typeof window.CONTRACTS_DB === 'object' && window.CONTRACTS_DB) || {};
+    if (!_db().length) return raw;
+    if (!_conMan) {
+      _conMan = {};
+      for (const n in raw) raw[n].forEach(c => { const who = window._manOf(n, c.y) || n; (_conMan[who] = _conMan[who] || []).push(c); });
+    }
+    return _conMan;
+  }
   function _db() { return (typeof ALL_PLAYERS_DB !== 'undefined' && Array.isArray(ALL_PLAYERS_DB)) ? ALL_PLAYERS_DB : []; }
   function _money(v) {
     if (v == null) return '';
@@ -84333,8 +84521,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (!_nameCache) _nameCache = _allNames().map(n => ({ n, k: _norm(n) }));
       const starts = [], contains = [];
       for (const c of _nameCache) {
-        if (c.k.startsWith(q)) starts.push(c.n);
-        else if (c.k.includes(q)) contains.push(c.n);
+        const old = window._otherSpellings(c.n).map(_norm);
+        if (c.k.startsWith(q) || old.some(o => o.startsWith(q))) starts.push(c.n);
+        else if (c.k.includes(q) || old.some(o => o.includes(q))) contains.push(c.n);
         if (starts.length >= 12) break;
       }
       const hits = starts.concat(contains).slice(0, 12);

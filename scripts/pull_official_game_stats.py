@@ -6,6 +6,7 @@ Two releases are kept because neither is perfect on its own:
   a = player_stats_<yr>.csv          (older release, 1999-2024; best for 1999-2000)
   b = stats_player_week_<yr>.csv     (current release, 1999-today)
 Every position is kept, so "no row" really means the player had no stats that season.
+Both lack the same three games of 1999 and 2000; scripts/games_nflverse_lacks.json fills them in.
 
 Run:  python -I scripts/pull_official_game_stats.py
 """
@@ -19,6 +20,7 @@ from datetime import date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', '.nflfastr_cache', 'official_weekly.json')
+LACKS = os.path.join(ROOT, 'scripts', 'games_nflverse_lacks.json')
 REL = 'https://github.com/nflverse/nflverse-data/releases/download/'
 F = {
     'pc': ['completions'], 'pa': ['attempts'], 'py': ['passing_yards'], 'ptd': ['passing_tds'],
@@ -51,6 +53,18 @@ def load(url):
     return out
 
 
+def add_games(res):
+    """The games neither release has, into both (seasons keyed by year)."""
+    with open(LACKS, encoding='utf-8') as f:
+        more = {int(y): men for y, men in json.load(f).items() if y.isdigit()}
+    for yr, men in more.items():
+        for rel in res.values():
+            for pid, m in men.items():
+                p = rel[yr].setdefault(pid, {'n': m['n'], 'pos': m['pos'], 'g': []})
+                have = {g['wk'] for g in p['g']}
+                p['g'] = sorted(p['g'] + [g for g in m['g'] if g['wk'] not in have], key=lambda g: g['wk'])
+
+
 def main():
     last = date.today().year if date.today().month >= 9 else date.today().year - 1
     res = {'a': {}, 'b': {}}
@@ -59,6 +73,7 @@ def main():
         if yr <= 2024:
             res['a'][yr] = load(REL + 'player_stats/player_stats_%d.csv' % yr)
         print(yr, len(res['b'][yr]), len(res['a'].get(yr, {})), flush=True)
+    add_games(res)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(res, f, separators=(',', ':'))

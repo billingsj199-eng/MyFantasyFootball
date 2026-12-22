@@ -576,7 +576,7 @@ const ACTIVE_TEAM_HISTORY = {
     'Quinshon Judkins': [{t:'Cleveland Browns',y1:2025,y2:2099}],
     'Quintin Morris': [{t:'Buffalo Bills',y1:2022,y2:2024},{t:'Jacksonville Jaguars',y1:2025,y2:2099}],
     'Rachaad White': [{t:'Tampa Bay Buccaneers',y1:2022,y2:2025},{t:'Washington Commanders',y1:2026,y2:2099}],
-    'Raheem Mostert': [{t:'San Francisco 49ers',y1:2016,y2:2021},{t:'Miami Dolphins',y1:2022,y2:2099}],
+    'Raheem Mostert': [{t:'San Francisco 49ers',y1:2016,y2:2021},{t:'Miami Dolphins',y1:2022,y2:2024},{t:'Las Vegas Raiders',y1:2025,y2:2025}],
     'Raheim Sanders': [{t:'Cleveland Browns',y1:2026,y2:2099}],
     'Rashee Rice': [{t:'Kansas City Chiefs',y1:2023,y2:2099}],
     'Rasheen Ali': [{t:'Baltimore Ravens',y1:2024,y2:2099}],

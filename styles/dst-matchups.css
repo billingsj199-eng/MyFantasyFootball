@@ -1,0 +1,110 @@
+/* D/ST cards and matchup comparison */
+.dsm-card, .dsm-board {
+  --dsm-line: 1px solid var(--border);
+  --dsm-tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  container-type: inline-size;
+  min-width: 0;
+}
+.dsm-card .card-section-title { align-items: center; justify-content: space-between }
+.dsm-week, .dsm-board button {
+  font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer;
+}
+.dsm-week {
+  color: var(--text); font: 600 .78rem 'DM Sans',sans-serif; letter-spacing: normal;
+  border: 1px solid var(--border-strong); border-radius: 7px; background: var(--surface2);
+  padding: 6px 7px; max-width: 100%;
+}
+.dsm-forecast {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 0;
+  background: var(--dsm-tint); border-radius: 9px; margin-bottom: 12px; text-align: center;
+}
+.dsm-forecast > div + div { border-left: var(--dsm-line) }
+.dsm-forecast span { display: block; color: var(--text2); font: 600 .75rem 'DM Sans',sans-serif }
+.dsm-forecast strong { display: block; font-size: 1.4rem; line-height: 1.25; margin-top: 2px }
+.dsm-forecast > div:first-child strong { color: var(--accent) }
+.dsm-splits { display: grid; gap: 10px 16px; grid-template-columns: repeat(auto-fit,minmax(min(247px,100%),1fr)) }
+.dsm-line {
+  display: grid; align-items: baseline; grid-template-columns: minmax(0,1fr) 50px 49px;
+  gap: 4px; text-align: right; padding: 7px 0; font: 500 .79rem/1.2 'DM Sans',sans-serif;
+}
+.dsm-line > :first-child { text-align: left; color: var(--text2) }
+.dsm-line + .dsm-line { border-top: var(--dsm-line) }
+.dsm-line b { font-weight: 650 }
+.dsm-head { color: var(--text2); font-size: .72rem; padding-top: 0 }
+.dsm-head strong:first-child { font-size: .82rem; color: var(--text) }
+.dsm-info { font: 500 .74rem/1.45 'DM Sans',sans-serif; color: var(--text2); margin: 3px 0 }
+.dsm-board { font: 500 .85rem 'DM Sans',sans-serif; width: 100% }
+.dsm-board[hidden], #pageRankings #dstRankingStats.dsm-expanded + .table-wrap { display:none!important }
+#dstRankingStats { padding: 2px clamp(12px,1.7vw,32px) 6px; flex: none; max-width: 1660px; margin-inline: auto }
+.dsm-bar, .dsm-tabs { display: flex; align-items: center; gap: 3px }
+.dsm-bar { gap: 8px; justify-content: space-between; flex-wrap: wrap; padding: 6px 0 }
+.dsm-tabs { padding: 3px; border: var(--dsm-line); background: var(--surface); border-radius: 9px }
+.dsm-tabs button { color: var(--text2); padding: 6px 11px; font-weight: 650; font-size: .8rem; border-radius: 6px }
+.dsm-tabs button[aria-pressed=true] { color: var(--accent-ink); background: var(--accent) }
+.dsm-key { margin: 4px 0 10px }
+.dsm-grid { border: var(--dsm-line); border-radius: 10px; background: var(--surface); margin-bottom: 32px }
+.dsm-row {
+  display: grid; grid-template-columns: minmax(149px,1.65fr) repeat(3,1fr) .87fr 1.1fr 1fr .86fr .9fr 1.15fr 1fr;
+  text-align: center; align-items: stretch;
+}
+.dsm-row > * { min-width: 0; display: grid; align-items: center }
+.dsm-row + .dsm-row { border-top: var(--dsm-line) }
+.dsm-bands { background: var(--surface2); font-size: .74rem; font-weight: 700; border-radius: 9px 9px 0 0 }
+.dsm-bands > span { padding: 9px 0 }
+.dsm-bands .dsm-g0 { grid-column: span 3; color: var(--accent) }
+.dsm-bands .dsm-g1 { grid-column: span 4 }
+.dsm-bands .dsm-g2 { grid-column: span 3 }
+.dsm-row > :nth-child(2), .dsm-row > .dsm-g0 + .dsm-g1, .dsm-row > .dsm-g1 + .dsm-g2 { border-left: var(--dsm-line) }
+.dsm-row.dsm-team > :nth-child(2) { font-weight: 700; color: var(--accent) }
+.dsm-labels { color: var(--text2); font-weight: 650; font-size: .74rem }
+.dsm-labels button { min-height: 36px; width: 100%; white-space: normal }
+.dsm-labels [aria-sort], .dsm-labels button:hover, .dsm-team button:hover b { color: var(--accent) }
+.dsm-team:nth-child(even) { background: var(--elev-1) }
+.dsm-team:hover, .dsm-team:focus-within { background: var(--dsm-tint) }
+.dsm-team .dsm-first button { display: flex; align-items: center; gap: 7px; padding: 0 9px; min-height: 40px }
+.dsm-first button span { color: var(--text2); font-size: .76rem }
+.dsm-first button span:first-child { min-width: 16px; text-align: right }
+.dsm-first button span:last-child { margin-left: auto }
+.dsm-mobile, .dsm-short { display: none }
+@container (max-width: 1010px) {
+  .dsm-mobile { display: flex; width: fit-content; margin: 3px 0 }
+  .dsm-row { grid-template-columns: minmax(126px,1.5fr) repeat(3,1fr) }
+  [data-group="1"] .dsm-row { grid-template-columns: minmax(126px,1.5fr) repeat(4,1fr) }
+  [data-group="0"] .dsm-row :is(.dsm-g1,.dsm-g2),
+  [data-group="1"] .dsm-row :is(.dsm-g0,.dsm-g2),
+  [data-group="2"] .dsm-row :is(.dsm-g0,.dsm-g1) { display: none }
+}
+@container (max-width: 505px) {
+  .dsm-bar { gap: 5px }
+  .dsm-bar .dsm-info { display: none }
+  .dsm-tabs { gap: 0; padding: 2px }
+  .dsm-tabs button { font-size: .76rem; padding: 6px 7px }
+  .dsm-mobile { width: 100% }
+  .dsm-mobile button { flex: 1 }
+  .dsm-team { font-size: .78rem }
+  .dsm-row { grid-template-columns: 80px .8fr .84fr 1.25fr }
+  [data-group="2"] .dsm-row { grid-template-columns: 80px 1fr 1.1fr 1fr }
+  [data-group="1"] .dsm-row { grid-template-columns: 80px .86fr 1.1fr 1fr .94fr }
+  .dsm-team .dsm-first button { display: grid; gap: 0 5px; padding: 4px 2px; grid-template-columns: 19px 1fr; text-align: left }
+  .dsm-first button span:first-child { grid-row: span 2 }
+  .dsm-first button span:last-child { grid-column: 2; margin: 0; font-size: .69rem }
+  .dsm-first button b { grid-column: 2 }
+  .dsm-labels { font-size: .68rem }
+  .dsm-g1 .dsm-full { display: none }
+  .dsm-g1 .dsm-short { display: inline }
+  .dsm-labels button { overflow-wrap: anywhere; min-height: 42px; padding-inline: 2px }
+  .dsm-head strong:first-child { font-size: .82rem }
+  .dsm-forecast span { font-size: .68rem; padding-inline: 2px }
+}
+@container (max-width: 330px) {
+  .dsm-labels button { padding-inline: 1px }
+  .dsm-g2 .dsm-full { display: none }
+  .dsm-g2 .dsm-short { display: inline }
+  .dsm-card .card-section-title { flex-wrap: wrap; gap: 5px }
+  .dsm-forecast span { min-height: 2.6em }
+}
+@media (pointer:coarse) {
+  .dsm-board button, .dsm-week { min-height: 40px }
+}

@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-21-2330dst" as="script">
+<link rel="preload" href="app.js?v=2026-12-21-dstcards1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -124,6 +124,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/d.js?v=2026-12-21-1905" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-21-b28">
+<link rel="stylesheet" href="styles/dst-matchups.css?v=2026-12-21-dstcards1">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-matchcard1">
 <link rel="stylesheet" href="styles/community.css?v=2026-12-18-tradevotes">
 <link rel="stylesheet" href="styles/home-daily.css?v=2026-12-18-stats1">
@@ -2253,6 +2254,7 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 .tier-card-view.tcv-rows .tcv-cover-sil svg{width:40px;height:40px}
 </style>
 
+<section id="dstRankingStats" class="dsm-board" aria-label="D/ST comparison" hidden></section>
 <div class="table-wrap">
 <!-- Admin tier-card view (hidden unless admin toggles to tierCard mode) -->
 <div id="tierCardWrap" style="display:none"></div>
@@ -3425,11 +3427,13 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
      + player lookup + season explorer; Coach = playcalling profiles -->
 <div class="rs-adv-tabs rs-top-tabs" id="rsTopTabs" role="tablist" aria-label="Research view">
 <button type="button" class="rs-adv-tab active" data-view="players" role="tab" aria-selected="true">PLAYERS</button>
+<button type="button" class="rs-adv-tab" data-view="dst" role="tab" aria-selected="false">D/ST</button>
 <button type="button" class="rs-adv-tab" data-view="movers" role="tab" aria-selected="false">MOVERS</button>
 <button type="button" class="rs-adv-tab" data-view="coach" role="tab" aria-selected="false">COACH</button>
 </div>
 
 <!-- Advanced stats -->
+<section id="dstResearchStats" data-rsview="dst" class="rs-section dsm-board" aria-label="D/ST matchup research" hidden></section>
 <div class="rs-section" id="rsAdvSection" data-rsview="players">
 <div class="rs-section-title">Advanced Stats</div>
 <div class="rs-help">PFF Premium charting + nflverse play-by-play, regular season only. Pick a position, click any column header to sort, hover a header for its definition. Season, Weeks and Team each take several picks: the seasons and weeks you tick combine into one sample. Shading = percentile rank among the rows shown (green = better). Click a player to open their card.</div>
@@ -5532,7 +5536,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <script src="data/weather_2026.js?v=2026-12-21-19" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
 <script src="data/player_roles_2026.js?v=2026-12-21-1032" defer></script>
-<script src="data/sim_proj_2026.js?v=2026-12-21-2330dst" defer></script>
+<script src="data/sim_proj_2026.js?v=2026-12-21-dstcards1" defer></script>
 <!-- matchup_edges_2026 / site_projections / ownership_2026 load AFTER first paint via
      window._loadLateData() (2026-10-13 mobile perf) — card / Start/Sit only, all typeof-guarded. -->
 <script src="data/bye_weeks.js?v=2026-07-22" defer></script>
@@ -6441,7 +6445,7 @@ window._LATE_DATA_FILES = [
   'data/kicker_history.js?v=2026-12-21',
   'data/kicker_splits.js?v=2026-12-21',
   'data/dst_history.js?v=2026-12-21-2124dst',
-  'data/dst_weekly.js?v=2026-12-21-2124dst',
+  'data/dst_weekly.js?v=2026-12-21-dstcards1',
   'data/kicker_weekly.js?v=2026-12-21',
   'data/player_weekly_sigma.js?v=2026-12-15',
 ];
@@ -6472,7 +6476,8 @@ window.addEventListener('load', function() {
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
 <script defer src="game-rewards.js?v=2026-12-21-plays1"></script>
 <script defer src="game-extras.js?v=2026-12-21-plays1"></script>
-<script defer src="app.js?v=2026-12-21-2330dst"></script>
+<script defer src="dst-matchups.js?v=2026-12-21-dstcards1"></script>
+<script defer src="app.js?v=2026-12-21-dstcards1"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-21-roshide1"></script>

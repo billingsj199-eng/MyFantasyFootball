@@ -23,7 +23,7 @@ Outputs:
                        SD->LAC, OAK->LV, STL/LA->LAR); each row's tm keeps the
                        historical code.
   data/dst_weekly.js   window.DST_WEEKLY — { "JAX": { "2024": [ {wk,opp,sck,
-                       itc,fr,td,sfty,blk,pa,fpts}, ... ] } }, seasons >=
+                       itc,fr,td,sfty,blk,pa,fpts,chart?}, ... ] } }, seasons >=
                        FIRST_WEEKLY_YEAR only (file size).
 
 Run from the project root: python scripts/pull_dst_history.py
@@ -58,6 +58,41 @@ PBP_URL = ("https://github.com/nflverse/nflverse-data/releases/download/"
            "pbp/play_by_play_{yr}.csv.gz")
 INDEX = Path(__file__).with_name("dst_offensive_recoveries.json")
 LAST_INDEX_YEAR = 2025
+CHART_DIR = Path(ROOT).parent / "pbp_cache" / "pff" / "weekly"
+CHART_TEAM = {**SITE_KEY, "ARZ": "ARI", "BLT": "BAL", "CLV": "CLE", "HST": "HOU", "WSH": "WAS"}
+
+
+def passing_charts(year, folder=CHART_DIR):
+    """Weekly offensive dropbacks, pressured and blitzed. Only complete team aggregates."""
+    result = {}
+    for path in sorted(folder.glob(f"pff_passing_pressure_{year}_w*.csv")):
+        totals, invalid = {}, set()
+        try:
+            wk = int(path.stem.rsplit("_w", 1)[1])
+            with path.open(newline="", encoding="utf-8-sig") as fh:
+                for row in csv.DictReader(fh):
+                    raw = row["team_name"]
+                    team = CHART_TEAM.get(raw, raw)
+                    if int(row["season"]) != year or int(row["week"]) != wk:
+                        invalid.add(team)
+                        continue
+                    values = [int(float(row[k])) for k in (
+                        "base_dropbacks", "pressure_dropbacks", "blitz_dropbacks",
+                        "no_pressure_dropbacks", "no_blitz_dropbacks")]
+                    n, pressure, blitz, clean, standard = values
+                    if min(values) < 0 or pressure + clean != n or blitz + standard != n:
+                        invalid.add(team)
+                        continue
+                    bucket = totals.setdefault(team, [0, 0, 0])
+                    for i in range(3):
+                        bucket[i] += values[i]
+        except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
+            print(f"Skipping incomplete chart {path.name}: {exc}")
+            continue
+        for team, counts in totals.items():
+            if team not in invalid and counts[0]:
+                result[wk, team] = counts
+    return result
 
 
 def own_recovery_tds(stream):
@@ -187,6 +222,7 @@ def main():
                 break
             raise
         cnt = 0
+        charts = passing_charts(yr) if yr >= 2026 else {}
         rows = [r for r in csv.DictReader(io.StringIO(text)) if r.get("season_type") == "REG"]
         by_team = {(r["game_id"], SITE_KEY.get(r["team"], r["team"])): r for r in rows}
         offensive = index["offensive"]
@@ -237,10 +273,12 @@ def main():
 
             if yr >= FIRST_WEEKLY_YEAR:
                 opp = row.get("opponent_team") or (g["home_team"] if away else g["away_team"])
+                chart = charts.get((int(float(row["week"])), SITE_KEY.get(opp, opp)))
                 weekly.setdefault(key, {}).setdefault(yr, []).append({
                     "wk": int(float(row["week"])), "opp": ("@" if away else "") + opp,
                     "sck": round(sck, 1), "itc": itc, "fr": fr, "td": td,
-                    "sfty": sfty, "blk": blk, "pa": pa, "fpts": fpts})
+                    "sfty": sfty, "blk": blk, "pa": pa, "fpts": fpts,
+                    **({"chart": chart} if chart else {})})
             cnt += 1
         print(f"  {yr}: {cnt} team-game rows")
         yr += 1

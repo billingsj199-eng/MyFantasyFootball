@@ -3560,6 +3560,13 @@ function _kdstWeeklyProjSectionHtml(d) {
     }
     const r = _kdstProjForWeek(d, wk, base);
     if (!r) continue;
+    // Keep the card strip in sync with the weekly board. Leave the
+    // separate playoff planning calculation and kicker estimates intact.
+    const points = isDst ? _simProjRowRaw(d, wk)?.[0] : null;
+    if (Number.isFinite(points)) {
+      r.proj = points;
+      r.est = false;
+    }
     if (!r.est) nPosted++;
     const delta = r.proj - base;
     const clr = r.est ? 'var(--text2)'
@@ -3567,7 +3574,7 @@ function _kdstWeeklyProjSectionHtml(d) {
       : delta <= -0.4 ? '#ef4444' : delta <= -0.15 ? '#f59e0b' : '#facc15';
     const oppTxt = (e.home ? 'vs ' : '@ ') + e.opp;
     const tip = 'W' + wk + ' ' + oppTxt
-      + (r.imp != null ? ' · ' + (isDst ? 'opp implied ' : 'implied ') + r.imp.toFixed(1) : ' · line not posted — season-avg estimate')
+      + (r.imp != null ? ' · ' + (isDst ? 'opp implied ' : 'implied ') + r.imp.toFixed(1) : r.est ? ' · line not posted — season-avg estimate' : ' · Sim Lab projection')
       + ' · ' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' vs baseline ' + base;
     cells += '<div title="' + tip.replace(/"/g, '&quot;') + '" style="flex:0 0 54px;text-align:center;padding:5px 2px;border-radius:6px;background:rgba(255,255,255,.02);cursor:help;' + playoffStyle + (r.est ? 'opacity:.55;' : '') + '">'
       + '<div style="font-size:.6875rem;color:var(--text2)">W' + wk + '</div>'
@@ -3578,7 +3585,7 @@ function _kdstWeeklyProjSectionHtml(d) {
   const note = nPosted < 17 ? ' <span style="font-size:.6875rem;color:var(--text2);font-weight:400;letter-spacing:0">· dim = line not posted yet</span>' : '';
   return '<div class="card-section">'
     + '<div class="card-section-title">Weekly Projections <span style="font-size:.6875rem;color:var(--text2);font-weight:400;letter-spacing:.5px">· '
-    + (isDst ? 'D/ST model, per-week opponent implied totals' : 'kicker model, per-week implied totals')
+    + (isDst ? 'Sim Lab points · opponent implied totals' : 'kicker model, per-week implied totals')
     + '</span>' + note + '</div>'
     + '<div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch">' + cells + '</div>'
     + '<div style="font-size:.6875rem;color:var(--text2);margin-top:2px">Colored vs the ' + base + ' PPG season baseline · amber border = fantasy playoffs (W15-17)</div>'
@@ -12407,6 +12414,13 @@ function render() {
   // post-sort slice only still matters for the DEVY early-return path, which
   // skips the shared cap; everywhere else data.length is already ≤ N.
   if (rankTopN != null && rankTopN > 0 && !query) data = data.slice(0, rankTopN);
+  if (window.MffDstStats) {
+    const show = filter === 'DST' && !_is27() && !window._injOnly;
+    const policy = show && _rankBlurPolicy();
+    const entries = show ? data.map((d,i) => _dstCompareEntry(d, _rankOf(d,i)))
+      .filter(r => r.team && (!policy.blur || (r.rank > 0 && r.rank <= policy.cutoff))) : null;
+    window.MffDstStats.rankings(entries, currentMode === 'weekly' ? window._weeklyActiveWeek : null);
+  }
   // SIM VOR board: tiers are computed (VOR natural breaks), per visible row.
   if (currentVersion === 'sims' && filter !== 'DEVY') {
     tiers = _simsTiersFor(data);
@@ -25509,7 +25523,10 @@ function _reopenCardInPlace(d, ctxMode) {
   if (_again) _again.scrollTop = _scrollNow;
 }
 
-function openPlayerCard(d, ctxMode) {
+function _dstCompareEntry(d, rank) {
+  return { team: teamAbbr(d.t), rank, open(wk) { openPlayerCard(d, undefined, wk); } };
+}
+function openPlayerCard(d, ctxMode, dstWeek) {
   detachCardListeners();
   cardDataController=new AbortController();
   // Compare-strip cycling (← →) needs to know which player is on screen
@@ -25862,6 +25879,8 @@ function openPlayerCard(d, ctxMode) {
         </div>`;
       })() : ''}
 
+      ${d.s === 'DST' && !_is2026 && !d._retired && window.MffDstStats
+        ? window.MffDstStats.card(teamAbbr(d.t), dstWeek || (_ctxMode === 'weekly' && window._weeklyActiveWeek)) : ''}
       ${(d.s === 'K' || d.s === 'DST') && !_is2026 && ((d.career && d.career.length > 0) || _kdstHasHistory(d))
         ? _kdstWeeklyProjSectionHtml(d) + _buildWeeklyLinesSection(d) + _kickerSplitsSectionHtml(d) + _careerSectionHtml(d) + _logsSectionHtml(d)
         : (!_is2026 && d.career && d.career.length > 0) ? '' : d._retired ? `<div class="card-section">
@@ -89698,7 +89717,7 @@ function _rsScatter(cfg) {
 // Advanced Stats (any seasons / weeks / teams via its multi-pick filters) + Player Lookup +
 // Season Explorer; the old 2026 / Past seasons split is gone. Last view sticks in localStorage.
 (function _researchViewsModule() {
-  const VIEWS = ['players', 'movers', 'coach'];
+  const VIEWS = ['players', 'movers', 'coach', 'dst'];
   let _view = 'players', _wired = false;
   try {
     let v = localStorage.getItem('rsView');
@@ -89715,6 +89734,11 @@ function _rsScatter(cfg) {
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     if (_view === 'players' && typeof window._advRedraw === 'function') window._advRedraw();
+    if (_view === 'dst' && window.MffDstStats) {
+      const teams = D.filter(d => d.s === 'DST' && !d._retired)
+        .sort((a,b) => teamAbbr(a.t).localeCompare(teamAbbr(b.t)));
+      window.MffDstStats.research(teams.map((d,i) => _dstCompareEntry(d, i + 1)));
+    }
     if (_view === 'movers' && typeof window._renderMovers === 'function') window._renderMovers();
     if (_view === 'coach' && typeof window._coachRedraw === 'function') window._coachRedraw();
   }

@@ -1,7 +1,28 @@
 """Run with python scripts/test_dst_history.py from the project root."""
 import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
-from pull_dst_history import defense_counts, own_recovery_tds
+from pull_dst_history import defense_counts, own_recovery_tds, passing_charts
+
+
+class Charting(unittest.TestCase):
+    def test_aggregate_dropbacks_and_reject_incomplete_teams(self):
+        with TemporaryDirectory() as folder:
+            directory = Path(folder)
+            self.assertEqual(passing_charts(2026, directory), {})
+            (directory / "pff_passing_pressure_2026_w08.csv").write_text(
+                "team_name,season,week,base_dropbacks,pressure_dropbacks,blitz_dropbacks,"
+                "no_pressure_dropbacks,no_blitz_dropbacks\n"
+                "HST,2026,8,21,4,7,17,14\n"
+                "HST,2026,8,9,6,2,3,7\n"
+                "LA,2026,8,35,0,10,35,25\n"
+                "BUF,2026,8,10,1,2,9,8\n"
+                "BUF,2026,8,20,10,7,10,12\n"
+                "KC,2026,7,30,12,9,18,21\n"
+                "NE,2026,8,0,0,0,0,0\n", encoding="utf-8")
+            self.assertEqual(passing_charts(2026, directory), {
+                (8, "HOU"): [30, 10, 9], (8, "LAR"): [35, 0, 10]})
 
 
 class Scoring(unittest.TestCase):

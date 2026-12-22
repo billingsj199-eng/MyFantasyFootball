@@ -159,6 +159,25 @@ test('A class without picks is ranked against past classes at the same stage', a
   expect(errors).toEqual([]);
 });
 
+test('Names carry the team and what is missing, no reach, steal or crowded tags', async ({page}) => {
+  const errors = await openProspects(page, 390);
+  await page.evaluate(() => { window.hasPremium = () => true; window._authCurrentUser = {uid:'fixture'}; });
+  const read = () => page.evaluate(() => {
+    const yr = new Map(window._pmBuiltData().map(p => [p.name, p.draftYr])), rows = [...document.querySelectorAll('#pmTbody .pm-name')];
+    return { years: [...new Set(rows.map(n => yr.get(n.dataset.pmplayer)))], tags: rows.flatMap(n => [...n.parentElement.querySelectorAll('span[title]')].map(s => [s.title, s.textContent.trim()])) };
+  });
+  for (const yr of [2025, 2026, 2027]) {
+    await page.selectOption('#pmDraftClassFilter', String(yr));
+    await expect.poll(async () => (await read()).years).toEqual([yr]);
+    const {tags} = await read();
+    // A tag is his team (its own name as the note) or the letters of what isn't on file yet.
+    expect(tags.filter(([note, text]) => note !== text && !note.startsWith('Missing: ')), String(yr)).toEqual([]);
+    if (yr === 2025) expect(tags.length).toBeGreaterThan(50);
+    if (yr === 2027) expect(tags.some(([note]) => note.startsWith('Missing: '))).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('Prospect grade: seasons, film and conference count under any spelling', async ({page}) => {
   const errors = await openProspects(page, 1440);
   const got = await page.evaluate(() => {

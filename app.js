@@ -53933,32 +53933,32 @@ function gameDocFields(doc,keys) {
     _pmBuildCache = results;
     window._pmBuildCache = results; // Expose for console backtest access
 
-    // ═══ LANDING-SPOT v3 SIGNALS — WARNING CHIPS ONLY (no JM adjustment) ═══
-    // Three independent contextual signals surfaced as visual chips next to the
-    // prospect's name. They do NOT modify JM. Prior backtests found many historical
+    // ═══ LANDING-SPOT v3 SIGNALS (no JM adjustment) ═══
+    // Three independent contextual signals. They do NOT modify JM, and their tags next to the
+    // prospect's name are gone (Jack, Dec 22 2026). Prior backtests found many historical
     // "crowded" or "vacated" rooms still produced good fantasy players, so these are
     // now short-term landing-context notes rather than model penalties/bonuses.
     //
-    // Detection thresholds (unchanged — these gate the chip display):
+    // Detection thresholds:
     //
     // 1. ROOM (crowded depth chart, contextual + FA-aware):
-    //      RB crowd ≥ 0.2 → CROWDED chip
+    //      RB crowd ≥ 0.2 → crowded
     //      WR omitted — no residual signal was ever found.
     //    crowd = Σ (32/their_pick × contextual_weight) over same-pos same-team picks
     //    in prior 3 years, EXCLUDING players who departed via FA before draftYr.
     //
     // 2. BLOCK (prior-yr starter returning):
-    //      RB prior ≥ 100 fpts returning → BLOCKED chip
-    //      WR prior ≥ 170 fpts returning → BLOCKED chip
+    //      RB prior ≥ 100 fpts returning → blocked
+    //      WR prior ≥ 170 fpts returning → blocked
     //
     // 3. VACATE (prior-yr top performer ≥ threshold DEPARTED):
-    //      RB prior ≥ 100 fpts departed → VACATE chip
-    //      WR prior ≥ 100 fpts departed → VACATE chip
+    //      RB prior ≥ 100 fpts departed → vacated
+    //      WR prior ≥ 100 fpts departed → vacated
     //
     // TE and QB omitted from all three signals (no validated signals).
     //
-    // Stores: p.roomFlag/blockFlag/vacateFlag booleans; p.crowdScore,
-    // p.blockerName/blockerFpts, p.vacatedName/vacatedFpts for tooltip context.
+    // Stores: p.crowdScore (the landing-spot score below reads it), p.blockerName/blockerFpts,
+    // p.vacatedName/vacatedFpts.
     // adj values are kept at 0 so the downstream JM-apply loop is a no-op.
     const _ROOM_THRESH_V2 = {
       RB: { c: 0.2, adj: 0 }
@@ -54360,15 +54360,12 @@ function gameDocFields(doc,keys) {
       const v = _pmComputeVacateAdj(p);
       p.crowdScore = r.crowd;
       p.roomAdj = r.adj;
-      p.roomFlag = r.flag;
       p.blockAdj = b.adj;
       p.blockerName = b.name;
       p.blockerFpts = b.fpts;
-      p.blockFlag = b.flag;
       p.vacateAdj = v.adj;
       p.vacatedName = v.name;
       p.vacatedFpts = v.fpts;
-      p.vacateFlag = v.flag;
       const total = r.adj + b.adj + v.adj;
       p.totalLandingAdj = total;
       // adj values are 0 in warning-only mode, so this block is a no-op.
@@ -55282,7 +55279,7 @@ function gameDocFields(doc,keys) {
   // including a trailing team abbreviation, e.g. "Cam Ward 1 IND").
   // Grade formula:
   //   - For each pick, compute "expected JM" from same-position historical
-  //     median JM at that pick range (uses _pmPickHist-style lookup).
+  //     median JM at that pick range (nearest grades of 2017-2024).
   //   - Team's score = sum(actual JM - expected JM) across their picks.
   //     Positive = drafted above expectation, negative = below.
   //   - Letter grade thresholds tuned for typical 5-10 pick draft hauls.
@@ -56727,101 +56724,10 @@ function gameDocFields(doc,keys) {
     const _pmShouldBlur = !_pmIsPremium;
     // (Inline comp line removed — player card modal has the full historical comp panel.)
 
-    // Historical JM→pick distribution per position. Used for Steal/Reach
-    // indicator once a 2026 prospect has DC entered. For each position, collect
-    // all historical (2017-2024) (jm, pick) pairs; then k-nearest lookup by JM.
-    const _pmPickHist = (function() {
-      const byPos = { QB: [], RB: [], WR: [], TE: [] };
-      try {
-        const all = (window._pmBuildCache && window._pmBuildCache.length) ? window._pmBuildCache : [];
-        all.forEach(function(p) {
-          if (!byPos[p.pos]) return;
-          if (p.jm == null || p.lowConfidence || p.isDevy || p.isCollege) return;
-          if (p.draftYr == null || p.draftYr < 2017 || p.draftYr > 2024) return;
-          const pk = (typeof p.dr === 'number') ? p.dr : parseInt(p.dr);
-          if (isNaN(pk) || pk < 1 || pk > 262) return;
-          byPos[p.pos].push({ jm: p.jm, pk: pk });
-        });
-      } catch (_e) {}
-      return byPos;
-    })();
-    function _pmPctile(arr, q) {
-      if (!arr.length) return null;
-      const s = arr.slice().sort(function(a, b) { return a - b; });
-      const idx = Math.min(s.length - 1, Math.max(0, Math.floor(q * (s.length - 1))));
-      return s[idx];
-    }
-    function _pmExpectedPickRange(p) {
-      const pool = _pmPickHist[p.pos] || [];
-      if (p.jm == null || !pool.length) return null;
-      // Widen the JM window until we have enough neighbors (min 8).
-      let jmWin = 3;
-      let matches = pool.filter(function(h) { return Math.abs(h.jm - p.jm) <= jmWin; });
-      while (matches.length < 8 && jmWin < 20) {
-        jmWin += 2;
-        matches = pool.filter(function(h) { return Math.abs(h.jm - p.jm) <= jmWin; });
-      }
-      if (matches.length < 5) return null;
-      const picks = matches.map(function(h) { return h.pk; });
-      return {
-        p25: _pmPctile(picks, 0.25),
-        p50: _pmPctile(picks, 0.50),
-        p75: _pmPctile(picks, 0.75),
-        n: picks.length,
-        jmWin: jmWin
-      };
-    }
     function _pmTeamChip(p) {
       if (!p.nflTeam) return '';
       return ' <span title="' + p.nflTeam + '" style="display:inline-block;font-size:.6875rem;font-weight:700;letter-spacing:.4px;padding:1px 5px;border-radius:3px;background:rgba(96,165,250,.14);color:#60a5fa;vertical-align:middle">' + p.nflTeam + '</span>';
     }
-    function _pmRoomChip(p) {
-      // Landing-spot v3 chip: ROOM (crowded) only - BLOCK / VACATE chips retired Sep 30 2026
-      // Only RB and WR show chips (positions where signals were validated).
-      // Warning-only — these are short-term landing-context notes and do NOT affect JM.
-      if (!p.nflTeam) return '';
-      if (p.pos !== 'RB' && p.pos !== 'WR') return '';
-      let out = '';
-      const mk = (label, title, bg, fg) => {
-        return ' <span title="' + title + '" style="display:inline-block;font-size:.6875rem;font-weight:700;letter-spacing:.3px;padding:1px 5px;border-radius:3px;background:' + bg + ';color:' + fg + ';vertical-align:middle;cursor:help">' + label + '</span>';
-      };
-      // Room (RB only in v3 — WR has no residual signal)
-      if (p.roomFlag) {
-        const crowd = p.crowdScore != null ? p.crowdScore.toFixed(1) : '0';
-        out += mk('CROWDED', 'Crowded ' + p.pos + ' room at ' + p.nflTeam + ' (crowd=' + crowd + ') — prior 3yr draft capital overlaps, FA-adjusted. Context flag only — does not affect JM.', 'rgba(251,146,60,.16)', '#fb923c');
-      }
-      // BLOCKED / VACATE chips removed from the prospect table (Jack, Sep 30 2026): landing-spot
-      // context belongs on the rankings surfaces, not the model table. Flags still computed.
-      return out;
-    }
-    function _pmStealReachBadge(p) {
-      if (p.draftYr !== 2026) return '';
-      if (p.jm == null || p.lowConfidence) return '';
-      const actualPk = (typeof p.dr === 'number') ? p.dr : parseInt(p.dr);
-      if (isNaN(actualPk) || actualPk < 1 || actualPk > 262) return '';
-      const range = _pmExpectedPickRange(p);
-      if (!range) return '';
-      let label = '', bg = '', fg = '', tipExtra = '';
-      if (actualPk > range.p75) {
-        label = 'STEAL';
-        fg = '#22c55e';
-        bg = 'rgba(34,197,94,.14)';
-        tipExtra = ' — lasted longer than expected';
-      } else if (actualPk < range.p25) {
-        label = 'REACH';
-        fg = '#ef4444';
-        bg = 'rgba(239,68,68,.14)';
-        tipExtra = ' — taken earlier than expected';
-      } else {
-        label = 'FAIR';
-        fg = '#94a3b8';
-        bg = 'rgba(148,163,184,.12)';
-        tipExtra = '';
-      }
-      const tip = 'Actual pick ' + actualPk + ' vs expected range ' + range.p25 + '-' + range.p75 + ' (median ' + range.p50 + ', n=' + range.n + ')' + tipExtra;
-      return ' <span title="' + tip + '" style="display:inline-block;font-size:.6875rem;font-weight:800;letter-spacing:.5px;padding:1px 5px;border-radius:3px;background:' + bg + ';color:' + fg + ';vertical-align:middle;cursor:help">' + label + '</span>';
-    }
-
     // Coverage chip: show missing data sources for 2026 + devy prospects.
     // Letters: R=RAS, P=PFF grade, B=Birthday (age), D=Draft Capital.
     // DC check only applies post-draft for 2026 (gated by hasAnyDC flag).
@@ -56862,7 +56768,7 @@ function gameDocFields(doc,keys) {
       cols.forEach(c => {
         switch (c.key) {
           case 'name':
-            rows += `<td><button class="pm-cmp-btn" data-pmcmp="${p.name.replace(/"/g, '&quot;')}" title="Add to compare">+</button><span class="pm-name" data-pmplayer="${p.name}">${p.name}</span> <span class="pm-pos ${p.pos}">${p.pos}</span>${_pmTeamChip(p)}${_pmRoomChip(p)}${_pmStealReachBadge(p)}${_pmCoverageChip(p)}</td>`;
+            rows += `<td><button class="pm-cmp-btn" data-pmcmp="${p.name.replace(/"/g, '&quot;')}" title="Add to compare">+</button><span class="pm-name" data-pmplayer="${p.name}">${p.name}</span> <span class="pm-pos ${p.pos}">${p.pos}</span>${_pmTeamChip(p)}${_pmCoverageChip(p)}</td>`;
             break;
           case 'jm':
             if (p.jm != null) {

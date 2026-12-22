@@ -112,16 +112,16 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-22-cols7" as="script">
+<link rel="preload" href="app.js?v=2026-12-22-seasons" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
      dynamic injection (crossOrigin='anonymous') so the preload cache is actually used. -->
 <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" as="script" crossorigin="anonymous" media="(min-width:601px)">
 <link rel="preload" href="data/combine_data.js?v=2026-12-22-college1" as="script">
-<link rel="preload" href="data/ep_retired.js?v=2026-12-16-stats2" as="script" data-split-lazy="ep">
-<link rel="preload" href="data/_bundle_lookups.js?v=2026-12-22i" as="script">
-<link rel="preload" href="data/d.js?v=2026-12-22" as="script">
+<link rel="preload" href="data/ep_retired.js?v=2026-12-22-seasons" as="script" data-split-lazy="ep">
+<link rel="preload" href="data/_bundle_lookups.js?v=2026-12-22-seasons" as="script">
+<link rel="preload" href="data/d.js?v=2026-12-22-seasons" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-22-cols7">
 <link rel="stylesheet" href="styles/rank-views.css?v=2026-12-22-draftfit">
@@ -5535,8 +5535,8 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      bundled — they keep loading as separate script tags so the pipeline doesn't
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
-<script src="data/_bundle_lookups.js?v=2026-12-22i" defer></script>
-<script src="data/d.js?v=2026-12-22" defer></script>
+<script src="data/_bundle_lookups.js?v=2026-12-22-seasons" defer></script>
+<script src="data/d.js?v=2026-12-22-seasons" defer></script>
 <script src="data/injury_updates.js?v=2026-12-22b" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
 <script src="data/practice_days_2026.js?v=2026-12-22-0921" defer></script>
@@ -5558,18 +5558,18 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <!-- data-split-lazy="ep": the deployed split build (scripts/split_app.js) drops this tag and loads
      the file after first paint via window._loadEpRetired (it feeds Guess Who / retired search, not
      the first rows). Local dev keeps loading it here, exactly as before the split. -->
-<script src="data/ep_retired.js?v=2026-12-16-stats2" defer data-split-lazy="ep"></script>
+<script src="data/ep_retired.js?v=2026-12-22-seasons" defer data-split-lazy="ep"></script>
 <!-- legend_careers.js (~2.8 MB): now LAZY-loaded (not deferred) via window._loadRetiredData()
      — see the loader block below. Feeds retired-player careers (Compare, Trivia, retired cards,
      Games) — none of which is the default rankings view. Its binds re-run via
      _applyLegendCareerBindings on the 'mff:retireddata' event the loader dispatches. -->
 <!-- season_leaders.js (~744 KB) is lazy-loaded via window._ensureSeasonLeaders() — SEASON_LEADERS is read only by the admin Trivia generator, so regular users never fetch it. -->
-<script src="data/ldb.js?v=2026-04-21" defer></script>
-<script src="data/player_team_history.js?v=2026-11-02" defer></script>
+<script src="data/ldb.js?v=2026-12-22-seasons" defer></script>
+<script src="data/player_team_history.js?v=2026-12-22-seasons" defer></script>
 <!-- ep_players_u.js removed: its global const EP_PLAYERS_U is shadowed by a local
      `let EP_PLAYERS_U` in the Unlimited Guess-Who IIFE and never read. Dead payload. -->
-<script src="data/active_team_history.js?v=2026-12-21-1918" defer></script>
-<script src="data/daily_retired_pool.js?v=2026-10-13-lazyep" defer></script>
+<script src="data/active_team_history.js?v=2026-12-22-seasons" defer></script>
+<script src="data/daily_retired_pool.js?v=2026-12-22-seasons" defer></script>
 <!-- weekly_stats_active.js (~2.4 MB) moved into the _loadWeeklyData lazy bundle (2026-07-20)
      — it only feeds the L4 PPG column (repaints on merge) + on-demand game logs. -->
 <!-- WEEKLY_STATS_RETIRED (~10 MB): now LAZY-loaded (not deferred) via window._loadWeeklyData()
@@ -5679,7 +5679,7 @@ window.clayLookup = clayLookup;
 <!-- COMBINE_DATA + D[] patch block extracted to data/combine_d_patches.js (2026-07-20) so the
      data scripts above can be defer'd — it was the only parse-time reader. defer keeps it
      executing after combine_data.js/d.js and before app.js (document order). -->
-<script src="data/combine_d_patches.js?v=2026-12-22-ages" defer></script>
+<script src="data/combine_d_patches.js?v=2026-12-22-seasons" defer></script>
 <script src="data/devy_headshots.js?v=2026-12-21-b28" defer></script><!-- devy ESPN headshot ids + college team ids (weekly pull_devy_headshots.py) -->
 <script src="data/projected_testing.js?v=2026-12-14" defer></script>
 <script defer src="data/draft_proj.js?v=2026-12-21-class1"></script><!-- pre-draft projected forties -> fortyProj (weekly pull_projected_testing.py + apply_projected_testing.py) -->
@@ -5825,7 +5825,7 @@ window._ensureBacktestOutcomes = (function() {
     if (promise) return promise;
     promise = new Promise(function(resolve) {
       const s = document.createElement('script');
-      s.src = 'data/backtest_outcomes.js?v=2026-04-22';
+      s.src = 'data/backtest_outcomes.js?v=2026-12-22-seasons';
       s.async = false;
       s.onload  = function() { resolve(); };
       s.onerror = function() { console.warn('[BacktestOutcomes] load failed'); resolve(); };
@@ -6241,14 +6241,14 @@ window._loadWeeklyData = function(opts) {
   if (window._weeklyDataPromise) return window._weeklyDataPromise;
   var files = [
     // (weekly_stats_active + fpa_2026 load first via _loadWeeklyCore above)
-    'data/weekly_stats_retired_1.js?v=2026-12-16-stats2',
-    'data/weekly_stats_retired_2.js?v=2026-12-16-stats2',
-    'data/weekly_stats_retired_3.js?v=2026-12-16-stats2',
-    'data/all_players_weekly_1.js?v=2026-12-16-stats2',
-    'data/all_players_weekly_2.js?v=2026-12-16-stats2',
-    'data/all_players_weekly_3.js?v=2026-12-16-stats2',
-    'data/all_players_weekly_4.js?v=2026-12-16-stats2',
-    'data/all_players_weekly_5.js?v=2026-12-16-stats2',
+    'data/weekly_stats_retired_1.js?v=2026-12-22-seasons',
+    'data/weekly_stats_retired_2.js?v=2026-12-22-seasons',
+    'data/weekly_stats_retired_3.js?v=2026-12-22-seasons',
+    'data/all_players_weekly_1.js?v=2026-12-22-seasons',
+    'data/all_players_weekly_2.js?v=2026-12-22-seasons',
+    'data/all_players_weekly_3.js?v=2026-12-22-seasons',
+    'data/all_players_weekly_4.js?v=2026-12-22-seasons',
+    'data/all_players_weekly_5.js?v=2026-12-22-seasons',
     // Snap % for the player card career/game-log tables (nflverse, 2012+)
     'data/snap_counts.js?v=2026-12-22-1031',
     // Route participation % (RT%) for the game log (scripts/pull_route_pct.py)
@@ -6314,12 +6314,12 @@ window._loadEpRetired = function() {
 window._loadRetiredData = function(opts) {
   if (window._retiredDataPromise) return window._retiredDataPromise;
   var files = [
-    'data/legend_careers.js?v=2026-12-16-stats2',
-    'data/all_players.js?v=2026-12-16-stats2',
+    'data/legend_careers.js?v=2026-12-22-seasons',
+    'data/all_players.js?v=2026-12-22-seasons',
     // hp.js joined the lazy bundle 2026-07-20 (was eager defer): per-team best seasons for
     // retired players. Independent of the two above; consumers (_fgAppendHpPlayers, initGwPool
     // signature rebuild) re-run on the mff:retireddata event this loader dispatches.
-    'data/hp.js?v=2026-12-16-stats2'
+    'data/hp.js?v=2026-12-22-seasons'
   ];
   // EP_RETIRED appends first (as when ep_retired.js was an eager tag), so the retired-player
   // rows in D keep the same source/order — chain behind it (resolves at once in local dev).
@@ -6430,7 +6430,7 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- KTC rankings moved to data/ktc_rankings.js -->
-<script src="data/statmuse_headshots.js?v=2026-12-16" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
+<script src="data/statmuse_headshots.js?v=2026-12-22-seasons" defer></script><!-- StatMuse NFL/legend portraits + rescued ESPN/GSIS urls + img/cutouts team index (mff_statmuse_headshots.py) -->
 <script defer src="community-format.js?v=2026-12-18-tradevotes"></script>
 <script defer src="community.js?v=2026-12-18-tradevotes"></script>
 <script defer src="game-rewards.js?v=2026-12-21-plays1"></script>
@@ -6439,7 +6439,7 @@ window.addEventListener('load', function() {
 <script defer src="data/te_start_ranks.js?v=2026-12-22-1"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-22-draftfit"></script>
-<script defer src="app.js?v=2026-12-22-cols7"></script>
+<script defer src="app.js?v=2026-12-22-seasons"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-21-roshide1"></script>

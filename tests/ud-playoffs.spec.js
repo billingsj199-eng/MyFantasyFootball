@@ -78,7 +78,7 @@ test('pods decide who is left: won, lost, missing, and a re-run saved under its 
   await tab.locator('summary').click();
   await expect(tab.locator('[data-udpo=lost]')).toContainText('missed by 10.0');
   await tab.locator('[data-udpo=won]').click();
-  await expect(tab.locator('#udPo_0')).toContainText('YOUR ROSTER');
+  await expect(tab.locator('#udPo_0')).toContainText('YOUR TEAM');
   await expect(tab.locator('#udPo_0')).toContainText('Lamar Jackson');
 });
 
@@ -166,4 +166,41 @@ test('pods pushed by the Draft Helper wait for the portfolio, load with no file,
   await push({...await page.evaluate(()=>T.file(3,[['x1','Best Ball Mania VII',20,'Drake Maye']])),pulledAt:'2026-12-22T16:00:00.000Z'});
   expect(await page.evaluate(()=>Object.keys(window._udRoundGroups).sort())).toEqual(['g1','g2']);
   expect(await portfolioSaves()).toBe(n+1);
+});
+
+test('an opened team shows the same roster table as the TEAMS tab, and pod rows open theirs',async({page})=>{
+  await open(page,`[T.draft('won','Best Ball Mania Vii',0)]`);
+  await load(page,await page.evaluate(()=>{
+    const f=T.file(2,[['g1','Best Ball Mania VII',0,'Drake Maye']]);
+    f.groups[0].entries.push(['foe2-g1',f.groups[0].entries[1][1],'foe2']);   // 3 teams, so the pod gets a standings list
+    return f;}));
+  const tab=page.locator('#udTab_playoffs');
+  await tab.locator('[data-udpo=won]').click();
+  const heads=t=>t.locator('thead th').allTextContents().then(a=>a.map(x=>x.trim()));
+  const mine=tab.locator('table').first();
+  await expect(mine.locator('tbody')).toContainText('Lamar Jackson');
+  expect(await heads(mine)).toEqual(['RD','PICK','PLAYER','POS','TEAM','SZN PTS','W15','PROJ PPG','PROJ SZN','VOR','vs ADP']);
+  const row=mine.locator('tbody tr',{hasText:'Lamar Jackson'});
+  await expect(row.locator('td').nth(5)).toHaveText('300.0');
+  await expect(row.locator('td').nth(6)).toHaveText('20.0');
+
+  const foe=tab.locator('[data-entry=foe-g1]'),foeBox=tab.locator('[data-entry=foe-g1] + div');
+  await foe.click();
+  await expect(foeBox).toContainText('Drake Maye');
+  // Pods carry no pick numbers: dashes, never pick 0 or a made-up vs ADP.
+  const foeRow=foeBox.locator('tbody tr',{hasText:'Drake Maye'}).locator('td');
+  for(const i of [0,1,10]) await expect(foeRow.nth(i)).toHaveText('—');
+  await page.evaluate(()=>window._udSwitchTab('playoffs'));   // live refresh rebuilds the tab
+  await expect(foeBox).toContainText('Drake Maye');
+  await foe.click();
+  await expect(foeBox).toBeHidden();
+
+  await tab.locator('[data-entry=new-g1]').click();
+  await expect(tab.locator('[data-entry=new-g1] + div')).toContainText('Lamar Jackson');
+  await page.click('[data-udtab=teams]');
+  await page.locator('[data-udteamsdraft=won]').click();
+  await page.locator('[id^=udTeamsDraft_] [onclick*=_udToggleTeamsRoster]').first().click();
+  const teams=page.locator('[id^=udTeamsRoster_] table').first();
+  await expect(teams).toContainText('Lamar Jackson');
+  expect((await heads(teams)).filter(h=>!/^W/.test(h))).toEqual(['RD','PICK','PLAYER','POS','TEAM','SZN PTS','PROJ PPG','PROJ SZN','VOR','vs ADP']);
 });

@@ -81645,6 +81645,51 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     }, 30);
   }
 
+  // One row per pick for the roster table (TEAMS + PLAYOFFS tabs).
+  function _udPlayerProj(name, pickObj) {
+    const m = _udMatchPlayer(name);
+    let v = null;
+    if (m) {
+      try { v = adjProjPpg(m); } catch (_) { v = null; }
+    }
+    if (v == null && pickObj && pickObj.udProj != null && !isNaN(pickObj.udProj) && pickObj.udProj > 0) {
+      v = pickObj.udProj / 17;
+    }
+    return v;
+  }
+  function _udRosterDetails(picks, bb, adpChain) {
+    return picks.slice().sort((a, b) => (a.pick || 0) - (b.pick || 0)).map((p, pi) => {
+      const matched = _udMatchPlayer(p.name);
+      let adp = null;
+      if (matched) {
+        for (const f of adpChain) {
+          const v = matched[f];
+          if (v != null && v < 900) { adp = v; break; }
+        }
+      }
+      const proj = _udPlayerProj(p.name, p);
+      const bbStats = bb.perPlayerWeekly[p.name] || null;
+      return {
+        round: pi + 1,
+        pick: p.pick,
+        name: p.name,
+        pos: p.pos,
+        team: p.team,
+        proj: proj,                                    // raw preseason/blended PPG
+        bbWeekly: bbStats ? bbStats.weeklyContrib : 0, // per-week contribution to lineup
+        startRate: bbStats ? bbStats.startRate : 0,    // % of weeks they start
+        adp: adp,
+        adpDiff: adp != null && p.pick != null ? Math.round(p.pick - adp) : null,
+        sigma: bbStats ? bbStats.sigma : null,
+        byeWeek: bbStats ? bbStats.byeWeek : null,
+        startWeek: bbStats && bbStats.startWeek != null ? bbStats.startWeek : 1,
+        endWeek: bbStats && bbStats.endWeek != null ? bbStats.endWeek : BB_REG_SEASON_WEEKS,
+        vor: matched && matched._vor != null ? matched._vor : null,
+        seasonPts: matched && matched._seasonPts != null ? matched._seasonPts : null
+      };
+    });
+  }
+
   function _udBuildTeamsTab() {
     const body = document.getElementById('udTeamsBody');
     const data = window._udData;
@@ -81655,17 +81700,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // v0.9.41 → v0.9.43: Clay → Underdog projection (÷ 17).
     // adj25ppg returns last year's actual PPG and is wrong for forward-
     // looking projection.
-    function _udPlayerProj(name, pickObj) {
-      const m = _udMatchPlayer(name);
-      let v = null;
-      if (m) {
-        try { v = adjProjPpg(m); } catch (_) { v = null; }
-      }
-      if (v == null && pickObj && pickObj.udProj != null && !isNaN(pickObj.udProj) && pickObj.udProj > 0) {
-        v = pickObj.udProj / 17;
-      }
-      return v;
-    }
+    // (_udPlayerProj lives next to _udRosterDetails above.)
 
     // v0.10.3: cache _udTeamsRows PER DRAFT (was one portfolio-wide key).
     // The old key folded numDrafts + totalPicks into a single signature, so
@@ -81730,36 +81765,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         // and the pick shows no VS ADP (and contributes 0 to the aggregate),
         // rather than borrowing the misleading consensus number.
         const _udAdpChain = d.phase === 'superflex' ? ['sfa', 'udA'] : ['udA'];
-        const rosterDetails = picks.slice().sort((a, b) => (a.pick || 0) - (b.pick || 0)).map((p, pi) => {
-          const matched = _udMatchPlayer(p.name);
-          let adp = null;
-          if (matched) {
-            for (const f of _udAdpChain) {
-              const v = matched[f];
-              if (v != null && v < 900) { adp = v; break; }
-            }
-          }
-          const proj = _udPlayerProj(p.name, p);
-          const bbStats = bb.perPlayerWeekly[p.name] || null;
-          return {
-            round: pi + 1,
-            pick: p.pick,
-            name: p.name,
-            pos: p.pos,
-            team: p.team,
-            proj: proj,                                    // raw preseason/blended PPG
-            bbWeekly: bbStats ? bbStats.weeklyContrib : 0, // per-week contribution to lineup
-            startRate: bbStats ? bbStats.startRate : 0,    // % of weeks they start
-            adp: adp,
-            adpDiff: adp != null ? Math.round(p.pick - adp) : null,
-            sigma: bbStats ? bbStats.sigma : null,
-            byeWeek: bbStats ? bbStats.byeWeek : null,
-            startWeek: bbStats && bbStats.startWeek != null ? bbStats.startWeek : 1,
-            endWeek: bbStats && bbStats.endWeek != null ? bbStats.endWeek : BB_REG_SEASON_WEEKS,
-            vor: matched && matched._vor != null ? matched._vor : null,
-            seasonPts: matched && matched._seasonPts != null ? matched._seasonPts : null
-          };
-        });
+        const rosterDetails = _udRosterDetails(picks, bb, _udAdpChain);
         // Position-level BB contribution (sum of per-player weekly across each position group)
         const posScores = { QB: 0, RB: 0, WR: 0, TE: 0 };
         rosterDetails.forEach(p => { if (posScores[p.pos] != null) posScores[p.pos] += p.bbWeekly; });
@@ -82125,21 +82131,41 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     </div>`;
   }
 
-  // Expand: the round-by-round table + pod standings, then my roster with
-  // this playoff run's weekly points.
-  function _udPoDetailHtml(row) {
-    const { d, L } = row, lw = _udLiveWeekInfo();
-    const weeks = lw.kicked.filter(w => w > L.rule.weeks && w <= 17).slice(-3);
-    const order = ['QB', 'RB', 'WR', 'TE'], cols = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
-    const ps = (d.picks || []).map(p => {
-      const m = _udMatchPlayer(p.name);
-      return { name: m ? m.n : p.name, pos: _udPickPos(p), team: (m && m.t) || p.team || '', wk: weeks.map(w => _udWeekPts(p.name, w, lw.liveWk)) };
-    }).sort((a, b) => (order.indexOf(a.pos) - order.indexOf(b.pos)) || ((b.wk[b.wk.length - 1] || 0) - (a.wk[a.wk.length - 1] || 0)));
-    const th = 'padding:3px 6px;color:var(--text2);text-align:';
-    return _udBuildH2hRoundsHtml(L) + `<div style="overflow-x:auto"><table style="width:100%;table-layout:auto;border-collapse:collapse;font-size:.6875rem">
-      <thead><tr style="border-bottom:1px solid var(--border)"><th style="${th}left">YOUR ROSTER</th><th style="${th}left">POS</th><th style="${th}left">TEAM</th>${weeks.map(w => `<th style="${th}right">W${w}</th>`).join('')}</tr></thead>
-      <tbody>${ps.map(p => `<tr style="border-bottom:1px solid var(--border)"><td style="padding:3px 6px;color:var(--text)">${_esc(p.name)}</td><td style="padding:3px 6px;font-weight:600;color:${cols[p.pos] || 'var(--text2)'}">${_esc(p.pos || '—')}</td><td style="padding:3px 6px;color:var(--text2)">${_esc(p.team)}</td>${p.wk.map(v => `<td style="padding:3px 6px;text-align:right;color:${v ? 'var(--text)' : 'var(--text2)'}">${v == null ? '—' : v.toFixed(1)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // Roster table (same one as the TEAMS tab) with a points column per playoff
+  // week that has kicked off. Pods carry no pick numbers, so those show "—".
+  function _udPoRosterHtml(picks, d, L) {
+    const lw = _udLiveWeekInfo();
+    const rows = _udRosterDetails(picks, _bbExpectedTeam(picks, { weeks: BB_REG_SEASON_WEEKS }), d && d.phase === 'superflex' ? ['sfa', 'udA'] : ['udA']);
+    rows.forEach(r => { if (!r.pick) r.pick = null; if (!r.team) { const m = _udMatchPlayer(r.name); r.team = (m && m.t) || ''; } });
+    const live = { scored: lw.kicked.length > 0, weekList: lw.kicked, liveWk: lw.liveWk, wkCols: lw.kicked.filter(w => w > L.rule.weeks && w <= 17).slice(-3) };
+    return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;min-width:0">${_udBuildTeamsRosterHtml({ rosterDetails: rows }, live)}</div>`;
   }
+
+  // Expand: my roster first, then the round-by-round table + pod standings.
+  function _udPoDetailHtml(row) {
+    const { d, L } = row;
+    return `<div style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;letter-spacing:1.5px;color:var(--text);margin:2px 0 4px">YOUR TEAM</div>` +
+      _udPoRosterHtml(d.picks || [], d, L) + `<div style="height:12px"></div>` + _udBuildH2hRoundsHtml(L, d);
+  }
+
+  // Pod standings rows open that team's roster (YOU and every opponent).
+  const _udOpenPodTeams = new Set();
+  function _udPodRosterHtml(gid, entryId, isMine, d, L) {
+    const g = _udGroupsForDraft(d).find(x => String(x.id) === String(gid));
+    const t = g && (g.teams || []).find(x => String(x.entryId) === String(entryId));
+    const picks = isMine && (d.picks || []).length ? d.picks : ((t && t.picks) || []);
+    return picks.length ? _udPoRosterHtml(picks, d, L) : '';
+  }
+  window._udTogglePodTeam = function (btn) {
+    const el = btn.nextElementSibling, k = btn.dataset, d = Object.values((window._udPortfolio || {}).drafts || {}).find(x => String(x.id) === k.draft);
+    const L = d && _udLiveDraft(d);
+    if (!el || !L) return;
+    const key = k.pod + '|' + k.entry, open = !_udOpenPodTeams.has(key);
+    if (open) _udOpenPodTeams.add(key); else _udOpenPodTeams.delete(key);
+    el.innerHTML = open ? _udPodRosterHtml(k.pod, k.entry, k.mine === '1', d, L) : '';
+    el.style.display = open ? '' : 'none';
+    btn.setAttribute('aria-expanded', String(open));
+  };
 
   function _udBuildPlayoffsTab() {
     const el = document.getElementById('udTab_playoffs'), data = window._udData;
@@ -82269,7 +82295,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   function _udBuildLiveDraftHtml(row, i) {
     const L = row.live;
     let html = '';
-    if (L.h2h) html += _udBuildH2hRoundsHtml(L);
+    if (L.h2h) html += _udBuildH2hRoundsHtml(L, row.d);
     else if (L.rule && L.rule.unknownBracket) {
       html += `<div style="margin-bottom:10px;padding:8px 12px;background:var(--surface2);border:1px dashed var(--border);border-radius:8px;font-size:.6875rem;color:var(--text2)"><span style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1.5px;color:var(--text)">PLAYOFF BRACKET NOT ON FILE</span> · Underdog publishes no rules page for this contest — standings track Round 1 (top ${L.rule.adv} of ${L.teams.length} advance, entry fee back as min-cash). Later rounds appear once the bracket is known.</div>`;
     }
@@ -82317,7 +82343,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
 
   // The Eliminator: round-by-round timeline (R1 pool, then each 2-seat
   // H2H round with the opponent, both scores and the result).
-  function _udBuildH2hRoundsHtml(L) {
+  function _udBuildH2hRoundsHtml(L, d) {
     const H = L.h2h;
     const P = L.rule.prizeReach || [];
     // Same fallback as the chain: tiers past the known table pay the last known tier (entry fee back for inferred contests).
@@ -82391,11 +82417,14 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         const isMine = t.isMine;
         const bg = isMine ? 'background:linear-gradient(90deg,rgba(251,191,36,0.18),transparent);' : 'background:var(--surface);';
         const nm = isMine ? '<span style="color:var(--accent);font-weight:700">' + _esc(t.username || 'YOU') + '</span> <span style="font-size:.6875rem;color:var(--accent)">(YOU)</span>' : _esc(t.username || ('Opponent ' + String(t.entryId || '').slice(0, 6)));
-        html += `<div style="display:flex;align-items:center;gap:10px;padding:5px 10px;margin-top:3px;border:1px solid ${t.adv ? '#22c55e40' : 'var(--border)'};border-radius:6px;${bg}font-size:.7rem">
+        const canOpen = !!d && t.hasPicks, open = canOpen && _udOpenPodTeams.has(la.gid + '|' + t.entryId);
+        html += `<div style="margin-top:3px;border:1px solid ${t.adv ? '#22c55e40' : 'var(--border)'};border-radius:6px;${bg}">
+        <button type="button" ${canOpen ? `data-pod="${_esc(String(la.gid))}" data-entry="${_esc(String(t.entryId))}" data-draft="${_esc(String(d.id))}" data-mine="${isMine ? 1 : 0}" aria-expanded="${open}" onclick="event.stopPropagation();window._udTogglePodTeam(this)"` : 'disabled'} style="display:flex;align-items:center;gap:10px;width:100%;padding:5px 10px;background:none;border:0;color:inherit;font:inherit;font-size:.7rem;text-align:left;cursor:${canOpen ? 'pointer' : 'default'}">
           <span style="font-family:'Bebas Neue',sans-serif;font-size:.95rem;color:${t.adv ? '#22c55e' : 'var(--text)'};width:34px">#${t.rank != null ? t.rank : '—'}</span>
           <span style="flex:1;min-width:80px">${nm}${t.adv ? ' <span style="font-size:.6875rem;color:var(--green);font-weight:700;letter-spacing:.5px">ADV</span>' : ''}${!t.hasPicks ? ' <span style="font-size:.6875rem;color:var(--text2)">roster not synced</span>' : ''}</span>
           <span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;color:var(--text)">${t.pts != null ? t.pts.toFixed(1) : '—'}</span>
           ${la.final ? `<span style="min-width:64px;text-align:right;font-size:.6875rem;color:var(--green)">${t.rank != null ? _udFmtMoney(_udFinalPrize(L.rule, t.rank) || 0) : ''}</span>` : ''}
+        </button><div onclick="event.stopPropagation()" style="display:${open ? '' : 'none'};padding:0 10px 8px">${open ? _udPodRosterHtml(la.gid, t.entryId, isMine, d, L) : ''}</div>
         </div>`;
         if (!la.final && ti === la.advN - 1 && la.teams.length > la.advN) {
           html += `<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:.6875rem;letter-spacing:1.5px;color:var(--green)"><span style="flex:1;border-top:1px dashed #22c55e80"></span>ADVANCE LINE<span style="flex:1;border-top:1px dashed #22c55e80"></span></div>`;
@@ -82525,7 +82554,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   function _udBuildTeamsRosterHtml(t, live) {
     let html = '';
           const _liveOn = !!(live && live.scored);
-          const _wkHdr = _liveOn && live.wkCol ? 'W' + live.wkCol : 'WK';
+          // PLAYOFFS passes wkCols (one column per playoff week); TEAMS has the one scoring week.
+          const _wkCols = !_liveOn ? [] : (live.wkCols || [live.wkCol || null]);
+          const _wkPts = (name, w) => w ? _udWeekPts(name, w, live.liveWk) : null;
           // table-layout:auto overrides the mobile `table{table-layout:fixed}`
           // rule, which split columns evenly and let long names spill into POS.
           html += `<table style="width:100%;min-width:680px;table-layout:auto;border-collapse:collapse;font-size:.6875rem">
@@ -82536,7 +82567,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
               <th style="text-align:left;padding:3px 6px;color:var(--text2)">POS</th>
               <th style="text-align:left;padding:3px 6px;color:var(--text2)">TEAM</th>
               ${_liveOn ? `<th style="text-align:right;padding:3px 6px;color:var(--green)"><span data-gloss="2026 half-PPR points so far (FINAL games from the stats feed + live scoring for games in progress).">SZN PTS</span></th>
-              <th style="text-align:right;padding:3px 6px;color:var(--green)"><span data-gloss="Points in the current scoring week.">${_wkHdr}</span></th>` : ''}
+              ${_wkCols.map(w => `<th style="text-align:right;padding:3px 6px;color:var(--green)"><span data-gloss="${live.wkCols ? 'Points in Week ' + w + '.' : 'Points in the current scoring week.'}">${w ? 'W' + w : 'WK'}</span></th>`).join('')}` : ''}
               <th style="text-align:right;padding:3px 6px;color:var(--text2)"><span data-gloss="Projected fantasy points per game.">PROJ PPG</span></th>
               <th style="text-align:right;padding:3px 6px;color:var(--text2)"><span data-gloss="Projected total season points.">${_liveOn ? 'PROJ SZN' : 'SZN PTS'}</span></th>
               <th style="text-align:right;padding:3px 6px;color:var(--text2)"><span data-gloss="Value Over Replacement — season pts above the BBM 12-team starter cutoff (QB12/RB30/WR42/TE13).">VOR</span></th>
@@ -82560,10 +82591,10 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
             const _totalSzn = Math.round(group.reduce((s, p) => s + (p.seasonPts != null ? p.seasonPts : 0), 0));
             const _totalVor = Math.round(group.reduce((s, p) => s + (p.vor != null ? p.vor : 0), 0));
             const _vorClr = _totalVor > 100 ? '#22c55e' : _totalVor > 0 ? '#4ade80' : _totalVor > -100 ? '#facc15' : '#ef4444';
-            const _grpLive = _liveOn ? group.reduce((acc, p) => { const r = _udPlayerSeasonPts(p.name, live); if (r.pts != null) acc.pts = (acc.pts || 0) + r.pts; if (r.wk != null) acc.wk = (acc.wk || 0) + r.wk; return acc; }, { pts: null, wk: null }) : null;
+            const _grpLive = _liveOn ? group.reduce((acc, p) => { const r = _udPlayerSeasonPts(p.name, live); if (r.pts != null) acc.pts = (acc.pts || 0) + r.pts; _wkCols.forEach((w, k) => { const v = _wkPts(p.name, w); if (v != null) acc.wk[k] = (acc.wk[k] || 0) + v; }); return acc; }, { pts: null, wk: _wkCols.map(() => null) }) : null;
             html += `<tr class="bb-pos-section-row" style="background:${_hdrColor}10;border-top:2px solid ${_hdrColor}50;border-bottom:1px solid ${_hdrColor}30">
               <td colspan="5" style="padding:5px 6px;font-family:'Bebas Neue',sans-serif;font-size:.85rem;letter-spacing:1.5px;color:${_hdrColor}">${pos} <span style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px;font-family:'DM Sans',sans-serif;margin-left:6px">${group.length} player${group.length===1?'':'s'}</span></td>
-              ${_liveOn ? `<td style="padding:5px 6px;text-align:right;font-weight:700;color:var(--green)">${_grpLive.pts != null ? _grpLive.pts.toFixed(1) : '—'}</td><td style="padding:5px 6px;text-align:right;color:var(--green)">${_grpLive.wk != null ? _grpLive.wk.toFixed(1) : '—'}</td>` : ''}
+              ${_liveOn ? `<td style="padding:5px 6px;text-align:right;font-weight:700;color:var(--green)">${_grpLive.pts != null ? _grpLive.pts.toFixed(1) : '—'}</td>${_grpLive.wk.map(v => `<td style="padding:5px 6px;text-align:right;color:var(--green)">${v != null ? v.toFixed(1) : '—'}</td>`).join('')}` : ''}
               <td style="padding:5px 6px;text-align:right;font-weight:700;color:${_hdrColor}">${_totalProj > 0 ? _totalProj : '—'}</td>
               <td style="padding:5px 6px;text-align:right;color:var(--text2)">${_totalSzn > 0 ? _totalSzn : '—'}</td>
               <td style="padding:5px 6px;text-align:right;font-weight:700;color:${_vorClr}">${_totalVor > 0 ? '+' : ''}${_totalVor}</td>
@@ -82620,12 +82651,12 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
               ? `<img class="bb-roster-headshot" src="${_bbHs}" alt="" loading="lazy" onerror="this.style.display='none'" style="width:24px;height:24px;border-radius:50%;object-fit:cover;object-position:center top;background:var(--surface2);flex-shrink:0;vertical-align:middle;margin-right:6px">`
               : `<span class="bb-roster-headshot" style="display:inline-block;width:24px;height:24px;border-radius:50%;background:var(--surface2);flex-shrink:0;vertical-align:middle;margin-right:6px"></span>`;
             html += `<tr style="border-bottom:1px solid var(--border)">
-              <td style="padding:3px 6px;color:var(--text2)">${p.round}</td>
-              <td style="padding:3px 6px;text-align:right;color:var(--text2)">${p.pick}</td>
+              <td style="padding:3px 6px;color:var(--text2)">${p.pick != null ? p.round : '—'}</td>
+              <td style="padding:3px 6px;text-align:right;color:var(--text2)">${p.pick != null ? p.pick : '—'}</td>
               <td style="padding:3px 6px;color:var(--text);white-space:nowrap"><span onclick="window._mtOpenCardByName('${String(_bbMatch ? _bbMatch.n : p.name).replace(/\\/g, '').replace(/"/g, '').replace(/'/g, "\\'")}')" style="cursor:pointer" title="Open player card">${_bbHsHtml}${_esc(p.name)}</span>${wkBadge}</td>
               <td style="padding:3px 6px;color:${posColors[p.pos] || 'var(--text2)'};font-weight:600">${p.pos || '—'}</td>
               <td style="padding:3px 6px;color:var(--text2)">${_esc(p.team || '')}</td>
-              ${_liveOn ? (() => { const r = _udPlayerSeasonPts(p.name, live); return `<td style="padding:3px 6px;text-align:right;font-weight:700;color:${r.pts != null && r.pts > 0 ? '#22c55e' : 'var(--text2)'}">${r.pts != null ? r.pts.toFixed(1) : '—'}</td><td style="padding:3px 6px;text-align:right;color:var(--text)">${r.wk != null ? r.wk.toFixed(1) : '—'}</td>`; })() : ''}
+              ${_liveOn ? (() => { const r = _udPlayerSeasonPts(p.name, live); return `<td style="padding:3px 6px;text-align:right;font-weight:700;color:${r.pts != null && r.pts > 0 ? '#22c55e' : 'var(--text2)'}">${r.pts != null ? r.pts.toFixed(1) : '—'}</td>${_wkCols.map(w => { const v = _wkPts(p.name, w); return `<td style="padding:3px 6px;text-align:right;color:var(--text)">${v != null ? v.toFixed(1) : '—'}</td>`; }).join('')}`; })() : ''}
               <td style="padding:3px 6px;text-align:right;font-weight:700;color:${projColor}">${p.proj != null ? p.proj.toFixed(1) : '—'}</td>
               <td style="padding:3px 6px;text-align:right;color:var(--text2)">${p.seasonPts != null ? Math.round(p.seasonPts) : '—'}</td>
               <td style="padding:3px 6px;text-align:right;font-weight:700;color:${vorColor}">${vorStr}</td>

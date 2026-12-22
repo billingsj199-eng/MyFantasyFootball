@@ -8,6 +8,9 @@
 #      Exit 2 = its rules no longer give the stored numbers (nothing written),
 #      exit 3 = the season is not in weekly_stats_active.js yet, exit 4 = the weekly
 #      files are no longer in half PPR (nothing written).
+#    Then the same script with --fill (added 2026-12-22): an entry for whoever was drafted
+#      into an older class and has played by now (Stetson Bennett, class of 2023, first
+#      played in 2026). It only adds. The report names them.
 # 2. node scripts/jm_optimize.js            LOYO weight tuner + component correlations
 # 3. node scripts/jm_optimize.js --exp      flag-gated experiments grid (teammate
 #      competition, RB schedule adjustment)
@@ -79,6 +82,10 @@ $rc = Run-Step 'regen outcomes' $Python @('scripts\regen_backtest_outcomes.py', 
 if ($rc -eq 3) { Write-Log 'season not imported yet - rerun after the Tuesday postgame import'; exit 0 }
 if ($rc -eq 2) { Write-Log 'safety gate failed (the rules no longer give the stored numbers) - outcomes NOT regenerated; see report'; exit 0 }
 if ($rc -ne 0) { Write-Log "regen FAILED (exit $rc)"; exit 1 }
+
+# Late starters: before the career grades, so they get one too. If this fails, the season's update above still goes out.
+$rc = Run-Step 'late starters' $Python @('scripts\regen_backtest_outcomes.py', '--fill')
+if ($rc -ne 0) { Write-Log "late starters FAILED (exit $rc) - nobody added; the season's update stays, the other steps continue" }
 
 # Graded career outcomes (elite seasons + consistency, no hit / bust labels) -> tier chips on the Prospect page
 Run-Step 'modelling table' $Node @('scripts\jm_extract_table.js', '--out', 'scripts\jm_table.json') | Out-Null

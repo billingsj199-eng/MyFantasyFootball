@@ -19,9 +19,10 @@ What changes
 the classes in the file and has played, but has no entry with his pick, gets one, judged
 after the season the file stands at. On 2026-12-22 that added 29 players of the classes
 2017 to 2024 whose names are spelled differently in the source lists (Jr., II, initials,
-Gabe / Gabriel). Later it finds men who first play in their third year or after. Run
-scripts/jm_extract_table.js and scripts/build_outcome_grades.py afterwards: the Backtest
-page and the tuner need the career grades too.
+Gabe / Gabriel). January's job runs it right after the season's update, for men who first
+play in their third year or after. By hand, run scripts/jm_extract_table.js and
+scripts/build_outcome_grades.py afterwards: the Backtest page and the tuner need the career
+grades too.
 
 Scoring
   Full PPR in every season: the stored seasons and the verdict lines (70/45/22) were
@@ -44,8 +45,8 @@ Rules
 Safety gate (exit 2, nothing written): the rules must still give the stored score and
 verdict of at least 97% of the players whose whole career is listed, and the weekly files
 at least 90% of the stored points per game of the last season in the file. Backs up the
-current file to data/backtest_outcomes.js.bak_<date>, bumps the backtest_outcomes.js ?v= in
-index.html (current tag read from disk).
+current file to data/backtest_outcomes.js.bak_<date> (once a day: the file from before the
+first change), bumps the backtest_outcomes.js ?v= in index.html (current tag read from disk).
 
     python scripts/regen_backtest_outcomes.py --season 2026 --dry-run
     python scripts/regen_backtest_outcomes.py --season 2026
@@ -406,7 +407,8 @@ def write(new, same, checked, season, a):
         return 0
 
     bak = OUT + ".bak_%s" % today.isoformat()
-    shutil.copyfile(OUT, bak)
+    if not os.path.exists(bak):     # January's job saves twice: keep the file from before the first time
+        shutil.copyfile(OUT, bak)
     header = (
         "// Auto-generated rookie outcomes for JM model backtest\n"
         "// Cohorts: %s-%s. Finalized verdicts are frozen; entries with \"regen\":<season> were (re)computed by\n"

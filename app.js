@@ -12394,6 +12394,7 @@ function render() {
     }
   }
   let data = getFiltered(true);
+  _renderExtraRankViews();
   // Narrowing filters (search, league MINE / AVAILABLE, watchlist, team, injuries-only)
   // keep the player's REAL rank in the # column and his real tier: a base pass of
   // getFiltered with those filters off gives rank = index in the un-narrowed board
@@ -14517,6 +14518,56 @@ function _sim2027IsAdmin() {
     && window._JSMODEL_ADMIN_EMAILS.includes(u.email.toLowerCase()));
 }
 function _is27() { return currentVersion === 'sim27' || currentVersion === 'jacks27'; }
+// Additional views never write to the user's ordering, scoring or saved tiers.
+function _renderExtraRankViews() {
+  const views = window.MffRankViews;
+  if (!views) return;
+  const open = d => openPlayerCard(d._s27Only ? _s27CardEntry(d) : d);
+  const teHost = document.getElementById('teStartBoard');
+  const pack = window.MFF_TE_STARTS, sp = window.SIM_PROJ_2026;
+  const wk = +(window._weeklyActiveWeek || window._weeklyPublishedWeek || 0);
+  const weekly = currentMode === 'weekly' && filter === 'TE' && !window._injOnly &&
+    pack && wk === pack.week && sp && pack.year === sp.season && sp.weeks?.[wk];
+  if (teHost && weekly) {
+    const byName = Object.create(null);
+    for (const d of D) {
+      if (d.s === 'TE' && !d._retired) byName[_campNewsNorm(d.n)] = d;
+    }
+    _foldSimAliases(byName);
+    const rows = [];
+    for (const [name, tm, pts] of pack.rows) {
+      const d = byName[_campNewsNorm(name)];
+      if (!d || teamAbbr(d.t) !== tm || sp.teamOf?.[name] !== tm ||
+          window._weeklyAssumedOut?.(d.n, wk) || window._weeklyAssumedOut?.(name, wk) ||
+          window._irIsOut?.(d.n) || _rankWeekScore(d, wk)) continue;
+      const base = _simProjRow(d, wk);
+      if (!(base?.[0] > 0) || window._simAvailFor?.(d.n, wk)?.out) continue;
+      rows.push({ name, tm, pts, open: () => open(d) });
+    }
+    views.weekly(teHost, pack, rows);
+  } else if (teHost && !teHost.hidden) {
+    teHost.hidden = true;
+    teHost.replaceChildren();
+  }
+  // Keep the private view inside the admin tab, destroyed together with it on close or sign-out.
+  const host = document.getElementById('sim2027Bar');
+  if (!host) return;
+  if (!_is27() || !_sim2027IsAdmin() || !_s27.loaded || !_s27.rows) {
+    host.querySelector('.rv-draft')?.remove();
+    return;
+  }
+  const rows = [];
+  for (const i of (versionBoards[currentVersion]?.[currentMode] || [])) {
+    const d = D[i], r = _s27.byIdx.get(i);
+    if (!d || !r) continue;
+    rows.push({ name: r.name, pos: r.pos, team: r.team, rookie: r.rookie, school: r.school || d._college,
+      cls: r.cls, total: _s27F(r).total, open: () => open(d) });
+  }
+  const model = currentVersion === 'sim27' ? 'Sim model' : "Jack’s ranks";
+  const fmt = { half: 'Half PPR', ppr: 'PPR', std: 'Standard' }[_s27FmtUsed()];
+  const order = _s27Sf() ? (currentVersion === 'sim27' ? 'Superflex · Half PPR order' : 'Superflex') : '1QB';
+  views.draft(host, rows, model + ' · ' + order + ' · ' + fmt + ' points');
+}
 function _s27Sf() { return currentMode === 'superflex' || currentMode === 'dynastysf'; }
 const _s27 = {
   rows: null,          // parsed file rows (sim2027.js toRows) or null = nothing loaded

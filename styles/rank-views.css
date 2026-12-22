@@ -1,0 +1,42 @@
+.rv-panel {
+  min-width: 0;
+  margin: 0 2rem 12px;
+  color: var(--text);
+  background: var(--elev-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  font: 500 .8125rem/1.4 'DM Sans',sans-serif;
+}
+.rv-panel [hidden] { display: none !important; }
+.rv-summary, .rv-controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.rv-summary { padding:11px 14px; cursor:pointer; list-style:none; }
+.rv-summary::-webkit-details-marker {display:none}
+.rv-summary::after { content:'+'; margin-left:auto; color:var(--accent); font:700 18px/1 sans-serif; }
+.rv-panel[open] > .rv-summary::after { content:'−'; }
+.rv-info, .rv-caption, .rv-who small { color:var(--text2); font-size:.75rem; }
+.rv-summary strong { color:var(--accent); }
+.rv-body { padding:0 14px 12px; }
+.rv-caption { line-height:1.55; margin:7px 0; }
+.rv-controls { gap:6px; }
+.rv-control, .rv-player {
+  border:1px solid var(--border-strong); border-radius:6px; color:var(--text);
+  font:inherit; cursor:pointer; background:var(--bg); min-height:35px; padding:5px 10px;
+}
+.rv-control[aria-pressed="true"], .rv-control:hover, .rv-player:hover { border-color:var(--accent); color:var(--accent); }
+.rv-control:disabled { opacity:.42; cursor:default; }
+.rv-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:6px; max-height:48vh; overflow:auto; padding:2px; }
+.rv-player { display:flex; gap:10px; text-align:left; align-items:center; min-width:0; padding:8px 10px; }
+.rv-player.rv-incoming { box-shadow:inset 3px 0 #e3a432; }
+.rv-who { display:grid; overflow-wrap:anywhere; line-height:1.45; }
+.rv-slot,.rv-value { font-variant-numeric:tabular-nums; font-weight:700; }
+.rv-slot { color:var(--text2); font-size:.75rem; }
+.rv-value { margin-left:auto; }
+@media(max-width:650px) {
+  .rv-panel { margin:0 10px 10px; }
+  .rv-summary { display:grid; grid-template-columns:1fr auto; gap:2px 8px; padding:10px; }
+  .rv-info { grid-column:1/3; }
+  .rv-summary::after { grid-column:2; grid-row:1; }
+  .rv-body { padding:0 8px 9px; }
+  .rv-control { padding:4px 7px; font-size:.75rem; }
+  .rv-grid { grid-template-columns:minmax(0,1fr); }
+}

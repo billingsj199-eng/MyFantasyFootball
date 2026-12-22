@@ -58,12 +58,40 @@
     const prior = (games || []).filter(g => g.wk < wk);
     return { season: summarize(prior), recent: summarize(prior.slice(-4)), through: prior.at(-1)?.wk };
   }
-  function matchup(team, wk) {
+  // Rank every NFL team in its own role, including teams currently on bye.
+  // Use full precision and competition ranks (1, 2, 2, 4). An incomplete
+  // charting feed must not generate a misleading 30-team NFL ranking.
+  function leagueSplits(logs, wk, keys) {
+    const splits = Object.fromEntries(Object.entries(logs).map(([team,games]) => [team, windows(games, wk)]));
+    for (const period of ['season', 'recent']) {
+      const rows = Object.values(splits).map(s => s[period]);
+      if (rows.length !== 32) continue;
+      for (const key of keys) {
+        if (!rows.every(s => Number.isFinite(s[key]))) continue;
+        rows.sort((a, b) => b[key] - a[key]);
+        let rank;
+        rows.forEach((s, i) => {
+          if (!i || s[key] !== rows[i-1][key]) rank = i + 1;
+          const tied = rank !== i + 1 || s[key] === rows[i+1]?.[key];
+          (s.ranks ||= {})[key] = { rank, tied };
+        });
+      }
+    }
+    return splits;
+  }
+  function league(wk) {
+    const { defense, allowed } = indexGames();
+    return {
+      defense: leagueSplits(defense, wk, ['sacks','turnovers','pressure','blitz']),
+      allowed: leagueSplits(allowed, wk, ['sacks','turnovers','pressure'])
+    };
+  }
+  function matchup(team, wk, splits) {
     team = code(team);
     if (!team || !week(wk)) return null;
     const game = schedule(team)?.[wk];
     const opp = game && !game.bye && code(game.opp);
-    const { defense, allowed } = indexGames();
+    const { defense, allowed } = splits || league(wk);
     const data = sim();
     const events = data?.dstEvents?.[wk]?.[team];
     const valid = opp && events?.opp === opp;
@@ -73,8 +101,8 @@
       mean: opp ? data?.dstMeans?.[wk]?.[team] : null,
       expSacks: valid ? events.sacks : null,
       expTake: valid ? events.takeaways : null,
-      defense: windows(defense[team], wk),
-      offense: windows(allowed[opp], wk)
+      defense: defense[team] || windows([], wk),
+      offense: allowed[opp] || windows([], wk)
     };
   }
 
@@ -100,12 +128,21 @@
   const metric = (k, v) => k === 'pressure' || k === 'blitz' ? fmt(v, 1, '%') : fmt(v, 2);
   const info = 'Takeaways include interceptions and fumble recoveries. Pressure and blitz rates use PFF charted dropbacks.';
   const note = 'Defense and opponent counts are per game. Rates use PFF charted dropbacks.';
+  function rankedMetric(sample, key) {
+    const place = sample.ranks?.[key];
+    const value = metric(key, sample[key]);
+    if (!place) return '<b>' + value + '</b>';
+    const {rank, tied} = place;
+    const label = (tied ? 'Tied for ' : '') + 'NFL rank ' + rank + ' of 32';
+    return '<b class="dsm-value">' + value + '<span class="dsm-rank" title="' + label + '" aria-label="' + label + '">' +
+      (tied ? 'T-' : '#') + rank + '</span></b>';
+  }
   function periods(title, series, fields) {
     const a = series.season, b = series.recent;
     const last = b.games && b.games < 4 ? 'Last ' + b.games : 'Last 4';
     return '<div class="dsm-period"><div class="dsm-line dsm-head"><strong>' + title + '</strong><span>Season</span><span>' + last + '</span></div>' +
-      fields.map(([k, , label, tip]) => '<div class="dsm-line"><span title="' + tip + '">' + label + '</span><b>' +
-        metric(k, a[k]) + '</b><b>' + metric(k, b[k]) + '</b></div>').join('') + '</div>';
+      fields.map(([k, , label, tip]) => '<div class="dsm-line"><span title="' + tip + '">' + label + '</span>' +
+        rankedMetric(a, k) + rankedMetric(b, k) + '</div>').join('') + '</div>';
   }
   function options(wk, team) {
     const sched = team && schedule(team);
@@ -127,7 +164,9 @@
     const stats = !source ? '<p class="dsm-info">Game logs unavailable.</p>' :
       '<div class="dsm-splits">' + periods(row.team + ' defense', d, groups[1][1]) +
       (row.opp ? periods(row.opp + ' offense', o, groups[2][1]) : '') + '</div>' +
-      '<p class="dsm-info">' + count + (pending ? ' · Charting incomplete' : '') + '</p>';
+      '<p class="dsm-info dsm-rank-key">NFL ranks · #1 means most, including sacks and pressure allowed. T means tied.</p>' +
+      '<p class="dsm-info">' + count + (pending ? ' · Charting incomplete' : '') +
+      (d.season.games && !d.season.ranks?.pressure ? ' · Ranks require data for all 32 teams.' : '') + '</p>';
     return '<section class="card-section dsm-card" data-dsm-team="' + row.team + '">' +
       '<div class="card-section-title">D/ST matchup<select aria-label="D/ST matchup week" class="dsm-week">' + options(wk, team) + '</select></div>' +
       (row.opp ? '<div class="dsm-forecast">' + groups[0][1].map(([k, , label, tip]) =>
@@ -157,7 +196,8 @@
         (expanded ? '<div class="dsm-tabs" aria-label="Game sample">' + buttons([['season','Season'],['recent','Last 4']],'period',period) + '</div>' : '') + '</div>';
       root.classList.toggle('dsm-expanded',expanded);
       if (!expanded) { root.innerHTML = controls; return; }
-      const data = rows.map(({team, player, rank}) => ({...matchup(team,activeWeek),player,rank}));
+      const splits = league(activeWeek);
+      const data = rows.map(({team, player, rank}) => ({...matchup(team,activeWeek,splits),player,rank}));
       const fields = groups.flatMap(([name,cols],i) => cols.map(([key, short, , description]) =>
         ({key, id:i+'-'+key, short, description, i, value:r=>i ? r[i===1?'defense':'offense'][period][key] : r[key]})));
       const sort = fields.find(f => f.id === sortKey);

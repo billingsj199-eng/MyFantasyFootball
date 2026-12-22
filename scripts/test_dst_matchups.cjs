@@ -23,7 +23,7 @@ function setup() {
   };
   const document = {addEventListener(){},getElementById(){return {addEventListener(){}}}};
   vm.runInNewContext(js,{window,document});
-  return {games,events,...window.MffDstStats};
+  return {games,events,window,...window.MffDstStats};
 }
 
 test('last four uses prior completed games, includes zeroes and weights rates by dropbacks', () => {
@@ -65,4 +65,38 @@ test('avoid stale forecasts, future leakage, and bye projections', () => {
   assert.equal(matchup('NE',3).points,null);
   assert.doesNotMatch(card('NE',3), /dsm-forecast|NaN|undefined/);
   assert.match(card('NE',7), /LAR offense/);
+});
+
+test('rank across the NFL by role and window, including byes and full-precision ties', () => {
+  const {window, matchup, card} = setup();
+  const teams = 'NE KC MIA LAR NYJ BUF DET GB MIN CHI SEA SF ARI HOU TEN IND JAX BAL PIT CLE CIN DAL PHI WAS NYG CAR ATL NO TB DEN LV LAC'.split(' ');
+  window.getNflScheduleForTeam = t => ({7:t === 'KC' ? {bye:true} : {opp:'LAR'}});
+  window.DST_WEEKLY = Object.fromEntries(teams.map((t,i) => [t, {2026:
+    [1, 2, 4, 5, 6, 7].map(wk => ({
+      wk, opp: teams[(i+2)%32], sck: wk === 7 || (wk === 1 && i === 3) ? 20 : [3,4,3,1][i] || 0,
+      itc:0, fr:i === 0 ? 1 : 0, chart:[500, i === 0 ? 150 : 0, 25]
+    }))
+  }]));
+  const row = matchup('NE',7);
+  assert.equal(row.defense.season.ranks.sacks.rank,3);
+  assert.equal(row.defense.recent.ranks.sacks.rank,2);
+  assert.equal(row.defense.recent.ranks.sacks.tied,true);
+  assert.equal(row.offense.recent.ranks.sacks.rank,1);
+  assert.equal(row.defense.season.ranks.turnovers.rank,1);
+  assert.equal(row.offense.season.ranks.turnovers.rank,2);
+  assert.equal(matchup('LAR',7).defense.recent.ranks.sacks.rank,4);
+  assert.equal(matchup('KC',7).defense.recent.ranks.sacks.rank,1);
+  assert.match(card('NE',7),/>T-2</);
+  assert.equal((card('NE',7).match(/class="dsm-rank"/g)||[]).length,14);
+  // Two different rates that both display as 30.0% should not tie.
+  window.DST_WEEKLY.KC[2026][0].chart = [500,151,25];
+  for (const g of window.DST_WEEKLY.KC[2026].slice(1)) g.chart = [500,150,25];
+  assert.equal(matchup('NE',7).defense.season.ranks.pressure.rank,2);
+  assert.equal(matchup('NE',7).defense.season.ranks.pressure.tied,false);
+  assert.equal(matchup('NE',7).defense.recent.ranks.pressure.tied,true);
+  delete window.DST_WEEKLY.KC[2026][0].chart;
+  const incomplete = matchup('NE',7);
+  assert.equal(incomplete.defense.season.ranks.pressure,undefined);
+  assert.equal(incomplete.defense.recent.ranks.pressure.rank,1);
+  assert.equal(incomplete.defense.season.ranks.sacks.rank,3);
 });

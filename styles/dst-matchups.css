@@ -24,14 +24,20 @@
 .dsm-forecast span { display: block; color: var(--text2); font: 600 .75rem 'DM Sans',sans-serif }
 .dsm-forecast strong { display: block; font-size: 1.4rem; line-height: 1.25; margin-top: 2px }
 .dsm-forecast > div:first-child strong { color: var(--accent) }
-.dsm-splits { display: grid; gap: 10px 16px; grid-template-columns: repeat(auto-fit,minmax(min(247px,100%),1fr)) }
+.dsm-splits { display: grid; gap: 12px 18px; grid-template-columns: repeat(auto-fit,minmax(min(322px,100%),1fr)) }
 .dsm-line {
-  display: grid; align-items: baseline; grid-template-columns: minmax(0,1fr) 50px 49px;
+  display: grid; align-items: baseline; grid-template-columns: minmax(0,1fr) 82px 82px;
   gap: 4px; text-align: right; padding: 7px 0; font: 500 .79rem/1.2 'DM Sans',sans-serif;
 }
 .dsm-line > :first-child { text-align: left; color: var(--text2) }
 .dsm-line + .dsm-line { border-top: var(--dsm-line) }
 .dsm-line b { font-weight: 650 }
+.dsm-value { display: inline-flex; justify-content: flex-end; align-items: baseline; gap: 4px }
+.dsm-rank {
+  display: inline-block; min-width: 34px; text-align: center; padding: 2px 3px;
+  border-radius: 4px; font-size: .68rem; font-weight: 650; color: var(--accent); background: var(--dsm-tint);
+}
+.dsm-card .dsm-rank-key { margin: 8px 0 }
 .dsm-head { color: var(--text2); font-size: .72rem; padding-top: 0 }
 .dsm-head strong:first-child { font-size: .82rem; color: var(--text) }
 .dsm-info { font: 500 .74rem/1.45 'DM Sans',sans-serif; color: var(--text2); margin: 3px 0 }
@@ -99,6 +105,8 @@
   .dsm-forecast span { font-size: .68rem; padding-inline: 2px }
 }
 @container (max-width: 330px) {
+  .dsm-line { grid-template-columns: minmax(0,1fr) 55px 55px }
+  .dsm-value { flex-direction: column; align-items: flex-end; gap: 2px }
   .dsm-labels button { padding-inline: 1px }
   .dsm-g2 .dsm-full { display: none }
   .dsm-g2 .dsm-short { display: inline }

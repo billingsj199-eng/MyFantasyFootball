@@ -426,17 +426,28 @@ test('a missing final stays pending until the league can score the stat line',as
     Object.assign(s,{sbWeek:15,nextAt:Date.now()+600000,actWeek:14,
       act:{[_campNewsNorm('Josh Allen')]:{ppr:50,half:50,std:50}},games:{BUF:{st:'post'}}});
     WEEKLY_STATS['Josh Allen'].seasons[2026]=WEEKLY_STATS['Josh Allen'].seasons[2026].filter(r=>r.wk!==15);
+    window._mtSavedLeagues=[window._mtSavedLeagues[0]];
+    window.MffHome.leagues();
+    await new Promise(requestAnimationFrame); // Home has repainted
+  });
+  const qb=page.locator('#homeTeamPreview .preview-starter').first();
+  // Last week's points never stand in for this week's.
+  await expect(qb.locator('strong')).toHaveText('—');
+  await expect(page.locator('#homeTeamLabel')).toContainText('Updating');
+  await expect(page.locator('#homeTeamLabel .home-total strong')).toHaveText('—');
+  // This week's plain points can beat the stat line in, but they don't fit 6-point passing TDs.
+  await page.evaluate(async()=>{
+    Object.assign(window._liveWeekState,{actWeek:15,act:{[_campNewsNorm('Josh Allen')]:{ppr:17,half:17,std:17}}});
     const lg=window._mtSavedLeagues[0];
     lg.leagueId='espn_54321';
     lg.format.passTd=6;
     lg.schedule=[{week:15,home:1,away:2}];
-    window._mtSavedLeagues=[lg];
     window.MffHome.leagues();
+    await new Promise(requestAnimationFrame);
   });
-  const qb=page.locator('#homeTeamPreview .preview-starter').first();
+  await expect(page.locator('#homeTeamLabel')).toContainText('6 pt pass TD');
   await expect(qb.locator('strong')).toHaveText('—');
   await expect(page.locator('#homeTeamLabel')).toContainText('Updating');
-  await expect(page.locator('#homeTeamLabel .home-total strong')).toHaveText('—');
   release();
   await expect(qb.locator('strong')).toHaveText('20.0');
   await expect(page.locator('#homeTeamLabel .scored')).toHaveText('20.0');

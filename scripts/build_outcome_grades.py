@@ -43,8 +43,9 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
-sys.path.insert(0, ROOT)
+sys.path[:0] = [ROOT, os.path.join(ROOT, "scripts")]
 import generate_extended_backtest as gb  # noqa: E402
+from regen_backtest_outcomes import OTHER_NAME  # noqa: E402
 
 CURVES = {
     "QB": [(1, 100), (5, 85), (12, 55), (18, 30), (24, 10), (32, 0)],
@@ -116,7 +117,7 @@ def main():
     out, missing = {}, 0
     for r in t["rows"]:
         name, pos, dy = r["name"], r["pos"], r["o_yr"]
-        key = name if name in seasons else by_norm.get(nrm(name)) or by_norm.get(nrm(r["o_raw"]["n"]))
+        key = name if name in seasons else next(filter(None, (by_norm.get(nrm(n)) for n in (name, r["o_raw"]["n"], OTHER_NAME.get(name)))), None)
         elapsed = max(0, min(len(WEIGHTS), last - dy + 1))
         ss = [s for s in (seasons.get(key) or []) if s["yr"] >= dy] if key else []
         if not key:

@@ -15,6 +15,14 @@ What changes
     have yet comes from the combine table,
   * everything else is copied byte-for-byte from the current file.
 
+--fill does something else: every entry stays as it is, and whoever was drafted into one of
+the classes in the file and has played, but has no entry with his pick, gets one, judged
+after the season the file stands at. On 2026-12-22 that added 29 players of the classes
+2017 to 2024 whose names are spelled differently in the source lists (Jr., II, initials,
+Gabe / Gabriel). Later it finds men who first play in their third year or after. Run
+scripts/jm_extract_table.js and scripts/build_outcome_grades.py afterwards: the Backtest
+page and the tuner need the career grades too.
+
 Scoring
   Full PPR in every season: the stored seasons and the verdict lines (70/45/22) were
   built on it. The weekly files give 0.5 per catch, so regular_season() adds the other
@@ -35,12 +43,13 @@ Rules
 
 Safety gate (exit 2, nothing written): the rules must still give the stored score and
 verdict of at least 97% of the players whose whole career is listed, and the weekly files
-at least 90% of the stored points per game of last season. Backs up the current file to
-data/backtest_outcomes.js.bak_<date>, bumps the backtest_outcomes.js ?v= in index.html
-(current tag read from disk).
+at least 90% of the stored points per game of the last season in the file. Backs up the
+current file to data/backtest_outcomes.js.bak_<date>, bumps the backtest_outcomes.js ?v= in
+index.html (current tag read from disk).
 
     python scripts/regen_backtest_outcomes.py --season 2026 --dry-run
     python scripts/regen_backtest_outcomes.py --season 2026
+    python scripts/regen_backtest_outcomes.py --fill [--dry-run]
 """
 import argparse
 import datetime
@@ -74,6 +83,10 @@ STORED_SEASON = 2025    # last season behind the entries without "regen"
 LOGS_SINCE = 2025       # from here on a season comes from the weekly files, before that from the career table
 FILES_AGREE = 90.0      # percent of last season's stored seasons the weekly files must give again
 ROUND_ENDS = (32, 64, 100, 138, 178, 220)   # about the last pick of rounds 1 to 6, for a class without a draft list
+# Draft list -> the name of his games (career table, weekly files), where more than Jr. and the like is different.
+# --fill prints the drafted players without games: somebody there who did play belongs in here.
+OTHER_NAME = {"Matthew Dayes": "Matt Dayes", "Chris Herndon": "Christopher Herndon", "Gabriel Davis": "Gabe Davis",
+              "Michael Woods II": "Mike Woods"}
 TEAM = {"GNB": "GB", "KAN": "KC", "LVR": "LV", "NOR": "NO", "NWE": "NE", "SFO": "SF", "TAM": "TB"}   # combine table -> draft list
 
 
@@ -217,8 +230,9 @@ class History:
 
     def find(self, where, name, since):
         """His name in that source, if it has games of his since that year: the exact one, else the
-        only one that differs by no more than Jr. and the like."""
-        same = [n for n in self.names[where].get(nrm(name), []) if any(yr >= since for yr in self.rows[where][n])]
+        only one that differs by no more than Jr. and the like, or as OTHER_NAME says."""
+        same = [n for key in {nrm(name), nrm(OTHER_NAME.get(name, name))} for n in self.names[where].get(key, [])
+                if any(yr >= since for yr in self.rows[where][n])]
         return name if name in same else same[0] if len(same) == 1 else None
 
     def position(self, name, since):
@@ -270,18 +284,43 @@ def judge(entry, cohort, seasons, season, table_pos):
                 partial=cohort >= season - 1, seasons=listed, curveScore=rounded(score))
 
 
+def fill_gaps(old, combine, history):
+    """The file plus an entry for everybody drafted into its classes who has played but has none with his pick."""
+    new, idle = {}, []
+    for key, entries in old.items():
+        cohort, picks, added = int(key), {e["pick"] for e in entries}, []
+        for p in drafted(cohort, combine, history):
+            if p["pos"] not in POSITIONS or p["pick"] in picks:
+                continue
+            if not history.is_rookie(p["n"], cohort):
+                idle.append("%s %s" % (key, p["n"]))
+                continue
+            e = judge(p, cohort, history.seasons(p["n"], cohort, p["pos"]), history.season, history.position(p["n"], cohort))
+            name = history.find("table", p["n"], cohort) or history.find("logs", p["n"], cohort)
+            if nrm(name) == nrm(p["n"]) or combine.get(p["n"], {}).get("yr") != cohort:
+                e["n"] = name       # the site's spelling: his card and the tuner go by it. Else the Prospect page has the draft list's (Gabriel Davis)
+            added.append(dict(e, regen=history.season))
+        new[key] = sorted(entries + added, key=lambda e: (e["pick"], e["n"]))
+        print("  %s: n %3d  added %2d  %s" % (key, len(new[key]), len(added), ", ".join(
+            "%s %d %s %s" % (e["n"], e["pick"], e["verdict"], e["curveScore"]) for e in added)))
+    print("drafted, but no NFL games on file (not added): %d - %s" % (len(idle), ", ".join(idle)))
+    return new
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int, help="last COMPLETED NFL season (default: previous calendar year in Jan-Jul)")
+    ap.add_argument("--fill", action="store_true", help="only add the drafted players who have played and are not in the file, after the season it stands at")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true", help="write even if the safety gate fails")
     ap.add_argument("--min-agree", type=float, default=97.0, help="percent of the stored scores the rules must give again")
     a = ap.parse_args()
     today = datetime.date.today()
-    season = a.season or (today.year - 1 if today.month <= 7 else today.year)
-    print("=== backtest outcomes regen: completed season %d (%s) ===" % (season, today))
-
     old, combine, weekly = read_js(OUT, '{"'), read_js(COMBINE, '{"'), {}
+    stands_at = max(e.get("regen") or STORED_SEASON for entries in old.values() for e in entries)
+    season = stands_at if a.fill else a.season or (today.year - 1 if today.month <= 7 else today.year)
+    print("=== backtest outcomes %s: completed season %d (%s) ===" % ("fill" if a.fill else "regen", season, today))
+
     for path in WEEKLY:
         weekly.update(read_js(path, '{"'))
     per_catch = catch_points(weekly)
@@ -301,7 +340,7 @@ def main():
         return 3
 
     # ---- do the rules still give the stored numbers? ----------------------------------
-    same, off, points = 0, [], []
+    same, off, points, prior = 0, [], [], season if a.fill else season - 1
     for key, entries in old.items():
         for e in entries:
             cohort, asof = int(key), e.get("regen") or STORED_SEASON
@@ -312,17 +351,24 @@ def main():
                     same += 1
                 else:
                     off.append("%s %s: stored %s %s, rules %s %s" % (key, e["n"], e["curveScore"], e["verdict"], r["curveScore"], r["verdict"]))
-            log = hist.rows["logs"].get(hist.find("logs", e["n"], cohort), {}).get(season - 1)
-            points += [abs(s["ppg"] - log["ppg"]) < 0.15 and s["gp"] == log["gp"] for s in e["seasons"] if log and s["yr"] == season - 1]
+            log = hist.rows["logs"].get(hist.find("logs", e["n"], cohort), {}).get(prior)
+            points += [abs(s["ppg"] - log["ppg"]) < 0.15 and s["gp"] == log["gp"] for s in e["seasons"] if log and s["yr"] == prior]
     checked = same + len(off)
     share = [100.0 * same / checked if checked else 0, 100.0 * sum(points) / len(points) if points else 0]
     print("check: the rules give %d of %d stored scores and verdicts (%.1f%%), the weekly files %d of %d stored %d seasons (%.1f%%)" % (
-        same, checked, share[0], sum(points), len(points), season - 1, share[1]))
+        same, checked, share[0], sum(points), len(points), prior, share[1]))
     for line in off[:10]:
         print("  " + line)
     if (share[0] < a.min_agree or share[1] < FILES_AGREE) and not a.force:
         print("GATE FAILED: needs %.0f%% and %.0f%% - not writing (exit 2)" % (a.min_agree, FILES_AGREE))
         return 2
+
+    if a.fill:
+        new = fill_gaps(old, combine, hist)
+        if new != old:
+            return write(new, same, checked, season, a)
+        print("nobody to add - nothing written")
+        return 0
 
     # ---- rebuild cohorts ------------------------------------------------------------
     new = {}
@@ -349,7 +395,12 @@ def main():
             vc[e["verdict"]] = vc.get(e["verdict"], 0) + 1
         print("  %d: n %3d  kept %3d  recomputed %3d  added %3d  %s" % (
             cohort, len(rows), kept, len(rows) - kept - len(new_names), len(new_names), json.dumps(vc, sort_keys=True)))
+    return write(new, same, checked, season, a)
 
+
+def write(new, same, checked, season, a):
+    """Save the file (the old one stays as .bak) and give it a new ?v= in index.html."""
+    today = datetime.date.today()
     if a.dry_run:
         print("DRY RUN - nothing written")
         return 0
@@ -358,14 +409,14 @@ def main():
     shutil.copyfile(OUT, bak)
     header = (
         "// Auto-generated rookie outcomes for JM model backtest\n"
-        "// Cohorts: %d-%d. Finalized verdicts are frozen; entries with \"regen\":<season> were (re)computed by\n"
+        "// Cohorts: %s-%s. Finalized verdicts are frozen; entries with \"regen\":<season> were (re)computed by\n"
         "// scripts/regen_backtest_outcomes.py, whose rules give %d of the %d stored scores they can be checked on.\n"
         "//   score = 55 * sigmoid(best season) + 35 * tanh(sum of the seasons / 3) + rank points + breakout + activity - decline\n"
         "//   stud >= 70 | hit >= 45 | contributor >= 22 | bust < 22\n"
         "//   pending = window still open with < 2 qualifying seasons, or two seasons in and not decided yet\n"
         "// Window: years 1-3 for RB/WR/TE, years 1-4 for QB. Min 6 GP per season to qualify. Current season: %d\n"
         "// Points per game and ranks are full PPR in every season.\n"
-    ) % (FIRST_COHORT, season, same, checked, season)
+    ) % (min(new), max(new), same, checked, season)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write(header + "const BACKTEST_OUTCOMES = " + json.dumps(new, separators=(",", ":"), ensure_ascii=False) + ";\n")
     print("wrote %s (backup %s)" % (OUT, bak))
@@ -373,7 +424,7 @@ def main():
         html = f.read()
     m = re.search(r"backtest_outcomes\.js\?v=([\w.-]+)", html)
     if m:
-        new_tag = today.isoformat() + "-regen"
+        new_tag = today.isoformat() + ("-fill" if a.fill else "-regen")
         html2 = html.replace("backtest_outcomes.js?v=" + m.group(1), "backtest_outcomes.js?v=" + new_tag)
         if html2 != html:
             with open(INDEX_HTML, "w", encoding="utf-8", newline="") as f:

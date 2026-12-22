@@ -54703,9 +54703,14 @@ function gameDocFields(doc,keys) {
     // demotes Purdy-types for no measured gain.
     // Devy/undrafted (_dcPick sentinel 999) never shrink — they aren't
     // day-3 picks, the NFL hasn't passed on them yet.
+    // v10.7 (Dec 21 2026): a player whose draft came and went without a call ('U', not a devy prospect) now gets the
+    // rounds 5-7 shrink too. They used to skip it, so undrafted players could outgrade 5th-rounders. 2017-25, every
+    // graded player incl. undrafted, agreement with the career grade: RB .599 -> .609, WR .543 -> .550, TE .590 -> .600;
+    // undrafted average career 0.7-3.9 against 2.9-7.6 for rounds 5-7. Harness switch: window._JM_EXP.noUndrafted = true.
+    const _wentUndrafted = p.dr === 'U' && !p.isDevy && !(typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.noUndrafted);
     const _day3Shrink = (v) => {
       if (v == null || p.pos === 'QB') return v;
-      if (isNaN(_dcPick) || _dcPick > 300) return v;
+      if (isNaN(_dcPick) || (_dcPick > 300 && !_wentUndrafted)) return v;
       // Shrink strength: shipped defaults, overridable by the harness (window._JM_EXP.day3 = {l5, l4}).
       const _d3 = (typeof window !== 'undefined' && window._JM_EXP && window._JM_EXP.day3) || _JM_DAY3;
       if (_dcPick >= 141 && v > 28) return 28 + _d3.l5 * (v - 28);   // R5+ : prior 28

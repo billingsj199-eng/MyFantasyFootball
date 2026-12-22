@@ -73,9 +73,16 @@ test('weekly K and D/ST round projections, keep the K1s, and omit xFP', async ({
   await expect(page.locator('#xfpGHeader')).toBeVisible();
   await click('#xfpGHeader');
   const chart = require('../data/depth_charts_2026.json').teams;
+  const expectedK = Object.fromEntries(Object.entries(chart).map(([team,depth])=>[team,depth.K[0]]));
+  const changes = await page.evaluate(()=>window.SIM_PROJ_2026.weeklyKickers);
+  if (changes?.week===16) for (const [team,change] of Object.entries(changes.teams)) {
+    if (change.out!==expectedK[team]) continue;
+    if (change.name) expectedK[team]=change.name;
+    else delete expectedK[team];
+  }
   for (const pos of ['K','DST']) {
     await position(pos);
-    await expect(rows(page)).toHaveCount(32);
+    await expect(rows(page)).toHaveCount(pos==='K'?Object.keys(expectedK).length:32);
     await expect(page.locator('#xfpGHeader')).toBeHidden();
     await expect(page.locator('#tbody .xfpg-cell:visible')).toHaveCount(0);
     const result = await rows(page).evaluateAll(list=>({
@@ -95,7 +102,7 @@ test('weekly K and D/ST round projections, keep the K1s, and omit xFP', async ({
     const card = await rows(page).first().evaluate(r=>buildWeeklyCardView(D[+r.dataset.idx]));
     expect(card).toContain('Weekly Projection');
     expect(card).not.toContain('xFP /GM');
-    if (pos==='K') expect(result.teams).toEqual(Object.fromEntries(Object.entries(chart).map(([team,depth])=>[team,depth.K[0]])));
+    if (pos==='K') expect(result.teams).toEqual(expectedK);
     await page.setViewportSize({width:390,height:844});
     await expect(page.locator('#tbody .xfpg-cell:visible')).toHaveCount(0);
     await page.setViewportSize({width:1440,height:900});
@@ -103,6 +110,50 @@ test('weekly K and D/ST round projections, keep the K1s, and omit xFP', async ({
   await position('QB');
   await expect(page.locator('#xfpGHeader')).toBeVisible();
   await expect(rows(page).first().locator('.xfpg-cell')).toBeVisible();
+});
+
+test('a one-week kicker elevation updates saved rankings and leaves the season board intact', async ({page})=>{
+  const chart=require('../data/depth_charts_2026.json').teams;
+  const out=chart.PIT.K[0], name='Test Replacement';
+  await page.route('**/data/sim_proj_2026.js*',async route=>{
+    const res=await route.fetch();
+    const body=(await res.text())+'\n'+
+      '(()=>{const s=window.SIM_PROJ_2026; s.currentWeek=16; s.weeklyKickers={week:16,teams:{PIT:'+JSON.stringify({name,out})+'}};'+
+      's.teamOf["Test Replacement"]="PIT"; s.weeks[16]["Test Replacement"]=[14.513,14.513,14.513,20,20];'+
+      's.weeks[16]['+JSON.stringify(out)+']=[0,0,0,null,null];})();';
+    await route.fulfill({response:res,body});
+  });
+  await page.reload();
+  await page.waitForFunction(()=>window.receiveWeek && window.SIM_PROJ_2026?.weeklyKickers?.teams?.PIT);
+  await page.evaluate(()=>{
+    window.isAdmin=()=>true;
+    window._weeklyScheduleWeek=()=>16;
+    window.receiveWeek({exists:true,metadata:{fromCache:false},data:()=>({week:16,publishedWeek:16,assumeOutFrozenWeek:16})});
+    window._weeklySaved.jacks={_week:16,_ownedPos:['K'],_order:versionBoards.jacks.redraft.map(i=>D[i].n).filter(n=>n!=='Test Replacement')};
+    window._weeklyOwnedPos.jacks={16:{K:true}};
+    window._weeklyReconcileBoard('jacks');
+  });
+  const click = sel=>page.locator(sel).first().evaluate(el=>el.click());
+  for (const ver of ['jacks','sims','consensus']) {
+    await click('.version-tab[data-version="'+ver+'"]');
+    await click('.pos-btn[data-pos="K"]');
+    await click('.rnk-statmode-btn[data-rnkstatmode="fantasy"]');
+    const results=await rows(page).evaluateAll(list=>({version:currentVersion,rows:list.map(r=>{
+      const d=D[+r.dataset.idx];return {name:d.n,team:teamAbbr(d.t),pts:r.querySelector('.ppg-proj-cell')?.innerText};
+    })}));
+    expect(results.version).toBe(ver);
+    expect(results.rows).toHaveLength(32);
+    expect(results.rows.filter(r=>r.team==='PIT')).toEqual([{name,team:'PIT',pts:'14.5'}]);
+    if (ver!=='consensus') expect(results.rows[0].name).toBe(name);
+  }
+  await page.evaluate(()=>{
+    window._weeklyScheduleWeek=()=>17;
+    window.receiveWeek({exists:true,metadata:{fromCache:false},data:()=>({week:17,publishedWeek:17,assumeOutFrozenWeek:17})});
+  });
+  await click('.version-tab[data-version="jacks"]');
+  await click('.pos-btn[data-pos="K"]');
+  await expect(rows(page).filter({hasText:name})).toHaveCount(0);
+  await expect(rows(page).filter({hasText:out})).toHaveCount(1);
 });
 
 test('weekly automatic injury list requires current confirmation for a stale K1 Out tag', async ({page})=>{

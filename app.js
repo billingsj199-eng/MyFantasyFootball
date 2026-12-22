@@ -954,6 +954,60 @@ function kickerRank(d) { return d.s === 'K' ? (parseInt((d.r||'K99').replace('K'
 function dstRank(d) { return d.s === 'DST' ? (parseInt((d.r||'DST99').replace('DST',''))||99) : 0; }
 const defaultBoard = D.map((d,i) => { d.round = Math.ceil(d.a / 12); d.idx = i; d.notes = ''; return i; });
 
+// Sim exports can include an elevated kicker who isn't on the season board.
+// Give him his own identity, without inheriting the inactive player's history or injury.
+const _kickWeek = window.SIM_PROJ_2026?.weeklyKickers;
+const _kickSubs = [];
+if (_kickWeek?.week && _kickWeek.week === window.SIM_PROJ_2026.currentWeek) {
+  const rows = window.SIM_PROJ_2026.weeks?.[_kickWeek.week] || {};
+  for (const [tm, change] of Object.entries(_kickWeek.teams || {})) {
+    const starter = D.find(d => d.s === 'K' && d.n === change.out);
+    if (!starter || rows[starter.n]?.[0] !== 0) continue;
+    const name = change.name;
+    let sub = null;
+    if (name) {
+      if (!(rows[name]?.[0] > 0) || window.SIM_PROJ_2026.teamOf?.[name] !== tm) continue;
+      sub = D.find(d => d.n === name);
+      if (sub && (sub.s !== 'K' || sub.t !== starter.t)) continue;
+      if (!sub) {
+        sub = { n:name, s:'K', t:starter.t, idx:D.length, r:'K99', a:999, p:0, round:84,
+          notes:'', espn:change.id || null, career:[], _kWeekOnly:_kickWeek.week };
+        D.push(sub);
+      }
+      sub._kReplacement = _kickWeek.week;
+    }
+    starter._kOutWeek = _kickWeek.week;
+    _kickSubs.push({starter, sub});
+  }
+}
+
+function _kOnBoard(d, wk) {
+  return !(d._kWeekOnly && d._kWeekOnly !== wk) && !(d._kOutWeek && d._kOutWeek === wk);
+}
+
+// Saved boards append new names at the end. Insert only new kickers by their
+// own weekly projection and leave every previously ranked pair in its saved order.
+function _weeklyKickerOrder(order, wk, savedNames) {
+  if (!_kickSubs.length && !savedNames) return order;
+  const fresh = new Set();
+  for (const {sub} of _kickSubs) {
+    if (sub && sub._kReplacement === wk && (!savedNames || !savedNames.has(sub.n))) fresh.add(sub.idx);
+  }
+  if (savedNames) {
+    for (const i of order) {
+      const d = D[i];
+      if (d?.s === 'K' && _kOnBoard(d, wk) && !savedNames.has(d.n)) fresh.add(i);
+    }
+  }
+  const list = order.filter(i => D[i]?.s !== 'K' || (_kOnBoard(D[i], wk) && !fresh.has(i)));
+  const points = i => window.SIM_PROJ_2026?.weeks?.[wk]?.[D[i].n]?.[1] ?? -1;
+  for (const idx of fresh) {
+    const pos = list.findIndex(i => D[i]?.s === 'K' && points(i) < points(idx));
+    list.splice(pos < 0 ? list.length : pos, 0, idx);
+  }
+  return list;
+}
+
 // === NAME-BASED STORAGE ===
 // Build a name→index lookup map for resilient storage.
 // Also register suffix-stripped aliases (e.g. "Marvin Harrison" → the "Marvin Harrison Jr." index)
@@ -3360,7 +3414,7 @@ function _kRuledOut(p) {
 }
 function _kStarterBadge(d) {
   if (!d || d.s !== 'K' || !d.t || d.t === 'FA' || d.t === 'TBD') return '';
-  if (_kRuledOut(d)) return '';
+  if (_kRuledOut(d) || (currentMode === 'weekly' && !_kOnBoard(d, window._weeklyActiveWeek))) return '';
   if (!_kStarterByTeam) {
     _kStarterByTeam = {};
     (typeof D !== 'undefined' ? D : []).forEach(p => {
@@ -3370,7 +3424,8 @@ function _kStarterBadge(d) {
     });
   }
   const s = _kStarterByTeam[d.t];
-  if (!s || s.n !== d.n) return '';
+  const fillIn = d._kReplacement && currentMode === 'weekly' && d._kReplacement === window._weeklyActiveWeek;
+  if (!fillIn && (!s || s.n !== d.n)) return '';
   return ' <span data-gloss="Projected starting kicker for this team (best-ranked K on the board)" style="display:inline-block;background:rgba(34,197,94,.16);color:var(--green);border:1px solid rgba(34,197,94,.45);border-radius:3px;font-size:.6875rem;font-weight:800;line-height:1;padding:1px 3px;vertical-align:1px">S</span>';
 }
 
@@ -8274,6 +8329,10 @@ function getFiltered(applyTopN) {
     }
   }
   let f = _boardSrc.map(idx => D[idx]);
+  if (_kickSubs.length) {
+    const wk = currentMode === 'weekly' ? window._weeklyActiveWeek : null;
+    f = f.filter(d => d.s !== 'K' || _kOnBoard(d, wk));
+  }
   // Hide retired players from rankings (the 2027-only rows ride that flag: shown on the 2027 boards only)
   f = f.filter(d => !d._retired || _s27Shown(d));
   if (!window._rankBaseMode) f = _rnkLgFilter(f);
@@ -17125,9 +17184,10 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       const d = D[i];
       if (!d || !d.n || d._retired || d._isFuturePick) continue;
       if (d.s !== 'QB' && d.s !== 'RB' && d.s !== 'WR' && d.s !== 'TE' && d.s !== 'K' && d.s !== 'DST') continue;
+      if (d.s === 'K' && !_kOnBoard(d, wk)) continue;
       const row = rowOf(d);
       const base = (typeof adjProjPpg === 'function') ? adjProjPpg(d) : null;
-      if (!row && !(base > 0)) continue;   // nobody projects this player this week
+      if (!row && !(base > 0) && d._kReplacement !== wk) continue;
       const pts = {};
       if (row) {
         const sl = num(row[pk]); if (sl != null) pts['Sleeper'] = sl;
@@ -17141,6 +17201,10 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
         const bv = window._weeklyAdjustPpg(d, base, out);
         if (out.src === 'props' || out.src === 'dst') { const b = num(bv); if (b != null) pts['Books (UD/DK)'] = b; }
         else if (out.src === 'bye' || out.src === 'out') status = out.src;
+      }
+      if (d._kReplacement === wk && !Object.values(pts).some(v => v > 0)) {
+        for (const k of Object.keys(pts)) delete pts[k];
+        pts['Sim Lab'] = window.SIM_PROJ_2026.weeks[wk][d.n][fi];
       }
       const labels = Object.keys(pts);
       let v = null, n = labels.length;
@@ -17223,7 +17287,8 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       window._consensusWeeklyMeta = null;
       b = (versionBoards.consensus.redraft || []).slice();
     }
-    versionBoards.consensus.weekly = b;
+    versionBoards.consensus.weekly = _kickSubs.length
+      ? _weeklyKickerOrder(b, window._weeklyActiveWeek, new Set(b.map(i => D[i]?.n))) : b;
     if (currentVersion === 'consensus' && currentMode === 'weekly') { syncMode(); renumber(); }
   };
 
@@ -17308,7 +17373,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       const _projVirgin = (typeof window._weeklyProjDefaultFor === 'function') && window._weeklyProjDefaultFor(wk);
       const src = _projVirgin ? window._weeklyProjOrder('mine')
         : (_useJacksWeekly ? versionBoards.jacks.weekly : versionBoards.jacks.redraft);
-      versionBoards.mine.weekly = src.slice();
+      versionBoards.mine.weekly = _weeklyKickerOrder(src.slice(), wk);
       // Tiers come from whichever jacks board the order came from, so
       // afterRank boundaries line up with the mirrored order.
       // Projection-ordered virgin week: no tiers — Jack's tier lines are cut
@@ -17358,6 +17423,9 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
         versionTierCounters[ver].weekly = _mkPosTierCtrs();
       }
     }
+    const edited = sessionBoard ? new Set(sessionBoard.map(i => D[i]?.n))
+      : saved?._week === wk && Array.isArray(saved._order) ? new Set(saved._order) : null;
+    versionBoards[ver].weekly = _weeklyKickerOrder(versionBoards[ver].weekly, wk, edited);
     // FLEX interleave derives from positional order + weekly PROJ PPG.
     window._weeklyAutoFlex(ver);
     window._weeklyBaseline[ver] = versionBoards[ver].weekly.slice();

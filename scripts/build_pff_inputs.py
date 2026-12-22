@@ -19,7 +19,7 @@ Writes data/pff_grades.js, read by buildProspectData and calcJM in app.js:
   Undrafted class = PFF's draft class, taken only when his last college season (the site's or PFF's) is the year before it. The site
   alone would list him in the year of his first NFL stats, up to five years late. PFF is wrong too for men who played in another
   league first: it has the year they signed (KaVontae Turpin 2022, last college season 2018). Those stay as the site has them, and
-  everyone whose class does not follow his last college season is printed as "not confirmed".
+  everyone whose class does not follow his last college season is printed as "not confirmed". CHECKED_CLASS has the ones looked up by hand.
 
 Players: every prospect the site grades with his college seasons, dumped from the real site code. PFF season files come
 from scripts/pull_pff_ncaa.py (pbp_cache/pff/ncaa, 2014 on; --seasons pulls old ones). A player is tied to his PFF record
@@ -80,6 +80,13 @@ SAME_SCHOOL = {"bostoncollege": "bostoncol", "ucf": "centralflorida", "uconn": "
                "mcneese": "mcneesestate", "centralconnecticut": "centralconnecticutstate", "calpoly": "calpolysanluisobispo",
                "westmichigan": "westernmichigan", "eastillinois": "easternillinois", "eastwashington": "easternwashington"}
 SAME_MAN = {"Andrew Ogletree": "Drew Ogletree"}   # listed under another name, and PFF has too few of his games to match on yards
+# Undrafted, and PFF cannot confirm his class (none on file, or a college season is missing). These years are from the combine file and
+# the NFL's list of first contracts, OK'd by Jack 2026-12-22.
+CHECKED_CLASS = {
+    "Bradley Sowell": 2012, "Tyler Bray": 2013, "Bernard Reedy": 2014, "David Fluellen": 2014, "Jake Kumerow": 2015, "Lawrence Thomas": 2016,
+    "Fred Brown": 2017, "Chris Streveler": 2018, "D'Ernest Johnson": 2018, "Godwin Igwebuike": 2018, "Ishmael Hyman": 2018,
+    "Jakob Johnson": 2018, "Jason Cabinda": 2018, "Rico Gafford": 2018, "Davion Davis": 2019, "Jacques Patrick": 2019,
+    "Parker Hesse": 2019, "Chris Blair": 2021, "Ben VanSumeren": 2023}
 
 
 def norm(name):
@@ -277,11 +284,13 @@ def main():
                 t.pop(p["name"], None)
     unsure = []
     for p, i in hits:   # before the film: that takes the seasons ahead of his class
+        new["_JM_UDFA_CLASS"].pop(p["name"], None)
         if p["dr"] != "U":
             continue
         man, last = matcher.men.get(i), last_season(matcher.men.get(i), p)
-        if man and man["draft"] and man["draft"] == last + 1 <= p["cls"]:
-            p["cls"] = new["_JM_UDFA_CLASS"][p["name"]] = man["draft"]
+        cls = CHECKED_CLASS.get(p["name"]) or (man and man["draft"] == last + 1 and man["draft"])
+        if cls and cls <= p["cls"]:
+            p["cls"] = new["_JM_UDFA_CLASS"][p["name"]] = cls
         elif last and last + 1 != p["cls"]:
             unsure.append("%s %d (last college season %d, PFF class %s)" % (p["name"], p["cls"], last, man and man["draft"]))
     for p, i in hits:

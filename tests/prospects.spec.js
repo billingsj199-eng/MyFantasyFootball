@@ -115,12 +115,14 @@ test('Undrafted players sit in the class they left college with, not the year of
   const want = {
     'Jake Browning': [2019, 'U', 23], 'Shane Buechele': [2021, 'U', 23.3], 'John Wolford': [2018, 'U', 22.5], 'Kurt Benkert': [2018, 'U', 22.8],
     'David Sills V': [2019, 'U', 23.9], 'Cody Thompson': [2019, 'U', 23.3], 'David Wells': [2018, 'U', 23],
+    // PFF cannot confirm these: CHECKED_CLASS in scripts/build_pff_inputs.py.
+    'Chris Streveler': [2018, 'U', 23.3], "D'Ernest Johnson": [2018, 'U', 22.2], 'Davion Davis': [2019, 'U', 22.5],
     // PFF has him in 2022, when he signed out of another league. His last college season was 2018.
     'KaVontae Turpin': [2019, 'U', 22.5]
   };
   for (const n of Object.keys(want)) expect(got.by[n], n).toEqual(want[n]);
-  // Class of 2015: the page starts in 2017.
-  for (const n of ['Taylor Heinicke', 'DeAndre Carter']) expect(got.by[n], n).toBeUndefined();
+  // Class of 2015 and 2013: the page starts in 2017.
+  for (const n of ['Taylor Heinicke', 'DeAndre Carter', 'Tyler Bray']) expect(got.by[n], n).toBeUndefined();
   expect(got.onFile).toBeGreaterThan(400);
   expect(got.wrong).toEqual([]);
   expect(errors).toEqual([]);

@@ -14563,6 +14563,8 @@ function _renderExtraRankViews() {
     rows.push({ name: r.name, pos: r.pos, team: r.team, rookie: r.rookie, school: r.school || d._college,
       cls: r.cls, total: _s27F(r).total, low: _s27F(r).p10, high: _s27F(r).p90,
       pick: r.pick, source: r.pickSource, jm: r.jm, skill: r.skill, risk: r.risk, upside: r.upside,
+      vor: _s27Sf() ? r.sfVor : _s27F(r).vor, score: _s27Sf() ? r.sfScore : _s27F(r).score,
+      age: r.age, context: r.context, tilt: r.tilt,
       blend: currentVersion === 'sim27' ? (_s27Sf() ? r.sfBlend : _s27F(r).blend) : null,
       open: () => open(d) });
   }
@@ -15201,7 +15203,7 @@ function _sim2027Open() {
 function _sim2027Load(cb) {
   if (window.MFFSim2027) { cb(true); return; }
   const s = document.createElement('script');
-  s.src = 'sim2027.js?v=2026-12-22-curve1';
+  s.src = 'sim2027.js?v=2026-12-22-score1';
   s.onload = function () { cb(true); };
   s.onerror = function () { s.remove(); cb(false); };
   document.head.appendChild(s);

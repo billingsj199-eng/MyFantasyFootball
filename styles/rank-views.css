@@ -36,6 +36,12 @@
 .rv-draft .rv-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,302px),1fr)); }
 .rv-draft .rv-who { min-width:0; }
 .rv-who .rv-prospect { color:var(--text); font-weight:600; }
+.rv-draft .rv-value { text-align:right; flex:none; }
+.rv-draft .rv-value small { display:block; color:var(--text2); font-weight:500; font-size:.68rem; white-space:nowrap; }
+.rv-draft .rv-score { color:var(--accent); font-size:1.05rem; }
+.rv-draft .rv-score small { text-transform:uppercase; letter-spacing:.07em; font-size:.62rem; }
+.rv-draft .rv-context { margin-top:3px; font-variant-numeric:tabular-nums; }
+.rv-draft .rv-watch { color:var(--accent); font-weight:600; }
 .rv-metrics { display:flex; flex-wrap:wrap; column-gap:9px; font-variant-numeric:tabular-nums; }
 .rv-metrics span { white-space:nowrap; }
 .rv-who .rv-up { color:var(--accent); font-weight:700; }

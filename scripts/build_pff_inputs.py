@@ -1,5 +1,5 @@
 """build_pff_inputs.py - what the JM prospect grade takes from PFF's college data, one method for every class (2026-12-22),
-and every school's NFL draft picks.
+the class of undrafted players, and every school's NFL draft picks.
 
 Writes data/pff_grades.js, read by buildProspectData and calcJM in app.js:
   _PFF_QB_GRADES / _PFF_WR_GRADES / _PFF_TE_GRADES   name -> film grade (QB: passing, WR and TE: overall offense)
@@ -8,6 +8,7 @@ Writes data/pff_grades.js, read by buildProspectData and calcJM in app.js:
                                                      the grade counts that share of its weight, the rest is a blank
   _PFF_WR_TARGETS                                    name -> [contested catch rate, contested targets, target depth, targets]
   _PFF_TE_TARGETS                                    name -> [contested catch rate, contested targets, yards per route, routes]
+  _JM_UDFA_CLASS                                     undrafted player -> the year he came out of college (getDraftYear in app.js)
   _JM_SCHOOL_PICKS                                   school -> its picks at [QB, RB, WR, TE], two digits each = the draft year
                                                      (grade with no pick yet: the 11 drafts that end two years before his own)
 
@@ -15,16 +16,21 @@ Writes data/pff_grades.js, read by buildProspectData and calcJM in app.js:
   number of SEASON below, all of it from the second. No cutoff: a 14th or a 16th target never switches a season on.
   Contested catches and yards per route = career totals. Target depth = mostly his last season (each earlier one x DEPTH_FADE).
   The counts travel with them, so calcJM can let small samples count less.
+  Undrafted class = PFF's draft class, taken only when his last college season (the site's or PFF's) is the year before it. The site
+  alone would list him in the year of his first NFL stats, up to five years late. PFF is wrong too for men who played in another
+  league first: it has the year they signed (KaVontae Turpin 2022, last college season 2018). Those stay as the site has them, and
+  everyone whose class does not follow his last college season is printed as "not confirmed".
 
 Players: every prospect the site grades with his college seasons, dumped from the real site code. PFF season files come
 from scripts/pull_pff_ncaa.py (pbp_cache/pff/ncaa, 2014 on; --seasons pulls old ones). A player is tied to his PFF record
 by name + the same yards in the same seasons, so namesakes never mix, then followed by PFF's own player id.
 
-    node scripts/jm_rb_backfield_players.js --pos QB,RB,WR,TE --out scripts/_pff_players.json
+    node scripts/jm_rb_backfield_players.js --pos QB,RB,WR,TE --raw-class --out scripts/_pff_players.json
     python -I scripts/build_pff_inputs.py [--players FILE] [--fresh] [--bump]
 
-Runs in the weekly devy refresh. A player who is not in this run keeps his last numbers (--fresh starts over). The draft picks
-are nflverse's list, downloaded again when a new draft is over (May).
+Runs in the weekly devy refresh. A player who is not in this run keeps his last numbers (--fresh starts over). --raw-class lists
+everyone in the class he has without _JM_UDFA_CLASS, so the men it moves off the page (before 2017) are checked again every week
+too. The draft picks are nflverse's list, downloaded again when a new draft is over (May).
 
 FINDINGS 2026-12-22 (1,236 drafted players 2010-2025, inside the finished v11 model; rank agreement with NFL careers)
   Film: three methods were mixed before. Classes to 2025: average of the seasons past a hard minimum (100 throws, 30 carries,
@@ -157,6 +163,11 @@ class Matcher:
         return votes.most_common(1)[0][0] if votes else None
 
 
+def last_season(man, p):
+    """His last college season, the site's or PFF's, whichever is later."""
+    return max([s["yr"] for s in p["seasons"]] + list(man["seasons"] if man else ()), default=None)
+
+
 def film(man, p):
     """-> (grade or [rushing, overall], share of a full season it rests on), or None"""
     file, volume, grade, (lo, hi) = SEASON[p["pos"]]
@@ -235,7 +246,7 @@ def school_picks(players):
 
 
 KEYS = ("_PFF_QB_GRADES", "_PFF_WR_GRADES", "_PFF_TE_GRADES", "_PFF_RB_GRADES", "_PFF_FILM_KNOWN", "_PFF_WR_TARGETS", "_PFF_TE_TARGETS",
-        "_JM_SCHOOL_PICKS")
+        "_JM_UDFA_CLASS", "_JM_SCHOOL_PICKS")
 
 
 def read_old():
@@ -264,6 +275,15 @@ def main():
         for k, t in new.items() if i else ():
             if k != "_JM_SCHOOL_PICKS":
                 t.pop(p["name"], None)
+    unsure = []
+    for p, i in hits:   # before the film: that takes the seasons ahead of his class
+        if p["dr"] != "U":
+            continue
+        man, last = matcher.men.get(i), last_season(matcher.men.get(i), p)
+        if man and man["draft"] and man["draft"] == last + 1 <= p["cls"]:
+            p["cls"] = new["_JM_UDFA_CLASS"][p["name"]] = man["draft"]
+        elif last and last + 1 != p["cls"]:
+            unsure.append("%s %d (last college season %d, PFF class %s)" % (p["name"], p["cls"], last, man and man["draft"]))
     for p, i in hits:
         if not i:
             continue
@@ -282,6 +302,7 @@ def main():
         lines.append("window.%s={%s};" % (key, rows))
     txt = "\n".join(lines) + "\n"
     print("matched to PFF:", dict(found), "| thin film", len(new["_PFF_FILM_KNOWN"]), "| no PFF record", len(hits) - sum(found.values()))
+    print("undrafted classes: %d on file | not confirmed: %s" % (len(new["_JM_UDFA_CLASS"]), ", ".join(unsure)))
     if open(OUT, encoding="utf-8").read() == txt:
         print("no change")
         return

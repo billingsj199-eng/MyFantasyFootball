@@ -19,8 +19,9 @@
 #        data/college_stats_devy.js; ht/wt bio patches; scripts/devy_audit.json
 #        (school mismatches are logged).
 #   3b. scripts/build_pff_inputs.py          film grades, contested catches, target depth and
-#        yards per route for the JM grade, from the step 2 files, and every school's NFL draft
-#        picks (nflverse, downloaded once a year in May) -> data/pff_grades.js
+#        yards per route for the JM grade and the class of undrafted players, from the step 2
+#        files, and every school's NFL draft picks (nflverse, downloaded once a year in May)
+#        -> data/pff_grades.js
 # The JM prospect model scores off COLLEGE_STATS + draftProj in the browser, so
 # pushing these files is what moves the devy grades on the site. ?v= tags are
 # bumped only when the data files change. Mirrors weekly_kdst_refresh.ps1.
@@ -144,9 +145,10 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# 3b. PFF inputs of the JM grade (film, contested catches, target depth, yards per route) and school draft records -> data/pff_grades.js.
-#     Same method for every class, over the players and seasons the site itself grades (step 3 included).
-$out = & 'E:\node\node.exe' 'scripts\jm_rb_backfield_players.js' '--pos' 'QB,RB,WR,TE' '--out' 'scripts\_pff_players.json' 2>&1 | Out-String
+# 3b. PFF inputs of the JM grade (film, contested catches, target depth, yards per route), undrafted classes and school draft records
+#     -> data/pff_grades.js. Same method for every class, over the players and seasons the site itself grades (step 3 included).
+#     --raw-class: the undrafted classes are worked out from scratch every week, not from last week's.
+$out = & 'E:\node\node.exe' 'scripts\jm_rb_backfield_players.js' '--pos' 'QB,RB,WR,TE' '--raw-class' '--out' 'scripts\_pff_players.json' 2>&1 | Out-String
 Write-Log ('pff inputs, players: ' + $out.Trim())
 if ($LASTEXITCODE -eq 0) {
     $out = & $Python 'scripts\build_pff_inputs.py' '--bump' 2>&1 | Out-String

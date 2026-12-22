@@ -2,8 +2,9 @@
  * jm_rb_backfield_players.js - list every RB (or --pos QB,RB,WR,TE) the prospect model grades, with his college
  * seasons, from the REAL site code (so the names, classes and merged college rows are exactly what calcJM sees).
  * Feeds scripts/build_rb_backfield.py (backs) and scripts/build_pff_inputs.py (all four positions).
+ * --raw-class leaves out the corrected classes of undrafted players (_JM_UDFA_CLASS), for the script that works them out.
  *
- *   node scripts/jm_rb_backfield_players.js [--pos RB] [--out scripts/_rb_backfield_players.json] [--port 8917]
+ *   node scripts/jm_rb_backfield_players.js [--pos RB] [--raw-class] [--out scripts/_rb_backfield_players.json] [--port 8917]
  */
 const path = require('path'); const fs = require('fs'); const { spawn } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
@@ -11,6 +12,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
 const PORT = parseInt(opt('--port', '8917'), 10);
 const POS = opt('--pos', 'RB').split(',');
+const RAW_CLASS = args.includes('--raw-class');
 const OUT = opt('--out', path.join(ROOT, 'scripts', '_rb_backfield_players.json'));
 const { chromium } = require(path.join(ROOT, 'tests', 'node_modules', 'playwright'));
 (async () => {
@@ -24,11 +26,12 @@ const { chromium } = require(path.join(ROOT, 'tests', 'node_modules', 'playwrigh
     await page.addInitScript(() => { try { localStorage.setItem('mff_seen_intro', '1'); } catch (e) {} });
     await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof window.buildProspectData === 'function' && window._POS_TIERS && window._JM_WEIGHTS, null, { timeout: 120000 });
-    await page.evaluate(async () => {
+    await page.evaluate(async rawClass => {
       const btn = document.querySelector('button.nav-btn[data-page="prospect"]'); if (btn) btn.click();
       const w = []; ['_ensureCollegeStatsData', '_ensureBacktestOutcomes', '_ensurePffData'].forEach(f => { if (window[f]) w.push(window[f]()); });
       await Promise.all(w);
-    });
+      if (rawClass) window._JM_UDFA_CLASS = null;
+    }, RAW_CLASS);
     await page.waitForFunction(() => typeof BACKTEST_OUTCOMES !== 'undefined' && typeof COLLEGE_STATS !== 'undefined', null, { timeout: 120000 });
     const grab = () => page.evaluate(POS => {
       if (window._jmClearCache) window._jmClearCache();

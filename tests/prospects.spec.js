@@ -103,6 +103,29 @@ test('Drafted players and transfers carry all their college seasons', async ({pa
   expect(errors).toEqual([]);
 });
 
+test('Undrafted players sit in the class they left college with, not the year of their first NFL stats', async ({page}) => {
+  const errors = await openProspects(page, 1440);
+  const got = await page.evaluate(() => {
+    const list = window._pmBuiltData(), table = window._JM_UDFA_CLASS || {}, played = new Set(D.filter(d => d.career && d.career.length).map(d => d.n)), by = {};
+    list.forEach(p => { by[p.name] = [p.draftYr, p.dr, p.age]; });
+    return { by, onFile: Object.keys(table).length,
+      wrong: list.filter(p => table[p.name] && (p.dr !== 'U' || (played.has(p.name) && p.draftYr !== table[p.name]))).map(p => p.name) };
+  });
+  // [draft class, pick, age on draft day]. Their first NFL stats came 2 to 5 years after college.
+  const want = {
+    'Jake Browning': [2019, 'U', 23], 'Shane Buechele': [2021, 'U', 23.3], 'John Wolford': [2018, 'U', 22.5], 'Kurt Benkert': [2018, 'U', 22.8],
+    'David Sills V': [2019, 'U', 23.9], 'Cody Thompson': [2019, 'U', 23.3], 'David Wells': [2018, 'U', 23],
+    // PFF has him in 2022, when he signed out of another league. His last college season was 2018.
+    'KaVontae Turpin': [2019, 'U', 22.5]
+  };
+  for (const n of Object.keys(want)) expect(got.by[n], n).toEqual(want[n]);
+  // Class of 2015: the page starts in 2017.
+  for (const n of ['Taylor Heinicke', 'DeAndre Carter']) expect(got.by[n], n).toBeUndefined();
+  expect(got.onFile).toBeGreaterThan(400);
+  expect(got.wrong).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('Prospect grade: seasons, film and conference count under any spelling', async ({page}) => {
   const errors = await openProspects(page, 1440);
   const got = await page.evaluate(() => {

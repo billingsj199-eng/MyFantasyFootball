@@ -52666,6 +52666,10 @@ function gameDocFields(doc,keys) {
       careerFirst = d._debut;
     }
 
+    // Undrafted: the year he came out of college (scripts/build_pff_inputs.py). His first NFL stats can come years later.
+    const cameOut = careerFirst && window._JM_UDFA_CLASS?.[name];
+    if (cameOut && cameOut < careerFirst) return cameOut;
+
     // 1. GOLD STANDARD: career first year matches cb.yr
     if (careerFirst && cb && cb.yr && (careerFirst === cb.yr || careerFirst === cb.yr + 1)) {
       return careerFirst;

@@ -12,7 +12,10 @@ college season) this builds data/college_stats_devy.js:
                                  _ensureCollegeStatsData). Rows for a year
                                  replace the on-disk row for that year.
     COLLEGE_WEEKLY[name][yr]  - game logs (CFBD box score + PFF per-game
-                                 grade / analytics fields when available).
+                                 grade / analytics fields when available), set
+                                 by window._cwPatchDevy(). index.html runs it
+                                 again after the big log files, which bring the
+                                 whole history of a player who is in both.
     COMBINE_DATA bio patches  - ht/wt from the CFBD roster for entries that
                                  lack them (never overwrites).
 
@@ -671,13 +674,15 @@ def write_output(season, results, bios, today):
         "  });",
         "};",
         "if (typeof COLLEGE_WEEKLY === 'undefined') var COLLEGE_WEEKLY = {};",
+        "// Runs again after college_weekly_1-3 (index.html): those bring a player's whole history and would wipe these games.",
+        "window._cwPatchDevy = function () {",
     ]
     for name in sorted(results):
         lines.append("if (!COLLEGE_WEEKLY[%s]) COLLEGE_WEEKLY[%s] = {};" % (q(name), q(name)))
         for yr in sorted(results[name]):
             lines.append("COLLEGE_WEEKLY[%s][%d] = [%s];" % (
                 q(name), yr, ",".join(js_obj(w, WEEK_ORDER) for w in results[name][yr]["log"])))
-    lines.append("// ht/wt from the CFBD roster for prospects whose COMBINE_DATA entry lacks them")
+    lines += ["};", "window._cwPatchDevy();", "// ht/wt from the CFBD roster for prospects whose COMBINE_DATA entry lacks them"]
     for name in sorted(bios):
         b = bios[name]
         parts = []

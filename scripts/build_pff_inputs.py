@@ -20,6 +20,9 @@ Writes data/pff_grades.js, read by buildProspectData and calcJM in app.js:
   alone would list him in the year of his first NFL stats, up to five years late. PFF is wrong too for men who played in another
   league first: it has the year they signed (KaVontae Turpin 2022, last college season 2018). Those stay as the site has them, and
   everyone whose class does not follow his last college season is printed as "not confirmed". CHECKED_CLASS has the ones looked up by hand.
+  Undrafted here but with a college season in his draft year or later, and yards that match = "STILL IN COLLEGE", an alert of the
+  weekly job. Nothing moves by itself: somebody has to give him a devy entry in data/combine_data.js with his real class, and "yrAt",
+  the day of the move (a class or pick typed in on the site before it no longer counts). The first six: 2026-12-22.
 
 Players: every prospect the site grades with his college seasons, dumped from the real site code. PFF season files come
 from scripts/pull_pff_ncaa.py (pbp_cache/pff/ncaa, 2014 on; --seasons pulls old ones). A player is tied to his PFF record
@@ -284,7 +287,7 @@ def main():
         for k, t in new.items() if i else ():
             if k != "_JM_SCHOOL_PICKS":
                 t.pop(p["name"], None)
-    unsure = []
+    unsure, playing = [], []
     for p, i in hits:   # before the film: that takes the seasons ahead of his class
         new["_JM_UDFA_CLASS"].pop(p["name"], None)
         if p["dr"] != "U":
@@ -293,6 +296,8 @@ def main():
         cls = CHECKED_CLASS.get(p["name"]) or (man and man["draft"] == last + 1 and man["draft"])
         if cls and cls <= p["cls"]:
             p["cls"] = new["_JM_UDFA_CLASS"][p["name"]] = cls
+        elif man and last >= p["cls"] and matcher.agree(i, p)[0] >= 100:
+            playing.append("%s (%s) class %d, played in %d" % (p["name"], p["pos"], p["cls"], last))
         elif last and last + 1 != p["cls"]:
             unsure.append("%s %d (last college season %d, PFF class %s)" % (p["name"], p["cls"], last, man and man["draft"]))
     if a.season_early:
@@ -318,6 +323,8 @@ def main():
     txt = "\n".join(lines) + "\n"
     print("matched to PFF:", dict(found), "| thin film", len(new["_PFF_FILM_KNOWN"]), "| no PFF record", len(hits) - sum(found.values()))
     print("undrafted classes: %d on file | not confirmed: %s" % (len(new["_JM_UDFA_CLASS"]), ", ".join(unsure)))
+    if playing:
+        print("STILL IN COLLEGE: " + "; ".join(playing))
     if os.path.exists(a.out) and open(a.out, encoding="utf-8").read() == txt:
         print("no change")
         return

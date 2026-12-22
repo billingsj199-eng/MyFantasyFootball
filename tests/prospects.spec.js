@@ -103,6 +103,47 @@ test('Drafted players and transfers carry all their college seasons', async ({pa
   expect(errors).toEqual([]);
 });
 
+test('Players still in college sit in the class after this season, not among last year\'s undrafted', async ({page}) => {
+  // What is typed in on the site for three of them. From before they moved class it no longer counts, from after it does.
+  await page.addInitScript(() => {
+    const old = '2026-04-16T12:00:00.000Z', later = '2027-01-20T12:00:00.000Z', docs = {
+      prospect_draft_capital: { 'Kam Thomas': {dc: '40', ts: old} },
+      prospect_bio: { 'Kam Thomas': {draft: '40'}, 'Chase Belcher': {yr: '2026', yrTs: old}, 'Kylon Harris': {draft: '40', draftTs: later} }
+    };
+    const ref = path => ({
+      collection: k => ref(k), doc: k => ref(path + '/' + k), where: () => ref(path), orderBy: () => ref(path), limit: () => ref(path),
+      settings() {}, enablePersistence: async () => {}, onSnapshot: () => () => {}, set: async () => {},
+      get: async () => {
+        const all = Object.entries(docs[path] || {}).map(([id, v]) => ({id, data: () => v}));
+        return {exists: false, data: () => undefined, docs: all, empty: !all.length, forEach: f => all.forEach(f)};
+      }
+    });
+    const db = ref(''), auth = {currentUser: null, onAuthStateChanged: f => { queueMicrotask(() => f(null)); return () => {}; }};
+    window.firebase = {apps: [{}], app: () => ({}), auth: () => auth, firestore: () => db};
+  });
+  const errors = await openProspects(page, 1440);
+  const got = await page.evaluate(() => {
+    const by = {}, pick = {};
+    window._pmBuiltData().forEach(p => {
+      const last = (COLLEGE_STATS[p.name] || []).reduce((a, b) => b.yr > a.yr ? b : a, {yr: 0});
+      (by[p.name] = by[p.name] || []).push([p.pos, p.draftYr, p.numSeasons, last.yr, last.tm]); pick[p.name] = p.dr;
+    });
+    return { by, pick };
+  });
+  // [position, draft class, college seasons, the last one and its school] - each one listed exactly once.
+  const want = {
+    'Kylon Harris': ['WR', 2027, 5, 2026, 'Stephen F. Austin'], 'Justus Ross-Simmons': ['WR', 2027, 5, 2026, 'Syracuse'], 'Kam Thomas': ['WR', 2027, 6, 2026, 'UTEP'],
+    'Chase Belcher': ['RB', 2027, 5, 2026, 'Kansas'], 'James Laubstein': ['RB', 2027, 2, 2026, 'New Mexico'], 'Jawaun Northington': ['RB', 2027, 5, 2026, 'Murray State']
+  };
+  for (const n of Object.keys(want)) expect(got.by[n], n).toEqual([want[n]]);
+  expect(got.pick['Kam Thomas']).not.toBe(40);
+  expect(got.pick['Kylon Harris']).toBe(40);
+  // Game by game: this season next to the older ones, which come from other files.
+  const logs = await page.evaluate(async names => { await window._ensureCollegeStatsData(); return names.map(n => [n, ...Object.keys(COLLEGE_WEEKLY[n])]); }, Object.keys(want));
+  for (const [n, ...seasons] of logs) expect(seasons, n).toEqual(expect.arrayContaining(['2025', '2026']));
+  expect(errors).toEqual([]);
+});
+
 test('Undrafted players sit in the class they left college with, not the year of their first NFL stats', async ({page}) => {
   const errors = await openProspects(page, 1440);
   const got = await page.evaluate(() => {

@@ -12,9 +12,9 @@
 // Run it again after each season (from February on it includes the season just finished): players who
 // leave the rosters lose their d.js row, and with it any season only d.js had.
 //
-// Only the historical files change: all_players.js, legend_careers.js, ep_retired.js,
-// weekly_stats_retired_*.js and all_players_weekly_*.js. d.js and weekly_stats_active.js belong to the
-// daily jobs. Names follow d.js, else the spelling the site used already, else the league's; a man who
+// Only the historical files change: all_players.js, legend_careers.js, ep_retired.js, hp.js (the games' list,
+// best season per club), weekly_stats_retired_*.js and all_players_weekly_*.js. d.js and weekly_stats_active.js
+// belong to the daily jobs. Names follow d.js, else the spelling the site used already, else the league's; a man who
 // shares his name with a better known one gets his club or position in brackets. The second spellings
 // go to data/same_player.js, so search and old links still find him.
 'use strict';
@@ -57,8 +57,9 @@ const FALSE_ROWS = { 'Rodney Hampton|1989': 1, 'Ottis Anderson|1978': 1 };
 const sb = { console: { log() {}, warn() {}, error() {} }, document: { addEventListener() {} }, addEventListener() {} };
 sb.window = sb; sb.self = sb; vm.createContext(sb);
 const run = f => vm.runInContext(read(f).replace(/^(const|let)\s+/gm, 'var '), sb, { filename: f });
+const plainJs = vm.createContext({}), value = text => vm.runInContext(text, plainJs);            // one entry of a file that is not pure JSON
 const RETIRED = [1, 2, 3].map(i => 'weekly_stats_retired_' + i + '.js'), WEEKLY = [1, 2, 3, 4, 5].map(i => 'all_players_weekly_' + i + '.js');
-['team_abbr_map.js', 'd.js', 'all_players.js', 'legend_careers.js', 'ep_retired.js', 'hp.js', 'season_totals_1970_1998.js', 'weekly_stats_active.js']
+['team_abbr_map.js', 'legend_birth_years.js', 'd.js', 'all_players.js', 'legend_careers.js', 'ep_retired.js', 'hp.js', 'season_totals_1970_1998.js', 'weekly_stats_active.js']
   .concat(RETIRED, WEEKLY).forEach(run);
 
 // ---------- the real players ----------
@@ -206,7 +207,7 @@ function relist(parts, list, put) {
     const bare = line.replace(/"(?:[^"\\]|\\.)*"/g, '');
     depth += (bare.match(/[[{]/g) || []).length - (bare.match(/[\]}]/g) || []).length;
     if (depth === 0) {
-      const p = vm.runInNewContext('(' + cur.text.join('\n').replace(/,\s*$/, '') + ')');
+      const p = value('(' + cur.text.join('\n').replace(/,\s*$/, '') + ')');
       parts.push(Object.assign(cur, { name: p.name, pos: p.pos, src: p, rows: (p.career || []).filter(r => r.yr).map(r => Object.assign({}, r)), broken: (p.career || []).some(r => !r.yr) }));
       cur = null;
     }
@@ -226,7 +227,7 @@ const bare = v => Array.isArray(v) ? '[' + v.map(bare).join(',') + ']'
 WEEKLY.forEach(f => {
   const lines = read(f).split('\n').map(line => {
     const m = line.match(/^ALL_PLAYERS_WEEKLY\[("(?:[^"\\]|\\.)*")\]=(\{.*\})(;?\s*)$/);
-    return m ? { text: line, name: vm.runInNewContext(m[1]), get seasons() { return this._s || (this._s = vm.runInNewContext('(' + m[2] + ')').seasons || {}); }, set seasons(v) { this._s = v; }, end: m[3] } : line;
+    return m ? { text: line, name: value(m[1]), get seasons() { return this._s || (this._s = value('(' + m[2] + ')').seasons || {}); }, set seasons(v) { this._s = v; }, end: m[3] } : line;
   });
   const F = FILES[f] = { kind: 'ww', list: lines.filter(x => typeof x === 'object') };
   F.write = () => relist(lines, F.list, x => !x.touched ? x.text : 'ALL_PLAYERS_WEEKLY[' + JSON.stringify(x.name) + ']=' + bare({ seasons: x.seasons }) + ';');
@@ -259,7 +260,8 @@ for (const id in NAME) { nameOf[NAME[id]] = P[id]; }
 Object.values(FILES).forEach(F => F.list.forEach(e => {
   new Set(Object.values(e.own).filter(p => p && nameOf[e.name] === p)).forEach(p => { const u = uses[p.id] = uses[p.id] || {}; u[e.name] = (u[e.name] || 0) + WEIGHT[F.kind]; });
 }));
-const plain = n => n.replace(/\s*\(.*?\)\s*/g, ' ').trim(), named = {};
+const named = {}, given = {}, sameLetters = {};                // person -> card name; letters of the names given out / of the names on file
+for (const n in nameOf) (sameLetters[nm(n)] = sameLetters[nm(n)] || []).push(nameOf[n]);
 report.brackets = [];
 function kept(p) {
   if (named[p.id]) return named[p.id];
@@ -267,9 +269,10 @@ function kept(p) {
   if (!n && uses[p.id]) n = Object.entries(uses[p.id]).sort((x, y) => (KEEP[y[0]] || 0) - (KEEP[x[0]] || 0) || y[1] - x[1] || y[0].length - x[0].length)[0][0];
   if (!n) {
     n = (INFO[p.id] && INFO[p.id].display_name) || p.n;
-    const clash = Object.keys(nameOf).some(x => nm(x) === nm(n) && nameOf[x] !== p) || Object.values(named).some(x => nm(x) === nm(n));
+    const clash = (sameLetters[nm(n)] || []).some(q => q !== p) || given[nm(n)];
     if (clash) { const g = [].concat(...Object.values(p.s).map(t => t.g || [])); n += ' (' + (g.length ? club(g) : p.pos) + ')'; report.brackets.push(n + ' ' + p.id); }
   }
+  given[nm(n)] = 1;
   return named[p.id] = n;
 }
 // The club of a season = the one he played most games for.
@@ -280,10 +283,12 @@ function club(games) {
   return t;
 }
 
+const clubOf = (p, yr) => p && p.s[yr] ? p.s[yr].g ? club(p.s[yr].g) : p.s[yr].tm : '';           // for rows that came without a club
+
 // ---------- rows in each file's own format ----------
 function seasonRow(kind, p, yr) {
   const t = p.s[yr], r = { yr: +yr, gp: t.gp };
-  if (kind !== 'ep') r.tm = t.g ? club(t.g) : (t.tm || '');
+  if (kind !== 'ep') r.tm = clubOf(p, yr) || '';
   ['py', 'ptd', 'int', 'ra', 'ry', 'rtd', 'rc', 'rcy', 'rctd', 'fl'].forEach(k => { r[k] = t[k]; });
   r.fpts = t.pts; r.ppg = t.gp ? r1(t.pts / t.gp) : 0;
   if (kind === 'ap') { r.pc = t.pc; r.pa = t.pa; r.tgt = t.tgt; }
@@ -313,10 +318,11 @@ const seasonsOf = (F, e, yr) => isLog(F) ? e.seasons[yr] : e.S[yr].rows.map(i =>
 const inLegends = {};                                          // name -> years of that list
 const best = {};                                               // name -> {year: his only row that year}, filled file by file
 const COUNTS = ['py', 'ptd', 'int', 'ra', 'ry', 'rtd', 'rc', 'rcy', 'rctd', 'fl'];
-function match(n, p, yr, rows) {
+function match(n, p, yr, rows, kind) {
   const to = +yr < 1999 && p && p.s[yr] ? seasonRow('lc', p, yr) : (best[n] || {})[yr], i = rows.length > 1 ? rows.findIndex(allClubs) : 0, r = rows[i];
-  if (!to || !r || otherLeague(r) || (Math.abs((r.fpts || 0) - to.fpts) < .15 && COUNTS.every(k => (r[k] || 0) === (to[k] || 0)))) return null;
-  const x = Object.assign({}, r, { gp: to.gp, fpts: to.fpts, ppg: to.ppg }); COUNTS.forEach(k => { x[k] = to[k] || 0; });
+  const tm = kind === 'lc' && r && !r.tm && clubOf(p, yr);
+  if (!to || !r || otherLeague(r) || (!tm && Math.abs((r.fpts || 0) - to.fpts) < .15 && COUNTS.every(k => (r[k] || 0) === (to[k] || 0)))) return null;
+  const x = Object.assign({}, r, { gp: to.gp, fpts: to.fpts, ppg: to.ppg }, tm ? { tm } : {}); COUNTS.forEach(k => { x[k] = to[k] || 0; });
   if (rows.length > 1) { x.gp = Math.max(r.gp || 0, to.gp); x.ppg = r1(x.fpts / x.gp); }
   return rows.map((q, j) => j === i ? x : q);
 }
@@ -370,13 +376,16 @@ function repair(f, F) {
     }
     if (official && !isLog(F)) for (const yr in p.s) if (!by[yr] && +yr <= THROUGH && (F.kind !== 'ap' || +yr >= 1999) && real(p.s[yr])) add(yr);
     // 1999 and 2000: the box scores lack a few games. The season stats on file have them, their points did not.
+    if (F.kind === 'ap' && official) for (const yr in by) if (by[yr].rows.length === 1 && !by[yr].rows[0].tm && clubOf(p, yr)) {
+      const r = Object.assign({}, by[yr].rows[0], { tm: clubOf(p, yr) }); by[yr] = { rows: [r] }; touched = true; did('club filled in', f, n, yr + ': ' + r.tm, p);
+    }
     if (F.kind === 'ap') for (const yr in by) {
       const r = by[yr].rows[0], ref = +yr <= 2000 && official && p.s[yr]; if (!ref || !['py', 'ptd', 'ry', 'rtd', 'rc', 'rcy', 'rctd'].some(k => r[k] > ref[k])) continue;
       const pts = points(Object.assign({}, r, { tp: ref.tp, st: ref.st })); if (Math.abs(pts - r.fpts) < .15) continue;
       did('points worked out again', f, n, yr + ': ' + r.fpts + ' -> ' + pts, p); by[yr] = { rows: [Object.assign({}, r, { fpts: pts, ppg: r1(pts / r.gp) })] }; touched = true;
     }
     if (F.kind === 'lc' || F.kind === 'ep') for (const yr in by) {
-      const now = match(n, official ? p : null, yr, by[yr].rows); if (!now) continue;
+      const now = match(n, official ? p : null, yr, by[yr].rows, F.kind); if (!now) continue;
       did('season matched to the official total', f, n, yr + ': ' + by[yr].rows.map(r => r.fpts).join('+') + ' -> ' + now.map(r => r.fpts).join('+'), p); by[yr] = { rows: now }; touched = true;
     }
     if (!touched) { F.next.push([m.at, first]); return; }
@@ -388,7 +397,8 @@ function repair(f, F) {
 }
 // A changed or new entry. sameSpan: the first and last year on file still count (seasons without a stat).
 function make(F, n, p, first, years, sameSpan) {
-  const e = { name: n, touched: true, p, pos: p && (NAME[p.id] || !(first && first.pos)) ? p.pos : first.pos, line: first ? first.touched ? first.line : first : undefined };
+  const his = first && first.pos && !(p && first.own && first.own.main && first.own.main !== p);           // split off another man's entry: nothing of it is his, not even the position
+  const e = { name: n, touched: true, p, pos: p && (NAME[p.id] || !his) ? p.pos : first.pos, line: first ? first.touched ? first.line : first : undefined };
   if (isLog(F)) { e.seasons = Object.fromEntries(years); e.src = Object.assign({}, first && first.src, { pos: e.pos }); return e; }
   e.rows = [].concat(...years.map(y => y[1]));
   const all = e.rows.map(r => +r.yr), src = first && first.name === n ? first.src : null;
@@ -405,7 +415,7 @@ function addPlayers(f, F) {
   recent.forEach(p => {
     const n = kept(p), ys = Object.keys(p.s).filter(y => +y >= from && +y <= THROUGH && real(p.s[y]));
     if (there.has(n) || (F.kind === 'lc' && !ys.some(y => +y < 1999))) return;                                           // the legends list only needs who played before 1999
-    const e = make(F, n, p, null, ys.map(y => { const row = [seasonRow(F.kind, p, y)]; return [y, match(n, p, y, row) || row]; }));
+    const e = make(F, n, p, null, ys.map(y => { const row = [seasonRow(F.kind, p, y)]; return [y, match(n, p, y, row, F.kind) || row]; }));
     F.next.push(e); remember(F, e); did('player added', f, n, e.rows.length + ' seasons, ' + r1(e.rows.reduce((s, r) => s + r.fpts, 0)) + ' pts, ' + p.pos + ' ' + e.debut + '-' + e.last, p);
   });
 }
@@ -437,6 +447,81 @@ recent.forEach(p => {
   if (old) F.next[F.next.indexOf(old)] = e; else F.next.push(e);
 });
 
+// ---------- the games' list of old players ----------
+// hp.js: his best season for every club he played for. One entry per man, under the name of his card. For men who retired
+// long ago it is also the only list that gives them a card, so whoever loses the plain name to a namesake gets an entry here.
+const MODERN = {
+  'St. Louis Rams': 'Los Angeles Rams', 'San Diego Chargers': 'Los Angeles Chargers', 'Oakland Raiders': 'Las Vegas Raiders', 'Los Angeles Raiders': 'Las Vegas Raiders',
+  'Houston Oilers': 'Tennessee Titans', 'Tennessee Oilers': 'Tennessee Titans', 'Phoenix Cardinals': 'Arizona Cardinals', 'St. Louis Cardinals': 'Arizona Cardinals',
+  'Baltimore Colts': 'Indianapolis Colts', 'Boston Patriots': 'New England Patriots', 'Washington Redskins': 'Washington Commanders'
+};
+const FULL = { LA: 'Los Angeles Rams' }, today = t => MODERN[t] || t; for (const t in sb.TEAM_ABBR_MAP) if (!FULL[sb.TEAM_ABBR_MAP[t]]) FULL[sb.TEAM_ABBR_MAP[t]] = today(t);
+const fullClub = (c, yr) => { const s = yr < 1999 && (sb.SEASON_TOTALS_7098_TEAMS[c] || []).find(x => Math.max(yr, 1970) >= x[0] && yr <= x[1]); return s ? today(s[2]) : FULL[c]; };
+const bestRow = (yr, r) => { const o = { yr: +yr, gp: r.gp || 0 }; COUNTS.forEach(k => { o[k] = r[k] || 0; }); o.fpts = r.fpts; o.ppg = r.gp ? r1(r.fpts / r.gp) : 0; ['pc', 'pa', 'tgt'].forEach(k => { o[k] = r[k] || 0; }); return o; };
+function byClub(p, n) {                                         // club -> {year: row}, seasons with two clubs split where the box scores allow it
+  const out = {}, put = (t, yr, r) => { if (t) (out[t] = out[t] || {})[yr] = bestRow(yr, r); }, years = Object.assign({}, p.s, best[n]);
+  for (const yr in years) {
+    if (+yr > THROUGH || p.s[yr] && !real(p.s[yr])) continue;
+    const row = (best[n] || {})[yr], s = p.s[yr], clubs = {}; ((s && s.g) || []).forEach(g => { const t = fullClub(g.tm, +yr); (clubs[t] = clubs[t] || []).push(g); });
+    if (Object.keys(clubs).length > 1) { for (const t in clubs) { const q = sum(clubs[t]); if (real(q)) put(t, yr, Object.assign(q, { fpts: q.pts })); } continue; }
+    const r = row && !allClubs(row) && !otherLeague(row) ? row : s && !allClubs(s) ? Object.assign({}, s, { fpts: s.pts }) : null;
+    if (r) put(s && s.g ? Object.keys(clubs)[0] : fullClub(s && s.tm && !allClubs(s) ? s.tm : r.tm, +yr), yr, r);                // the official club first: many old rows have none
+  }
+  return out;
+}
+const HPF = { text: read('hp.js'), next: [] };
+{
+  const men = {}, differs = (x, y) => x.yr !== y.yr || Math.abs(x.fpts - y.fpts) >= .15 || COUNTS.some(k => (x[k] || 0) !== (y[k] || 0));
+  const add = (h, p, n) => {                                      // h: the entry on file, or null
+    const mine = byClub(p, n), was = h ? h._bestByTeam || {} : {}, now = {}, own = h ? owners(h.n, perYear(Object.values(was)), h.s) : {}, gone = [];
+    const under = (OLD[p.pfr] || OLD[p.id] || {}).tms || {}, small = new Set(Object.entries(under).map(([y, c]) => fullClub(c, +y)));   // clubs of years below that file's points floor
+    for (const t in was) {
+      const r = was[t], q = own[r.yr], c = today(t), seasons = Object.values(mine[c] || {}), alien = q && q !== p, known = p.s[r.yr] && real(p.s[r.yr]) && !allClubs(p.s[r.yr]);
+      let top = seasons.concat(!alien && !known && !(+r.yr >= 1999 && !p.old) ? [r] : []).sort((x, y) => y.fpts - x.fpts)[0];
+      const same = (mine[c] || {})[r.yr]; if (same && top && same.fpts > top.fpts - .05) top = same;
+      if (!top) { if (!small.has(c)) gone.push(c); did(alien ? 'season of a namesake dropped' : 'wrong season dropped', 'hp.js', n, t + ' ' + r.yr + ': ' + r.fpts, p); continue; }
+      if (differs(top, r)) { did('best season corrected', 'hp.js', n, t + ' ' + r.yr + ': ' + r.fpts + ' -> ' + top.yr + ': ' + top.fpts, p); now[t] = top; } else now[t] = r;
+    }
+    for (const c in mine) if (!Object.keys(was).some(t => today(t) === c) && Object.values(mine[c]).some(r => r.fpts > 0)) {
+      now[c] = Object.values(mine[c]).sort((x, y) => y.fpts - x.fpts)[0]; if (h) did('club added', 'hp.js', n, c + ' ' + now[c].yr + ': ' + now[c].fpts, p);
+    }
+    const years = [].concat(Object.keys(p.s).filter(y => real(p.s[y])), Object.keys(best[n] || {}), Object.keys(under), Object.values(now).map(r => r.yr)).map(Number).filter(y => y <= THROUGH);
+    if (!years.length) return h;
+    let [from, to] = h ? h._yrs.split('-').map(Number) : [9999, 0]; const lo = Math.min(...years), hi = Math.max(...years);
+    if (from > lo || from >= 1970 && lo - from > 2) from = lo; if (to < hi || to - hi > 2) to = hi;                              // up to two years without a stat may stay
+    const clubs = ((h && h._teams) || []).filter(t => !gone.includes(today(t))), yrs = from + '-' + to;
+    Object.keys(now).forEach(t => { if (!clubs.some(x => today(x) === today(t))) clubs.push(t); });
+    if (h && h._yrs !== yrs) did('years corrected', 'hp.js', n, h._yrs + ' -> ' + yrs, p);
+    return { n, s: h ? h.s : p.pos, _teams: clubs, _yrs: yrs, _retired: true, _bestByTeam: now };
+  };
+  sb.HP.forEach(h => {
+    const own = SKILL[h.s] ? owners(h.n, perYear(Object.values(h._bestByTeam || {})), h.s) : {}, here = nameOf[h.n];
+    const p = here && Object.values(own).includes(here) ? here : own.main;
+    if (!p || !SKILL[p.pos]) { HPF.next.push(h); return; }        // before 1970, nobody to check against
+    const n = kept(p), twin = men[p.id];
+    if (twin) { did('double dropped', 'hp.js', h.n, 'he is ' + n, p); return; }
+    men[p.id] = 1; if (n !== h.n) did('renamed', 'hp.js', h.n, '-> ' + n, p);
+    HPF.next.push(add(h, p, n));
+  });
+  const cards = new Set([].concat(sb.D.map(d => d.n), FILES['all_players.js'].next.map(e => e.name), FILES['ep_retired.js'].next.map(e => e.name), HPF.next.map(h => h.n)));
+  for (const id in NAME) {
+    const n = NAME[id].replace(/ (\(.*\)|Jr\.)$/, ''), e = !cards.has(n) && FILES['legend_careers.js'].next.find(x => x.name === n), p = e && owners(n, perYear(e.rows), '').main;
+    if (!p || !SKILL[p.pos]) continue;
+    const h = add(null, p, n); HPF.next.push(h); cards.add(n); did('player added', 'hp.js', n, h.s + ' ' + h._yrs + ', ' + h._teams.join(', '), p);
+  }
+}
+
+// ---------- birthdays ----------
+// The page takes a birthday by name, from a list new college players join every Monday. Where that is a namesake's, or
+// where two men share a name, all_players.js carries the right one.
+FILES['all_players.js'].next.forEach((e, i, l) => {
+  const p = e.p || e.own && e.own.main, born = p && INFO[p.id] && INFO[p.id].birth_date; if (!born) return;
+  const said = sb.LEGEND_BIRTH_YEARS[e.name], has = e.touched ? e.birth : e.src.birthYear;
+  if (has === born || !(NAME[p.id] || said && Math.abs(parseInt(said) - parseInt(born)) > 1)) return;
+  did('birthday corrected', 'all_players.js', e.name, (has || said || 'none') + ' -> ' + born, p);
+  l[i] = Object.assign({}, e, { touched: true, birth: born });
+});
+
 // ---------- second spellings, for search and old links ----------
 const spelling = {}, stands = new Set([].concat(...Object.values(FILES).map(F => F.next.map(e => e.name)), sb.D.map(d => d.n)));
 try { const t = read('same_player.js'); Object.assign(spelling, JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1))); } catch (e) { /* first run */ }
@@ -455,6 +540,7 @@ Object.keys(kinds).sort().forEach(k => {
 console.log('second spellings on file:', Object.keys(spelling).length, report.brackets.length ? '| new names in brackets: ' + report.brackets.join(', ') : '');
 if (WRITE && log.length) {
   for (const f in FILES) { FILES[f].list = FILES[f].next; const t = FILES[f].write(); if (t !== read(f)) fs.writeFileSync(path.join(DATA, f), t, 'utf8'); }
+  { const t = HPF.text, i = t.indexOf('['), j = t.lastIndexOf(']'), now = t.slice(0, i) + JSON.stringify(HPF.next) + t.slice(j + 1); if (now !== t) fs.writeFileSync(path.join(DATA, 'hp.js'), now, 'utf8'); }
   fs.writeFileSync(path.join(DATA, 'same_player.js'), '/* second spelling -> name of the card; written by scripts/fill_missing_seasons.js */\nwindow.SAME_PLAYER=' + JSON.stringify(spelling) + ';\n', 'utf8');
 }
 console.log(log.length ? (WRITE ? 'WROTE ' : 'would change ') + log.length + ' things on ' + new Set(log.map(x => x.id || x.name)).size + ' players' : 'Every player has one card with all his seasons.');

@@ -4265,7 +4265,7 @@ const EP_RETIRED = [
 {yr:2023,gp:15,py:0,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:27,rcy:460,rctd:3,fl:1,fpts:75.5,ppg:5},
 {yr:2024,gp:15,py:0,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:22,rcy:289,rctd:2,fl:0,fpts:51.9,ppg:3.5},
 {yr:2025,gp:3,py:0,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:3,rcy:30,rctd:0,fl:0,fpts:4.5,ppg:1.5}]},
-    {name:"Justin Watson (RB)",pos:"WR",debut:1999,last:2001,career:[
+    {name:"Justin Watson (RB)",pos:"RB",debut:1999,last:2001,career:[
 {yr:1999,gp:6,py:0,ptd:0,int:0,ra:46,ry:174,rtd:0,rc:0,rcy:0,rctd:0,fl:1,fpts:15.4,ppg:2.6},
 {yr:2000,gp:9,py:0,ptd:0,int:0,ra:53,ry:242,rtd:4,rc:10,rcy:56,rctd:0,fl:0,fpts:58.8,ppg:6.5},
 {yr:2001,gp:5,py:0,ptd:0,int:0,ra:1,ry:0,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:0,ppg:0}]},
@@ -5492,7 +5492,7 @@ const EP_RETIRED = [
 {yr:2006,gp:13,py:0,ptd:0,int:0,ra:1,ry:-6,rtd:0,rc:41,rcy:643,rctd:4,fl:1,fpts:106.2,ppg:8.2},
 {yr:2007,gp:10,py:0,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:24,rcy:317,rctd:4,fl:0,fpts:67.7,ppg:6.8},
 {yr:2008,gp:12,py:0,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:64,rcy:750,rctd:2,fl:1,fpts:117,ppg:9.8}]},
-    {name:"Matt Jones Jr.",pos:"WR",debut:2015,last:2017,career:[
+    {name:"Matt Jones Jr.",pos:"RB",debut:2015,last:2017,career:[
 {yr:2015,gp:13,py:0,ptd:0,int:0,ra:144,ry:490,rtd:3,rc:19,rcy:304,rctd:1,fl:3,fpts:106.9,ppg:8.2},
 {yr:2016,gp:7,py:0,ptd:0,int:0,ra:99,ry:460,rtd:3,rc:8,rcy:73,rctd:0,fl:2,fpts:71.3,ppg:10.2},
 {yr:2017,gp:2,py:0,ptd:0,int:0,ra:5,ry:14,rtd:0,rc:0,rcy:0,rctd:0,fl:0,fpts:1.4,ppg:0.7}]},

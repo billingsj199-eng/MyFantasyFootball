@@ -35851,7 +35851,7 @@ function _enrichFromAllPlayers() {
       sal: null, dr: null, exp: seasons, role: null, inj: null, s25: null,
       career: _bestCar, da: 999, sa: 999, idx: D.length,
       myRank: D.length + 1, round: 99, notes: '',
-      _retired: true, _debut: p.debut, _last: p.last, _slImg: imgUrl,
+      _retired: true, _debut: p.debut, _last: Math.max(p.last, ..._bestCar.map(s => s.yr || 0)), _slImg: imgUrl,
       _noPm: p.last === 2024 || p.last === 2025 || undefined, birthYear: by
     });
     _apAdded++;

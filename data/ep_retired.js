@@ -1981,7 +1981,7 @@ const EP_RETIRED = [
 {yr:2013,gp:10,py:0,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:23,rcy:456,rctd:1,fl:0,fpts:63.1,ppg:6.3},
 {yr:2014,gp:9,py:0,ptd:0,int:0,ra:0,ry:0,rtd:0,rc:8,rcy:67,rctd:0,fl:0,fpts:10.7,ppg:1.2}]},
     {name:"Santana Moss",pos:"WR",debut:2001,last:2014},
-    {name:"Mike Wallace",pos:"WR",debut:2009,last:2017,career:[
+    {name:"Mike Wallace",pos:"WR",debut:2009,last:2018,career:[
 {yr:2009,gp:16,py:0,ptd:0,int:0,ra:5,ry:48,rtd:0,rc:39,rcy:756,rctd:6,fl:1,fpts:133.9,ppg:8.4},
 {yr:2010,gp:16,py:0,ptd:0,int:0,ra:5,ry:39,rtd:0,rc:60,rcy:1257,rctd:10,fl:0,fpts:219.6,ppg:13.7},
 {yr:2011,gp:16,py:0,ptd:0,int:0,ra:5,ry:57,rtd:0,rc:72,rcy:1193,rctd:8,fl:1,fpts:207,ppg:12.9},

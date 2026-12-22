@@ -3358,6 +3358,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 <b>Career grade (0-100):</b> his four best seasons inside his first six, weighted 40 / 30 / 20 / 10. One big year and nothing else tops out at 40; two elite years reach 70.<br>
 <b>Elite season:</b> a season worth 85 or more. <b>Starter season:</b> 50 or more. <b>Empty career:</b> grade under 10.<br>
 <b>Provisional:</b> classes with fewer than four NFL seasons played out (2023, 2024) are graded on the seasons so far.<br>
+<b>Averages:</b> a career still inside its first six seasons counts at the grade such careers have usually ended at, because young players keep adding good seasons.<br>
 <b>Eligible universe:</b> all skill-position rookies from <code>HISTORICAL_DRAFT_PICKS</code> 2020-2024 (~80/yr).
 </div>
 <div class="bt-summary" id="btSummary"></div>
@@ -5823,7 +5824,7 @@ window._ensureBacktestOutcomes = (function() {
     if (promise) return promise;
     promise = new Promise(function(resolve) {
       const s = document.createElement('script');
-      s.src = 'data/backtest_outcomes.js?v=2026-04-22';
+      s.src = 'data/backtest_outcomes.js?v=2026-12-22';
       s.async = false;
       s.onload  = function() { resolve(); };
       s.onerror = function() { console.warn('[BacktestOutcomes] load failed'); resolve(); };

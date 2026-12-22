@@ -54413,7 +54413,8 @@ function gameDocFields(doc,keys) {
     // ═══ Oct 1 2026: tiers are described by the GRADED career outcome, not a hit rate ═══
     // data/jm_career_grades.js (scripts/build_outcome_grades.py): career grade 0-100 = best four of
     // the first six NFL seasons (40/30/20/10), so one big year is not a "hit". Per tier we keep the
-    // average career grade plus the share with an elite season and with 2+ starter seasons.
+    // average career grade plus the share with an elite season and with 2+ starter seasons. A career still
+    // inside its six seasons counts at the grade such careers usually end at (the 5th number, Dec 22 2026).
     const _CG = (typeof window !== 'undefined' && window.JM_CAREER_GRADES) || null;
     const _cgAll = {}, _cgPos = {};
     _tierLabels.forEach(label => { _cgAll[label] = { n: 0, sum: 0, elite: 0, steady: 0 }; _cgPos[label] = {};
@@ -54424,7 +54425,7 @@ function gameDocFields(doc,keys) {
       if (!g) return;
       const tierObj = (typeof _tierForJm === 'function') ? _tierForJm(p.jm, p.pos) : null;
       if (!tierObj || !_cgAll[tierObj.label]) return;
-      [_cgAll[tierObj.label], _cgPos[tierObj.label][p.pos]].forEach(b => { if (!b) return; b.n++; b.sum += g[0]; if (g[1] > 0) b.elite++; if (g[2] >= 2) b.steady++; });
+      [_cgAll[tierObj.label], _cgPos[tierObj.label][p.pos]].forEach(b => { if (!b) return; b.n++; b.sum += g[4] ?? g[0]; if (g[1] > 0) b.elite++; if (g[2] >= 2) b.steady++; });
     });
     const _cgOut = b => b.n ? { avg: Math.round(b.sum / b.n), n: b.n, elite: Math.round(100 * b.elite / b.n), steady: Math.round(100 * b.steady / b.n) } : null;
     window._jmTierCareer = {}; window._jmTierCareerByPos = {};
@@ -54576,6 +54577,7 @@ function gameDocFields(doc,keys) {
             tier: _btTierFor(jm, r.pos),
             elite: _isRookieElite(r),
             career: _g ? _g[0] : null,
+            careerEnd: _g ? _g[4] ?? _g[0] : null,
             eliteYrs: _g ? _g[1] : 0,
             starterYrs: _g ? _g[2] : 0,
             provisional: _g ? !!_g[3] : false,
@@ -54599,7 +54601,8 @@ function gameDocFields(doc,keys) {
     }
 
     // ═══ Oct 1 2026: the Backtest page is judged on GRADED careers, not stud / hit / bust ═══
-    // Each row carries career (0-100, best four of the first six NFL seasons, 40/30/20/10),
+    // Each row carries career (0-100, best four of the first six NFL seasons, 40/30/20/10), careerEnd (the
+    // same, but a career still under way at the grade such careers usually end at: every average uses it),
     // eliteYrs (seasons worth 85+), starterYrs (50+) and provisional (fewer than four seasons
     // played out) from data/jm_career_grades.js. One big year tops out at 40, so a player who
     // lucked into volume once no longer counts as a hit.
@@ -54615,10 +54618,10 @@ function gameDocFields(doc,keys) {
         s[r.verdict] = (s[r.verdict] || 0) + 1;
         if (r.elite) s.elite++;
         if (r.career != null) {
-          s.graded++; s.careerSum += r.career;
+          s.graded++; s.careerSum += r.careerEnd;
           if (r.eliteYrs > 0) s.eliteYr++;
           if (r.starterYrs >= 2) s.steady++;
-          if (r.career < 10) s.empty++;
+          if (r.careerEnd < 10) s.empty++;
           if (r.provisional) s.prov++;
         }
         s.players.push(r);
@@ -54633,14 +54636,14 @@ function gameDocFields(doc,keys) {
       const g = rows.filter(r => r.career != null);
       const n = g.length;
       const prov = g.filter(r => r.provisional).length;
-      const avg = n ? g.reduce((a, r) => a + r.career, 0) / n : 0;
+      const avg = n ? g.reduce((a, r) => a + r.careerEnd, 0) / n : 0;
       const el = g.filter(r => r.eliteYrs > 0).length;
       const st = g.filter(r => r.starterYrs >= 2).length;
-      const em = g.filter(r => r.career < 10).length;
+      const em = g.filter(r => r.careerEnd < 10).length;
       function pct(x, d) { return d > 0 ? Math.round(x / d * 100) + '%' : '—'; }
       return ''
         + `<div class="bt-kpi"><div class="bt-kpi-label">Sample</div><div class="bt-kpi-val">${rows.length}</div><div class="bt-kpi-sub">${n} graded · ${prov} provisional</div></div>`
-        + `<div class="bt-kpi" title="Career grade 0-100: best four of the first six NFL seasons, weighted 40 / 30 / 20 / 10"><div class="bt-kpi-label">Avg Career Grade</div><div class="bt-kpi-val" style="color:#60a5fa">${n ? avg.toFixed(0) : '—'}</div><div class="bt-kpi-sub">out of 100</div></div>`
+        + `<div class="bt-kpi" title="Career grade 0-100: best four of the first six NFL seasons, weighted 40 / 30 / 20 / 10. Careers still under way count at the grade such careers usually end at."><div class="bt-kpi-label">Avg Career Grade</div><div class="bt-kpi-val" style="color:#60a5fa">${n ? avg.toFixed(0) : '—'}</div><div class="bt-kpi-sub">out of 100</div></div>`
         + `<div class="bt-kpi" title="At least one season worth 85 or more: about a top-5 QB or top-6 RB / WR finish in points per game"><div class="bt-kpi-label">Had an Elite Season</div><div class="bt-kpi-val" style="color:var(--green)">${pct(el, n)}</div><div class="bt-kpi-sub">${el} of ${n}</div></div>`
         + `<div class="bt-kpi" title="Two or more starter-level seasons (season value 50 or more)"><div class="bt-kpi-label">Two+ Starter Seasons</div><div class="bt-kpi-val" style="color:var(--accent2)">${pct(st, n)}</div><div class="bt-kpi-sub">${st} of ${n}</div></div>`
         + `<div class="bt-kpi" title="Career grade under 10"><div class="bt-kpi-label">Empty Career</div><div class="bt-kpi-val" style="color:var(--red)">${pct(em, n)}</div><div class="bt-kpi-sub">${em} of ${n}</div></div>`;
@@ -54728,7 +54731,7 @@ function gameDocFields(doc,keys) {
           });
           inner += '</tbody></table>';
           if (sorted.some(p => p.provisional)) {
-            inner += '<div style="font-size:.7rem;color:var(--text3);margin-top:6px">* provisional: fewer than four NFL seasons played out, graded on the seasons so far</div>';
+            inner += '<div style="font-size:.7rem;color:var(--text3);margin-top:6px">* provisional: fewer than four NFL seasons played out, graded on the seasons so far (the averages count him at the grade such careers usually end at)</div>';
           }
           html += `<tr class="bt-detail-row"><td colspan="8" class="bt-detail-cell"><div class="bt-detail-inner">${inner}</div></td></tr>`;
         }
@@ -54863,7 +54866,7 @@ function gameDocFields(doc,keys) {
       const out = [];
       rows.forEach(r => {
         if (r.draftYr < 2017 || r.draftYr > 2024) return;
-        const _y = r.career != null ? r.career : r.curveScore;   // graded career outcome (curveScore only as a fallback)
+        const _y = r.careerEnd != null ? r.careerEnd : r.curveScore;   // graded career outcome (curveScore only as a fallback)
         if (_y == null || r.jm == null) return;
         out.push({ pos: r.pos, x: r.jm, y: _y, year: r.draftYr, name: r.n, pick: r.pick, verdict: r.verdict });
       });
@@ -56812,7 +56815,7 @@ function gameDocFields(doc,keys) {
             if (_cg) {
               // Average NFL career grade of past prospects in this tier (not a hit rate).
               const _cgLabel = (_posCg ? p.pos + ' ' : '') + tierLabel;
-              hitRateText = ` title="${_cgLabel}: past prospects averaged an NFL career grade of ${_cg.avg} out of 100 (${_cg.n} players, 2017-2024 classes). ${_cg.elite}% had an elite season; ${_cg.steady}% had two or more starter seasons. Career grade = best four of the first six seasons, so one big year is not enough."`;
+              hitRateText = ` title="${_cgLabel}: past prospects averaged an NFL career grade of ${_cg.avg} out of 100 (${_cg.n} players, 2017-2024 classes). ${_cg.elite}% had an elite season; ${_cg.steady}% had two or more starter seasons. Career grade = best four of the first six seasons, so one big year is not enough. Careers still under way count at the grade such careers usually end at."`;
               hitRateDisplay = ' <span style=\"opacity:.6;font-size:.6875rem\">(' + _cg.avg + ')</span>';
             } else if (_hr) {
               const _posLabel = _posHr ? p.pos + ' ' : '';
@@ -57529,7 +57532,8 @@ function gameDocFields(doc,keys) {
   // assigns tier, marks elite. Returns rows for the current pos filter.
   // ═══ Oct 1 2026: the Weight Lab backtest is judged on GRADED careers ═══
   // career = 0-100 grade from data/jm_career_grades.js (best four of the first six NFL seasons,
-  // 40/30/20/10), so a single volume year is not a "hit". Every KPI below responds to the sliders:
+  // 40/30/20/10; still under way = the grade such careers usually end at), so a single volume year is not a "hit".
+  // Every KPI below responds to the sliders:
   // the old stud / hit / bust rates were properties of the cohort and never moved.
   function _pmWlCollect(classFilter) {
     if (typeof BACKTEST_OUTCOMES === 'undefined') return [];
@@ -57563,7 +57567,7 @@ function gameDocFields(doc,keys) {
         const g = CG[pmName + '|' + yr] || CG[r.n + '|' + yr] || null;
         out.push({ name: r.n, pos: r.pos, draftYr: parseInt(yr), verdict: r.verdict, jm,
                    tierLabel: (tier ? tier.label : 'Long Shot'),
-                   career: g ? g[0] : null, eliteYrs: g ? g[1] : 0, starterYrs: g ? g[2] : 0 });
+                   career: g ? g[4] ?? g[0] : null, eliteYrs: g ? g[1] : 0, starterYrs: g ? g[2] : 0 });
       });
     });
     return out;

@@ -986,10 +986,48 @@ if (typeof COMBINE_DATA !== 'undefined') {
     2024: { "Theo Johnson": 107, "Ray Davis": 128, "Sione Vaki": 132, "Isaiah Davis": 173, "Casey Washington": 187, "Tejhaun Palmer": 191, "Dylan Laube": 208, "Ryan Flournoy": 216, "Tahj Washington": 241 },
     2026: { "Max Bredeson": 159 }
   };
-  var _wentUndrafted = { "Brock Wright": 2021, "Frank Gore Jr.": 2024, "Dane Key": 2026, "Miles Kitselman": 2026, "Noah Thomas": 2026 };
+  var _wentUndrafted = { "Brock Wright": 2021, "Frank Gore Jr.": 2024, "Dane Key": 2026, "Miles Kitselman": 2026, "Noah Thomas": 2026,
+    "Cash Jones": 2026, "Jordan Dingle": 2026, "Zach Calzada": 2026, "Maverick McIvor": 2026, "Montorie Foster Jr.": 2025 };
   function _setSlot(n, yr, pick) { var r = COMBINE_DATA[n] || (COMBINE_DATA[n] = {}); r.yr = yr; r.draft = pick; delete r.draftProj; }
+  COMBINE_DATA["Montorie Foster Jr."] = COMBINE_DATA["Montorie Foster Jr."] || COMBINE_DATA["Montorie Foster"];
   Object.keys(_slotFixes).forEach(function(yr) { Object.keys(_slotFixes[yr]).forEach(function(n) { _setSlot(n, +yr, _slotFixes[yr][n]); }); });
   Object.keys(_wentUndrafted).forEach(function(n) { _setSlot(n, _wentUndrafted[n], 'U'); });
+  // Drafted players the prospect page left out or misfiled: no position, the wrong pick or year, or a namesake's record.
+  // Picks from the draft lists, sizes and testing from the combine or his pro day. Same rule on quotes as above.
+  COMBINE_DATA["De'Angelo Henderson Sr."] = COMBINE_DATA["De'Angelo Henderson Sr."] || COMBINE_DATA["DeAngelo Henderson"];
+  delete COMBINE_DATA["DeAngelo Henderson"];  // filed without the apostrophe, so his seasons and his pick never met
+  delete COMBINE_DATA["Christopher Brooks"];  // second copy of Chris Brooks
+  delete COMBINE_DATA["Mike Williams"];       // was the 2010 Syracuse receiver
+  delete COMBINE_DATA["David Moore"];         // was a 2021 Central Michigan quarterback with some of his testing
+  var _fixed = {
+    "Mike Williams": { yr: 2017, draft: 7, school: "Clemson", pos: "WR", ht: "6-4", wt: 218, forty: 4.54, bench: 15, vert: 32.5, broad: 121, ras: 7.23, dt: "LAC" },
+    "Chad Kelly": { yr: 2017, draft: 253, school: "Mississippi", pos: "QB", ht: "6-2", wt: 228, dt: "DEN" },
+    "De'Angelo Henderson Sr.": { yr: 2017, draft: 203, pos: "RB" },
+    "David Moore": { yr: 2017, draft: 226, school: "East Central", pos: "WR", ht: "6-0", wt: 219, forty: 4.43, bench: 26, vert: 36.5, broad: 124, cone: 6.98, shuttle: 4.38, ras: 8.99, dt: "SEA" },
+    "Justin Watson": { draft: 144 },
+    "Trenton Cannon": { school: "Virginia State", pos: "RB", ht: "5-10", wt: 185, forty: 4.4 },
+    "John Ursua": { school: "Hawai'i", pos: "WR", ht: "5-9", wt: 178, forty: 4.56, bench: 17, vert: 37, broad: 120, cone: 6.77, shuttle: 4.16 },
+    "Cole McDonald": { school: "Hawai'i", pos: "QB" },
+    "Ben DiNucci": { yr: 2020, draft: 231, pos: "QB", ht: "6-2", wt: 210 },
+    "Nate Stanley": { pos: "QB" },
+    "Mike Strachan": { yr: 2021, draft: 229, pos: "WR", ht: "6-5", wt: 226, forty: 4.54, bench: 20, vert: 35, broad: 127, cone: 6.96, shuttle: 4.36 },
+    "Zach Davidson": { school: "Central Missouri", pos: "TE" },
+    "DeWayne McBride": { school: "UAB", pos: "RB" },
+    "Colton Dowell": { draft: 228, school: "UT Martin", pos: "WR", ht: "6-3", wt: 212 },
+    "Grant DuBose": { draft: 256, pos: "WR" },
+    "Bub Means": { pos: "WR" },
+    "Cash Jones": { school: "Georgia", pos: "RB" },
+    "Jordan Dingle": { school: "South Carolina", pos: "TE" },
+    "Zach Calzada": { school: "Kentucky", pos: "QB" },
+    "Maverick McIvor": { school: "Western Kentucky", pos: "QB" },
+    "Jalen Hurd": { pos: "WR" },         // a running back at Tennessee, drafted as a receiver
+    "Donaven McCulley": { pos: "WR" },   // a quarterback for one year, a receiver since
+    "Justin Jones": { pos: "RB" }
+  };
+  Object.keys(_fixed).forEach(function(n) {
+    var r = COMBINE_DATA[n] || (COMBINE_DATA[n] = {});
+    Object.keys(_fixed[n]).forEach(function(k) { r[k] = _fixed[n][k]; });
+  });
   // Played college ball again in fall 2026 (ESPN game logs), so they are 2027 seniors, not undrafted 2026 players.
   // One plain line each: the weekly stats and birthday jobs read this file and only recognize that form.
   if (!COMBINE_DATA['Braylin Presley']) COMBINE_DATA['Braylin Presley'] = { school: 'Oklahoma State', pos: 'WR', devy: true, eligYr: 2027, yr: 2027, draftProj: 'U' };

@@ -138,7 +138,7 @@ window.LEGEND_BIO={
 "Michael Vick":{h:72,w:215,dr:1,c:"Virginia Tech",j:7},
 "David Carr":{h:75,w:230,dr:1,j:8},
 "Kevin House":{h:71,w:175,j:32,dr:43},
-"Mike Williams":{h:77,w:370,dr:4,c:"Clemson",j:68},
+"Mike Williams":{h:76,w:218,c:"Clemson",j:81},
 "Roy Williams":{h:72,w:235,dr:8,j:31},
 "Jeremy Shockey":{h:77,w:252,dr:14,j:80},
 "Clinton Portis":{h:71,w:205,dr:51,j:26},

@@ -53053,9 +53053,7 @@ function gameDocFields(doc,keys) {
   // For QBs: r=+0.423 — massive signal. Improving QBs translate much better.
   // For WRs: r=-0.205 — INVERTED. Decline from high peak = game-planned against = elite.
   // For RBs/TEs: minimal signal, low weight.
-  function jmColTrajectory(name, pos) {
-    if (typeof COLLEGE_STATS === 'undefined') return null;
-    const cs = COLLEGE_STATS[name];
+  function jmColTrajectory(cs, pos) {
     if (!cs || cs.length < 2) return null;
     
     const sorted = cs.slice().sort((a,b) => (a.yr||0) - (b.yr||0));
@@ -53104,9 +53102,7 @@ function gameDocFields(doc,keys) {
   // Sub-score: Total Career College Fantasy Points → 0-100
   // RB: r=+0.340, TE: r=+0.513 — cumulative production predicts especially for TEs
   // Rewards multi-year producers over one-year wonders (TEs develop slow)
-  function jmTotalColFpts(name, pos) {
-    if (typeof COLLEGE_STATS === 'undefined') return null;
-    const cs = COLLEGE_STATS[name];
+  function jmTotalColFpts(cs, pos) {
     if (!cs || cs.length === 0) return null;
     
     let total = 0;
@@ -53133,9 +53129,8 @@ function gameDocFields(doc,keys) {
 
   // Sub-score: TE Final Season Rec YPG → 0-100
   // r=+0.447 for TEs — receiving-focused TEs translate to fantasy
-  function jmTeFinalRecYpg(name, pos) {
-    if (pos !== 'TE' || typeof COLLEGE_STATS === 'undefined') return null;
-    const cs = COLLEGE_STATS[name];
+  function jmTeFinalRecYpg(cs, pos) {
+    if (pos !== 'TE') return null;
     if (!cs || cs.length === 0) return null;
     
     const sorted = cs.slice().sort((a,b) => (a.yr||0) - (b.yr||0));
@@ -53713,6 +53708,10 @@ function gameDocFields(doc,keys) {
 
   function calcJM(p, opts) {
     opts = opts || {};
+    // v10.8: the season rows buildProspectData matched to him. Looking them up again by exact name lost three inputs for
+    // anyone filed under another spelling (Harold Fannin Jr., Mecole Hardman Jr. and others). Harness records without
+    // them still go by name.
+    const colRows = p.colRows !== undefined ? p.colRows : ((typeof COLLEGE_STATS !== 'undefined') ? COLLEGE_STATS[p.name] : null);
     // EXPERIMENT: grade every player as a devy prospect with no pick (window._JM_EXP.asDevy) -> devy
     // weight tables, no draft capital, no pick-based adjustments. Used by scripts/jm_optimize.js --devy
     // to backtest JM_DEVY_FLOOR / JM_DEVY_CEILING. Inert on the site.
@@ -53785,9 +53784,9 @@ function gameDocFields(doc,keys) {
     const breakawayScore = jmBreakaway(p.name, p.pos);
     const bigTimeScore = jmBigTime(p.name, p.pos);
     const turnoverRateScore = jmTurnoverRate(p.name, p.pos);
-    const colTrajectoryScore = jmColTrajectory(p.name, p.pos);
-    const totalColFptsScore = jmTotalColFpts(p.name, p.pos);
-    const teFinalRecYpgScore = jmTeFinalRecYpg(p.name, p.pos);
+    const colTrajectoryScore = jmColTrajectory(colRows, p.pos);
+    const totalColFptsScore = jmTotalColFpts(colRows, p.pos);
+    const teFinalRecYpgScore = jmTeFinalRecYpg(colRows, p.pos);
     const dcAgeCompositeScore = jmDcAgeComposite(p.dr, p.age, p.pos);
 
     // === ELITE PROSPECT MISSING DATA HANDLING ===
@@ -54006,7 +54005,7 @@ function gameDocFields(doc,keys) {
     // Early declare bonus: if player produced at elite level but only played 2-3 college seasons,
     // they were so good they left early — strong upside signal for RB/WR
     if (p.pos === 'RB' || p.pos === 'WR') {
-      const cs = (typeof COLLEGE_STATS !== 'undefined') ? COLLEGE_STATS[p.name] : null;
+      const cs = colRows;
       if (cs && cs.length <= 3 && cs.length >= 2 && p.bestPpg > 0) {
         const prodThresh = p.pos === 'RB' ? 14 : 11;
         if (p.bestPpg >= prodThresh && p.age != null && p.age <= 21.5) {
@@ -54074,9 +54073,10 @@ function gameDocFields(doc,keys) {
     if (p.pos === 'RB') {
       // RB: No breakout = 20% bust vs 12% hit
       if (!hasBo) bustAdj -= 3;
-      // Low YPC is a clear bust signal (5.5 busts vs 6.2 hits, 10.6% gap)
-      if (p.ypc != null && p.ypc < 5.0) bustAdj -= 4;
-      else if (p.ypc != null && p.ypc < 5.5) bustAdj -= 2;
+      // v10.8 (Dec 21 2026): the low yards-per-carry penalty (-4 under 5.0, -2 under 5.5) is gone. Yards per carry is
+      // already in the grade (efficiency input + backfield context), so it counted twice. 323 drafted backs, 2010-25:
+      // agreement with real careers .599 -> .609 without it, dropped every time a class was left out, and random
+      // players docked the same amount beat it 593 times in 600.
       // Old + no breakout
       if (isOld && !hasBo) bustAdj -= 2;
 
@@ -56167,6 +56167,8 @@ function gameDocFields(doc,keys) {
           return null;
         })()
       };
+      // not enumerable: a copy or a JSON dump of the record shouldn't carry every season along
+      Object.defineProperty(prospectRecord, 'colRows', { value: cs || null });
       // For 2026 prospects, use Firestore draft capital if available
       if (draftYr === 2026 && _dcCache[name]) {
         const dcVal = _dcCache[name];

@@ -57,6 +57,73 @@ const move = page => page.evaluate(()=>movePlayer(board[0],2));
 const writes = page => page.evaluate(()=>window.boardWrites);
 const saved = page => expect(page.locator('#btnSave')).toHaveText(/Saved/);
 
+test('weekly K and D/ST round projections, keep the K1s, and omit xFP', async ({page})=>{
+  const click = sel => page.locator(sel).first().evaluate(el=>el.click());
+  const position = pos => click('.pos-btn[data-pos="'+pos+'"]');
+  await page.waitForFunction(()=>window.SIM_PROJ_2026 && window.receiveWeek);
+  await page.evaluate(()=>{
+    window._weeklyScheduleWeek = ()=>16;
+    window.receiveWeek({exists:true,metadata:{fromCache:false},data:()=>({week:16,publishedWeek:16,assumeOutFrozenWeek:16})});
+    window.isAdmin = ()=>true;
+  });
+  await expect(page.locator('#weeklyModeTab')).toHaveClass(/active/);
+  await click('.version-tab[data-version="jacks"]');
+  await click('.rnk-statmode-btn[data-rnkstatmode="fantasy"]');
+  await position('QB');
+  await expect(page.locator('#xfpGHeader')).toBeVisible();
+  await click('#xfpGHeader');
+  const chart = require('../data/depth_charts_2026.json').teams;
+  for (const pos of ['K','DST']) {
+    await position(pos);
+    await expect(rows(page)).toHaveCount(32);
+    await expect(page.locator('#xfpGHeader')).toBeHidden();
+    await expect(page.locator('#tbody .xfpg-cell:visible')).toHaveCount(0);
+    const result = await rows(page).evaluateAll(list=>({
+      version:currentVersion, week:window._weeklyActiveWeek, sort:sortKey,
+      teams:Object.fromEntries(list.map(r=>{const d=D[+r.dataset.idx];return [teamAbbr(d.t),d.n];})),
+      invalid:list.filter(r=>{
+        const d=D[+r.dataset.idx], v=_displayProjPpg(d);
+        const text=r.querySelector('.ppg-proj-cell').innerText;
+        const rounded=(Math.round(v*10)/10).toFixed(1);
+        return v!=null && (text!==rounded || _tcvCardStats(d).slots[0].v!==rounded);
+      }).map(r=>D[+r.dataset.idx].n)
+    }));
+    expect(result.version).toBe('jacks');
+    expect(result.week).toBe(16);
+    expect(result.sort).toBe('myrank');
+    expect(result.invalid).toEqual([]);
+    const card = await rows(page).first().evaluate(r=>buildWeeklyCardView(D[+r.dataset.idx]));
+    expect(card).toContain('Weekly Projection');
+    expect(card).not.toContain('xFP /GM');
+    if (pos==='K') expect(result.teams).toEqual(Object.fromEntries(Object.entries(chart).map(([team,depth])=>[team,depth.K[0]])));
+    await page.setViewportSize({width:390,height:844});
+    await expect(page.locator('#tbody .xfpg-cell:visible')).toHaveCount(0);
+    await page.setViewportSize({width:1440,height:900});
+  }
+  await position('QB');
+  await expect(page.locator('#xfpGHeader')).toBeVisible();
+  await expect(rows(page).first().locator('.xfpg-cell')).toBeVisible();
+});
+
+test('weekly automatic injury list requires current confirmation for a stale K1 Out tag', async ({page})=>{
+  await openWeekly(page);
+  const result=await page.evaluate(()=>{
+    const k=D[versionBoards.jacks.redraft.find(i=>D[i]?.s==='K')];
+    k.inj='Back, Out';
+    k.out=2028;
+    window._weeklyOutConfirmed=()=>false;
+    const auto=()=>window._weeklyAssumeOutSeed(15,{automatic:true}).includes(k.n);
+    const pending=auto(), manual=window._weeklyAssumeOutSeed(15).includes(k.n);
+    const label=_injPill(k), starter=_kStarterBadge(k);
+    window._weeklyOutConfirmed=()=>true;
+    const confirmed=auto();
+    k.inj='';
+    return {pending,manual,confirmed,label,starter,contractOut:_kRuledOut(k)};
+  });
+  expect(result).toMatchObject({pending:false,manual:true,confirmed:true,starter:'',contractOut:false});
+  expect(result.label).toContain('Pending');
+});
+
 test('saved portfolios sync on Rankings without building a hidden dashboard or loading the archive',async({page})=>{
   const sync=id=>page.evaluate(id=>{
     const picks=['Josh Allen','Bijan Robinson','Justin Jefferson','Brock Bowers'].map((name,i)=>({name,pick:i+1}));

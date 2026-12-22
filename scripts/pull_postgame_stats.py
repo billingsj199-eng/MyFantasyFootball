@@ -16,7 +16,9 @@ What it does
   2. Sleeper /v1/stats/nfl/regular/2026/{week} for those weeks, mapped to
      D-array names the same way fetch_weekly_stats.py does. Since 2025
      Sleeper rows no longer carry team/opponent — both come from the
-     Sleeper player DB (team) + the ESPN scoreboard pairing (opp).
+     Sleeper player DB (team) + the ESPN scoreboard pairing (opp). A past
+     game keeps the team he had THAT week: from his game log, or from
+     week_teams when it has no row yet.
   3. Merge into weekly_stats_active.js, 2026 season ONLY: a fresh row
      REPLACES the existing row for that player-week (stat corrections land;
      the Tuesday script's merge is existing-wins and never touches this).
@@ -92,6 +94,8 @@ SEASON = 2026
 SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard'
 SLEEPER_PLAYERS = 'https://api.sleeper.app/v1/players/nfl'
 SLEEPER_STATS = 'https://api.sleeper.app/v1/stats/nfl/regular/{yr}/{wk}'
+SLEEPER_WEEK = ('https://api.sleeper.com/stats/nfl/{yr}/{wk}?season_type=regular'
+                '&position[]=QB&position[]=RB&position[]=WR&position[]=TE')   # carries each player's team that week
 UA = {'User-Agent': 'curl/8.4.0', 'Accept': '*/*'}
 # ESPN -> Sleeper/site abbreviations (only the ones that differ).
 ABBR_FIX = {'WSH': 'WAS', 'JAC': 'JAX', 'LA': 'LAR', 'OAK': 'LV', 'SD': 'LAC'}
@@ -257,6 +261,19 @@ def final_games(sb, week):
 
 
 # ---------------------------------------------------------------- Sleeper rows
+def week_teams(wk):
+    """{sleeper id: his team in that week's game}. The player DB only knows today's
+    team, so a player who joined the site mid-season got his earlier games under his
+    new club (2026-12-21: Devin Duvernay's 12 Arizona games as Baltimore).
+    {} when the list cannot be read: today's team is used, as before."""
+    try:
+        rows = get_json(SLEEPER_WEEK.format(yr=SEASON, wk=wk))
+        return {r['player_id']: ABBR_FIX.get(r['team'], r['team']) for r in rows if r.get('team')}
+    except Exception as e:  # noqa: BLE001
+        log('  W%d: team-by-week list not read (%s) - current teams used' % (wk, e))
+        return {}
+
+
 def build_row(pos, wk, tm, opp, s):
     fpts = round(s.get('pts_half_ppr', 0) or 0, 1)
 
@@ -299,6 +316,13 @@ def main():
     log('sleeper ids matched: %d/%d' % (len(idmap), len(targets)))
     by_sid = {sid: (name, team) for name, (sid, team) in idmap.items()}
 
+    with open(WS_JS, 'r', encoding='utf-8') as f:
+        raw = f.read()
+    head = raw[:raw.index('{')]
+    existing = json.loads(raw[raw.index('{'):raw.rindex('}') + 1])
+    yr = str(SEASON)
+    on_file = {(n, w.get('wk')): w['tm'] for n, e in existing.items() for w in e['seasons'].get(yr, []) if w.get('tm')}
+
     # week -> {name: row}
     new_rows = defaultdict(dict)
     fpa_weeks = {}   # week -> {DEF: {'opp': TM, 'QB': pts, 'RB': .., 'WR': .., 'TE': ..}}
@@ -318,6 +342,7 @@ def main():
             continue
         stats = get_json(SLEEPER_STATS.format(yr=SEASON, wk=wk))
         kept = skipped_live = 0
+        teams_then = None
         # complete-league points allowed: every Sleeper skill player whose game is FINAL
         for sid, s in stats.items():
             sp = SLEEPER_DB.get(sid) or {}
@@ -359,6 +384,13 @@ def main():
             gp = s.get('gp', 0) or 0
             if not gp and not (s.get('pts_half_ppr') or 0):
                 continue
+            # the team he had that week: from his game log, else from the weekly list
+            if (name, wk) in on_file:
+                team = on_file[name, wk]
+            else:
+                if teams_then is None:
+                    teams_then = week_teams(wk)
+                team = teams_then.get(sid) or team
             if team not in finals:
                 skipped_live += 1   # game not final yet (or player teamless)
                 continue
@@ -373,11 +405,6 @@ def main():
         time.sleep(0.2)
 
     # ------------------------------------------------------------ merge
-    with open(WS_JS, 'r', encoding='utf-8') as f:
-        raw = f.read()
-    head = raw[:raw.index('{')]
-    existing = json.loads(raw[raw.index('{'):raw.rindex('}') + 1])
-    yr = str(SEASON)
     added = replaced = unchanged = 0
     for wk, rows in new_rows.items():
         for name, row in rows.items():

@@ -121,7 +121,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/combine_data.js?v=2026-12-21-1820" as="script">
 <link rel="preload" href="data/ep_retired.js?v=2026-12-16-stats2" as="script" data-split-lazy="ep">
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-21-b28" as="script">
-<link rel="preload" href="data/d.js?v=2026-12-21-1858" as="script">
+<link rel="preload" href="data/d.js?v=2026-12-21-1905" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-21-b28">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-matchcard1">
@@ -5524,7 +5524,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
 <script src="data/_bundle_lookups.js?v=2026-12-21-b28" defer></script>
-<script src="data/d.js?v=2026-12-21-1858" defer></script>
+<script src="data/d.js?v=2026-12-21-1905" defer></script>
 <script src="data/injury_updates.js?v=2026-12-21-19" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
 <script src="data/practice_days_2026.js?v=2026-12-21-1904" defer></script>
@@ -6253,7 +6253,7 @@ window._loadWeeklyCore = function(opts) {
     'data/fpa_2026.js?v=2026-12-21-1901',
     // weekly_stats_active joined the lazy bundle 2026-07-20 (was eager defer); the ACTIVE
     // merge also still listens on mff:weeklydata (idempotent).
-    'data/weekly_stats_active.js?v=2026-12-21-1901'
+    'data/weekly_stats_active.js?v=2026-12-21-1905'
   ], 'WeeklyCore', opts).then(function() {
     try { _mergeWeeklyStatsActive(); } catch (e) { console.warn('[WeeklyCore] merge failed:', e); }
     // app.js repaints an open player card (its P-SOS boxes read fpa_2026)
@@ -6287,7 +6287,7 @@ window._loadWeeklyData = function(opts) {
     'data/all_players_weekly_4.js?v=2026-12-16-stats2',
     'data/all_players_weekly_5.js?v=2026-12-16-stats2',
     // Snap % for the player card career/game-log tables (nflverse, 2012+)
-    'data/snap_counts.js?v=2026-12-21-1901',
+    'data/snap_counts.js?v=2026-12-21-1905',
     // Route participation % (RT%) for the game log (scripts/pull_route_pct.py)
     'data/route_pct.js?v=2026-12-21-1901',
     // Team usage counts for the card TEAM tab (scripts/build_team_usage.py, nflverse pbp)

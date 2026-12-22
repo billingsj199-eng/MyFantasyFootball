@@ -91,20 +91,35 @@ def main():
     r.raise_for_status()
     teams = [(t['team']['id'], ABBR_FIX.get(t['team']['abbreviation'], t['team']['abbreviation']))
              for t in r.json()['sports'][0]['leagues'][0]['teams']]
-    charts = {}
-    misses = []
-    for tid, abbr in teams:
-        try:
-            dc = pull_team(tid)
+    charts, todo, misses = {}, teams, []
+    # ESPN drops a team now and then: ask again, then keep that team's last chart. Without it the sim
+    # loses the players it only knows from the chart (2026-12-21 6:43 PM: no IND, so no Anthony Richardson).
+    for wait in (0, 4, 10):
+        time.sleep(wait)
+        left, misses = [], []
+        for tid, abbr in todo:
+            try:
+                dc = pull_team(tid)
+                why = '' if dc else abbr
+            except Exception as e:
+                dc, why = None, f'{abbr}({e})'
             if dc:
                 charts[abbr] = dc
             else:
-                misses.append(abbr)
-        except Exception as e:
-            misses.append(f'{abbr}({e})')
-        time.sleep(0.25)
+                left.append((tid, abbr))
+                misses.append(why)
+            time.sleep(0.25)
+        todo = left
+        if not todo:
+            break
     if len(charts) < 24:
         sys.exit(f'!! only {len(charts)} teams resolved ({", ".join(misses)}) — nothing written')
+    kept = []
+    if todo and os.path.exists(OUT_JSON):
+        last = json.load(open(OUT_JSON, encoding='utf-8')).get('teams') or {}
+        kept = [a for _, a in todo if last.get(a)]
+        charts.update({a: last[a] for a in kept})
+    charts = {a: charts[a] for _, a in teams if a in charts}
     print(f'{len(charts)} teams; misses: {", ".join(misses) or "none"}')
     for abbr in ('NE', 'SEA'):
         if abbr in charts:
@@ -120,7 +135,8 @@ def main():
     open(OUT, 'w', encoding='utf-8', newline='\n').write(body)
     open(OUT_JSON, 'w', encoding='utf-8', newline='\n').write(
         json.dumps(payload, separators=(',', ':'), ensure_ascii=False))
-    print(f'data/depth_charts_2026.js written ({len(body):,} bytes, {"changed" if body != old else "no change"})')
+    print(f'data/depth_charts_2026.js written ({len(body):,} bytes, {"changed" if body != old else "no change"})'
+          + (f'; ESPN gave no chart for {", ".join(misses)}, last one kept for {", ".join(kept) or "none"}' if misses else ''))
 
 
 if __name__ == '__main__':

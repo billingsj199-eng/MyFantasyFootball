@@ -53725,7 +53725,7 @@ function gameDocFields(doc,keys) {
     // build (rankings DEVY board), and a stale entry kept the old draft-age score (Lacy 23.1 -> 1)
     // while the table already showed the corrected age.
     const cacheKey = p.name + '::' + p.pos + '::' + (p.dr == null ? '' : String(p.dr)) + '::' + (p.age == null ? '' : p.age) + '::' + (p.breakoutAge ?? '') + '::' + (p.breakoutPpg ?? '') + (_skipClassBonus ? '::base' : '');
-    if (_jmCache[cacheKey]) return _jmCache[cacheKey];
+    if (_jmCache[cacheKey] && !opts.fresh) return _jmCache[cacheKey];
 
     // Devy players use devy weight tables (no DC component) — BUT once a DC is
     // assigned (manually by admin, or via a DraftBuzz projection), switch back
@@ -56208,9 +56208,9 @@ function gameDocFields(doc,keys) {
       if (_qbRec.pos !== 'QB' || _qbRec.dr == null) continue;
       const _qp = (typeof _qbRec.dr === 'number') ? _qbRec.dr : parseInt(_qbRec.dr);
       if (isNaN(_qp) || _qp < 2 || _qp > 6) continue;
-      const _ckey = _qbRec.name + '::' + _qbRec.pos + '::' + String(_qbRec.dr);
-      delete _jmCache[_ckey];  // bust pre-bonus cache entry
-      const _r2 = calcJM(_qbRec);
+      // fresh = ignore the cached pre-bonus grade. This used to delete the cache entry by a key that stopped matching
+      // when age joined the key (Sep 30 2026), so a first visit showed 7 QBs without the bonus (Maye 84, not 90).
+      const _r2 = calcJM(_qbRec, { fresh: true });
       if (_r2 && typeof _r2 === 'object') {
         _qbRec.jm = _r2.jm;
         _qbRec.jmFloor = _r2.floorFinal;

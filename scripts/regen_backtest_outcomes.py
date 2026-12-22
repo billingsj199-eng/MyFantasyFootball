@@ -13,6 +13,12 @@ What changes
     season, the class drafted in `season` enters as rookies / pending),
   * everything else is copied byte-for-byte from the current file.
 
+Scoring
+  Full PPR in every season: the stored seasons and the verdict lines (70/45/22) were
+  built on it. The weekly files give 0.5 per catch, so regular_season() adds the other
+  half. 2025 was once stored in half PPR because nothing checked that, so main() reads
+  the points per catch off the files first and stops (exit 4) if they are not 0.5.
+
 Verdict formula
   The original curve formula is not in the repo; generate_extended_backtest.py
   carries a reconstruction that agrees with the stored verdicts only ~70% of the
@@ -35,6 +41,7 @@ import json
 import os
 import re
 import shutil
+import statistics
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -46,6 +53,7 @@ OUT = "data/backtest_outcomes.js"
 INDEX_HTML = "index.html"
 THRESH = [("stud", 70), ("hit", 45), ("contributor", 22)]
 FIRST_COHORT = 2017
+FILE_CATCH = 0.5        # what the weekly files give for a catch; full PPR gives 1
 
 
 def verdict_of(score):
@@ -91,9 +99,28 @@ def make_mapper(bp):
     return f
 
 
+def catch_points(weekly):
+    """{season: points a catch is worth in the weekly files}, from the games in which a
+    player did nothing but catch passes."""
+    got = {}
+    for rec in weekly.values():
+        seasons = rec.get("seasons") if isinstance(rec, dict) else None
+        for yr, weeks in (seasons or {}).items():
+            for w in weeks if isinstance(weeks, list) and str(yr).isdigit() else []:
+                if w.get("rec") and not any(w.get(k) for k in ("ry", "rtd", "py", "ptd", "int", "fl")):
+                    pts = (w.get("fpts") or 0) - 0.1 * (w.get("rcy") or 0) - 6 * (w.get("rctd") or 0)
+                    got.setdefault(str(yr), []).append(pts / w["rec"])
+    return {yr: statistics.median(v) for yr, v in got.items()}
+
+
+def full_ppr(week):
+    return dict(week, fpts=(week.get("fpts") or 0) + (1 - FILE_CATCH) * (week.get("rec") or 0))
+
+
 def regular_season(rec):
     """The game logs of some players also hold their playoff games, as the weeks after the
-    schedule (from 19 since 2021, from 18 before): they are no part of a season."""
+    schedule (from 19 since 2021, from 18 before): they are no part of a season. The games
+    that stay come back in full PPR."""
     if not isinstance(rec, dict) or not isinstance(rec.get("seasons"), dict):
         return rec
     out = {}
@@ -103,6 +130,7 @@ def regular_season(rec):
             weeks = [w for w in weeks if not w.get("po") and (w.get("wk") or 0) <= last]
             if not weeks:
                 continue
+            weeks = [full_ppr(w) for w in weeks]
         out[yr] = weeks
     return dict(rec, seasons=out)
 
@@ -129,6 +157,13 @@ def main():
     data = gb.load_all_data()
     old = data["backtest"]
     weekly = dict(data["weekly_retired"]); weekly.update(data["weekly_active"])
+    per_catch = catch_points(weekly)
+    odd = {yr: round(p, 2) for yr, p in per_catch.items()
+           if FIRST_COHORT <= int(yr) <= season and abs(p - FILE_CATCH) > 0.05}
+    if odd:
+        print("ERROR: the weekly files should give %.1f per catch, but give %s - fix FILE_CATCH or the files first (exit 4)" % (FILE_CATCH, odd))
+        return 4
+    print("scoring: full PPR (weekly files give %.1f per catch in every season, +%.1f added)" % (FILE_CATCH, 1 - FILE_CATCH))
     weekly = {n: regular_season(r) for n, r in weekly.items()}
     wk_nrm = {nrm(k): k for k in weekly}
     cb_nrm = {nrm(k): k for k in data["combine"]}
@@ -250,6 +285,7 @@ def main():
         "//   stud >= 70 | hit >= 45 | contributor >= 22 | bust < 22\n"
         "//   pending = window still open with < 2 qualifying seasons\n"
         "// Window: years 1-3 for RB/WR/TE, years 1-4 for QB. Min 6 GP per season to qualify. Current season: %d\n"
+        "// Points per game and ranks are full PPR in every season.\n"
     ) % (FIRST_COHORT, season, pct, len(pairs), season)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write(header + "const BACKTEST_OUTCOMES = " + json.dumps(new, separators=(",", ":"), ensure_ascii=False) + ";\n")

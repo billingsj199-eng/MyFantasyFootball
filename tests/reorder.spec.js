@@ -34,6 +34,9 @@ async function setupBoard(page) {
   });
   await page.goto('/#rankings');
   await page.waitForFunction(()=>window._mineMetaState==='ready' && !window._personalBoardLoading);
+  // These edits are to this season's Redraft, which shows where 2027 Redraft can't be read. This database
+  // never answers, so say so now instead of letting the page find out after 3 seconds.
+  await page.evaluate(()=>{_s27.down=true;window._weeklyAdminCheck();});
   await page.click('#whMine');
   await expect(page.locator('#btnSave')).toHaveText(/Autosave/);
 }

@@ -12664,6 +12664,11 @@ function render() {
   }
   if (currentMode==='redraft' && !_is27() && _s27AutoOpen()) return;   // painted as 2027 REDRAFT
   if (window._weekPending && !window._modeUserPicked && !_is27() && !document.body.classList.contains('mff-embed')) {
+    // 3 seconds and no answer from the database: REDRAFT needs nothing from it, 2027 REDRAFT would.
+    if (currentMode==='redraft' && window._weekUsingSnapshot && !prefersWeeklyBoard() && _s27Stands()) {
+      _s27.down=true;
+      window._weeklyAdminCheck?.();
+    }
     if (currentMode==='weekly' || (currentMode==='redraft' && (prefersWeeklyBoard() || _s27Stands()))) {
       boardPending=true;
       document.getElementById('statsBar').textContent='Loading rankings…';

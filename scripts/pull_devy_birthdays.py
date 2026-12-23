@@ -115,14 +115,21 @@ def wiki_get(url, **params):
     raise NoAnswer(url)
 
 
+def _plays_football(desc, wikitext=""):
+    """Is the page about an American football player? The word alone is not enough: Nick Townsend (TE, Texas)
+    got the birthday of a Stanford basketball player whose uncle played football (2026-12-22), and
+    "association football player" is soccer. The one-line description or the page's info box decides."""
+    return bool(re.search(r"\b(?:american|canadian|college|gridiron) football\b", desc or "", re.I)
+                or re.search(r"\{\{\s*infobox[ _]+(?:college football|gridiron|nfl|cfl)\b", wikitext, re.I))
+
+
 def wikidata(name, pos):
     try:
         s = wiki_get("https://www.wikidata.org/w/api.php", action="wbsearchentities", search=name, language="en", format="json", limit=6)
     except (requests.RequestException, ValueError):
         return None
     for e in s.get("search", []):
-        d = (e.get("description") or "").lower()
-        if "football" not in d:
+        if not _plays_football(e.get("description")):
             continue
         try:
             ent = wiki_get("https://www.wikidata.org/wiki/Special:EntityData/%s.json" % e["id"])["entities"][e["id"]]
@@ -151,11 +158,12 @@ def wikipedia(name, pos):
         if _norm_name(re.sub(r"\s*\(.*?\)\s*$", "", title)) != want:
             continue
         try:
-            j = wiki_get(api, action="query", prop="revisions", rvprop="content", rvslots="main", titles=title, format="json", formatversion=2)
-            wt = j["query"]["pages"][0]["revisions"][0]["slots"]["main"]["content"]
+            j = wiki_get(api, action="query", prop="revisions|description", rvprop="content", rvslots="main", titles=title, format="json", formatversion=2)
+            page = j["query"]["pages"][0]
+            wt = page["revisions"][0]["slots"]["main"]["content"]
         except (requests.RequestException, ValueError, KeyError, IndexError):
             continue
-        if "football" not in wt.lower():
+        if not _plays_football(page.get("description"), wt):
             continue
         m = re.search(r"\{\{\s*[Bb]irth[ _]date(?:[ _]and[ _]age)?\s*\|\s*(?:mf=\w+\s*\|\s*|df=\w+\s*\|\s*)?(\d{4})\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})", wt)
         if m:

@@ -151,17 +151,19 @@ test('free, premium and Jack see the same ranks and numbers in every view',async
         if (rankingScoringFmt!==fmt) document.querySelector('[data-rnkscoring="'+fmt+'"]').click();
         if (filter!==pos) document.querySelector('#pageRankings .pos-btn[data-pos="'+pos+'"]').click();
         render();
-        // Tier banners without the points in their names, then each row: free visitors have no JACK'S column.
-        const out=[]; let tier='';
+        // The tier over each row, then the row: free visitors have no JACK'S column.
+        const out=[], tiers=[]; let tier='';
         for (const tr of document.getElementById('tbody').rows) {
-          if (tr.classList.contains('tier-row')) tier=tr.querySelector('.tier-badge').textContent;
+          if (tr.classList.contains('tier-row')) tiers.push([tier=tr.querySelector('.tier-badge').textContent,tr.querySelector('.tier-badge + *')?.textContent.trim(),[]]);
           else if (tr.dataset.idx) {
+            const r=_s27.byIdx.get(+tr.dataset.idx);
+            if (ver==='sim27' && tiers.length) tiers[tiers.length-1][2].push(Math.round(_s27F(r).total));
             const skip=ver==='sim27' ? '.cons-cell,.diff-cell' : 'x';
             out.push([tier,...[...tr.cells].filter(td=>!td.matches(skip) && !td.querySelector('input,.drag-handle') && getComputedStyle(td).display!=='none')
               .map(td=>td.innerText.replace(/\(\d+\)/g,'').replace(/\s+/g,' ').trim())].join('|'));
           }
         }
-        return {out,count:getFiltered().length,wall:!!document.getElementById('premiumWallRow')};
+        return {out,tiers,count:getFiltered().length,wall:!!document.getElementById('premiumWallRow')};
       },{ver,sf,fmt,pos})));
       const cap=pos==='ALL' ? 36 : 12, all=sizes[key][pos] || 0, own=lists[key].filter(e=>e[3].includes(pos==='ALL' ? 'a' : pos==='ROOKIE' ? 'r' : 'p')).length;
       if (free.out.length!==Math.min(cap,all) || free.wall!==all>cap || premium.wall || own<free.out.length || premium.count!==all) problems.push([view,free.out.length,free.wall,premium.count,all]);
@@ -169,6 +171,15 @@ test('free, premium and Jack see the same ranks and numbers in every view',async
         compared++;
         if (row!==premium.out[i] || row!==jack.out[i]) problems.push([view,i,row,premium.out[i],jack.out[i]]);
       });
+      if (ver!=='sim27') continue;
+      // The same tiers for all three. A position's say the points of exactly their players (to a free visitor
+      // only when all of them are free); on the mixed lists points would say nothing, so there are none.
+      if (JSON.stringify(premium.tiers)!==JSON.stringify(jack.tiers)) problems.push([view,'premium and Jack see other tiers']);
+      if (!free.tiers.length || free.tiers.some(([,name],i)=>![premium.tiers[i][1],premium.tiers[i][1].split(' · ')[0]].includes(name))) problems.push([view,free.tiers.map(t=>t[1]),premium.tiers.map(t=>t[1])]);
+      for (const [,name,points] of premium.tiers) {
+        const hi=Math.max(...points), lo=Math.min(...points), said=pos==='ALL' || pos==='ROOKIE' || name==='DEEP BENCH' ? '' : ' · '+(hi===lo ? hi : hi+' to '+lo)+' PTS';
+        if (!/^(ELITE|TIER [A-Z]|DEEP BENCH)$/.test(name.replace(said,'')) || !name.endsWith(said)) problems.push([view,name,said]);
+      }
     }
   }
   expect(problems.slice(0,5)).toEqual([]);

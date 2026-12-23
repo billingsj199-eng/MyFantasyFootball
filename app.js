@@ -14982,7 +14982,8 @@ const _s27 = {
   unmatched: 0, placeholders: 0,
   perFmt: false,       // file has the PPR / STD columns (else half-PPR only)
   who: '',             // whose copy is on screen or on its way: 'admin' (Jack) | 'full' (premium) | 'free' ('' = not asked yet)
-  free: null,          // the free copy's own ranks and tiers ({ lists, tiers, size, maps }): they can't be worked out from its few rows
+  free: null,          // the free copy's own ranks ({ lists, size, maps }): they can't be worked out from its few rows
+  tiers: null,         // a visitor's copy: its SIM MODEL tiers (_s27TiersFor)
   hasJacks: false,     // a visitor's copy carries Jack's order (he has saved one)
   refused: false, retried: false,   // premium the server could not confirm, and whether it was asked again
   auto: false,         // opened by the page itself (_s27AutoOpen)...
@@ -15253,48 +15254,26 @@ function _s27SortVal(d, k) {
   const v = k === 'prev' ? _s27Cell(d, r).prev : _s27F(r)[k];
   return v != null ? v : -Infinity;
 }
-// SIM MODEL tier banners: natural breaks (same Jenks fit as SIM VOR) in the 2027 season totals,
-// over the view's full list in board order — overall on ALL / FLEX / ROOKIES, per position on a
-// position pill. Membership is per player, so search / TEAMS / TOP N keep each player's real tier.
-// (Jack's 2027 board has its own hand-made tiers, like every editable board.) The free copy brings the
-// breaks with it: they need the whole list.
+// SIM MODEL tier banners: natural breaks (same Jenks fit as SIM VOR) over the view's full list in board
+// order. A position pill breaks on the 2027 season totals and says them; ALL / FLEX / ROOKIES on points
+// above replacement, what the overall list is ranked by (a quarterback's total says nothing next to a
+// receiver's). A player's rank decides his tier, so search / TEAMS / TOP N keep each player's real one.
+// (Jack's 2027 board has its own hand-made tiers, like every editable board.) The visitors' copies bring
+// their breaks: they don't hold everything it takes (tiersOf in the server's redraft27.js, the same sums).
 function _s27TiersFor(data) {
   if (!_s27.rows) return [];
-  const posView = ['QB', 'RB', 'WR', 'TE'].includes(filter);
-  const key = _s27.boardKey + ':' + currentMode + ':' + (posView ? filter : 'ALL');
-  if (_s27.free) {
-    if (!_s27.tierCache || _s27.tierCache.key !== key) {
-      const cuts = ((_s27.free.tiers[(_s27Sf() ? 'sf|' : '1qb|') + _s27FmtUsed()] || {})[posView ? filter : 'ALL'] || [])
-        .map(([from, label, name]) => ({ from, label, name })), tierOf = new Map();
-      _free27('sim27').forEach((e, i) => {
-        const at = posView ? e.pos : e.rank, t = cuts.filter(c => c.from <= at).pop();
-        if (t && (!posView || D[i].s === filter)) tierOf.set(i, t);
-      });
-      _s27.tierCache = { key, tierOf };
-    }
-  } else if (!_s27.tierCache || _s27.tierCache.key !== key) {
-    const list = [];
-    (versionBoards.sim27[currentMode] || []).forEach(i => {
+  const view = ['QB', 'RB', 'WR', 'TE'].includes(filter) ? filter : 'ALL', sf = _s27Sf();
+  const key = _s27.boardKey + ':' + currentMode + ':' + view;
+  if (!_s27.tierCache || _s27.tierCache.key !== key) {
+    const list = [], tierOf = new Map();   // list: [player, rank in this view, what it breaks on]
+    if (_s27.free) _free27('sim27').forEach((e, i) => list.push(view === 'ALL' ? [i, e.rank] : [i, D[i].s === view ? e.pos : 0]));
+    else (versionBoards.sim27[currentMode] || []).forEach(i => {
       const r = _s27.byIdx.get(i);
-      if (!r || (posView && D[i].s !== filter)) return;
-      const t = _s27F(r).total;
-      if (t != null) list.push([i, t]);
+      if (r && (view === 'ALL' || D[i].s === view)) list.push([i, list.length + 1, view !== 'ALL' ? _s27F(r).total : sf ? r.sfVor : _s27F(r).vor]);
     });
-    const cap = posView ? ((filter === 'QB' || filter === 'TE') ? 36 : 72) : 150;
-    const top = list.slice(0, cap);
-    const cuts = top.length ? _vorJenks(top.map(x => x[1])) : [];
-    const tierOf = new Map();
-    cuts.forEach((c, j) => {
-      const end = j + 1 < cuts.length ? cuts[j + 1] : top.length;
-      const lab = TIER_LABELS[j] || ('T' + j);
-      const hi = Math.round(top[c][1]), lo = Math.round(top[end - 1][1]);
-      const obj = { label: lab, name: (j === 0 ? 'ELITE' : 'TIER ' + lab) + ' · ' + (hi !== lo ? Math.max(hi, lo) + ' to ' + Math.min(hi, lo) : hi) + ' PTS' };
-      for (let k = c; k < end; k++) tierOf.set(top[k][0], obj);
-    });
-    if (list.length > top.length) {
-      const deep = { label: TIER_LABELS[cuts.length] || ('T' + cuts.length), name: 'DEEP BENCH' };
-      list.slice(top.length).forEach(x => tierOf.set(x[0], deep));
-    }
+    const cuts = (_s27.tiers ? (_s27.tiers[(sf ? 'sf|' : '1qb|') + _s27FmtUsed()] || {})[view] || [] : _s27Cuts(list, view))
+      .map(([from, label, name]) => ({ from, label, name }));
+    list.forEach(([i, at]) => { const t = cuts.filter(c => c.from <= at).pop(); if (t) tierOf.set(i, t); });
     _s27.tierCache = { key, tierOf };
   }
   const tierOf = _s27.tierCache.tierOf;
@@ -15308,6 +15287,17 @@ function _s27TiersFor(data) {
     prev = t;
     out.push({ id: 's27_' + out.length, label: t.label, name: t.name, afterRank: positional ? i + 1 : d.myRank });
   });
+  return out;
+}
+// One full list's tiers, [[first rank, label, name]].
+function _s27Cuts(list, view) {
+  const ranked = list.filter(x => x[2] != null), top = ranked.slice(0, view === 'ALL' ? 150 : view === 'QB' || view === 'TE' ? 36 : 72);
+  const cuts = top.length ? _vorJenks(top.map(x => x[2])) : [];
+  const out = cuts.map((c, j) => {
+    const pts = top.slice(c, cuts[j + 1]).map(x => Math.round(x[2])), hi = Math.max(...pts), lo = Math.min(...pts), label = TIER_LABELS[j];
+    return [top[c][1], label, (j === 0 ? 'ELITE' : 'TIER ' + label) + (view === 'ALL' ? '' : ' · ' + (hi !== lo ? hi + ' to ' + lo : hi) + ' PTS')];
+  });
+  if (ranked.length > top.length) out.push([ranked[top.length][1], TIER_LABELS[cuts.length], 'DEEP BENCH']);
   return out;
 }
 
@@ -15601,7 +15591,8 @@ function _s27SetRows(rows, info) {
 // A visitor's copy (sim2027.js): premium the whole board, everyone else the free part with its own ranks.
 function _s27SetShared(rows, info) {
   const data = info.data || {}, jk = data.jacks || null;
-  _s27.free = info.tier === 'free' ? { lists: data.lists || {}, tiers: data.tiers || {}, size: data.size || {}, maps: {} } : null;
+  _s27.free = info.tier === 'free' ? { lists: data.lists || {}, size: data.size || {}, maps: {} } : null;
+  _s27.tiers = data.tiers || {};
   _s27.hasJacks = !!(jk && jk.redraft);
   _s27.refused = !!info.refused;
   // `ready` stays false: only Jack's own copy can be edited (canEdit) or saved.
@@ -15788,7 +15779,7 @@ function _s27Audience() {
 }
 function _s27Drop() {
   Object.assign(_s27, { rows: null, byIdx: new Map(), unmatched: 0, placeholders: 0, perFmt: false, loaded: false, failed: false, facts: null,
-    draftOpen: false, ppgRk: new Map(), boardKey: null, tierCache: null, free: null, hasJacks: false, refused: false, retried: false, synced: false });
+    draftOpen: false, ppgRk: new Map(), boardKey: null, tierCache: null, free: null, tiers: null, hasJacks: false, refused: false, retried: false, synced: false });
   _s27.gen++;
   D.forEach(d => { if (d._s27Only) d.myRank = d.myPosRank = null; });   // they stay in D, off every board, so renumber() would not reach them
   ['sim27', 'jacks27'].forEach(v => Object.keys(versionBoards[v]).forEach(m => {

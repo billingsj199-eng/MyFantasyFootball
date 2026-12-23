@@ -530,6 +530,21 @@ test('Daily Fantasy Trivia retries a missing edition without using the attempt',
   expect(await page.evaluate(()=>MffArcade.profile().xp)).toBe(0);
 });
 
+test('A cutout of the wrong man never reaches a visitor',async({page})=>{
+  await page.goto('/');
+  await page.waitForFunction(()=>window._mffHeadshotChain&&window.CUTOUT_TEAMS);
+  const got=await page.evaluate(()=>({
+    phipps:window._mffHeadshotChain('Mike Phipps',{team:'CLE'}),
+    johnson:window._mffHeadshotChain('Chad Johnson',{team:'NE'}),
+    ok:['chad-johnson/NE','mike-phipps/CLE','chad-johnson/CIN'].map(k=>window._mffCutoutOk('img/cutouts/'+k+'.webp')),
+  }));
+  // The Browns photo shows Greg Pruitt (#34), the Patriots one a hockey goalie of the same name.
+  expect(got.phipps.join()).not.toContain('img/cutouts/');
+  expect(got.johnson).toContain('img/cutouts/chad-johnson/CIN.webp');
+  expect(got.johnson).not.toContain('img/cutouts/chad-johnson/NE.webp');
+  expect(got.ok).toEqual([false,false,true]);
+});
+
 test('NFL Trivia has photo-backed choices and an accessible, scored daily replay',async({page})=>{
   // Outside the published edition window, exercise the archive fallback.
   await page.clock.setFixedTime(new Date('2026-01-12T17:00:00Z'));

@@ -667,7 +667,19 @@ window._thumbHeadshotUrl = function(url) {
     desean-jackson/LV greg-jennings/MIN james-robinson/NYJ lesean-mccoy/KC
     peyton-hillis/NYG richard-rodgers/PHI steven-jackson/ATL vance-mcdonald/SF
   `.trim().split(/\s+/));
-  window._mffPortraitOk = src => !skipPortrait.has(String(src || '').replace(/^.*img\/cutouts\//,'').replace(/\.webp$/,''));
+  // Cutouts of somebody else (a group photo cut around the wrong man, a namesake from another sport) or
+  // in another team's jersey, found 2026-12-22. No layout shows these: the next picture in line or his
+  // initials stand in. The list lives here so that rebuilding the cutouts cannot bring them back.
+  const wrongCutout = new Set(`
+    aaron-jones/GB cam-sims/WAS chad-johnson/NE chester-taylor/MIN d-j-ware/TB darrell-henderson/LAR
+    foster-moreau/LV garrett-wolfe/CHI josh-gordon/SEA michael-crabtree/LV mike-phipps/CLE
+    omarion-hampton/LAC peyton-barber/LV racey-mcmath/TEN ronnie-brown/MIA santonio-holmes/NYJ
+    seth-roberts/LV torrey-smith/BAL trent-richardson/IND trent-taylor/SF treylon-burks/TEN
+    xavier-worthy/KC
+  `.trim().split(/\s+/));
+  const cutoutKey = src => String(src || '').replace(/^.*img\/cutouts\//,'').replace(/\.webp$/,'');
+  window._mffCutoutOk = src => !wrongCutout.has(cutoutKey(src));
+  window._mffPortraitOk = src => window._mffCutoutOk(src) && !skipPortrait.has(cutoutKey(src));
   function cutoutFor(slugs, team, portrait) {
     const ct = window.CUTOUT_TEAMS;
     if (!ct) return '';
@@ -676,7 +688,7 @@ window._thumbHeadshotUrl = function(url) {
       const v = ct[s];
       if (!v) continue;
       const teams = Array.isArray(v) ? v : [v];
-      const list = portrait ? teams.filter(t => !skipPortrait.has(s + '/' + t)) : teams;
+      const list = teams.filter(t => !wrongCutout.has(s + '/' + t) && !(portrait && skipPortrait.has(s + '/' + t)));
       if (!list.length) continue;
       let pick = list[0];
       if (want.length) {
@@ -34753,7 +34765,7 @@ window.MffArcade.watch();
     const by = {}, mk = b => ({ url: b.src || b.url, cutout: true, credit: b.credit || '' });
     Object.keys(ent.byTeam).forEach(k => {
       const b = ent.byTeam[k];
-      if (b && (!b.yr || !r.debut || !r.last || (b.yr >= r.debut - 1 && b.yr <= r.last + 1))) by[k] = b;
+      if (b && window._mffCutoutOk(b.src || b.url) && (!b.yr || !r.debut || !r.last || (b.yr >= r.debut - 1 && b.yr <= r.last + 1))) by[k] = b;
     });
     const t = canonTm(r.tm);
     if (t && by[t]) return mk(by[t]);

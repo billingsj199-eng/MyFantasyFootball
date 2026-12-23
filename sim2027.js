@@ -1,27 +1,28 @@
-/* 2027 REDRAFT — admin-only data for the board (2026-11-21; a real, editable board 2026-11-24;
- * the site's redraft board, laid out like the others, 2026-12-22).
+/* 2027 REDRAFT: the data behind the board (2026-11-21 Jack's private view; 2026-11-24 a real, editable
+ * board; 2026-12-22 the site's redraft board, laid out like the others and open to visitors).
  *
- * Loaded on demand by the 2027 REDRAFT tab in the rankings Format row (_sim2027Open in app.js), which
- * only un-hides for admins. The board itself is the normal rankings table; app.js runs it as two
- * versions (see "2027 REDRAFT" in app.js): `sim27` = the Sim Lab 2027 file (read-only, computed) and
- * `jacks27` = Jack's own 2027 order (editable, saved with the normal SAVE button). This file only
- *   - reads the private sim file from Firestore (admin_sims/rankings_2027, field `csv`), parses
- *     it into rows and hands them to app.js (opts.onRows),
- *   - reads / writes Jack's 2027 board (admin_sims/jacks_2027: `data` = the same JSON shape as
- *     rankings/jacks-official, `prev` = the save before it) and hands it to app.js (opts.onJacks),
+ * Loaded on demand by the 2027 REDRAFT tab in the rankings Format row (_sim2027Open in app.js). The
+ * board itself is the normal rankings table; app.js runs it as two versions (see "2027 REDRAFT"
+ * there): `sim27` = the Sim Lab 2027 file (read-only, computed) and `jacks27` = Jack's own 2027 order
+ * (his to edit, saved with the normal SAVE button). This file only
+ *   - Jack: reads the private sim file (admin_sims/rankings_2027, field `csv`) and his board
+ *     (admin_sims/jacks_2027: `data` = the same JSON shape as rankings/jacks-official, `prev` = the
+ *     save before it), and writes both,
+ *   - everyone else: reads one published copy, rankings_2027/full (premium) or rankings_2027/free
+ *     (only the players inside the free cut-offs),
  *   - draws what has to be said above the table: a file preview with SAVE / DISCARD, a problem, and
- *     the empty / locked / loading messages (on the sim board the table is hidden while there is no
- *     file). In normal use there is nothing there, as on every other board. LINEUP, OPTIONS and the
- *     data line under the controls are app.js.
+ *     the empty / loading messages. In normal use there is nothing there, as on every other board.
+ *     LINEUP, OPTIONS and the data line under the controls are app.js.
  * This file is public like the rest of the static site, but it contains NO ranking data. The
- * numbers and Jack's order live in Firestore, and firestore.rules lets only Jack's verified Google
- * account read or write that collection (isJack()). Anyone else gets "permission denied" whatever
- * they do in the browser. Never commit the rankings CSV/JSON to this repo: it would be public.
+ * numbers and Jack's order live in Firestore. firestore.rules lets only Jack's verified Google
+ * account near admin_sims (isJack()), gives rankings_2027/full to premium and /free to anyone; the
+ * server makes both copies after every save (functions redraft27.js) and nobody can write them.
+ * Never commit the rankings CSV/JSON to this repo: it would be public.
  *
  * Updating the sims: on the tab, OPTIONS > UPDATE SIM FILE -> choose the CSV the Sim Lab refresh wrote
  * (sim_lab\preseason2027\output\2027_inhouse_early.csv), check the preview board, then SAVE SIM FILE.
  * Updating Jack's ranks: JACK'S RANKS on the Model row, drag / tier as on any board, then the
- * page's SAVE button.
+ * page's SAVE button. Either save reaches visitors by itself.
  *
  * CSV columns read: name, pos, team, age, games, ppg26, p_bench, sf12_rank, provisional / rookie,
  * rec_pg; half-PPR ppg, total, tot_p10, tot_p90, rank, pos_rank; and when present the same six with
@@ -29,20 +30,20 @@
  * a15_rookies.py, placed from JM score only until the draft): jm, school, class_status,
  * implied_round, p_drafted. Unknown columns are ignored.
  *
- * API: window.MFFSim2027.mount(containerEl, {onRows(rows|null, {perFmt, preview, facts, pending, error}),
- *                                            onJacks({exists,data,updatedAt}|{local}|{error}),
- *                                            hasRows() = keep what is on screen while the file is read,
- *                                            holdFeed() = Jack has unsaved edits})
+ * API: window.MFFSim2027.mount(containerEl, {
+ *          viewer() = asked once the sign-in is known: 'admin' (Jack) | 'full' (premium) | 'free',
+ *          onRows(rows|null, {perFmt, preview, facts, pending, error}), onJacks({exists,data,updatedAt}|{error}),
+ *          onShared(rows, {perFmt, facts, tier, jacksAt, data, refused}) = a visitor's copy,
+ *          onSaved() = the sim file was saved, hasRows() = keep what is on screen while it is read again,
+ *          holdFeed() = Jack has unsaved edits, wait = ms before a visitor is told it isn't loading})
  *      .unmount() / .setView('sims'|'jacks', problemText) / .openFile() / .resumeFeed()
  *      .saveJacks(json) -> Promise<updatedAt | false>   (false = declined the newer-save warning)
  */
 (function () {
   'use strict';
   var ADMIN_EMAILS = ['billingsj199@gmail.com']; // shown-or-hidden only; the real lock is firestore.rules
-  var COLL = 'admin_sims', DOC = 'rankings_2027', JACKS_DOC = 'jacks_2027';
+  var COLL = 'admin_sims', DOC = 'rankings_2027', JACKS_DOC = 'jacks_2027', SHARED = 'rankings_2027';
   var MAX_CSV_BYTES = 900000; // a Firestore document tops out near 1 MB
-  // Local testing only: lets the file preview run without an admin sign-in. Nothing is read from the database.
-  var LOCAL = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 
   var CSS = [
     '.s27-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 2rem 10px;font-family:"DM Sans",sans-serif}',
@@ -87,9 +88,9 @@
 
   var root = null, db = null, mountId = 0, opts = {}, stopFeed = null, slow = 0;
   var state = null;
-  // view: which 2027 model is on screen ('sims' | 'jacks'); empty: the sim board's message;
-  // problem: app.js's line on Jack's board; locked: this account can't use the board.
-  function fresh() { return { rows: [], saved: null, pending: null, meta: null, view: 'sims', empty: null, problem: '', locked: false }; }
+  // view: which 2027 model is on screen ('sims' | 'jacks'); empty: the message instead of a table;
+  // problem: app.js's line on Jack's board; own: Jack himself, whose own board always has rows.
+  function fresh() { return { rows: [], saved: null, pending: null, meta: null, view: 'sims', empty: null, problem: '', own: false }; }
   // Jack's 2027 doc as this tab last read or wrote it (newer-save check on the next save).
   var jacksBase = { updatedAt: '' };
   function $(k) { return root ? root.querySelector('[data-s="' + k + '"]') : null; }
@@ -215,11 +216,11 @@
     draw();
     if (opts.onRows) opts.onRows(null, { pending: flag === true, error: flag === 'error' });
   }
-  // Nothing to say = nothing above the table. The big message replaces the table on the sim board
-  // only; Jack's board always has rows, so a problem there is one line above it.
+  // Nothing to say = nothing above the table. The big message replaces the table, except on Jack's
+  // board for Jack: that always has rows, so a problem there is one line above it.
   function draw() {
     if (!root) return;
-    var on = !!state.empty && state.view === 'sims', pre = !!state.pending;
+    var on = !!state.empty && !(state.own && state.view === 'jacks'), pre = !!state.pending;
     $('empty').hidden = !on;
     $('emptyTitle').textContent = on ? state.empty.title : '';
     $('emptyBody').textContent = on ? state.empty.body : '';
@@ -274,7 +275,7 @@
       setMsg('');
       if (e && e.code === 'permission-denied') {
         showEmpty('The 2027 rankings database is locked for this account.',
-          'Only the admin account can read it. If you are signed in as the admin, the admin_sims rule in firestore.rules hasn\'t been deployed yet. You can still preview a file with OPTIONS › UPDATE SIM FILE.', 'error');
+          'The admin_sims rule in firestore.rules hasn\'t been deployed yet. You can still preview a file with OPTIONS › UPDATE SIM FILE.', 'error');
       } else {
         showEmpty('Couldn\'t load the 2027 rankings.', (e && e.message) || 'Check your connection and try again.', 'error');
       }
@@ -327,6 +328,37 @@
     });
   }
 
+  // ---------- visitors ----------
+  // One read of the published copy. Premium the server can't confirm gets the free one and a line about it.
+  function loadShared(full) {
+    var my = mountId, refused = false, here = function () { return my === mountId && !!root; };
+    var read = function (id) { return db.collection(SHARED).doc(id).get(); };
+    var got = !full ? read('free') : read('full').catch(function (e) {
+      if (!e || e.code !== 'permission-denied') throw e;
+      refused = true;
+      return read('free');
+    });
+    got.then(function (snap) {
+      if (!here()) return;
+      var d = snap.exists ? snap.data() : null;
+      if (!d) { noShared('The 2027 rankings aren\'t up yet.', 'Check back soon.'); return; }
+      var parsed = toRows(d.csv || ''), data = JSON.parse(d.data || '{}');
+      clearTimeout(slow);
+      state.rows = parsed.rows; state.meta = { savedAt: d.simAt }; state.empty = null;
+      setMsg(refused ? 'We couldn\'t confirm your premium, so this is the free version. Reload the page, or sign out and back in.' : '');
+      opts.onShared(parsed.rows, { perFmt: parsed.perFmt, facts: facts(false), tier: d.tier, jacksAt: d.jacksAt || '', data: data, refused: refused });
+    }).catch(function (e) {
+      console.warn('[2027] visitor copy:', e);
+      if (here()) noShared();
+    });
+  }
+  // Read again with rows from earlier in the visit still on screen: those stay.
+  function noShared(title, body) {
+    clearTimeout(slow);
+    if (opts.hasRows && opts.hasRows()) return;
+    showEmpty(title || 'Couldn\'t load the 2027 rankings.', body || 'Check your connection and reload the page.', 'error');
+  }
+
   function onFile() {
     var f = this.files && this.files[0];
     if (!f) return;
@@ -356,7 +388,7 @@
     state.pending = null; $('file').value = ''; setMsg('');
     if (state.saved) { try { showData(toRows(state.saved.csv || ''), state.saved, false); } catch (e) { showEmpty('The saved file couldn\'t be read.', e.message); } }
     else if (db) loadSaved();
-    else showEmpty(NO_SAVED[0], LOCAL && !isAdminUser(currentUser()) ? 'Local preview: press OPTIONS › UPDATE SIM FILE to preview a file.' : NO_SAVED[1]);
+    else showEmpty(NO_SAVED[0], NO_SAVED[1]);
   }
   function onSave() {
     var p = state.pending, btn = $('btnSave'), u = currentUser(), my = mountId;
@@ -368,6 +400,7 @@
       state.saved = doc; state.pending = null; $('file').value = ''; setMsg('');
       showData(toRows(doc.csv), doc, false);
       tell('2027 sim file saved: ' + doc.rowCount + ' players');
+      if (opts.onSaved) opts.onSaved();
     }).catch(function (e) {
       if (my !== mountId || !root) return;
       btn.disabled = false;
@@ -392,18 +425,40 @@
     $('btnDiscard').addEventListener('click', onDiscard);
     $('btnSave').addEventListener('click', onSave);
 
-    var admin = isAdminUser(currentUser());
-    var tellJacks = function (res) { if (opts.onJacks) opts.onJacks(res); };
-    if (!admin && !LOCAL) { state.locked = true; showEmpty('This board isn\'t available for this account.', 'Sign in with the admin Google account, then open 2027 REDRAFT again.'); tellJacks({ error: 'not the admin account' }); return; }
-    if (!admin) { showEmpty('Local preview, not signed in as admin.', 'Press OPTIONS › UPDATE SIM FILE to preview a file. Nothing is read from or saved to the database.'); tellJacks({ local: true }); return; }
-    if (!(opts.hasRows && opts.hasRows())) showEmpty('Loading the 2027 sim file…', '', true);
+    state.own = !!opts.own;
+    if (!(opts.hasRows && opts.hasRows())) showEmpty('Loading the 2027 rankings…', '', true);
+    if (!state.own && opts.wait) slow = setTimeout(function () { noShared(); }, opts.wait);
     var my = mountId;
-    var go = function () {
+    whenKnown(function () {
       if (my !== mountId || !root) return;
-      try { db = firebase.firestore(); } catch (e) { db = null; }
-      if (!db) { showEmpty('The database isn\'t available right now.', 'Reload the site and open 2027 REDRAFT again. You can still preview a file with OPTIONS › UPDATE SIM FILE.', 'error'); tellJacks({ error: 'database not available' }); return; }
+      var who = opts.viewer();
+      state.own = who === 'admin';
+      if (!state.own) {
+        if (db) loadShared(who === 'full'); else noShared();
+        return;
+      }
+      clearTimeout(slow);
+      if (!db) {
+        showEmpty('The database isn\'t available right now.', 'Reload the site and open 2027 REDRAFT again. You can still preview a file with OPTIONS › UPDATE SIM FILE.', 'error');
+        if (opts.onJacks) opts.onJacks({ error: 'database not available' });
+        return;
+      }
       loadSaved();
       loadJacks();
+    });
+  }
+  // Runs cb once the database is there and the sign-in is known (a restored one takes a moment), after
+  // the site's own sign-in listener.
+  function whenKnown(cb) {
+    var go = function () {
+      var auth = null, stop = null, done = false;
+      try { db = firebase.firestore(); auth = firebase.auth(); } catch (e) { db = null; }
+      if (!db || !auth) { cb(); return; }
+      stop = auth.onAuthStateChanged(function () {
+        if (done) return;
+        done = true;
+        setTimeout(function () { if (stop) stop(); cb(); }, 0);
+      });
     };
     if (typeof window._whenFirebaseReady === 'function') window._whenFirebaseReady(go); else go();
   }
@@ -422,7 +477,7 @@
     draw();
   }
   // OPTIONS > UPDATE SIM FILE.
-  function openFile() { if (root && !state.locked) $('file').click(); }
+  function openFile() { if (root && state.own) $('file').click(); }
 
   function resumeFeed() {
     if (root && state.deferred && !state.pending && state.saved) {

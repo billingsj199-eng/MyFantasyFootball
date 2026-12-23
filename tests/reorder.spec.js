@@ -659,13 +659,15 @@ test('a saved Redraft view opens Weekly while late season hides that board, then
 test('the admin 2027 board stays open when late-season week settings change',async({page})=>{
   await openWeekly(page);
   await page.click('#rnkMobCtlToggle');
-  await page.evaluate(()=>{window.isAdmin=()=>true;window._sim2027Refresh();});
+  await page.evaluate(()=>{window.isAdmin=()=>true;window._s27Audience();});
   const next=page.locator('#sim2027Tab');
   await next.click();
   await expect(next).toHaveClass(/active/);
   await page.evaluate(()=>window.receiveWeek({exists:true,metadata:{fromCache:false},data:()=>({week:15,publishedWeek:15})}));
   await expect(next).toHaveClass(/active/);
-  // Losing admin closes it onto Weekly, not the hidden Redraft board underneath.
-  await page.evaluate(()=>{window.isAdmin=()=>false;window._sim2027Refresh();});
-  await expect(page.locator('#weeklyModeTab')).toHaveClass(/active/);
+  // Losing admin leaves it open on the visitors' copy. This account's database has none.
+  await page.evaluate(()=>{window.isAdmin=()=>false;window._s27Audience();});
+  await expect(page.locator('#sim2027Bar')).toContainText('The 2027 rankings aren\'t up yet');
+  await expect(next).toHaveClass(/active/);
+  await expect(rows(page)).toHaveCount(0);
 });

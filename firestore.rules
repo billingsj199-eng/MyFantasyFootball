@@ -450,8 +450,20 @@ service cloud.firestore {
     // Admin-only both ways. The site code is public static files and holds no
     // data, so this rule is the only thing keeping the numbers private. Never
     // loosen it to "signed in" or public read. Added 2026-11-21.
+    // What visitors see of 2027 is a copy the server makes: rankings_2027 below.
     match /admin_sims/{docId} {
       allow read, write: if isJack();
+    }
+    // rankings_2027/{docId}: the 2027 Redraft board for visitors (2026-12-22).
+    // Written by the server only (functions/redraft27.js, Admin SDK), whenever
+    // Jack saves his order or a new sim file comes in.
+    //  - free: only the players inside the free cut-offs (the first 36 overall,
+    //    the first 12 of a position) — public read, like rankings/jacks-public.
+    //  - full: every player — PREMIUM-ONLY read, like rankings/jacks-official.
+    match /rankings_2027/{docId} {
+      allow read: if docId == 'free'
+                  || (docId == 'full' && (isJack() || hasStripePremium() || hasGiftedPremium()));
+      allow write: if false;
     }
     // roster_overrides/{playerKey}: post-draft roster moves (trades/cuts) that
     // adjust prospect landing-spot signals. Loaded for ALL users (public read,

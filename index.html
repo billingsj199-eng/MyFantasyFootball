@@ -1247,7 +1247,7 @@ DRAFT HELPER EXTENSIONS
 <svg id="btnThemeIconLight" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
 <span id="btnThemeLabel">LIGHT MODE</span>
 </button>
-<!-- 2027 REDRAFT only (CSS above the board hides it elsewhere): the board's own tools -->
+<!-- 2027 REDRAFT only, admin only (CSS above the board hides it elsewhere): the board's own tools -->
 <div id="more2027Items">
 <div class="tb-menu-sep" role="separator"></div>
 <div class="tb-menu-hdr">2027 REDRAFT</div>
@@ -1743,16 +1743,16 @@ CLEAR ALL
 <div class="mff-mode-bar" id="mffModeBarRank"><span class="mff-mode-lbl" title="Tilt MFF VALUE toward your team's window. BALANCED = the standard value. CONTENDER leans on this season and next; REBUILDER on the seasons after. Applies to the MFF VALUE board, trade calculator and My Teams.">TEAM MODE</span><button class="mff-mode-chip" data-mffmode="contender" title="Win now: weights the rest of this season and next most — producing veterans gain, picks and stashes lose">CONTENDER</button><button class="mff-mode-chip active" data-mffmode="balanced" title="The standard MFF VALUE">BALANCED</button><button class="mff-mode-chip" data-mffmode="rebuilder" title="Build for later: weights the seasons after next most — picks and young players gain, aging producers lose">REBUILDER</button></div>
 <span class="filter-row-label">Format</span>
 <div class="mode-tabs">
-<!-- REDRAFT = this season's board. Hidden from week 15 on (_rosBoardHidden) and for anyone who has
-     2027 REDRAFT below, which replaces it (_weeklyAdminCheck in app.js). Keep the button: app.js opens
-     the 2027 board and saved views through it. -->
+<!-- REDRAFT = this season's board. Hidden since 2027 REDRAFT below has its place (_weeklyAdminCheck in
+     app.js); back when that board can't be read, and in embeds. Keep the button: app.js opens the 2027
+     board and saved views through it. -->
 <button class="mode-tab active" data-mode="redraft">REDRAFT</button>
-<!-- 2027 REDRAFT: next season's redraft board. Admin-only for now. Not a board mode (no data-mode): it puts the
-     2027 board on the table, as the sim27 (SIM MODEL, read-only) or jacks27 (JACK'S RANKS, editable) version; the
-     Model row picks between them while it is on, and LINEUP in the SCORING row picks 1QB / Superflex. sim2027.js,
-     loaded on first open, reads / writes the private data. Un-hidden by _sim2027Refresh in app.js for admins only;
-     the data itself sits behind the admin_sims rule in firestore.rules. -->
-<button class="mode-tab" id="sim2027Tab" style="display:none" title="Next season's redraft board: the 2027 Sim Lab rankings and Jack's own 2027 ranks. Admin only.">2027 REDRAFT</button>
+<!-- 2027 REDRAFT: next season's redraft board. Not a board mode (no data-mode): it puts the 2027 board on the
+     table, as the sim27 (SIM MODEL, read-only) or jacks27 (JACK'S RANKS, Jack's to edit) version; the Model row
+     picks between them while it is on, and LINEUP in the SCORING row picks 1QB / Superflex. sim2027.js, loaded on
+     first open, reads Jack's private originals (admin_sims), premium's copy or the free one (rankings_2027), which
+     firestore.rules hands out by who is asking. -->
+<button class="mode-tab" id="sim2027Tab" title="Next season's redraft board: the 2027 Sim Lab rankings and Jack's own 2027 ranks">2027 REDRAFT</button>
 <!-- BEST BALL format retired 2026-08-18 (redraft season) — Redraft is the single
      season board now. The `bestball` data slot is still read/written by app.js and
      Firestore, so restoring this one button brings the whole format back. -->
@@ -1764,16 +1764,19 @@ CLEAR ALL
 <button class="mode-tab" data-mode="weekly" id="weeklyModeTab" style="display:none" title="Weekly rankings — live while a week is published">WEEKLY</button>
 </div>
 <!-- 2027 REDRAFT on (body.sim2027-on): the Model row offers the two 2027 models only (SIM MODEL / JACK'S RANKS),
-     LINEUP (1QB / SUPERFLEX) and the 2027 group in OPTIONS show, and the sim board with no file shows the message
-     from sim2027.js instead of an empty table. The sim file has no kickers or defenses, so SIM MODEL has no K and
-     D/ST pills. Here rather than in sim2027.js so it applies before that script has loaded. -->
+     LINEUP (1QB / SUPERFLEX) shows, for admins the 2027 group in OPTIONS too, and a board with no numbers shows the
+     message from sim2027.js instead of an empty table. s27-nok = no kickers or defenses here (the sim file has
+     none), s27-nojacks = Jack hasn't saved an order yet. Here rather than in sim2027.js so it applies before that
+     script has loaded. -->
 <style>body.sim2027-on.s27-nodata #pageRankings .table-wrap,body.sim2027-on.s27-nodata #pageRankings #empty{display:none!important}
 body.sim2027-on #pageRankings .version-tab:not([data-version="sims"]):not([data-version="jacks"]),body.sim2027-on #pageRankings #mffModeBarRank{display:none!important}
-body:not(.sim2027-on) #rnkLineupWrap,body:not(.sim2027-on) #more2027Items,body:not(.s27-jacks) #btnSeed27{display:none!important}
-body.sim2027-on:not(.s27-jacks) .pos-btn[data-pos="K"],body.sim2027-on:not(.s27-jacks) .pos-btn[data-pos="DST"]{display:none!important}
-@media(max-width:600px){body.sim2027-on.rnk-mob-ctl-open #pageRankings .controls .toolbar #btnMoreMenu{display:inline-flex!important}}  /* its tools are in OPTIONS, which week-hub.css hides on phones */
+body:not(.sim2027-on) #rnkLineupWrap,body:not(.sim2027-on) #more2027Items,body:not(.mff-admin) #more2027Items,body:not(.s27-jacks) #btnSeed27,body.mff-embed #sim2027Tab{display:none!important}
+body.s27-nok #pageRankings .pos-btn[data-pos="K"],body.s27-nok #pageRankings .pos-btn[data-pos="DST"]{display:none!important}
+body.s27-nojacks #pageRankings :is(.version-tab[data-version="jacks"],#adpHeader,.cons-cell,th[data-sort="diff"],.diff-cell){display:none!important}
+@media(max-width:600px){body.mff-admin.sim2027-on.rnk-mob-ctl-open #pageRankings .controls .toolbar #btnMoreMenu{display:inline-flex!important}}  /* its tools are in OPTIONS, which week-hub.css hides on phones */
 body[data-rnk-version="sim27"] .model-hint::before{content:"Our projection model for 2027: next season's redraft order."}
-body[data-rnk-version="jacks27"] .model-hint::before{content:"Jack's 2027 redraft board. Drag to rank, then SAVE."}</style>
+body[data-rnk-version="jacks27"] .model-hint::before{content:"Jack's 2027 redraft board."}
+body.mff-admin[data-rnk-version="jacks27"] .model-hint::before{content:"Jack's 2027 redraft board. Drag to rank, then SAVE."}</style>
 <!-- Admin-only week selector for WEEKLY format. Admin selects a week to edit;
      PUBLISH pushes it live to all users; REMOVE pulls it back to admin-only.
      Saved in Firestore at settings/active_week. -->

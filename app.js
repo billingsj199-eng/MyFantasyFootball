@@ -1444,9 +1444,9 @@ const versionBoards = {
   sims: { redraft: defaultBoard.slice(), bestball: bestBallDefaultBoard.slice(), superflex: superflexDefaultBoard.slice(), dynasty: dynastyDefaultBoard.slice(), dynastysf: sfDefaultBoard.slice(), weekly: defaultBoard.slice() },
   // MFF VALUE board (dynasty only): computed from window._mffValueBoard (_mffvBoardEnsure) — read-only, never saved.
   mffv: { redraft: defaultBoard.slice(), bestball: bestBallDefaultBoard.slice(), superflex: superflexDefaultBoard.slice(), dynasty: dynastyDefaultBoard.slice(), dynastysf: sfDefaultBoard.slice(), weekly: defaultBoard.slice() },
-  // 2027 board, SIM MODEL (admin only): computed from the private Sim Lab 2027 file (_s27BoardEnsure) — read-only, never saved.
+  // 2027 board, SIM MODEL: computed from the Sim Lab 2027 file (_s27BoardEnsure) — read-only, never saved.
   sim27: { redraft: defaultBoard.slice(), bestball: bestBallDefaultBoard.slice(), superflex: superflexDefaultBoard.slice(), dynasty: dynastyDefaultBoard.slice(), dynastysf: sfDefaultBoard.slice(), weekly: defaultBoard.slice() },
-  // 2027 board, JACK'S RANKS (admin only): Jack's own 2027 order, editable like `jacks`. Uses the redraft (1QB) and
+  // 2027 board, JACK'S RANKS: Jack's own 2027 order, his to edit like `jacks`. Uses the redraft (1QB) and
   // superflex slots only. Loaded from / saved to the private admin_sims/jacks_2027 doc (_j27Apply / _j27Save), never
   // by saveJacksRankings / saveUserRankings.
   jacks27: { redraft: defaultBoard.slice(), bestball: bestBallDefaultBoard.slice(), superflex: superflexDefaultBoard.slice(), dynasty: dynastyDefaultBoard.slice(), dynastysf: sfDefaultBoard.slice(), weekly: defaultBoard.slice() }
@@ -2032,6 +2032,13 @@ function _irHiddenAbove(pos) {
 function renumber() {
   window._wkPosRankCache = null; // weekly +/- position-rank maps (see _posRankMapFor)
   window._consRankGen = (window._consRankGen || 0) + 1; // CONS column rank maps (see _consRankFor)
+  // A free 2027 copy brings the true ranks with it; a player outside it has none.
+  const free = _free27(currentVersion);
+  if (free) {
+    board.forEach(idx => { const d = D[idx], e = free.get(idx); d.myRank = e ? e.rank : null; d.myPosRank = d.s + (e ? e.pos : '\u2014'); });
+    if (typeof window._tradeRefresh === 'function') window._tradeRefresh();
+    return;
+  }
   const posCounts = {QB: 0, RB: 0, WR: 0, TE: 0, K: 0, DST: 0};
   // Out-for-season players keep their board slot but are skipped in the
   // numbering (season formats only), so the visible table stays contiguous
@@ -2760,6 +2767,7 @@ function _syncOneDirection(srcMode, dstMode) {
   // copied the 1QB position tiers over it — MFF VALUE came out with its values out of order
   // and its tier banners scattered (Jack 2026-11-24: "fix sync on the other computed boards too").
   if (currentVersion === 'consensus' || currentVersion === 'sims' || currentVersion === 'mffv' || currentVersion === 'sim27') return;
+  if (currentVersion === 'jacks27' && !_sim2027IsAdmin()) return;   // visitors see both of Jack's lineups exactly as he saved them
   const srcBoard = versionBoards[currentVersion][srcMode];
   const dstBoard = versionBoards[currentVersion][dstMode];
   if (!srcBoard || !dstBoard || srcMode === dstMode) return;
@@ -3212,7 +3220,7 @@ function _consColLabel() { return currentVersion === 'jacks27' ? 'Sim' : current
 // IS Jack's board, so free/anon sessions get a lock instead of his rank
 // (Jack 2026-09-14) — +/- column, Moved chip, sort keys and exports follow
 // because they all route through _consRankFor.
-function _consColLocked() { return currentVersion === 'consensus' && !hasPremium(); }
+function _consColLocked() { return (currentVersion === 'consensus' || currentVersion === 'sim27') && !hasPremium(); }
 const _CONS_LOCK_TIP = "Jack's rank is a " + _PREM_NAME + " feature — unlock premium to see where Jack has every player.";
 function _consRankFor(d) {
   if (!d || currentMode === 'weekly') return null;
@@ -3220,6 +3228,7 @@ function _consRankFor(d) {
   const src = _consColSrc();
   // The 2027 sim order only ranks the players in the sim file (everyone else is parked behind them).
   if (src === 'sim27' && !_s27.byIdx.has(d.idx)) return null;
+  if (src === 'jacks27' && !_s27.hasJacks && !_sim2027IsAdmin()) return null;   // no order saved yet
   const board = versionBoards[src] && versionBoards[src][currentMode];
   if (!Array.isArray(board) || !board.length) return null;
   if (_consRankCache.board !== board || _consRankCache.gen !== window._consRankGen) {
@@ -3234,7 +3243,9 @@ function _consRankFor(d) {
       cnt[p.s] = (cnt[p.s] || 0) + 1;
       pos[idx] = cnt[p.s];
     };
-    board.forEach((idx, r) => {
+    const free = _free27(src);
+    if (free) free.forEach((e, idx) => { ovr[idx] = e.rank; pos[idx] = e.pos; });
+    else board.forEach((idx, r) => {
       ovr[idx] = r + 1;
       if (_irHide && D[idx] && window._irIsOut(D[idx].n)) { _parked.push(idx); return; }
       _numPos(idx);
@@ -3307,10 +3318,10 @@ function _syncConsColHeader() {
   if (!lab) return;
   if (_is27()) {
     // 2027 boards: the column is the other 2027 model's rank.
-    const j = currentVersion === 'jacks27';
+    const j = currentVersion === 'jacks27', own = _sim2027IsAdmin();
     const w27 = j ? 'Sim' : "Jack's";
-    const g27 = j ? 'Sim rank: where the 2027 Sim Lab model has this player (' + (_s27Sf() ? 'superflex' : '1QB') + ' order). Green = you are 3+ spots higher on him than the sims, red = 3+ lower. A dash = he is not in the sim file.'
-      : "Jack's rank: where this player sits on Jack's 2027 board. Green = the sims are 3+ spots higher on him than Jack, red = 3+ lower.";
+    const g27 = j ? 'Sim rank: where the 2027 Sim Lab model has this player (' + (_s27Sf() ? 'superflex' : '1QB') + ' order). Green = ' + (own ? 'you are' : 'Jack is') + ' 3+ spots higher on him than the sims, red = 3+ lower. A dash = ' + (own ? 'he is not in the sim file.' : "the sims don't rank him.")
+      : _consColLocked() ? _CONS_LOCK_TIP : "Jack's rank: where this player sits on Jack's 2027 board. Green = the sims are 3+ spots higher on him than Jack, red = 3+ lower.";
     if (lab.textContent !== w27 || lab.getAttribute('data-gloss') !== g27) { lab.textContent = w27; lab.setAttribute('data-gloss', g27); }
     return;
   }
@@ -6602,12 +6613,12 @@ function _cardPosRank(d, key) {
   return { rank: 1 + pool.filter(r => r.v > me.v).length, of: pool.length };
 }
 // Small "(N)" after a box number; tooltip spells out "#N of M QBs".
-function _cardPosRankTag(d, key) {
-  const r = _cardPosRank(d, key);
+function _cardPosRankTag(d, key) { return _posRankTagHtml(d, _cardPosRank(d, key), key === 'ppg' || key === 'xfp'); }
+function _posRankTagHtml(d, r, minGames) {
   if (!r) return '';
   const pl = d.s === 'DST' ? 'D/STs' : d.s + 's';
   return ' <span style="font-size:.6em;font-weight:600;color:var(--text2);cursor:help" title="#' + r.rank + ' of ' + r.of + ' ' + pl
-    + ((key === 'ppg' || key === 'xfp') ? ' (min. games played)' : '') + '">(' + r.rank + ')</span>';
+    + (minGames ? ' (min. games played)' : '') + '">(' + r.rank + ')</span>';
 }
 
 // This week's implied team total ranked across every team playing (#1 = highest).
@@ -6990,8 +7001,10 @@ window._applyViewPreset = function (i) {
   // Order matters: version + mode first (their handlers can reset the ADP
   // source and bounce the position filter), the ADP source last so nothing
   // clobbers it.
+  const busy = _s27.busy;
+  _s27.busy = true;   // the clicks below pass through REDRAFT, which would open 2027 REDRAFT (_s27AutoOpen)
   if (_viewIs27(s)) {
-    if (!_sim2027IsAdmin()) { toast('Sign in to open this view'); return; }
+    _s27.down = _s27.auto = false;
     const sf = s.mode === 'superflex';
     _sim2027Open({ model: s.version, sf });
     _s27SetSf(sf);
@@ -7015,11 +7028,16 @@ window._applyViewPreset = function (i) {
   if (typeof window._setTeamFilter === 'function') window._setTeamFilter(Array.isArray(s.teams) ? s.teams : [], true);
   if (typeof window._toggleInjOnly === 'function') window._toggleInjOnly(!!s.inj);
   if (typeof window._setOwnFilter === 'function') window._setOwnFilter(s.own ? s.own.site : null, s.own ? s.own.max : null);
-  // Late season hides REDRAFT (_weeklyAdminCheck): finish its views on WEEKLY, whose tab
-  // handler swaps out what that board lacks (ALL, ROOKIES, xFP, TRENDS, 1QB-only ADP).
-  // Off-season it is only hidden for someone who has 2027 REDRAFT: open that.
+  _s27.busy = busy;
+  // REDRAFT is hidden (_weeklyAdminCheck): late in the season its views finish on WEEKLY, whose tab
+  // handler swaps out what that board lacks (ALL, ROOKIES, xFP, TRENDS, 1QB-only ADP), otherwise on
+  // 2027 REDRAFT, which has its place (on Superflex for an old Superflex view).
   if (currentMode === 'redraft' && !_is27() && document.querySelector('.mode-tab[data-mode="redraft"]').style.display === 'none' &&
-      !document.body.classList.contains('mff-embed')) clickIfNeeded(window._rosBoardHidden() ? '#weeklyModeTab' : '#sim2027Tab');
+      !document.body.classList.contains('mff-embed')) {
+    clickIfNeeded(window._rosBoardHidden() && document.getElementById('weeklyModeTab').style.display !== 'none' ? '#weeklyModeTab' : '#sim2027Tab');
+    if (_is27()) _s27.auto = true;   // with nothing of 2027 to show it is REDRAFT after all (_s27GiveUp)
+    _s27SetSf(s.mode === 'superflex');
+  }
   _renderViewPresets(i);
 };
 window._deleteViewPreset = function (i) {
@@ -8461,6 +8479,7 @@ function getFiltered(applyTopN) {
   if (currentVersion === 'sims' && _simsBoardEnsure()) { syncMode(); renumber(); }
   if (currentVersion === 'mffv' && _mffvBoardEnsure()) { syncMode(); renumber(); }
   if (_is27() && _s27BoardEnsure()) { syncMode(); renumber(); }
+  if (_is27() && !_s27.rows && !_sim2027IsAdmin()) return [];   // nothing to show yet: the message above the table says so
   let _boardSrc = board;
   window._rankBelowCut = null;
   if (typeof window._boardCutoffFor === 'function') {
@@ -8483,7 +8502,7 @@ function getFiltered(applyTopN) {
         // divider / arrows (rank-based) out of step with what viewers saw.
         if (_pc[p.s] === undefined) return _cutN == null || p.myRank <= _cutN; // flex group
         if (p._retired) return false; // dropped downstream — keep pos-rank count aligned with display
-        if (window._irIsOut(p.n)) return false; // out-for-season: same alignment reason
+        if (window._irHiddenHere(currentMode) && window._irIsOut(p.n)) return false; // out-for-season: same alignment reason
         _posSeen[p.s] = (_posSeen[p.s] || 0) + 1;
         return _pc[p.s] == null || _posSeen[p.s] <= _pc[p.s];
       };
@@ -8504,11 +8523,12 @@ function getFiltered(applyTopN) {
           // NOT dynasty/dynastysf: one season's PPG is meaningless there and
           // the re-sort reshuffled Jack's dynasty tail ("rankings reset").
           if (!window._rankBaseMode && currentMode !== 'dynasty' && currentMode !== 'dynastysf') {
-            const _pp = p => { const v = _displayProjPpg(p); return (v != null && isFinite(v)) ? v : -Infinity; };
+            // 2027 REDRAFT goes by the 2027 number its own column shows, never by this season's.
+            const _pp = p => { const v = _is27() ? _s27SortVal(p, 'ppg') : _displayProjPpg(p); return (v != null && isFinite(v)) ? v : -Infinity; };
             const _slots = {};
             board.forEach((idx, bi) => {
               const p = D[idx];
-              if (!p || !_below.has(p.n) || p._retired || window._irIsOut(p.n)) return;
+              if (!p || !_below.has(p.n) || p._retired || (window._irHiddenHere(currentMode) && window._irIsOut(p.n))) return;
               const g = _cutGroups.includes(p.s) ? p.s : '_flex';
               (_slots[g] = _slots[g] || []).push(bi);
             });
@@ -8552,6 +8572,12 @@ function getFiltered(applyTopN) {
   }
   // 2027 REDRAFT, SIM MODEL: only the players in the Sim Lab 2027 file.
   if (currentVersion === 'sim27') f = f.filter(d => _s27.byIdx.has(d.idx));
+  // The free copy: each view ends at its own cut-off.
+  const free27 = _free27(currentVersion);
+  if (free27) {
+    const view = filter === 'ALL' ? 'a' : filter === 'ROOKIE' ? 'r' : 'p';
+    f = f.filter(d => free27.get(d.idx)?.views.includes(view));
+  }
   // Out-for-season players: hidden from season formats (redraft / bestball /
   // superflex / weekly) but untouched in dynasty modes. A typed search still
   // surfaces them so their card (and the admin unflag toggle on it) stays
@@ -9686,7 +9712,7 @@ function _tcvBuildCard(d, displayRank, tierLabel, glowRgb, prevRank) {
       card.classList.remove('tcv-covered');
       return;
     }
-    if (typeof openPlayerCard === 'function') openPlayerCard(d._s27Only ? _s27CardEntry(d) : d);
+    if (typeof openPlayerCard === 'function') openPlayerCard(d);
   });
   return card;
 }
@@ -9945,6 +9971,7 @@ function _tcvIsAdminViewer() {
 //   Jack's / SIM / MFF VALUE: non-premium see top 36 (ALL) or top 12 (position/rookie);
 //   My Rankings: signed out = nothing (can't edit at all); signed-in non-premium = same top-N.
 //   Consensus is never blurred. hasPremium() is true for admin.
+//   2027 REDRAFT: same free part, but nothing past it is on the page to blur (_s27Wall).
 function _rankBlurPolicy() {
   const isPremium = hasPremium();
   const signedIn = !!window._authCurrentUser;
@@ -9959,22 +9986,23 @@ function _rankBlurPolicy() {
     ((v === 'sims' || v === 'mffv' || v === 'jacks' || isMine) && !isPremium) ||
     (isMine && !signedIn)
   );
-  return { cutoff, blur, isPremium, signedIn, isMine, isSims: v === 'sims', isMffv: v === 'mffv' };
+  return { cutoff, blur, isPremium, signedIn, isMine, isSims: v === 'sims', isMffv: v === 'mffv', is27: _is27() };
 }
 // The premium wall card (sign-in / upgrade) as a plain div — the table wraps
-// it in a <tr>, TIER CARDS drops it in after the last free tier.
-function _premiumWallCardHtml(pol) {
-  const n = pol.cutoff;
+// it in a <tr>, TIER CARDS drops it in after the last free tier. `lead` = a first sentence.
+function _premiumWallRowHtml(pol, lead) { return '<tr id="premiumWallRow"><td colspan="17" style="padding:0;border:none;white-space:normal">' + _premiumWallCardHtml(pol, lead) + '</td></tr>'; }
+function _premiumWallCardHtml(pol, lead) {
+  const n = pol.cutoff, free = (lead ? lead + ' ' : '') + 'The top ' + n + ' are free. ';
   const signInBtn = '<button class="premium-wall-btn" style="padding:.65rem 2rem;font-size:.9rem" onclick="if(typeof window.openAuthModal===\'function\')window.openAuthModal()">SIGN IN</button>';
   const upgradeBtn = '<button class="premium-wall-btn" style="padding:.65rem 2rem;font-size:.9rem" onclick="window._openPremiumUpgrade()">UNLOCK WITH PREMIUM</button>';
   const card = (icon, title, body, btn) =>
     '<div style="text-align:center;padding:2rem 1rem;background:var(--bg);white-space:normal"><div style="max-width:360px;margin:0 auto;padding:1.5rem;border-radius:12px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2)"><div style="font-size:2rem;margin-bottom:.5rem">' + icon + '</div><div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.3rem;letter-spacing:2px;color:var(--text1);margin-bottom:.5rem">' + title + '</div><div style="font-size:.78rem;color:var(--text2);margin-bottom:1rem;line-height:1.5">' + body + '</div>' + btn + '</div></div>';
   // The card names the board it is on (MFF VALUE used to read "all of Jack's rankings").
-  const what = pol.isSims ? 'the full SIM VOR board' : pol.isMffv ? 'the full MFF VALUE board' : 'all of Jack\'s rankings';
+  const what = pol.is27 ? 'the full 2027 Redraft board' : pol.isSims ? 'the full SIM VOR board' : pol.isMffv ? 'the full MFF VALUE board' : 'all of Jack\'s rankings';
   if (pol.isMine && !pol.signedIn) return card('&#128221;', 'SIGN IN TO CREATE YOUR RANKINGS', 'Sign in to build and customize your own player rankings, save them to the cloud, and sync across devices.', signInBtn);
   if (pol.isMine) return card('&#128274;', 'UPGRADE TO EDIT BEYOND TOP ' + n, 'Free accounts can rank the top ' + n + ' players in this filter. Upgrade to PRO to build full personalized rankings across every position.', upgradeBtn);
-  if (!pol.signedIn) return card('&#128274;', 'UNLOCK FULL RANKINGS', 'The top ' + n + ' are free. Create a free account, then upgrade to PRO to see ' + what + '.', signInBtn);
-  return card('&#128274;', 'UNLOCK FULL RANKINGS', 'The top ' + n + ' are free. Upgrade to PRO to see ' + what + '.', upgradeBtn);
+  if (!pol.signedIn) return card('&#128274;', 'UNLOCK FULL RANKINGS', free + 'Create a free account, then upgrade to PRO to see ' + what + '.', signInBtn);
+  return card('&#128274;', 'UNLOCK FULL RANKINGS', free + 'Upgrade to PRO to see ' + what + '.', upgradeBtn);
 }
 // Season boards have no weekly matchup, so the row card's matchup slot shows
 // the player's BYE week instead (draft-graphic friendly). null in weekly mode
@@ -10148,7 +10176,7 @@ function _tcvBuildRowCard(d, displayRank, tierLabel, glowRgb, filePrefix, prevRa
       return;
     }
     if (card.classList.contains('tcv-covered')) { card.classList.remove('tcv-covered'); return; }
-    if (typeof openPlayerCard === 'function') openPlayerCard(d._s27Only ? _s27CardEntry(d) : d);
+    if (typeof openPlayerCard === 'function') openPlayerCard(d);
   });
   return card;
 }
@@ -12622,8 +12650,9 @@ function render() {
     if (document.getElementById('pageHome')?.classList.contains('active')) window.MffHome?.refresh();
     return;
   }
-  if (window._weekPending && !window._modeUserPicked && !document.body.classList.contains('mff-embed')) {
-    if (currentMode==='weekly' || (currentMode==='redraft' && prefersWeeklyBoard())) {
+  if (currentMode==='redraft' && !_is27() && _s27AutoOpen()) return;   // painted as 2027 REDRAFT
+  if (window._weekPending && !window._modeUserPicked && !_is27() && !document.body.classList.contains('mff-embed')) {
+    if (currentMode==='weekly' || (currentMode==='redraft' && (prefersWeeklyBoard() || _s27Stands()))) {
       boardPending=true;
       document.getElementById('statsBar').textContent='Loading rankings…';
       if (window._weekUsingSnapshot && !document.getElementById('waitWeekly')) {
@@ -12635,7 +12664,11 @@ function render() {
         redraft.id='waitWeekly';
         redraft.className='btn';
         redraft.textContent='Open Redraft';
-        redraft.onclick=()=>document.querySelector('.mode-tab[data-mode="redraft"]').click();
+        redraft.onclick=()=>{
+          _s27.down=true;   // the database is not answering: this season's board needs nothing from it
+          window._weeklyAdminCheck?.();
+          document.querySelector('.mode-tab[data-mode="redraft"]').click();
+        };
         cell.append(redraft);
         releaseRankRows();
         body.insertRow().append(cell);
@@ -12676,7 +12709,8 @@ function render() {
   // mode / filter / auth changes all funnel through here).
   updatePosLockVis();
   // Attach JM scores to D entries on demand for dynasty rankings
-  const _isDynRender = currentMode === 'dynasty' || currentMode === 'dynastysf' || _is27();   // 2027 REDRAFT has the JM column too
+  const _isDynRender = currentMode === 'dynasty' || currentMode === 'dynastysf' ||
+    (_is27() && (filter === 'DEVY' || (!!_s27.rows && !_shortNamesNow)));   // 2027 REDRAFT has the JM column too (not on phone cards)
   if (_isDynRender) {
     // PFF grades + college stats are lazy-loaded — fire on first dynasty render,
     // in case the user landed directly in dynasty mode from saved state.
@@ -12763,9 +12797,10 @@ function render() {
     const _tcvPol = _rankBlurPolicy();
     const _tcvCapped = _tcvPol.blur && data.length > _tcvPol.cutoff;
     const _tcvData = _tcvCapped ? data.slice(0, _tcvPol.cutoff) : data;
-    window._tcvWall = _tcvCapped ? { cutoff: _tcvPol.cutoff, html: _premiumWallCardHtml(_tcvPol) } : null;
+    window._tcvWall = _tcvCapped || _s27Wall() ? { cutoff: _tcvPol.cutoff, html: _premiumWallCardHtml(_tcvPol) } : null;
     if (!data.length) {
-      if (_tierCardWrap) _tierCardWrap.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text2)">No players match your filters.</div>';
+      if (_tierCardWrap) _tierCardWrap.innerHTML = _s27Wall() ? '<div class="tcv-wall">' + _premiumWallCardHtml(_tcvPol, 'No match in the free part.') + '</div>'
+        : '<div style="padding:2rem;text-align:center;color:var(--text2)">No players match your filters.</div>';
       empty.style.display = 'none';
       updateStats(data);
       return;
@@ -12786,7 +12821,14 @@ function render() {
     if (_tierCardWrap) { _tierCardWrap.style.display = 'none'; _tierCardWrap.innerHTML = ''; }
   }
 
-  if (!data.length) { releaseRankRows(); empty.style.display = 'block'; updateStats(data); return; }
+  if (!data.length) {
+    releaseRankRows();
+    const wall = _s27Wall();
+    if (wall) tbody.innerHTML = _premiumWallRowHtml(_rankBlurPolicy(), 'No match in the free part.');
+    empty.style.display = wall ? 'none' : 'block';
+    updateStats(data);
+    return;
+  }
   empty.style.display = 'none';
 
   // Premium blur:
@@ -12987,7 +13029,7 @@ function render() {
     return html;
   };
   // Premium wall row (sign-in / upgrade card) — goes right above the first blurred row.
-  const _premiumWallHtml = () => '<tr id="premiumWallRow"><td colspan="17" style="padding:0;border:none;white-space:normal">' + _premiumWallCardHtml(_blurPol) + '</td></tr>';
+  const _premiumWallHtml = () => _premiumWallRowHtml(_blurPol);
   let html = '';
   let _devyWallDone = false; // DEVY rows: premium wall emitted once, above the first blurred row
   let _injWallDone = false;  // INJURIES view: same, above the first row ranked past the free window
@@ -13086,7 +13128,7 @@ function render() {
 
     const _cc = _consCellInfo(d);
     const _ccCmp = _consCmp(d);
-    const moved = currentVersion !== 'sim27' && (d.myRank !== (board.indexOf(d.idx) + 1) || (!!_ccCmp && _ccCmp.mine != null && _ccCmp.ref !== _ccCmp.mine));
+    const moved = currentVersion !== 'sim27' && ((!_s27.free && d.myRank !== (board.indexOf(d.idx) + 1)) || (!!_ccCmp && _ccCmp.mine != null && _ccCmp.ref !== _ccCmp.mine));
     const checked = compareSet.has(d.idx) ? 'checked' : '';
     // INJURIES view shows real ranks, so its free window is rank-based (a row-count
     // window would hand out ranks from deep in a premium board).
@@ -13498,6 +13540,8 @@ function render() {
         }
       });
     }
+    // The free part of 2027 REDRAFT ends here: nothing past it is on the page to blur.
+    if (_s27Wall()) html += _premiumWallHtml();
   }
 
   // Build the expensive stat cells only for requested rows. Keep the same
@@ -13749,7 +13793,7 @@ function attachTierListeners() {
     if (nameLink) {
       e.stopPropagation();
       const _cd = D[+nameLink.dataset.cidx];
-      openPlayerCard((_cd && _cd._s27Only) ? _s27CardEntry(_cd) : _cd);   // 2027-only row: synthetic card entry
+      openPlayerCard(_cd);
       return;
     }
     // WEEKLY OPP / OPP PPG cell → that defense's 2026 games vs this position.
@@ -14571,7 +14615,7 @@ document.getElementById('search').addEventListener('input', e => {
     const lc = q.toLowerCase();
     const matches = [];
     for (const d of D) {
-      if (!d || !d.n || d._isFuturePick) continue;
+      if (!d || !d.n || d._isFuturePick || (d._s27Only && !_s27Shown(d))) continue;
       const hit = window._nameHit(d.n, lc);
       const team = (d.t || '').toLowerCase();
       let score = 0;
@@ -14802,29 +14846,31 @@ _whenFirebaseReady(function(){
 });
 window._refreshAdminViewToggle = _refreshAdminViewToggle;
 
-// 2027 REDRAFT (admin-only for now; 2026-11-21 a read-only sim view, 2026-11-24 a real board,
-// 2026-12-22 the redraft board: "can we make 2027 now the new redraft rankings board just call it
-// 2027 Redraft"). The tab in the rankings Format row puts next season's board on the normal rankings
+// 2027 REDRAFT (2026-11-21 Jack's read-only sim view, 2026-11-24 a real board, 2026-12-22 the redraft
+// board, "can we make 2027 now the new redraft rankings board just call it 2027 Redraft", and open to
+// visitors). The tab in the rankings Format row puts next season's board on the normal rankings
 // table: same layout, columns, player cards, filters, search, tiers, tier cards and phone cards as
-// DYNASTY. Whoever has it no longer gets this season's REDRAFT tab (_weeklyAdminCheck). It lists
+// DYNASTY. It takes the place of this season's REDRAFT tab (_weeklyAdminCheck, _s27AutoOpen). It lists
 // every player in D (a player added to D shows up on his own) and Jack's order is saved in the same
 // shape as his official board.
 // Two models, picked on the Model row while the tab is on (the other Model tabs are hidden):
-//   SIM MODEL    -> version `sim27`: the private Sim Lab 2027 file mapped onto D by name
+//   SIM MODEL    -> version `sim27`: the Sim Lab 2027 file mapped onto D by name
 //                   (_s27BoardEnsure). Computed and read-only; lists only the players in the file.
-//   JACK'S RANKS -> version `jacks27`: Jack's own 2027 order + tiers. Edited like any board (drag,
-//                   tiers, rank entry) and saved by the normal SAVE button to its own private doc,
+//   JACK'S RANKS -> version `jacks27`: Jack's own 2027 order + tiers. He edits it like any board (drag,
+//                   tiers, rank entry) and the normal SAVE button saves it to its own private doc,
 //                   admin_sims/jacks_2027 (_j27Save) — never by saveJacksRankings / saveUserRankings.
-//                   Until it has been saved once it starts from the sim order (_j27Seed).
+//                   Until it has been saved once it starts from the sim order (_j27Seed), for him only.
 // Each model's reference column (Cons) is the other model's rank: SIM on Jack's, JACK'S on the sims.
 // Lineups: 1QB lives in the `redraft` mode slot and Superflex in `superflex`; LINEUP in the SCORING
 // row sets currentMode. Any Format tab leaves the 2027 board and puts back the Model selected before.
-// Its own tools (DRAFT BOARD, COPY SIM ORDER, UPDATE SIM FILE) are in OPTIONS, and the line under the
-// controls (_renderDataFreshness) says what the numbers are built from.
-// Privacy: hiding the tab is cosmetic. Neither the sim numbers nor Jack's 2027 order are in this
-// repo or in any public file: sim2027.js (loaded on first open) reads and writes Firestore
-// admin_sims/*, which firestore.rules locks to isJack(). sim2027.js owns the database calls and the
-// messages above the table, and hands the data here (_s27SetRows, _j27OnDoc).
+// Jack's own tools (DRAFT BOARD, COPY SIM ORDER, UPDATE SIM FILE) are in OPTIONS, and the line under
+// the controls (_renderDataFreshness) says what the numbers are built from.
+// Who reads what: Jack the private originals (admin_sims/*, which firestore.rules locks to isJack()),
+// premium the published copy rankings_2027/full, everyone else rankings_2027/free, which ends at the
+// free cut-offs (_rankBlurPolicy), so no number past them ever reaches a free browser. The server makes
+// both copies after every save (functions redraft27.js, _s27Publish). No 2027 number is in this repo or
+// in any public file. sim2027.js (loaded on first open) owns the database calls and the messages above
+// the table, and hands the data here (_s27SetRows, _j27OnDoc, _s27SetShared).
 function _sim2027IsAdmin() {
   if (typeof window.isAdmin === 'function' && window.isAdmin()) return true;
   const u = window._authCurrentUser;
@@ -14832,11 +14878,13 @@ function _sim2027IsAdmin() {
     && window._JSMODEL_ADMIN_EMAILS.includes(u.email.toLowerCase()));
 }
 function _is27() { return currentVersion === 'sim27' || currentVersion === 'jacks27'; }
+// The version whose boards a card opened for another format reads: the 2027 versions only have their own two.
+function _cardBoardVer() { return _is27() ? (_s27.prev && _s27.prev.version) || 'consensus' : currentVersion; }
 // Additional views never write to the user's ordering, scoring or saved tiers.
 function _renderExtraRankViews() {
   const views = window.MffRankViews;
   if (!views) return;
-  const open = d => openPlayerCard(d._s27Only ? _s27CardEntry(d) : d);
+  const open = d => openPlayerCard(d);
   const teHost = document.getElementById('teStartBoard');
   const pack = window.MFF_TE_STARTS, sp = window.SIM_PROJ_2026;
   const wk = +(window._weeklyActiveWeek || window._weeklyPublishedWeek || 0);
@@ -14863,8 +14911,8 @@ function _renderExtraRankViews() {
     teHost.hidden = true;
     teHost.replaceChildren();
   }
-  // Keep the private view inside the admin tab, destroyed together with it on close or sign-out.
-  // Only while it is open (OPTIONS > DRAFT BOARD, _s27DraftBoard).
+  // Jack's draft board: inside the tab, destroyed together with it on close or sign-out, and only
+  // while it is open (OPTIONS > DRAFT BOARD, _s27DraftBoard).
   const host = document.getElementById('sim2027Bar');
   if (!host) return;
   if (!_s27.draftOpen || !_is27() || !_sim2027IsAdmin() || !_s27.loaded || !_s27.rows) {
@@ -14916,6 +14964,14 @@ const _s27 = {
   byIdx: new Map(),    // D index -> row, for the players we could match by name
   unmatched: 0, placeholders: 0,
   perFmt: false,       // file has the PPR / STD columns (else half-PPR only)
+  who: '',             // whose copy is on screen or on its way: 'admin' (Jack) | 'full' (premium) | 'free' ('' = not asked yet)
+  free: null,          // the free copy's own ranks and tiers ({ lists, tiers, size, maps }): they can't be worked out from its few rows
+  hasJacks: false,     // a visitor's copy carries Jack's order (he has saved one)
+  refused: false, retried: false,   // premium the server could not confirm, and whether it was asked again
+  auto: false,         // opened by the page itself (_s27AutoOpen)...
+  down: false,         // ...and it could not be read: this season's REDRAFT is back for the visit
+  busy: false,         // a board switch is under way, so render() must not open this one
+  synced: false,       // Jack: the visitor copies were checked this visit (_s27Sync)
   loaded: false,       // the saved sim file has been read (or there is none): Jack's board needs it to place the 2027-only players
   failed: false,       // the saved sim file could not be read
   facts: null,         // what the file was built from ({ stage, week, savedAt, ... }), for the data line
@@ -14928,7 +14984,6 @@ const _s27 = {
 // Jack's 2027 board (versionBoards.jacks27, redraft = 1QB + superflex).
 const _j27 = {
   ready: false,        // the saved board has been read (or there is none yet): editing + saving allowed
-  local: false,        // local preview without the database: editable, never saved
   state: 'none',       // 'none' | 'seed' (never saved: started from the sim order or the current board) | 'saved'
   seedSrc: '',         // 'sims' | 'current'
   dirty: false,        // edited since the last save / load
@@ -14945,8 +15000,8 @@ function _s27F(r) { return (r && r.fmt && (r.fmt[_s27FmtUsed()] || r.fmt.half)) 
 // (college players, no team yet) and deep veterans. Each gets a runtime-only D entry so he can sit
 // on the 2027 boards like anyone else (rank, drag, tiers, card). The entry is flagged _retired, so
 // every other board, search and tool skips it exactly as it skips the legend pool, and _s27Only,
-// which the 2027 code lets through (_s27Shown). Created only in an admin session once the private
-// file has loaded; never written to a public file; kept out of nameToIdx. When a rookie is later
+// which the 2027 code lets through (_s27Shown). Created only once a 2027 file has loaded; never
+// written to a public file; kept out of nameToIdx. When a rookie is later
 // added to the real player list under the same name, the sim file matches that entry instead and
 // Jack's saved rank follows the name.
 function _s27ExtraIdx(r) {
@@ -15030,9 +15085,35 @@ function _s27Match(rows) {
   _s27.rookies = rookies; _s27.extraVets = extraVets;
   return { byIdx, unmatched, placeholders };
 }
+// The free copy ends at the cut-offs, so its rows can't be counted into ranks: it brings the lists they
+// were cut from, each player with his true ranks and the views he is free in (functions redraft27.js).
+// D index -> { rank, pos, views }, views = 'a' (ALL), 'p' (his position), 'r' (ROOKIES). null = not on it.
+function _free27(ver) { return _is27() && _s27.free ? _s27FreeMap(ver, _s27Sf()) : null; }
+function _s27FreeKey(ver, sf) {
+  const L = _s27.free.lists, one = '1qb|' + _s27FmtUsed();
+  return ver === 'jacks27' ? (!sf ? 'j1qb' : L.jsf ? 'jsf' : 'sf') : sf ? 'sf' : L[one] ? one : '1qb|half';
+}
+function _s27FreeMap(ver, sf) {
+  const F = _s27.free, key = _s27FreeKey(ver, sf);
+  if (F.maps[key]) return F.maps[key];
+  const byName = new Map(), map = F.maps[key] = new Map();
+  _s27.byIdx.forEach((r, idx) => byName.set(r.name, idx));
+  (F.lists[key] || []).forEach(([name, rank, pos, views]) => {
+    let idx = key[0] === 'j' ? nameToIdx[name] : null;   // Jack's lists use the site's names, the sims' the file's
+    if (idx == null || !D[idx] || D[idx]._retired) idx = byName.get(name);
+    if (idx != null) map.set(idx, { rank, pos, views });
+  });
+  return map;
+}
+// The free part ends inside the view on screen: the table and the tier cards close with the premium card.
+function _s27Wall() {
+  if (!_is27() || !_s27.free || filter === 'DEVY' || hasPremium()) return false;
+  const all = (_s27.free.size[_s27FreeKey(currentVersion, _s27Sf())] || {})[filter] || 0, n = _rankBlurPolicy().cutoff;
+  return all > n && !(rankTopN > 0 && rankTopN <= n);
+}
 // versionBoards.sim27: the file's order, then everyone else in D (hidden on the sim board by
 // getFiltered, never ranked in Jack's SIM column). The 1QB slots get the per-scoring rank, the
-// superflex slots sf12_rank. Returns true when it rebuilt.
+// superflex slots sf12_rank. Off the free copy Jack's board is built the same way. Returns true when it rebuilt.
 function _s27BoardEnsure() {
   if (!_s27.rows) return false;
   const key = _s27.gen + ':' + _s27FmtUsed();
@@ -15052,9 +15133,15 @@ function _s27BoardEnsure() {
   };
   const one = build(rk), sf = build(sfOrd);
   Object.keys(versionBoards.sim27).forEach(m => { versionBoards.sim27[m] = ((m === 'superflex' || m === 'dynastysf') ? sf : one).slice(); });
-  // Position rank by 2027 PPG (the "(n)" tag next to Proj PPG on phone cards).
+  if (_s27.free) ['redraft', 'superflex'].forEach(m => {
+    const map = _s27FreeMap('jacks27', m === 'superflex');
+    const order = [...map.keys()].sort((a, b) => map.get(a).rank - map.get(b).rank);
+    D.forEach((d, i) => { if (d && !d._retired && !map.has(i)) order.push(i); });
+    versionBoards.jacks27[m] = order;
+  });
+  // Position rank by 2027 PPG (the "(n)" tag next to Proj PPG on phone cards); the free part can't tell.
   const byPos = {};
-  _s27.byIdx.forEach((r, idx) => { const v = _s27F(r).ppg; if (v != null) (byPos[D[idx].s] = byPos[D[idx].s] || []).push([idx, v]); });
+  if (!_s27.free) _s27.byIdx.forEach((r, idx) => { const v = _s27F(r).ppg; if (v != null) (byPos[D[idx].s] = byPos[D[idx].s] || []).push([idx, v]); });
   _s27.ppgRk = new Map();
   Object.keys(byPos).forEach(p => { const a = byPos[p].sort((x, y) => y[1] - x[1]); a.forEach((x, k) => _s27.ppgRk.set(x[0], { rank: k + 1, of: a.length })); });
   _s27.boardKey = key;
@@ -15077,7 +15164,7 @@ function _s27Cell(d, r) {
     if (r.pDraft != null) bits.push(Math.round(r.pDraft * 100) + '% of his comps were drafted');
     if (r.cls) bits.push(r.cls === 'senior' ? 'senior, in the class' : r.cls === 'likely' ? 'likely to declare' : 'may not declare');
     if (stage === 'jm') bits.push('No NFL team assumed. ' + (r.curve ? 'Estimated from the historical JM curve for this position.' : 'Estimated from historical rookie seasons.'));
-    const now = _s27JmNow(d);
+    const now = _sim2027IsAdmin() ? _s27JmNow(d) : null;
     if (now != null && r.jm != null && Math.abs(now - r.jm) >= 1) bits.push('Prospect page JM ' + now.toFixed(1) + ' uses a different input snapshot.');
   }
   bits.push('2027 Sim Lab (' + fl + ')');
@@ -15088,13 +15175,13 @@ function _s27Cell(d, r) {
   if (range) bits.push('range ' + range + ' (10th-90th percentile)');
   if (r.bench != null) bits.push(Math.round(r.bench * 100) + '% bench risk (loses the job / role)');
   if (r.recPg != null && d.s !== 'QB') bits.push(r.recPg.toFixed(1) + ' rec/g');
-  if (f.posRank != null && r.pos) bits.push(r.pos + f.posRank + ' in the file');
+  if (f.posRank != null && r.pos) bits.push(r.pos + f.posRank + ' in the sims');
   // '26 PPG: the site's own 2026-to-date number in the board's scoring (what REDRAFT shows);
   // the file's ppg26 (half-PPR) only when the site has none.
   let prev = null, prevTip = '';
   const sp = (typeof adjSeasonPpg === 'function') ? adjSeasonPpg(d) : null;
   if (sp && sp.yr === 26 && sp.v != null && isFinite(Number(sp.v))) { prev = Number(sp.v); prevTip = '2026 to date' + (sp.gp ? ' · ' + sp.gp + ' gp' : ''); }
-  else if (r.prev != null) { prev = r.prev; prevTip = '2026 PPG from the Sim Lab file (half-PPR)'; }
+  else if (r.prev != null) { prev = r.prev; prevTip = '2026 PPG from the Sim Lab (half-PPR)'; }
   return { ppg: f.ppg, total: f.total, range, prev, prevTip, stage, tip: bits.join(' · ').replace(/"/g, '&quot;') };
 }
 // The site's live JM for a prospect (prospect model, when its chunk is loaded), to spot a sim
@@ -15133,6 +15220,14 @@ function _s27PpgRkTag(d) {
   const r = _s27.ppgRk && _s27.ppgRk.get(d.idx);
   return r ? '<span class="mrk" title="#' + r.rank + ' of ' + r.of + ' ' + d.s + 's by 2027 PPG">(' + r.rank + ')</span>' : '';
 }
+// PROJ PPG on the player card and in Compare: the 2027 board's number when the rank beside it is that
+// board's (a dash for a player its file or free part doesn't list), this season's everywhere else.
+function _projTileHtml(d, on27, colored) {
+  const v = on27 ? _s27F(_s27.byIdx.get(d.idx)).ppg : adjProjPpg(d);
+  const c = colored && v != null ? posFptsColor(v, d.s) : null;
+  return '<div class="lbl">' + (on27 ? "'27 Proj PPG" : 'Proj PPG') + '</div><div class="num' + (c ? '" style="color:' + c + '"' : ' accent"') + '>'
+    + (v == null ? '—' : on27 ? v.toFixed(1) + _posRankTagHtml(d, _s27.ppgRk.get(d.idx)) : _rankProjText(d, v) + _cardPosRankTag(d, 'proj')) + '</div>';
+}
 function _s27SortVal(d, k) {
   if (k === 'jm') return _s27Jm(d) ?? -Infinity;
   const r = _s27.byIdx.get(d.idx);
@@ -15144,12 +15239,23 @@ function _s27SortVal(d, k) {
 // SIM MODEL tier banners: natural breaks (same Jenks fit as SIM VOR) in the 2027 season totals,
 // over the view's full list in board order — overall on ALL / FLEX / ROOKIES, per position on a
 // position pill. Membership is per player, so search / TEAMS / TOP N keep each player's real tier.
-// (Jack's 2027 board has its own hand-made tiers, like every editable board.)
+// (Jack's 2027 board has its own hand-made tiers, like every editable board.) The free copy brings the
+// breaks with it: they need the whole list.
 function _s27TiersFor(data) {
   if (!_s27.rows) return [];
   const posView = ['QB', 'RB', 'WR', 'TE'].includes(filter);
   const key = _s27.boardKey + ':' + currentMode + ':' + (posView ? filter : 'ALL');
-  if (!_s27.tierCache || _s27.tierCache.key !== key) {
+  if (_s27.free) {
+    if (!_s27.tierCache || _s27.tierCache.key !== key) {
+      const cuts = ((_s27.free.tiers[(_s27Sf() ? 'sf|' : '1qb|') + _s27FmtUsed()] || {})[posView ? filter : 'ALL'] || [])
+        .map(([from, label, name]) => ({ from, label, name })), tierOf = new Map();
+      _free27('sim27').forEach((e, i) => {
+        const at = posView ? e.pos : e.rank, t = cuts.filter(c => c.from <= at).pop();
+        if (t && (!posView || D[i].s === filter)) tierOf.set(i, t);
+      });
+      _s27.tierCache = { key, tierOf };
+    }
+  } else if (!_s27.tierCache || _s27.tierCache.key !== key) {
     const list = [];
     (versionBoards.sim27[currentMode] || []).forEach(i => {
       const r = _s27.byIdx.get(i);
@@ -15189,6 +15295,10 @@ function _s27TiersFor(data) {
 }
 
 // ---- Jack's 2027 board ----
+function _j27NoCuts(m) {
+  window._setBoardCutoff?.('jacks27', m, null);
+  window._posCutGroupsFor?.(m).forEach(p => window._setPosCutoff('jacks27', m, p, null));
+}
 // Start (or restart) Jack's 2027 order: the sim file's players in sim order, then everyone else
 // behind them so the board always holds every player. `keepRest` = the rest keep Jack's 2027
 // order (COPY SIM ORDER on a board he already worked on); otherwise they come in the order of
@@ -15209,7 +15319,7 @@ function _j27Seed(keepRest, keepState) {
     versionBoards.jacks27[m] = order;
     versionTiers.jacks27[m] = _mkPosTiers();
     versionTierCounters.jacks27[m] = _mkPosTierCtrs();
-    if (typeof window._setBoardCutoff === 'function') window._setBoardCutoff('jacks27', m, null);
+    _j27NoCuts(m);
   });
   if (!keepRest && !keepState) { _j27.state = 'seed'; _j27.seedSrc = haveSim ? 'sims' : 'current'; }
 }
@@ -15277,7 +15387,7 @@ function _j27Rebuild() {
   ['redraft', 'superflex'].forEach(m => {
     if (!sv[m]) return;
     versionBoards.jacks27[m] = _j27NamesToBoard(sv[m]._order);
-    loadModeData(m, { _posTiers: sv[m]._posTiers || {}, _cut: sv[m]._cut }, 'jacks27');   // no _order: tiers + cut only
+    loadModeData(m, { _posTiers: sv[m]._posTiers || {}, _cut: sv[m]._cut, _cutPos: sv[m]._cutPos }, 'jacks27');   // no _order: tiers + cut lines only
   });
   _j27PlaceNew(false);
 }
@@ -15286,39 +15396,43 @@ function _j27Payload() {
   // Like boardToNames, but the 2027-only rows keep their place in the saved order.
   const names = b => (b || []).map(i => (D[i] && (!D[i]._retired || D[i]._s27Only)) ? D[i].n : null).filter(n => n !== null);
   const one = m => ({ _order: names(versionBoards.jacks27[m]), _posTiers: serPT(versionTiers.jacks27[m]),
-    _cut: (typeof window._boardCutoffFor === 'function') ? window._boardCutoffFor('jacks27', m) : null });
-  // Same shape as rankings/jacks-official ({ jacks: { <mode>: { _order, _posTiers, _cut } } }), so
+    _cut: (typeof window._boardCutoffFor === 'function') ? window._boardCutoffFor('jacks27', m) : null,
+    _cutPos: (typeof window._posCutsOf === 'function') ? window._posCutsOf('jacks27', m) : {} });
+  // For the server, which cuts the free copy and has no player list: every site player's position, and
+  // the file's name for him where it differs.
+  const pos = {}, alias = {};
+  [...versionBoards.jacks27.redraft, ...versionBoards.jacks27.superflex].forEach(i => { if (D[i] && !D[i]._retired) pos[D[i].n] = D[i].s; });
+  _s27.byIdx.forEach((r, i) => { if (!D[i]._s27Only && D[i].n !== r.name) alias[D[i].n] = r.name; });
+  // Same shape as rankings/jacks-official ({ jacks: { <mode>: { _order, _posTiers, _cut, _cutPos } } }), so
   // rolling this board over to REDRAFT / SUPERFLEX next season is a straight copy.
-  return { season: 2027, jacks: { redraft: one('redraft'), superflex: one('superflex') } };
+  return { season: 2027, pos, alias, jacks: { redraft: one('redraft'), superflex: one('superflex') } };
 }
-// sim2027.js hands over the saved doc: { exists, data, updatedAt } | { local: true } | { error }.
+// sim2027.js hands over the saved doc: { exists, data, updatedAt } | { error }. Jack only.
 function _j27OnDoc(res) {
   if (res && res.error) {
     _j27.err = String(res.error);
     if (_j27.state !== 'saved' && !_j27.dirty) _j27.ready = false;   // unknown what is saved: view only
   } else {
     _j27.err = '';
-    _j27.local = !!(res && res.local);
     if (!_j27.dirty) {                                // unsaved edits from this visit stay on screen
       if (res && res.exists && _j27Apply(res)) { _j27.state = 'saved'; _j27.meta = { updatedAt: res.updatedAt || '' }; }
-      else if (!(_j27.local && _j27.state !== 'none')) { _j27.meta = null; _j27.saved = null; _j27.savedLen = 0; _j27Seed(false); }   // local preview keeps what is in memory
+      else { _j27.meta = null; _j27.saved = null; _j27.savedLen = 0; _j27Seed(false); }
     }
     _j27.ready = true;
   }
-  if (!_sim2027IsOpen()) return;
-  _s27Chrome();
-  syncMode(); renumber(); render();
+  _s27Repaint();
+  _s27Sync();
 }
 // Every board edit funnels through saveLocal(), which calls this on Jack's 2027 board.
 function _j27MarkDirty() { _j27.dirty = true; }
-// SAVE: write Jack's 2027 board to its private doc. Resolves true (saved, or nothing to save) or
-// false (refused / failed — the edits are still unsaved). Called by saveToCloud.
+// SAVE: write Jack's 2027 board to its private doc and share it with visitors. Resolves true (saved, or
+// nothing to save) or false (refused / failed — the edits are still unsaved). Called by saveToCloud.
 async function _j27Save() {
   if (!_j27.dirty && currentVersion !== 'jacks27') return true;
   if (!_sim2027IsAdmin()) return true;
   const B = window.MFFSim2027;
-  if (_j27.local || !_j27.ready || !B || !B.saveJacks) {
-    toast(_j27.local ? "Local preview: Jack's 2027 board can't be saved here" : "Jack's 2027 board hasn't loaded, so it was not saved. Open 2027 REDRAFT and try again.");
+  if (!_j27.ready || !B || !B.saveJacks) {
+    toast("Jack's 2027 board hasn't loaded, so it was not saved. Open 2027 REDRAFT and try again.");
     return false;
   }
   const payload = _j27Payload();
@@ -15343,13 +15457,28 @@ async function _j27Save() {
     _j27.dirty = false; _j27.state = 'saved'; _j27.meta = { updatedAt: at }; _j27.savedLen = n; _j27.saved = payload.jacks;
     B.resumeFeed?.();
     _s27Status();
-    toast("Jack's 2027 board saved (admin only)");
+    const shared = await _s27Publish();
+    toast(shared ? "Jack's 2027 board saved & shared with all users" : "Jack's 2027 board is saved, but visitors still see the version before it. Press SAVE again.");
     return true;
   } catch (e) {
     console.error('[2027] save failed:', e);
     toast("Jack's 2027 board NOT saved: " + ((e && (e.code === 'permission-denied' ? 'this account is not the admin' : e.message)) || 'unknown error'));
     return false;
   }
+}
+// Both visitor copies are made again on the server from what is saved (functions redraft27.js; nothing
+// changed = nothing written). Resolves true when visitors have the saved numbers.
+async function _s27Publish() {
+  try {
+    const r = await firebase.app().functions('us-central1').httpsCallable('publishRedraft27', { timeout: 20000 })({});
+    return !!(r && r.data && r.data.published);
+  } catch (e) { console.warn('[2027] publish:', e); return false; }
+}
+// Once a visit, when Jack opens the board: catches a save whose copies failed.
+function _s27Sync() {
+  if (_s27.synced || _s27.who !== 'admin' || !_j27.ready || !_s27.rows || _s27.facts?.preview) return;
+  _s27.synced = true;
+  _s27Publish();
 }
 // OPTIONS > COPY SIM ORDER: put the sim order back on Jack's 2027 board, both lineups.
 function _j27Reseed() {
@@ -15372,20 +15501,21 @@ function _s27Status() {
   window.MFFSim2027?.setView(currentVersion === 'jacks27' ? 'jacks' : 'sims', _s27Problem());
   if (typeof window._renderDataFreshness === 'function') window._renderDataFreshness();
 }
-// Why Jack's 2027 board is incomplete or view only ('' = nothing wrong). The sim board has its own message.
+// Tells Jack why his 2027 board is incomplete or view only ('' = nothing wrong). The sim board has its own message.
 function _s27Problem() {
-  if (currentVersion !== 'jacks27') return '';
+  if (currentVersion !== 'jacks27' || !_sim2027IsAdmin()) return '';
   if (_j27.err && !_j27.ready) return "Jack's 2027 board couldn't be read (" + _j27.err + '), so it is view only. Reload and open 2027 REDRAFT again.';
   if (_s27.failed) return "The 2027 sim file couldn't be read, so this board is view only. Reload and open 2027 REDRAFT again.";
   if (_s27.loaded && !_s27.rows) return 'No 2027 sim file yet, so the SIM column, the 2027 numbers and the rookie class are missing. Add it with OPTIONS › UPDATE SIM FILE.';
-  if (_j27.local) return 'Local preview: nothing is saved.';
   return '';
 }
 // The data line (_renderDataFreshness) on the 2027 board: [label, value] pairs + the details for its tooltip.
+// Visitors get the dates; the file itself (names, counts, draft inputs) is Jack's.
 function _s27Facts(fmt) {
-  const jv = currentVersion === 'jacks27', f = _s27.facts || {}, parts = [], bits = [];
-  if (jv && _j27.ready) {
-    const at = _j27.state === 'saved' && _j27.meta ? fmt(_j27.meta.updatedAt) : null;
+  const jv = currentVersion === 'jacks27', own = _sim2027IsAdmin(), f = _s27.facts || {}, parts = [], bits = [];
+  const at = jv && _j27.state === 'saved' && _j27.meta ? fmt(_j27.meta.updatedAt) : null;
+  if (jv && !own && at) parts.push(["Jack's order", 'updated ' + at]);
+  if (jv && own && _j27.ready) {
     parts.push(["Jack's order", at ? 'saved ' + at : 'not saved yet']);
     if (_j27.state !== 'saved') bits.push('Started from ' + (_j27.seedSrc === 'sims' ? 'the sim order' : 'your current ' + (_s27Sf() ? 'superflex' : 'redraft') + ' ranks'));
   }
@@ -15393,20 +15523,24 @@ function _s27Facts(fmt) {
     parts.push(['Sims', f.preview ? 'preview, not saved' : fmt(f.savedAt) || 'loaded']);
     if (f.week) parts.push(['Stats', 'through Week ' + f.week]);
     if (f.stage) parts.push(['Stage', f.stage]);
-    bits.push(jv ? _s27.byIdx.size + ' of ' + (versionBoards.jacks27[currentMode] || []).length + ' players have a 2027 projection' : _s27.byIdx.size + ' players');
-    _s27RookieNote(bits);
-    if (!jv && _s27.unmatched) {
-      const other = _s27.unmatched - _s27.placeholders;
-      if (_s27.placeholders) bits.push(_s27.placeholders + ' rookie placeholder' + (_s27.placeholders === 1 ? ' isn\'t' : 's aren\'t') + ' on the board yet');
-      if (other > 0) bits.push(other + ' other name' + (other === 1 ? '' : 's') + ' in the file didn\'t match a player');
+    if (own) {
+      bits.push(jv ? _s27.byIdx.size + ' of ' + (versionBoards.jacks27[currentMode] || []).length + ' players have a 2027 projection' : _s27.byIdx.size + ' players');
+      _s27RookieNote(bits);
+      if (!jv && _s27.unmatched) {
+        const other = _s27.unmatched - _s27.placeholders;
+        if (_s27.placeholders) bits.push(_s27.placeholders + ' rookie placeholder' + (_s27.placeholders === 1 ? ' isn\'t' : 's aren\'t') + ' on the board yet');
+        if (other > 0) bits.push(other + ' other name' + (other === 1 ? '' : 's') + ' in the file didn\'t match a player');
+      }
     }
     if (_s27Sf()) bits.push('The Superflex sim order is half PPR');
-    if (!_s27.perFmt) bits.push('This file only has half PPR numbers, so SCORING has no effect');
-    if (f.picksAt) bits.push('Draft inputs ' + f.picksAt);
-    if (f.jmAt) bits.push('JM ' + f.jmAt);
-    if (f.fileName) bits.push('File ' + f.fileName + (f.fileDate ? ' (' + new Date(f.fileDate).toLocaleDateString() + ')' : ''));
+    if (!_s27.perFmt) bits.push('There are only half PPR numbers, so SCORING has no effect');
+    if (own) {
+      if (f.picksAt) bits.push('Draft inputs ' + f.picksAt);
+      if (f.jmAt) bits.push('JM ' + f.jmAt);
+      if (f.fileName) bits.push('File ' + f.fileName + (f.fileDate ? ' (' + new Date(f.fileDate).toLocaleDateString() + ')' : ''));
+    }
   }
-  return { parts, tip: 'What the 2027 numbers are built from. ' + bits.join(' · ') };
+  return { parts, tip: ['What the 2027 numbers are built from.', bits.join(' · ')].filter(Boolean).join(' ') };
 }
 // The rookie class: how many, what their numbers are, and whether the JM moved.
 function _s27RookieNote(bits) {
@@ -15417,8 +15551,9 @@ function _s27RookieNote(bits) {
   const st = _s27JmStaleCount();
   if (st) bits.push(st + ' JM scores differ from the prospect page snapshot');
 }
-// sim2027.js hands over the rows of the saved file or a preview (null = nothing to show).
+// sim2027.js hands over the rows of the saved file, a preview or a visitor's copy (null = nothing to show).
 function _s27SetRows(rows, info) {
+  if (info && info.error && _s27GiveUp()) return;
   if (!rows || !rows.length) {
     _s27.rows = null; _s27.byIdx = new Map(); _s27.unmatched = _s27.placeholders = 0; _s27.facts = null;
   } else {
@@ -15427,18 +15562,40 @@ function _s27SetRows(rows, info) {
     _s27.perFmt = !!(info && info.perFmt);
     _s27.facts = (info && info.facts) || null;
   }
+  if (_s27.free) _s27.free.maps = {};
   // Still reading the saved file, or it could not be read: Jack's board stays view-only, because
   // the 2027-only players can't be placed without it (and a save would drop them).
   _s27.loaded = !(info && (info.pending || info.error));
   _s27.failed = !!(info && info.error);
   _s27.gen++; _s27.boardKey = null; _s27.tierCache = null;
-  // A Jack's board that has never been saved or touched keeps following the sim order. A saved,
+  const own = _s27.who ? _s27.who === 'admin' : _sim2027IsAdmin();
+  // Premium: Jack's saved order as he left it, the 2027-only players in their places (a free copy has
+  // its own lists, _s27BoardEnsure).
+  // Jack: a board that has never been saved or touched keeps following the sim order. A saved,
   // untouched one is applied again so the 2027-only players take their saved places. An edited
   // one just gets players new to the file (and, off a preview, loses the ones it dropped).
-  if (_j27.state !== 'saved' && !_j27.dirty) _j27Seed(false);
+  if (!own) { if (_j27.saved && _s27.rows) _j27Rebuild(); }
+  else if (_j27.state !== 'saved' && !_j27.dirty) _j27Seed(false);
   else if (_j27.state === 'saved' && !_j27.dirty && _j27.saved && _s27.rows) _j27Rebuild();
   else if (_s27.rows && _j27PlaceNew(!(info && info.preview)) && _j27.dirty) _j27MarkDirty();
-  if (!_sim2027IsOpen()) return;
+  _s27Repaint();
+  _s27Sync();
+}
+// A visitor's copy (sim2027.js): premium the whole board, everyone else the free part with its own ranks.
+function _s27SetShared(rows, info) {
+  const data = info.data || {}, jk = data.jacks || null;
+  _s27.free = info.tier === 'free' ? { lists: data.lists || {}, tiers: data.tiers || {}, size: data.size || {}, maps: {} } : null;
+  _s27.hasJacks = !!(jk && jk.redraft);
+  _s27.refused = !!info.refused;
+  // `ready` stays false: only Jack's own copy can be edited (canEdit) or saved.
+  Object.assign(_j27, { ready: false, state: _s27.hasJacks ? 'saved' : 'none', dirty: false, meta: { updatedAt: info.jacksAt || '' },
+    saved: _s27.hasJacks && !_s27.free ? { redraft: jk.redraft, superflex: jk.superflex || null } : null, savedLen: 0, err: '' });
+  if (_s27.free) ['redraft', 'superflex'].forEach(m => loadModeData(m, { _posTiers: ((jk || {})[m] || {})._posTiers || {} }, 'jacks27'));
+  if (!_s27.hasJacks && currentVersion === 'jacks27') currentVersion = 'sim27';
+  _s27SetRows(rows, info);
+}
+function _s27Repaint() {
+  if (!_is27()) return;
   _s27Chrome();
   if (typeof window._updateRnkStatHeaders === 'function') window._updateRnkStatHeaders();
   syncMode(); renumber(); render();
@@ -15467,13 +15624,17 @@ function _s27StatBtns() {
 // Model row, body classes, position pills and status for the 2027 model on screen.
 function _s27Chrome() {
   if (!_is27()) return;
-  const jv = currentVersion === 'jacks27';
+  const jv = currentVersion === 'jacks27', own = _sim2027IsAdmin(), cls = document.body.classList;
   document.querySelectorAll('.version-tab').forEach(b => b.classList.toggle('active', b.dataset.version === (jv ? 'jacks' : 'sims')));
-  document.body.classList.toggle('s27-jacks', jv);
-  // The sim board with no file has nothing to list; Jack's board always has every player.
-  document.body.classList.toggle('s27-nodata', !jv && !_s27.rows);
-  // The sim file has no kickers or defenses (index.html hides their pills there): show everyone instead.
-  if (!jv && (filter === 'K' || filter === 'DST')) {
+  cls.toggle('s27-jacks', jv);
+  // No numbers: the message instead of a table. Jack's own board always has every player.
+  cls.toggle('s27-nodata', !_s27.rows && !(jv && own));
+  // He hasn't saved an order yet: visitors get the sims alone.
+  cls.toggle('s27-nojacks', !own && !!_s27.rows && !_s27.hasJacks);
+  // The sims have no kickers or defenses, nor may a free copy (index.html hides their pills): show everyone instead.
+  const nok = !jv || (!!_s27.free && !(_s27.free.size[_s27FreeKey('jacks27', _s27Sf())] || {}).K);
+  cls.toggle('s27-nok', nok);
+  if (nok && (filter === 'K' || filter === 'DST')) {
     filter = 'ALL';
     document.querySelectorAll('.pos-btn[data-pos]').forEach(b => b.classList.toggle('active', b.dataset.pos === 'ALL'));
     document.getElementById('ageHeader').firstChild.textContent = 'Age ';
@@ -15484,6 +15645,7 @@ function _s27Chrome() {
 // SIM MODEL <-> JACK'S RANKS on 2027 REDRAFT.
 function _s27SetModel(ver) {
   if (!_is27() || currentVersion === ver || (ver !== 'sim27' && ver !== 'jacks27')) return;
+  if (ver === 'jacks27' && document.body.classList.contains('s27-nojacks')) return;
   currentVersion = ver;
   _s27Chrome();
   syncMode(); renumber();
@@ -15494,13 +15656,15 @@ function _s27SetModel(ver) {
 }
 function _sim2027Close() {
   if (!_sim2027IsOpen()) return;
-  const p = _s27.prev || { version: 'consensus', statMode: 'fantasy' };
+  const p = _s27.prev || { version: 'consensus', statMode: 'fantasy' }, busy = _s27.busy;
+  _s27.busy = true;   // the board underneath is painted once on the way out
+  _s27.auto = false;
   _s27.prev = null;
   _s27.draftOpen = false;
   try { if (window.MFFSim2027) window.MFFSim2027.unmount(); } catch (_) {}
   const host = document.getElementById('sim2027Bar');
   if (host) host.remove();
-  document.body.classList.remove('sim2027-on', 's27-nodata', 's27-jacks');
+  document.body.classList.remove('sim2027-on', 's27-nodata', 's27-jacks', 's27-nojacks', 's27-nok');
   currentVersion = (p.version && p.version !== 'sim27' && p.version !== 'jacks27' && versionBoards[p.version]) ? p.version : 'consensus';
   currentMode = 'redraft';   // this season's Superflex has no tab
   rnkStatMode = p.statMode || 'fantasy';
@@ -15514,21 +15678,22 @@ function _sim2027Close() {
   syncMode(); renumber();
   compareSet.clear(); updateCompareBtn();
   render();
+  _s27.busy = busy;
   if (typeof updateToolbarVisibility === 'function') updateToolbarVisibility();
   if (typeof window._renderDataFreshness === 'function') window._renderDataFreshness();
 }
 // opts (a saved view): { model: 'sim27' | 'jacks27', sf: true | false }.
 function _sim2027Open(opts) {
-  if (!_sim2027IsAdmin() || _sim2027IsOpen()) return;
+  if (_sim2027IsOpen()) return;
   const tw = _sim2027TableWrap();
   if (!tw) return;
   const sf = opts && opts.sf != null ? opts.sf : _s27Sf();   // from DYNASTY SF it opens on Superflex
   // It uses REDRAFT's layout: from DYNASTY / WEEKLY that tab's handler does the full switch first
   // (flagged as automatic, so it neither toasts nor counts as the visitor's pick).
   if (currentMode !== 'redraft') {
-    const auto = window._modeAutoPick;
-    window._modeAutoPick = true;
-    try { document.querySelector('.mode-tab[data-mode="redraft"]').click(); } finally { window._modeAutoPick = auto; }
+    const auto = window._modeAutoPick, busy = _s27.busy;
+    window._modeAutoPick = _s27.busy = true;
+    try { document.querySelector('.mode-tab[data-mode="redraft"]').click(); } finally { window._modeAutoPick = auto; _s27.busy = busy; }
   }
   if (currentMode !== 'redraft') return;
   _s27.prev = { version: currentVersion, statMode: rnkStatMode };
@@ -15537,7 +15702,8 @@ function _sim2027Open(opts) {
   if (!model) { try { model = localStorage.getItem('mff_s27_model'); } catch (_) {} }
   if (model !== 'sim27' && model !== 'jacks27') model = 'sim27';
   _s27.boardKey = null;
-  if (_j27.state === 'none') _j27Seed(false);         // something to look at until the saved board arrives
+  if (_j27.state === 'none' && _sim2027IsAdmin()) _j27Seed(false);   // something to look at until the saved board arrives
+  document.getElementById('bootRank')?.remove();       // the phone's start-up list (data/home_boot.js) is this week's
   currentVersion = model;
   rnkStatMode = 'fantasy';
   _s27StatBtns();
@@ -15546,7 +15712,7 @@ function _sim2027Open(opts) {
   if (tab) tab.classList.add('active');
   const host = document.createElement('div');   // sim2027.js's message line and the draft board; empty in normal use
   host.id = 'sim2027Bar';
-  if (!_s27.rows && model === 'sim27') host.innerHTML = '<div style="padding:2.5rem 1rem;text-align:center;color:var(--text2);font-size:.85rem">Loading the 2027 rankings…</div>';
+  if (!_s27.rows && (model === 'sim27' || !_sim2027IsAdmin())) host.innerHTML = '<div style="padding:2.5rem 1rem;text-align:center;color:var(--text2);font-size:.85rem">Loading the 2027 rankings…</div>';
   tw.parentNode.insertBefore(host, tw);
   document.body.classList.add('sim2027-on');
   _s27Chrome();
@@ -15557,53 +15723,99 @@ function _sim2027Open(opts) {
   render();
   if (sf) _s27SetSf(true);
   if (typeof updateToolbarVisibility === 'function') updateToolbarVisibility();
+  _s27Mount();
+}
+// sim2027.js reads the numbers for whoever is looking (`viewer`, asked once the sign-in is known).
+function _s27Mount() {
+  const host = document.getElementById('sim2027Bar');
   _sim2027Load(function (ok) {
     if (!_sim2027IsOpen() || document.getElementById('sim2027Bar') !== host) return; // left while the script was loading
     if (!ok || !window.MFFSim2027) {
-      host.innerHTML = '<div style="padding:10px 2rem;color:var(--text2);font-size:.8rem">Couldn\'t load the 2027 rankings. Reload the site and try again.</div>';
+      if (!_s27GiveUp()) host.innerHTML = '<div style="padding:10px 2rem;color:var(--text2);font-size:.8rem">Couldn\'t load the 2027 rankings. Reload the site and try again.</div>';
       return;
     }
-    // hasRows: opened earlier in this visit, so its rows stay on screen while the file is read again.
-    window.MFFSim2027.mount(host, { onRows: _s27SetRows, onJacks: _j27OnDoc,
+    window.MFFSim2027.mount(host, { own: _sim2027IsAdmin(), wait: 8000,
+      viewer() {
+        _s27.who = _s27Who();
+        if (_s27.who === 'admin' && _j27.state === 'none') { _j27Seed(false); _s27Repaint(); }   // signed in after it opened
+        return _s27.who;
+      },
+      onRows: _s27SetRows, onJacks: _j27OnDoc, onShared: _s27SetShared,
+      onSaved() { _s27Publish().then(ok => toast(ok ? 'Visitors see the new 2027 numbers too' : 'Visitors still see the 2027 numbers from before. Reload the page to try again.')); },
+      // Opened earlier in this visit: its rows stay on screen while they are read again.
       hasRows: () => !!_s27.rows && _s27.loaded && !_s27.facts?.preview, holdFeed: () => _j27.dirty });
     _s27Status();
   });
 }
-// sim2027.js is fetched only when an admin opens the tab, so no other visitor downloads it.
+// sim2027.js is fetched when the board first opens.
 function _sim2027Load(cb) {
   if (window.MFFSim2027) { cb(true); return; }
   const s = document.createElement('script');
-  s.src = 'sim2027.js?v=2026-12-22-redraft27';
+  s.src = 'sim2027.js?v=2026-12-22-visitors1';
   s.onload = function () { cb(true); };
   s.onerror = function () { s.remove(); cb(false); };
   document.head.appendChild(s);
 }
-function _sim2027Refresh() {
-  const tab = document.getElementById('sim2027Tab');
-  if (!tab) return;
-  const adm = _sim2027IsAdmin(), had = tab.style.display !== 'none';
-  tab.style.display = adm ? '' : 'none';
-  if (!adm && _sim2027IsOpen()) _sim2027Close();
-  if (adm !== had) window._weeklyAdminCheck?.();   // this season's REDRAFT gives way to it, or comes back
-  if (!adm) {
-    // Signed out: drop the private rows and Jack's 2027 order from memory.
-    _s27.rows = null; _s27.byIdx = new Map(); _s27.gen++; _s27.boardKey = null; _s27.loaded = false; _s27.facts = null;
-    if (_j27.state !== 'none') {
-      ['redraft', 'superflex'].forEach(m => {
-        versionBoards.jacks27[m] = (m === 'superflex' ? superflexDefaultBoard : defaultBoard).slice();
-        versionTiers.jacks27[m] = _mkPosTiers(); versionTierCounters.jacks27[m] = _mkPosTierCtrs();
-      });
-      Object.assign(_j27, { ready: false, local: false, state: 'none', seedSrc: '', dirty: false, meta: null, saved: null, savedLen: 0, err: '' });
-    }
-  }
+function _s27Who() { return _sim2027IsAdmin() ? 'admin' : hasPremium() ? 'full' : 'free'; }
+// Sign-in, sign-out, premium arriving or ending: whoever is looking now gets his own copy, and what
+// the one before him could see leaves memory.
+function _s27Audience() {
+  const was = _s27.who, who = _s27Who();
+  if (!was) return;                                   // nothing read yet
+  if (was === who) {                                  // premium that has loaded since the server refused it: ask once more
+    if (who !== 'full' || !_s27.refused || _s27.retried) return;
+    _s27.retried = true;
+  } else if (was !== 'free' || who !== 'full' || !_is27()) _s27Drop();   // the free part stays up while premium's copy loads
+  _s27.who = '';
+  if (_is27()) { _s27Repaint(); _s27Mount(); }
+}
+function _s27Drop() {
+  Object.assign(_s27, { rows: null, byIdx: new Map(), unmatched: 0, placeholders: 0, perFmt: false, loaded: false, failed: false, facts: null,
+    draftOpen: false, ppgRk: new Map(), boardKey: null, tierCache: null, free: null, hasJacks: false, refused: false, retried: false, synced: false });
+  _s27.gen++;
+  D.forEach(d => { if (d._s27Only) d.myRank = d.myPosRank = null; });   // they stay in D, off every board, so renumber() would not reach them
+  ['sim27', 'jacks27'].forEach(v => Object.keys(versionBoards[v]).forEach(m => {
+    versionBoards[v][m] = (m === 'superflex' || m === 'dynastysf' ? superflexDefaultBoard : defaultBoard).slice();
+    versionTiers[v][m] = _mkPosTiers(); versionTierCounters[v][m] = _mkPosTierCtrs();
+  }));
+  ['redraft', 'superflex'].forEach(_j27NoCuts);
+  Object.assign(_j27, { ready: false, state: 'none', seedSrc: '', dirty: false, meta: null, saved: null, savedLen: 0, err: '' });
+}
+// Whether 2027 REDRAFT takes the place of this season's REDRAFT: always, unless it can't be read here
+// or the page is embedded somewhere (?embed=).
+function _s27Stands() {
+  return !_s27.down && !window._fbBlocked && navigator.onLine !== false && !document.body.classList.contains('mff-embed')
+    && !/[?&]embed=(?!trivia\b)[^&]/.test(location.search);
+}
+// Where the page would show REDRAFT it opens this board instead (render() asks before it paints).
+// Late in the season WEEKLY goes first (_weeklyAdminCheck), so it waits for the week to be known.
+function _s27AutoOpen() {
+  if (_s27.busy || !routeReady || !_s27Stands()) return false;
+  if (window._weekPending && window._weeklyScheduleWeek?.() != null) return false;
+  if (window._rosBoardHidden?.() && document.getElementById('weeklyModeTab')?.style.display !== 'none') return false;
+  _s27.auto = true;
+  _sim2027Open();
+  return _sim2027IsOpen();
+}
+// Opened by the page itself and nothing came: this season's REDRAFT, for the rest of the visit or
+// until the tab is tapped.
+function _s27GiveUp() {
+  if (!_s27.auto || _s27.rows || _sim2027IsAdmin()) return false;
+  _s27.down = true;
+  _sim2027Close();
+  window._weeklyAdminCheck?.();
+  return true;
 }
 (function () {
   const on = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
   on('sim2027Tab', () => {
+    const back = _s27.down;
+    _s27.down = _s27.auto = false;
     if (_sim2027IsOpen()) return;
     window._modeUserPicked = true;   // a board pick like any Format tab (the WEEKLY default stays away)
     try { localStorage.setItem('mff_board_mode', 'redraft'); } catch (_) {}
     _sim2027Open();
+    if (back) window._weeklyAdminCheck?.();
     if (_sim2027IsOpen()) toast('2027 Redraft');
   });
   document.querySelectorAll('.rnk-lineup-btn').forEach(b => b.addEventListener('click', () => _s27SetSf(b.dataset.rnklineup === 'sf')));
@@ -15625,15 +15837,14 @@ function _sim2027Refresh() {
     }
     if (e.target.closest('.mode-tab[data-mode]')) _sim2027Close();
   }, true);
-  _sim2027Refresh();
-  // Admin status arrives after Firebase auth resolves (and flips on sign-in / sign-out).
+  // Who is looking arrives after Firebase auth resolves (and flips on sign-in / sign-out); premium
+  // comes later still (_jacksResubscribe).
   _whenFirebaseReady(function () {
     if (typeof firebase !== 'undefined' && firebase.auth) {
-      try { firebase.auth().onAuthStateChanged(() => { setTimeout(_sim2027Refresh, 300); setTimeout(_sim2027Refresh, 2500); }); } catch (e) {}
-    }
+      try { firebase.auth().onAuthStateChanged(() => { setTimeout(_s27Audience, 300); setTimeout(_s27Audience, 2500); }); } catch (e) {}
+    } else window._weeklyAdminCheck?.();   // no database here: this season's REDRAFT is offered again
   });
 })();
-window._sim2027Refresh = _sim2027Refresh;
 
 // Scoring format toggle (PPR / Half / STD)
 const _scoringLabelsRnk = { ppr: 'PPR', half: 'Half PPR', std: 'Standard' };
@@ -16819,19 +17030,16 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     const tabVisible = admin || (published != null);
     if (tab) tab.style.display = tabVisible ? '' : 'none';
     // Late season: hide REDRAFT, put WEEKLY first, move anyone on REDRAFT to WEEKLY
-    // (not the admin's 2027 board, which only borrows the redraft layout).
+    // (not the 2027 board, which only borrows the redraft layout).
     const rosHide = !!(tab && tabVisible && window._rosBoardHidden());
     const redraftTab = document.querySelector('.mode-tab[data-mode="redraft"]');
-    // Whoever has 2027 REDRAFT (_sim2027Refresh) gets it in place of this season's board, all year.
-    const tab27 = document.getElementById('sim2027Tab');
-    const has27 = !!tab27 && tab27.style.display !== 'none';
-    if (redraftTab) redraftTab.style.display = rosHide || has27 ? 'none' : '';
+    // 2027 REDRAFT has this season's place all year (render() opens it, _s27AutoOpen).
+    if (redraftTab) redraftTab.style.display = rosHide || _s27Stands() ? 'none' : '';
     if (rosHide && redraftTab && tab.nextElementSibling !== redraftTab) redraftTab.parentNode.insertBefore(tab, redraftTab);
     if (rosHide && currentMode === 'redraft' && !_sim2027IsOpen() && !document.body.classList.contains('mff-embed')) {
       window._modeAutoPick = true;
       try { tab.click(); } catch (_e) {} finally { window._modeAutoPick = false; }
-    } else if (has27 && !rosHide && currentMode === 'redraft' && !_sim2027IsOpen() && !window._weekPending &&
-        !document.body.classList.contains('mff-embed')) _sim2027Open();
+    }
     if (selWrap) selWrap.style.display = (admin && currentMode === 'weekly') ? 'inline-flex' : 'none';
     // Non-admin "LIVE — WEEK N" chip: shown when in weekly mode + a week is live.
     if (liveChip) {
@@ -17301,7 +17509,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       const map = new Map(), cnt = {};
       board.forEach(idx => {
         const q = D[idx];
-        if (!q || q._retired || (typeof window._irIsOut === 'function' && window._irIsOut(q.n))) return;
+        if (!q || q._retired || (window._irHiddenHere(currentMode) && window._irIsOut(q.n))) return;
         cnt[q.s] = (cnt[q.s] || 0) + 1;
         map.set(q.n, cnt[q.s]);
       });
@@ -18127,11 +18335,20 @@ function _exportCutoff() {
   return (filter === 'ALL') ? 36 : 12;
 }
 
+// What an export writes for a player: { proj, last, age, total }, the PPG columns of the board on screen.
+// 2027 REDRAFT has its own (none for a player the sims don't list), every other board this season's.
+function _exportNums(d) {
+  if (!_is27()) return { proj: adjProjPpg(d), last: adjSeasonPpg(d).v, age: d.age };
+  const r = _s27.byIdx.get(d.idx), c = r ? _s27Cell(d, r) : {};
+  return { proj: c.ppg, last: c.prev, age: r?.age ?? d.age, total: c.total };
+}
+function _exportYr() { return _is27() ? '26' : _seasonPpgYear(); }
+
 // Export as CSV (opens in Excel)
 document.getElementById('btnExport').addEventListener('click', () => {
   let data = getFiltered();
   const _cut = _exportCutoff();
-  const _truncated = data.length > _cut;
+  const _truncated = data.length > _cut || _s27Wall();
   if (_truncated) data = data.slice(0, _cut);
   if (_truncated) {
     if (!window._authCurrentUser && currentVersion === 'mine') {
@@ -18151,7 +18368,7 @@ document.getElementById('btnExport').addEventListener('click', () => {
   
   const _sl = { ppr: 'PPR', half: 'Half PPR', std: 'Standard' };
   const _cLbl = _consColLabel() + ' Rank';
-  const headers = ['Rank', 'Tier', 'Player', 'Team', 'Pos', 'Pos Rank', _cLbl, 'PPG Proj (' + _sl[rankingScoringFmt] + ')', 'PPG 20' + _seasonPpgYear() + ' (' + _sl[rankingScoringFmt] + ')', 'Age', 'vs ' + _consColLabel()];
+  const headers = ['Rank', 'Tier', 'Player', 'Team', 'Pos', 'Pos Rank', _cLbl, 'PPG Proj ' + (_is27() ? '2027 ' : '') + '(' + _sl[rankingScoringFmt] + ')', 'PPG 20' + _exportYr() + ' (' + _sl[rankingScoringFmt] + ')', 'Age', 'vs ' + _consColLabel()];
   const rows = [headers.join(',')];
 
   data.forEach((d, i) => {
@@ -18165,9 +18382,10 @@ document.getElementById('btnExport').addEventListener('click', () => {
     });
     const adp = _consRankFor(d);
     const diff = (adp != null && d.s !== 'K' && d.s !== 'DST') ? Math.round(adp - d.myRank) : '';
-    const ppgProj = adjProjPpg(d) != null ? adjProjPpg(d) : '';
-    const ppg25 = adjSeasonPpg(d).v != null ? adjSeasonPpg(d).v : '';
-    const age = d.s === 'DST' ? (d.oppg != null ? d.oppg : '') : (d.age != null ? d.age : '');
+    const nums = _exportNums(d);
+    const ppgProj = nums.proj ?? '';
+    const ppg25 = nums.last ?? '';
+    const age = (d.s === 'DST' ? d.oppg : nums.age) ?? '';
     
     rows.push([
       d.myRank,
@@ -18197,7 +18415,7 @@ document.getElementById('btnExport').addEventListener('click', () => {
 document.getElementById('btnExportJson').addEventListener('click', () => {
   let data = getFiltered();
   const _cut = _exportCutoff();
-  const _truncated = data.length > _cut;
+  const _truncated = data.length > _cut || _s27Wall();
   if (_truncated) data = data.slice(0, _cut);
   if (_truncated) {
     if (!window._authCurrentUser && currentVersion === 'mine') {
@@ -18216,8 +18434,7 @@ document.getElementById('btnExportJson').addEventListener('click', () => {
     const displayRank = useFilteredRank ? (i + 1) : d.myRank;
     const tierLabel = getTierForRank(displayRank);
     const adp = rnkAdp(d);
-    const ppgProj = adjProjPpg(d);
-    const ppg25 = adjSeasonPpg(d).v;
+    const nums = _exportNums(d);
     const base = {
       rank: d.myRank,
       displayRank,
@@ -18226,16 +18443,15 @@ document.getElementById('btnExportJson').addEventListener('click', () => {
       pos: d.s,
       posRank: d.myPosRank || d.r,
       adp: adp != null ? adp : null,
-      age: d.age != null ? d.age : null
+      age: nums.age ?? null
     };
     base.tier = tierLabel || null;
-    base.ppgProj = ppgProj != null ? ppgProj : null;
-    base['ppg20' + _seasonPpgYear()] = ppg25 != null ? ppg25 : null;
+    base.ppgProj = nums.proj ?? null;
+    base['ppg20' + _exportYr()] = nums.last ?? null;
     base.consensusRank = _consRankFor(d);
     base.adpDiff = adp != null ? Math.round(adp - d.myRank) : null;
     if (_is27()) {   // next season's numbers; this season's ADP says nothing about it
-      const r = _s27.byIdx.get(d.idx), c = r ? _s27Cell(d, r) : null;
-      Object.assign(base, { season: 2027, adp: null, adpDiff: null, age: r?.age ?? base.age, ppgProj: c?.ppg ?? null, seasonPtsProj: c?.total ?? null,
+      Object.assign(base, { season: 2027, adp: null, adpDiff: null, seasonPtsProj: nums.total ?? null,
         [currentVersion === 'jacks27' ? 'simRank' : 'jacksRank']: base.consensusRank });   // that column is the other 2027 model
       delete base.consensusRank;
     }
@@ -18316,7 +18532,7 @@ document.getElementById('btnPrintSheet').addEventListener('click', () => {
   let data = getFiltered();
   if (!data.length) { toast('Nothing to print'); return; }
   const _cut = _exportCutoff();
-  const _truncated = data.length > _cut;
+  const _truncated = data.length > _cut || _s27Wall();
   if (_truncated) data = data.slice(0, _cut);
   if (_truncated) {
     if (!window._authCurrentUser && currentVersion === 'mine') {
@@ -18402,7 +18618,7 @@ document.getElementById('btnExportUnderdog').addEventListener('click', async () 
   let data;
   { const _sk = sortKey, _sd = sortDir; sortKey = 'myrank'; sortDir = 1; try { data = getFiltered(); } finally { sortKey = _sk; sortDir = _sd; } }
   const _cut = _exportCutoff();
-  const _truncated = data.length > _cut;
+  const _truncated = data.length > _cut || _s27Wall();
   if (_truncated) data = data.slice(0, _cut);
   if (_truncated) {
     if (!window._authCurrentUser && currentVersion === 'mine') {
@@ -18440,7 +18656,7 @@ document.getElementById('btnExportUnderdog').addEventListener('click', async () 
     const suf = (d.n.match(/ (Jr\.?|Sr\.?|II|III|IV|V)$/) || [])[1];
     if (suf && !lastName.endsWith(suf)) lastName += ' ' + suf;
     const posRank = d.myPosRank || d.r || '';
-    const ppgProj = adjProjPpg(d) != null ? (adjProjPpg(d) * 17).toFixed(1) : '0.0';
+    const ppgProj = ((_exportNums(d).proj ?? 0) * 17).toFixed(1);
 
     rows.push([
       esc(udId),
@@ -25591,7 +25807,7 @@ function _cardPinRank(p, ctxMode) {
   const m = ctxMode || currentMode;
   let r = p.myRank;
   if (m !== currentMode && p.idx != null) {
-    const board = (typeof versionBoards !== 'undefined' && versionBoards[currentVersion] && versionBoards[currentVersion][m]) || null;
+    const board = (typeof versionBoards !== 'undefined' && versionBoards[_cardBoardVer()] && versionBoards[_cardBoardVer()][m]) || null;
     if (board) { const i = board.indexOf(p.idx); r = i >= 0 ? i + 1 : null; }
   }
   return r || 9999;
@@ -25757,7 +25973,7 @@ function _renderCardPinStrip(d, ctxMode) {
     const lc = q.toLowerCase();
     const out = [];
     for (const p of D) {
-      if (!p || !p.n || p._isFuturePick) continue;
+      if (!p || !p.n || p._isFuturePick || p._s27Only) continue;
       if (p.n === d.n || _cardPins.includes(p.n)) continue;
       const hit = window._nameHit(p.n, lc), team = (p.t || '').toLowerCase();
       let score = 0;
@@ -26061,6 +26277,7 @@ function _dstCompareEntry(d, rank) {
   return { team: teamAbbr(d.t), rank, open(wk) { openPlayerCard(d, undefined, wk); } };
 }
 function openPlayerCard(d, ctxMode, dstWeek) {
+  if (d && d._s27Only) d = _s27CardEntry(d);   // a 2027-only row has nothing for a card: his prospect card
   detachCardListeners();
   cardDataController=new AbortController();
   // Compare-strip cycling (← →) needs to know which player is on screen
@@ -26154,14 +26371,14 @@ function openPlayerCard(d, ctxMode, dstWeek) {
   // to currentMode when not provided so the rankings-page click path is unchanged.
   const _ctxMode = ctxMode || currentMode;
   const _isDynastyCtx = _ctxMode === 'dynasty' || _ctxMode === 'dynastysf';
-  const _ctxModeLabel = { redraft: 'Redraft', bestball: 'Best Ball', superflex: 'Superflex', dynasty: 'Dynasty 1QB', dynastysf: 'Dynasty SF' }[_ctxMode] || _ctxMode;
+  const _ctxModeLabel = _is27() && _ctxMode === currentMode ? '2027 Redraft' + (_s27Sf() ? ' SF' : '') : { redraft: 'Redraft', bestball: 'Best Ball', superflex: 'Superflex', dynasty: 'Dynasty 1QB', dynastysf: 'Dynasty SF' }[_ctxMode] || _ctxMode;
 
   // Compute rank within the requested mode by looking the player up in that
   // mode's board. Falls back to d.myRank (current rankings-page mode) if no
   // board exists for the context mode.
   function _rankInCtx() {
     if (_ctxMode === currentMode) return d.myRank;
-    const board = (typeof versionBoards !== 'undefined' && versionBoards[currentVersion] && versionBoards[currentVersion][_ctxMode]) || null;
+    const board = (typeof versionBoards !== 'undefined' && versionBoards[_cardBoardVer()] && versionBoards[_cardBoardVer()][_ctxMode]) || null;
     if (!board || d.idx == null) return d.myRank;
     const i = board.indexOf(d.idx);
     return i >= 0 ? (i + 1) : null;
@@ -26336,8 +26553,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
         </div>
         <div class="card-rank-row" style="grid-template-columns:repeat(${(_impliedTeamPpg(d.t)?4:3) - (d.s === 'K' || d.s === 'DST' ? 1 : 0)},1fr);margin-top:.4rem">
           <div class="card-rank-box">
-            <div class="lbl">Proj PPG</div>
-            <div class="num${(()=>{const v=adjProjPpg(d);return v!=null&&posFptsColor(v,d.s)?'':' accent';})()}"${(()=>{const v=adjProjPpg(d);return v!=null&&posFptsColor(v,d.s)?' style="color:'+posFptsColor(v,d.s)+'"':'';})()}>${(()=>{const v=adjProjPpg(d);return v!=null?_rankProjText(d,v)+_cardPosRankTag(d,'proj'):'—';})()}</div>
+            ${_projTileHtml(d, _is27() && _ctxMode === currentMode, true)}
           </div>
           ${d.s === 'K' || d.s === 'DST' ? '' : (()=>{const x=(typeof _xfpAgg==='function')?_xfpAgg(d,rankingScoringFmt,null):null;const v=(x&&x.n)?Math.round(x.xfpg*10)/10:null;const c=v!=null?posFptsColor(v,d.s):null;return `<div class="card-rank-box"${x&&x.n?` title="Expected fantasy points per game from usage (targets, carries, field position), 2026 to date — ${x.n} gm, actual ${Math.round(x.ppg*10)/10} /gm"`:''}>
             <div class="lbl">xFP /GM</div>
@@ -28006,8 +28222,8 @@ function renderCompareGrid() {
     // Current player card (from checkbox or search-added current)
     if (!d) return '';
     const bp = bestPpg(d);
-    const _cmpAdp = rnkAdp(d);
-    const diffVal = _cmpAdp != null ? _cmpAdp - d.myRank : 0;
+    const _cmpAdp = _is27() ? null : rnkAdp(d);   // this season's ADP says nothing about a 2027 rank
+    const diffVal = _cmpAdp != null && d.myRank ? _cmpAdp - d.myRank : 0;
     const diffClass = _cmpAdp == null ? 'accent' : Math.abs(diffVal) < 0.5 ? 'accent' : diffVal > 0 ? 'green' : 'red';
     const diffText = _cmpAdp == null ? '—' : Math.abs(diffVal) < 0.5 ? '—' : (diffVal > 0 ? '▲ ' : '▼ ') + Math.abs(diffVal).toFixed(0);
     const removeBtn = isSearch 
@@ -28038,13 +28254,13 @@ function renderCompareGrid() {
         <div class="card-section">
           <div class="card-section-title">Rankings</div>
           <div class="card-rank-row" style="grid-template-columns:1fr 1fr 1fr 1fr">
-            <div class="card-rank-box"><div class="lbl">Your Rank</div><div class="num green">${d.myRank}</div></div>
+            <div class="card-rank-box"><div class="lbl">${_is27() ? '2027 Rank' : 'Your Rank'}</div><div class="num green">${d.myRank ?? '—'}</div></div>
             <div class="card-rank-box"><div class="lbl">ADP</div><div class="num accent">${_cmpAdp != null ? _cmpAdp : '—'}</div></div>
             <div class="card-rank-box"><div class="lbl">Pos Rank</div><div class="num accent">${d.myPosRank || d.r}</div></div>
             <div class="card-rank-box"><div class="lbl">+/- ADP</div><div class="num ${diffClass}">${diffText}</div></div>
           </div>
           <div class="card-rank-row" style="grid-template-columns:repeat(${(_impliedTeamPpg(d.t)?5:4) - (d.s === 'K' || d.s === 'DST' ? 1 : 0)},1fr);margin-top:.4rem">
-            <div class="card-rank-box"><div class="lbl">Proj PPG</div><div class="num accent">${(()=>{const v=adjProjPpg(d);return v!=null?_rankProjText(d,v)+_cardPosRankTag(d,'proj'):'—';})()}</div></div>
+            <div class="card-rank-box">${_projTileHtml(d, _is27())}</div>
             <div class="card-rank-box"><div class="lbl">${_seasonPpgLabel()}</div><div class="num green">${(()=>{const v=adjSeasonPpg(d).v;return v!=null?v.toFixed(1)+_cardPosRankTag(d,'ppg'):'—';})()}</div></div>
             ${d.s === 'K' || d.s === 'DST' ? '' : (()=>{const x=(typeof _xfpAgg==='function')?_xfpAgg(d,rankingScoringFmt,null):null;const v=(x&&x.n)?Math.round(x.xfpg*10)/10:null;const c=v!=null?posFptsColor(v,d.s):null;return `<div class="card-rank-box"${x&&x.n?` title="Expected fantasy points per game from usage (targets, carries, field position), 2026 to date — ${x.n} gm, actual ${Math.round(x.ppg*10)/10} /gm"`:''}><div class="lbl">xFP /GM</div><div class="num"${c?` style="color:${c}"`:''}>${v!=null?v+_cardPosRankTag(d,'xfp'):'—'}</div></div>`;})()}
             ${(()=>{const c=l4PpgCellHtml(last4Ppg(d),adj25ppg(d),d.s);return `<div class="card-rank-box"><div class="lbl" title="Average PPG over the last 4 games of 2025 — shows which way the player is trending vs the full season.">L4 PPG</div><div class="num"${c.color?` style="color:${c.color}"`:''}>${c.html}${c.html!=='—'?_cardPosRankTag(d,'l4'):''}</div></div>`;})()}
@@ -28859,8 +29075,9 @@ document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
     // so the My Ranks drop-off (486 users, 13 savers) reads as gated vs unused.
     ['.version-tab[data-version]', b => ['board_version', b.dataset.version === 'mine'
       ? { version: 'mine', ctx: !window._authCurrentUser ? 'signedout' : ((typeof hasPremium === 'function' && hasPremium()) ? 'premium' : 'free') }
-      : { version: b.dataset.version }]],
+      : { version: _is27() ? (b.dataset.version === 'jacks' ? 'jacks27' : 'sim27') : b.dataset.version }]],
     ['.view-mode-btn[data-viewmode]', b => ['view_mode', { view: b.dataset.viewmode, version: typeof currentVersion === 'string' ? currentVersion : '', premium: (typeof hasPremium === 'function' && hasPremium()) ? 1 : 0 }]],
+    ['#sim2027Tab', () => ['board_mode', { mode: 'redraft27' }]],
     ['.mode-tab[data-mode]', b => window._modeAutoPick ? null : ['board_mode', { mode: b.dataset.mode }]],   // not the first-visit WEEKLY default
     ['.pos-btn[data-pos]', b => ['pos_filter', { pos: b.dataset.pos, page: page() }]],
     ['#navMoreBtn', () => ['nav_more_open', {}]],
@@ -39769,7 +39986,7 @@ const sSE=document.getElementById('lgSearch'),sDE=document.getElementById('lgDro
 function allSearchable(){
   const legends=LDB.map(p=>({...p,_key:'L:'+p.n,_src:p}));
   const legendNames=new Set(legends.map(l=>l.n));
-  const current=D.filter(d=>d.n&&d.s&&!legendNames.has(d.n)).map(d=>({n:d.n,s:d.s,t:d.t,yrs:d.career&&d.career.length?d.career[0].yr+'\u2013'+d.career[d.career.length-1].yr:'2026',_retired:!!d._retired,_key:'C:'+d.n,_src:d}));
+  const current=D.filter(d=>d.n&&d.s&&!d._s27Only&&!legendNames.has(d.n)).map(d=>({n:d.n,s:d.s,t:d.t,yrs:d.career&&d.career.length?d.career[0].yr+'\u2013'+d.career[d.career.length-1].yr:'2026',_retired:!!d._retired,_key:'C:'+d.n,_src:d}));
   // Add HP players not already in LDB or D
   const existingKeys=new Set([...legends.map(l=>l.n),...current.map(c=>c.n)]);
   const hpPlayers=HP.filter(p=>!existingKeys.has(p.n)&&p.s&&p.s!=='K'&&p.s!=='DST').map(p=>{
@@ -47244,6 +47461,7 @@ function gameDocFields(doc,keys) {
   // Re-evaluate which doc to follow when premium/admin status changes
   // mid-session (sign-in, premium loaders, sign-out).
   window._jacksResubscribe = function() {
+    _s27Audience();   // the 2027 copies follow the same status
     if (!db) return;
     const want = _jacksDocId();
     if (jacksUnsubscribe && want === _jacksSubDocId) return;

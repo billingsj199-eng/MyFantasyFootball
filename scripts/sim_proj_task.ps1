@@ -101,6 +101,20 @@ if ($LASTEXITCODE -ne 0) { Write-Log "REFRESH FAILED (exit $LASTEXITCODE) - abor
 $out = & $Python (Join-Path $SimLab 'build_future_totals.py') --site $Repo --no-rebuild 2>&1 | Out-String
 Write-Log ("future totals (site): " + $out.Trim().Split("`n")[-1])
 
+# 1c. New weekly model (2026-12-23, Jack "push it live"): half of every QB / RB / WR / TE number for the current week. Refreshed here
+#     from the statuses step 1 just pulled (2-3 min). Within 3 h of a kickoff it keeps its last numbers, so the pre-kickoff runs stay
+#     fast; late news still counts in full through the engine. Non-fatal: after a failure the last numbers stay, and numbers made for
+#     another week are never used (the engine then runs as it did before). Switch it off for good:
+#     sim_lab\preseason2027\best2027\ship\weekly\install_weekly_model.py --undo
+$OwnPy = 'C:\Users\billi\AppData\Local\Programs\Python\Python313\python.exe'
+$Own = Join-Path $SimLab 'preseason2027\best2027\ship\weekly\refresh_feed.py'
+if ((Test-Path $OwnPy) -and (Test-Path $Own)) {
+    $out = & $OwnPy -I $Own 2>&1 | Out-String
+    $ownExit = $LASTEXITCODE
+    Write-Log ("new weekly model: " + $out.Trim().Split("`n")[-1])
+    if ($ownExit -ne 0) { try { Send-MffAlert -Key 'own-model-refresh' -Message 'The new weekly model did not refresh, so this export used its last numbers. Details: sim_lab\preseason2027\best2027\work\feed_log.txt' -CooldownMin 1440 } catch {} }
+}
+
 # 2. Headless export into the repo data folder. The exporter also AUTO-LOCKS
 #    Sim Lab tracking snapshots for games kicking off within ~75 min
 #    (sim_lab/data/snapshots/*.json); when one changed, redeploy Sim Lab

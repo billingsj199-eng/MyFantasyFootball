@@ -1142,7 +1142,7 @@ function _weeklySkillOrder(order, wk, saved) {
   }
   for (const pos of ['RB','WR','TE']) {
     const moves = [...fresh].filter(d => d.s === pos && window._weeklyProjPprOf(d) > 0);
-    if (moves.length) order = _weeklyInsertReplacements(order,wk,moves,pos);
+    if (moves.length) order = _weeklyInsertReplacements(order,moves,pos);
   }
   return order;
 }
@@ -1153,21 +1153,34 @@ function _weeklyQbNames(wk) {
 // a changed starter once. Keep all other QB pairs and non-QB slots intact.
 function _weeklyQbOrder(order, wk, ranked) {
   const move = _qbSubs.filter(d => d._qbReplacement === wk && !ranked?.includes(d.n));
-  return _weeklyInsertReplacements(order,wk,move,'QB');
+  return _weeklyInsertReplacements(order,move,'QB');
 }
-function _weeklyInsertReplacements(order, wk, move, position) {
+function _weeklyInsertReplacements(order, move, position) {
   if (!move.length) return order;
   const slots = order.slice();
   for (const d of move) if (!slots.includes(d.idx)) slots.push(d.idx);
-  const ids = slots.filter(i => D[i]?.s === position && !move.includes(D[i]));
-  const points = i => window._weeklyProjPprOf(D[i]) ?? -1;
-  for (const d of move) {
-    const pts = points(d.idx);
-    const pos = ids.findIndex(i => D[i]._qbOutWeek !== wk && D[i]._skillOutWeek !== wk && points(i) < pts);
-    ids.splice(pos < 0 ? ids.length : pos, 0, d.idx);
-  }
+  const ids = slots.filter(i => D[i]?.s === position);
+  const proj = new Map(ids.map(i => [i, window._weeklyProjPprOf(D[i]) ?? -1]));
+  _weeklyPlaceFresh(ids, new Set(move.map(d => d.idx)), i => proj.get(i));
   let j = 0;
   return slots.map(i => D[i]?.s === position ? ids[j++] : i);
+}
+// Gives each new name on a saved board the spot his projection ranks him at among the men who play
+// this week. The board is ranked by hand and ruled-out players keep their slots on it, so putting him
+// in front of the first lower number left deep backups near the top. More work never moves a man
+// down: a higher spot he already has stands.
+function _weeklyPlaceFresh(ids, fresh, points) {
+  const plays = i => points(i) > 0;
+  const best = ids.filter(plays).sort((a, b) => points(b) - points(a) || fresh.has(a) - fresh.has(b));
+  best.forEach((idx, rank) => {
+    if (!fresh.has(idx)) return;
+    const at = ids.indexOf(idx);
+    ids.splice(at, 1);
+    const men = ids.filter(plays);
+    const slot = rank < men.length ? ids.indexOf(men[rank]) : ids.indexOf(men[rank - 1]) + 1;
+    ids.splice(Math.min(at, slot), 0, idx);
+  });
+  return ids;
 }
 
 function _kOnBoard(d, wk) {
@@ -1190,9 +1203,9 @@ function _weeklyKickerOrder(order, wk, savedNames) {
   }
   const list = order.filter(i => D[i]?.s !== 'K' || (_kOnBoard(D[i], wk) && !fresh.has(i)));
   const points = i => window.SIM_PROJ_2026?.weeks?.[wk]?.[D[i].n]?.[1] ?? -1;
-  for (const idx of fresh) {
-    const pos = list.findIndex(i => D[i]?.s === 'K' && points(i) < points(idx));
-    list.splice(pos < 0 ? list.length : pos, 0, idx);
+  const ks = _weeklyPlaceFresh([...list.filter(i => D[i]?.s === 'K'), ...fresh], fresh, points);
+  for (let j = ks.length - 1; j >= 0; j--) {
+    if (fresh.has(ks[j])) list.splice(j + 1 < ks.length ? list.indexOf(ks[j + 1]) : list.length, 0, ks[j]);
   }
   return list;
 }

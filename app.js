@@ -17053,6 +17053,11 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
   window._beginWeekLoad=()=>{
     if (window._weekSettingsSettled || window._fbBlocked || !navigator.onLine) return;
     window._weekPending=true;
+    // index.html asked for this record while app.js was still downloading. The live listener takes over after.
+    window._activeWeekEarly?.then(d=>setTimeout(()=>{
+      if (!d || !window._weekPending) return;
+      try { _weeklyApplySettings(d); } finally { weekReady(); }
+    },0));
     window._whenFirebaseReady(()=>{
       if (!window.firebase?.firestore || window._fbBlocked) weekReady(true);
     });
@@ -22506,6 +22511,19 @@ const _SEASON_EARLY_SLATE_2026 = {
     { t: Date.UTC(2026, 10, 26, 21, 30), lbl: 'Thu 4:30pm ET', g: 'PHI @ DAL' },
     { t: Date.UTC(2026, 10, 27, 1, 20),  lbl: 'Thu 8:20pm ET', g: 'KC @ BUF' },
     { t: Date.UTC(2026, 10, 27, 20, 0),  lbl: 'Fri 3:00pm ET', g: 'DEN @ PIT' }
+  ] },
+  16: { name: 'Christmas week', games: [
+    { t: Date.UTC(2026, 11, 25, 1, 15), lbl: 'Thu 8:15pm ET', g: 'HOU @ PHI' },
+    { t: Date.UTC(2026, 11, 25, 18, 0), lbl: 'Fri 1:00pm ET', g: 'GB @ CHI' },
+    { t: Date.UTC(2026, 11, 25, 21, 30), lbl: 'Fri 4:30pm ET', g: 'BUF @ DEN' },
+    { t: Date.UTC(2026, 11, 26, 1, 15), lbl: 'Fri 8:15pm ET', g: 'LAR @ SEA' },
+    { t: Date.UTC(2026, 11, 26, 21, 30), lbl: 'Sat 4:30pm ET', g: 'CIN @ IND' },
+    { t: Date.UTC(2026, 11, 27, 1, 0), lbl: 'Sat 8:00pm ET', g: 'WAS @ MIN' }
+  ] },
+  17: { name: 'Week 17', games: [
+    { t: Date.UTC(2027, 0, 1, 1, 15),  lbl: 'Thu 8:15pm ET', g: 'BAL @ CIN' },
+    { t: Date.UTC(2027, 0, 2, 21, 30), lbl: 'Sat 4:30pm ET', g: 'WAS @ JAX' },
+    { t: Date.UTC(2027, 0, 3, 1, 0),   lbl: 'Sat 8:00pm ET', g: 'KC @ LAC' }
   ] }
 };
 // -> { strip, long } for week `wk` while one of its early games is still to come, else null.

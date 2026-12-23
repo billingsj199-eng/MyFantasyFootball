@@ -17666,11 +17666,14 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
   //            scoring format — Sleeper, ESPN, FantasyPros (rank-to-points),
   //            CBS, and the Underdog/DraftKings props path of
   //            _weeklyAdjustPpg (only when a prop board is posted, or the
-  //            D/ST branch). Ruled-out / bye players score 0.
+  //            D/ST branch; touchdown odds alone don't count). Ruled-out /
+  //            bye players score 0.
   //   ORDER  = within each position, the average of every source's rank:
   //            FantasyPros expert-consensus rank (fe) + rank-by-points from
   //            each projection source — the same rank-average recipe the
-  //            season Consensus board uses. Cross-position: RB/WR/TE are
+  //            season Consensus board uses. Books and Sim Lab numbers exist
+  //            for only a few players, so each of those is placed among the
+  //            whole position instead. Cross-position: RB/WR/TE are
   //            interleaved by FantasyPros' FLX expert rank (fx) when present,
   //            else by consensus score; then QB, K, D/ST blocks; players with
   //            no weekly source trail in season-consensus order.
@@ -17712,7 +17715,11 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       if (typeof window._weeklyAdjustPpg === 'function' && base != null) {
         const out = {};
         const bv = window._weeklyAdjustPpg(d, base, out);
-        if (out.src === 'props' || out.src === 'dst') { const b = num(bv); if (b != null) pts['Books (UD/DK)'] = b; }
+        // Touchdown odds alone are not a projection: with no yards, catches or passing
+        // line, the rest of that number is his preseason average.
+        const lines = out.src === 'props' ? _weeklyPropLinesFor(d.n).stats : {};
+        const posted = ['py', 'ptd', 'int', 'ry', 'rec', 'rcy'].some(k => lines[k] != null);
+        if (posted || out.src === 'dst') { const b = num(bv); if (b != null) pts['Books (UD/DK)'] = b; }
         else if (out.src === 'bye' || out.src === 'out') status = out.src;
       }
       if ((d._kReplacement === wk || d._qbReplacement === wk || d._roleWeek === wk) && !Object.values(pts).some(v => v > 0)) {
@@ -17739,19 +17746,17 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       // one rank list per points source (desc by points)
       const srcLabels = {}; list.forEach(e => e.srcs.forEach(l => { srcLabels[l] = 1; }));
       Object.keys(srcLabels).forEach(l => {
-        if (l === 'Sim Lab' && pos === 'K') {
-          // Compare a fill-in with all simulated kickers. Ranking only the players
-          // missing consensus coverage would make a lone replacement K1.
-          const sim = window.SIM_PROJ_2026.weeks[wk];
-          const rk = {};
-          for (const e of list) if (e.pts[l] != null) {
-            rk[e.i] = 1 + list.filter(other => sim[other.d.n]?.[fi] > e.pts[l]).length;
-          }
-          rankSets.push(rk);
-          return;
+        const have = list.filter(e => e.pts[l] != null);
+        const rk = {};
+        if (l === 'Sim Lab' || l === 'Books (UD/DK)') {
+          // Only players missing from the sim or the outside lists have these. Compare each
+          // with everyone at the position: ranked among themselves, a lone replacement
+          // would be QB1 and the best of eight deep-bench receivers a WR1.
+          const all = list.map(o => l === 'Sim Lab' ? _simProjRow(o.d, wk)?.[fi] : o.pts[l] ?? o.v);
+          have.forEach(e => { rk[e.i] = 1 + all.filter(v => v > e.pts[l]).length; });
+        } else {
+          have.sort((a, b) => b.pts[l] - a.pts[l]).forEach((e, r) => { rk[e.i] = r + 1; });
         }
-        const have = list.filter(e => e.pts[l] != null).sort((a, b) => b.pts[l] - a.pts[l]);
-        const rk = {}; have.forEach((e, r) => { rk[e.i] = r + 1; });
         rankSets.push(rk);
       });
       // FantasyPros expert-consensus position rank

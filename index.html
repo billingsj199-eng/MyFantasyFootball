@@ -121,7 +121,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/combine_data.js?v=2026-12-23pt092158" as="script">
 <link rel="preload" href="data/ep_retired.js?v=2026-12-22-seasons" as="script" data-split-lazy="ep">
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-23c" as="script">
-<link rel="preload" href="data/d.js?v=2026-12-23" as="script">
+<link rel="preload" href="data/d.js?v=2026-12-23-1244" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-22-flex">
 <link rel="stylesheet" href="styles/rank-views.css?v=2026-12-22-draftfit">
@@ -5610,14 +5610,14 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
 <script src="data/_bundle_lookups.js?v=2026-12-23c" defer></script>
-<script src="data/d.js?v=2026-12-23" defer></script>
+<script src="data/d.js?v=2026-12-23-1244" defer></script>
 <script src="data/weekly_projections.js?v=2026-12-23" defer fetchpriority="high"></script>
 <script src="data/nfl_schedule_2026.js?v=2026-05-15c" defer fetchpriority="high"></script>
 <script src="data/home_boot.js?v=2026-12-22-ux1" defer fetchpriority="high"></script>
-<script src="data/injury_updates.js?v=2026-12-23b" defer></script>
+<script src="data/injury_updates.js?v=2026-12-23-12" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
-<script src="data/practice_days_2026.js?v=2026-12-23-0903" defer></script>
-<script src="data/weather_2026.js?v=2026-12-23b" defer></script>
+<script src="data/practice_days_2026.js?v=2026-12-23-1243" defer></script>
+<script src="data/weather_2026.js?v=2026-12-23-12" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
 <script src="data/player_roles_2026.js?v=2026-12-23-1005" defer></script>
 <script src="data/sim_proj_2026.js?v=2026-12-23-0907" defer></script>
@@ -5644,7 +5644,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <script src="data/player_team_history.js?v=2026-12-22-seasons" defer></script>
 <!-- ep_players_u.js removed: its global const EP_PLAYERS_U is shadowed by a local
      `let EP_PLAYERS_U` in the Unlimited Guess-Who IIFE and never read. Dead payload. -->
-<script src="data/active_team_history.js?v=2026-12-22-1919" defer></script>
+<script src="data/active_team_history.js?v=2026-12-23-1244" defer></script>
 <script src="data/daily_retired_pool.js?v=2026-12-22-seasons" defer></script>
 <!-- weekly_stats_active.js (~2.4 MB) moved into the _loadWeeklyData lazy bundle (2026-07-20)
      — it only feeds the L4 PPG column (repaints on merge) + on-demand game logs. -->
@@ -5684,7 +5684,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <!-- defer: window.BETTING_2026 feeds the on-demand player-card LINES tab (post-DCL) and
      a TEAM TOTAL rankings column that is hidden by default + currently stubbed. Every
      reader is window-guarded, so it degrades to '—' until parsed. No PROJ PPG dependency. -->
-<script src="data/betting_lines_2026.js?v=2026-12-23" defer></script>
+<script src="data/betting_lines_2026.js?v=2026-12-23b" defer></script>
 <script src="data/future_totals_2026.js?v=2026-12-23-0907" defer></script>
 <script src="data/fpa_prior_2025.js?v=2026-10-05" defer></script>
 <script src="data/headshot_espn_ids.js?v=2026-12-21-1820" defer></script>

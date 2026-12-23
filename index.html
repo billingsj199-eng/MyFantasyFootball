@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-22-ux2" as="script">
+<link rel="preload" href="app.js?v=2026-12-22-pics" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -121,7 +121,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/combine_data.js?v=2026-12-22-college1" as="script">
 <link rel="preload" href="data/ep_retired.js?v=2026-12-22-seasons" as="script" data-split-lazy="ep">
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-22-careers3" as="script">
-<link rel="preload" href="data/d.js?v=2026-12-22-seasons" as="script">
+<link rel="preload" href="data/d.js?v=2026-12-22-1919" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-22-cols7">
 <link rel="stylesheet" href="styles/rank-views.css?v=2026-12-22-draftfit">
@@ -5610,17 +5610,17 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
 <script src="data/_bundle_lookups.js?v=2026-12-22-careers3" defer></script>
-<script src="data/d.js?v=2026-12-22-seasons" defer></script>
+<script src="data/d.js?v=2026-12-22-1919" defer></script>
 <script src="data/weekly_projections.js?v=2026-12-22" defer fetchpriority="high"></script>
 <script src="data/nfl_schedule_2026.js?v=2026-05-15c" defer fetchpriority="high"></script>
 <script src="data/home_boot.js?v=2026-12-22-ux1" defer fetchpriority="high"></script>
-<script src="data/injury_updates.js?v=2026-12-22b" defer></script>
+<script src="data/injury_updates.js?v=2026-12-22-19" defer></script>
 <script src="data/injury_recent.js?v=2026-10-09" defer></script>
-<script src="data/practice_days_2026.js?v=2026-12-22-1810" defer></script>
-<script src="data/weather_2026.js?v=2026-12-22-09" defer></script>
+<script src="data/practice_days_2026.js?v=2026-12-22-1918" defer></script>
+<script src="data/weather_2026.js?v=2026-12-22-19" defer></script>
 <!-- Depth-chart archetypes for the player-card ROLE row (scripts/build_player_roles.py, daily 06:15) -->
 <script src="data/player_roles_2026.js?v=2026-12-22-1031" defer></script>
-<script src="data/sim_proj_2026.js?v=2026-12-22-rb3055" defer></script>
+<script src="data/sim_proj_2026.js?v=2026-12-22-1929" defer></script>
 <!-- matchup_edges_2026 / site_projections / ownership_2026 load AFTER first paint via
      window._loadLateData() (2026-10-13 mobile perf) — card / Start/Sit only, all typeof-guarded. -->
 <script src="data/bye_weeks.js?v=2026-07-22" defer></script>
@@ -5644,7 +5644,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <script src="data/player_team_history.js?v=2026-12-22-seasons" defer></script>
 <!-- ep_players_u.js removed: its global const EP_PLAYERS_U is shadowed by a local
      `let EP_PLAYERS_U` in the Unlimited Guess-Who IIFE and never read. Dead payload. -->
-<script src="data/active_team_history.js?v=2026-12-22-seasons" defer></script>
+<script src="data/active_team_history.js?v=2026-12-22-1919" defer></script>
 <script src="data/daily_retired_pool.js?v=2026-12-22-seasons" defer></script>
 <!-- weekly_stats_active.js (~2.4 MB) moved into the _loadWeeklyData lazy bundle (2026-07-20)
      — it only feeds the L4 PPG column (repaints on merge) + on-demand game logs. -->
@@ -5684,8 +5684,8 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
 <!-- defer: window.BETTING_2026 feeds the on-demand player-card LINES tab (post-DCL) and
      a TEAM TOTAL rankings column that is hidden by default + currently stubbed. Every
      reader is window-guarded, so it degrades to '—' until parsed. No PROJ PPG dependency. -->
-<script src="data/betting_lines_2026.js?v=2026-12-22o" defer></script>
-<script src="data/future_totals_2026.js?v=2026-12-22-0942" defer></script>
+<script src="data/betting_lines_2026.js?v=2026-12-22p" defer></script>
+<script src="data/future_totals_2026.js?v=2026-12-22-1929" defer></script>
 <script src="data/fpa_prior_2025.js?v=2026-10-05" defer></script>
 <script src="data/headshot_espn_ids.js?v=2026-12-21-1820" defer></script>
 <script src="data/headshot_framing.js?v=2026-09-03" defer></script>
@@ -6288,10 +6288,10 @@ window._loadWeeklyCore = function(opts) {
     // slice 2026-11-12: in the full bundle it never reached phones, and on desktop the board
     // painted Clay-prior-only pSOS ranks and never repainted. The merge below re-renders the
     // board once this lands (app.js _mtSosInputsGuard drops the stale SOS caches).
-    'data/fpa_2026.js?v=2026-12-22-0900',
+    'data/fpa_2026.js?v=2026-12-22-1915',
     // weekly_stats_active joined the lazy bundle 2026-07-20 (was eager defer); the ACTIVE
     // merge also still listens on mff:weeklydata (idempotent).
-    'data/weekly_stats_active.js?v=2026-12-22-0900'
+    'data/weekly_stats_active.js?v=2026-12-22-1915'
   ], 'WeeklyCore', opts).then(function() {
     try { _mergeWeeklyStatsActive(); } catch (e) { console.warn('[WeeklyCore] merge failed:', e); }
     // app.js repaints an open player card (its P-SOS boxes read fpa_2026)
@@ -6325,9 +6325,9 @@ window._loadWeeklyData = function(opts) {
     'data/all_players_weekly_4.js?v=2026-12-22-seasons',
     'data/all_players_weekly_5.js?v=2026-12-22-seasons',
     // Snap % for the player card career/game-log tables (nflverse, 2012+)
-    'data/snap_counts.js?v=2026-12-22-1031',
+    'data/snap_counts.js?v=2026-12-22-1915',
     // Route participation % (RT%) for the game log (scripts/pull_route_pct.py)
-    'data/route_pct.js?v=2026-12-22-1031',
+    'data/route_pct.js?v=2026-12-22-1915',
     // Team usage counts for the card TEAM tab (scripts/build_team_usage.py, nflverse pbp)
     'data/team_usage_2026.js?v=2026-12-22-1031',
     // Defense zone heat map for the card MATCHUP tab (scripts/build_def_zones.py, nflverse pbp)
@@ -6416,7 +6416,7 @@ window._loadLegendHeadshots = function(opts) {
   if (window._legendHeadshotsPromise) return window._legendHeadshotsPromise;
   // + espn_debut_years.js (11-02): ESPN id -> first season, so a same-name player's photo
   // is refused on a board from before his debut (scripts/pull_espn_debut_years.py).
-  window._legendHeadshotsPromise = _injectScripts(['data/trivia_portraits.js?v=2026-12-18-gem3', 'data/legend_hs_local.js?v=2026-10-28-1756', 'data/legend_headshots.js?v=2026-11-02-facefb', 'data/player_cutouts.js?v=2026-10-29-cutouts2', 'data/espn_debut_years.js?v=2026-11-02', 'data/legend_photo_birth_years.js?v=2026-11-02-facefb'], 'LegendHeadshots', opts);
+  window._legendHeadshotsPromise = _injectScripts(['data/trivia_portraits.js?v=2026-12-18-gem3', 'data/legend_hs_local.js?v=2026-10-28-1756', 'data/legend_headshots.js?v=2026-12-22-pics', 'data/player_cutouts.js?v=2026-10-29-cutouts2', 'data/espn_debut_years.js?v=2026-11-02', 'data/legend_photo_birth_years.js?v=2026-11-02-facefb'], 'LegendHeadshots', opts);
   return window._legendHeadshotsPromise;
 };
 
@@ -6473,7 +6473,7 @@ window._loadUnderdogIds = function() {
 // (app.js repaints a K/DST board, Start/Sit or an open player card that rendered without them).
 // The ?v= strings stay in this file so the scheduled jobs' `name.js?v=` bumps still apply.
 window._LATE_DATA_FILES = [
-  'data/matchup_edges_2026.js?v=2026-12-22-0942',
+  'data/matchup_edges_2026.js?v=2026-12-22-1929',
   'data/site_projections.js?v=2026-12-22',
   'data/ownership_2026.js?v=2026-12-22',
   'data/kicker_history.js?v=2026-12-22',
@@ -6514,7 +6514,7 @@ window.addEventListener('load', function() {
 <script defer src="data/te_start_ranks.js?v=2026-12-22-1"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-22-draftfit"></script>
-<script defer src="app.js?v=2026-12-22-ux2"></script>
+<script defer src="app.js?v=2026-12-22-pics"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-22-ux1"></script>

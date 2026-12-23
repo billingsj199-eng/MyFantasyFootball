@@ -8,7 +8,8 @@
    namesake / wrong position / too young) so the reveal takes this photo FIRST.
    Otherwise consulted by _triviaGetHeadshotInfo AFTER FALLBACK_IDS / RETIRED_ESPN_IDS miss;
    never used by the Guess Who daily photo pool (DAILY_RETIRED_POOL).
-   2026-12-22, taken out by hand: photos of a statue (George Rogers, Pat Richter) and a basketball photo (Ron Kramer, GB). */
+   2026-12-22, taken out by hand: photos of a statue (George Rogers, Pat Richter), a basketball photo
+   (Ron Kramer, GB) and a photo with Greg Pruitt in front (Mike Phipps, CLE). */
 window.LEGEND_HEADSHOTS = {
 "Aaron Brooks":{"url":"https://upload.wikimedia.org/wikipedia/commons/d/d7/Aaron_Brooks_QB%2C_Chicago_Bears_vs_New_Orleans_Saints%2C_Tiger_Stadium_%28LSU%29%2C_November_2005_%28cropped%29.jpg","credit":"(Transfered by Maurilbert/Original uploaded by Mtortorich) · CC BY 3.0","page":"https://en.wikipedia.org/wiki/Aaron_Brooks_%28American_football%29"},
 "Aaron Jones":{"url":"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Aaron_Jones_WFT_vs_Packers_OCT2021_%28cropped%29.jpg/500px-Aaron_Jones_WFT_vs_Packers_OCT2021_%28cropped%29.jpg","credit":"All-Pro Reels · CC BY-SA 2.0","page":"https://en.wikipedia.org/wiki/Aaron_Jones_%28running_back%29"},
@@ -452,7 +453,7 @@ window.LEGEND_HEADSHOTS = {
 "Mike Boone":{"url":"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Mike_Boone_%2851665923648%29_%28cropped%29.jpg/500px-Mike_Boone_%2851665923648%29_%28cropped%29.jpg","credit":"All-Pro Reels · CC BY-SA 2.0","page":"https://en.wikipedia.org/wiki/Mike_Boone"},
 "Mike Ditka":{"url":"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Mike_ditka_topps_card_cropped.jpg/500px-Mike_ditka_topps_card_cropped.jpg","credit":"Unknown · Public domain","page":"https://en.wikipedia.org/wiki/Mike_Ditka"},
 "Mike Garrett":{"url":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Mike_Garrett%2C_1965.jpg/500px-Mike_Garrett%2C_1965.jpg","credit":"Larry Sharkey, Los Angeles Times · CC BY 4.0","page":"https://en.wikipedia.org/wiki/Mike_Garrett"},
-"Mike Phipps":{"url":"https://upload.wikimedia.org/wikipedia/commons/7/78/Mike_Phipps.jpg","credit":"Unknown author · Public domain","page":"https://en.wikipedia.org/wiki/Mike_Phipps","byTeam":{"CLE":{"url":"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Greg_Pruitt_and_Mike_Phipps_in_1975.JPG/500px-Greg_Pruitt_and_Mike_Phipps_in_1975.JPG","credit":"Malcolm W. Emmons · Public domain"}}},
+"Mike Phipps":{"url":"https://upload.wikimedia.org/wikipedia/commons/7/78/Mike_Phipps.jpg","credit":"Unknown author · Public domain","page":"https://en.wikipedia.org/wiki/Mike_Phipps"},
 "Mike Pritchard":{"url":"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Atlanta_Falcons_at_Los_Angeles_Rams_1991-12-08_-_01_%28Atlanta_Falcons_crop%29.jpg/500px-Atlanta_Falcons_at_Los_Angeles_Rams_1991-12-08_-_01_%28Atlanta_Falcons_crop%29.jpg","credit":"Amin Eshaiker · CC BY-SA 3.0","page":"https://en.wikipedia.org/wiki/Mike_Pritchard"},
 "Mike Pruitt":{"url":"https://upload.wikimedia.org/wikipedia/commons/0/09/Mike_Pruitt.jpg","credit":"Hank Young/Kansas City Chiefs · Public domain","page":"https://en.wikipedia.org/wiki/Mike_Pruitt"},
 "Mike Rozier":{"url":"https://upload.wikimedia.org/wikipedia/commons/a/a5/Mike_Rozier.jpg","credit":"Houston Oilers · Public domain","page":"https://en.wikipedia.org/wiki/Mike_Rozier"},

@@ -116,11 +116,12 @@ TEAM_WORDS = {
 }
 TEAM_WORD_RE = re.compile(r'\b(' + '|'.join(sorted(map(re.escape, TEAM_WORDS), key=len, reverse=True)) + r')\b', re.I)
 
+# The last one is a single photo: Greg Pruitt in front, once used for Mike Phipps.
 JUNK_FILE_RE = re.compile(
     r'\b(logo|flag|icon|symbol|map|wordmark|seal|badge|crest|commons|wiki\w*|ambox|nuvola|crystal'
     r'|question|edit|star|check|signature|autograph|stadium|arena|trophy|ring|helmet|jersey'
     r'|stamp|cover|poster|ticket|plaque|statue|bust|grave|house|school|chart|graph|diagram'
-    r'|pictogram|disambig|padlock|speaker|sound|audio|mugshot|booking)\b', re.I)
+    r'|pictogram|disambig|padlock|speaker|sound|audio|mugshot|booking|greg pruitt and mike phipps)\b', re.I)
 
 
 def canon_tm(tm, yr):

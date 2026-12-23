@@ -15288,7 +15288,7 @@ function _s27TiersFor(data) {
       const end = j + 1 < cuts.length ? cuts[j + 1] : top.length;
       const lab = TIER_LABELS[j] || ('T' + j);
       const hi = Math.round(top[c][1]), lo = Math.round(top[end - 1][1]);
-      const obj = { label: lab, name: (j === 0 ? 'ELITE' : 'TIER ' + lab) + ' · ' + (end - 1 > c ? Math.max(hi, lo) + ' to ' + Math.min(hi, lo) : hi) + ' PTS' };
+      const obj = { label: lab, name: (j === 0 ? 'ELITE' : 'TIER ' + lab) + ' · ' + (hi !== lo ? Math.max(hi, lo) + ' to ' + Math.min(hi, lo) : hi) + ' PTS' };
       for (let k = c; k < end; k++) tierOf.set(top[k][0], obj);
     });
     if (list.length > top.length) {

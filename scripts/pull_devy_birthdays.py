@@ -37,7 +37,8 @@ import refresh_devy_stats as rds  # noqa: E402
 LBY = "data/legend_birth_years.js"
 CACHE = "scripts/devy_birthdays_cache.json"
 INDEX_HTML = "index.html"
-UA = {"User-Agent": "MyFantasyFootball devy audit (billingsj199@gmail.com)"}
+# A general name on purpose (Jack 2026-12-22): this file is public, no e-mail address or site name in it.
+UA = {"User-Agent": "devy-birthdays/1.0"}
 BROWSER_UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36"}
 YEAR_LO, YEAR_HI = 1998, 2010
 
@@ -88,9 +89,35 @@ def bio_births():
     return out
 
 
+class NoAnswer(Exception):
+    """Wikidata / Wikipedia turned the request down: the player was not looked up."""
+
+
+_refused = 0
+
+
+def wiki_get(url, **params):
+    """GET -> json. Both answer 429 when asked too fast (sooner since the name above carries no address):
+    wait as long as they say. A refusal is NoAnswer, never "not found", which would keep the player
+    off the list for 30 days; after three of them the run stops asking."""
+    global _refused
+    for _ in range(4 if _refused < 3 else 0):
+        r = requests.get(url, params=params, headers=UA, timeout=30)
+        if r.status_code == 200:
+            return r.json()
+        if r.status_code == 404:
+            return {}
+        if r.status_code not in (429, 503):
+            break
+        wait = r.headers.get("Retry-After") or ""
+        time.sleep(min(int(wait) if wait.isdigit() else 10, 60) + 1)
+    _refused += 1
+    raise NoAnswer(url)
+
+
 def wikidata(name, pos):
     try:
-        s = requests.get("https://www.wikidata.org/w/api.php", params={"action": "wbsearchentities", "search": name, "language": "en", "format": "json", "limit": 6}, headers=UA, timeout=30).json()
+        s = wiki_get("https://www.wikidata.org/w/api.php", action="wbsearchentities", search=name, language="en", format="json", limit=6)
     except (requests.RequestException, ValueError):
         return None
     for e in s.get("search", []):
@@ -98,7 +125,7 @@ def wikidata(name, pos):
         if "football" not in d:
             continue
         try:
-            ent = requests.get("https://www.wikidata.org/wiki/Special:EntityData/%s.json" % e["id"], headers=UA, timeout=30).json()["entities"][e["id"]]
+            ent = wiki_get("https://www.wikidata.org/wiki/Special:EntityData/%s.json" % e["id"])["entities"][e["id"]]
         except (requests.RequestException, ValueError, KeyError):
             continue
         cl = ent.get("claims", {}).get("P569") or []
@@ -115,7 +142,7 @@ def wikipedia(name, pos):
     """Article search (name + football) -> wikitext infobox birth date template."""
     api = "https://en.wikipedia.org/w/api.php"
     try:
-        s = requests.get(api, params={"action": "query", "list": "search", "srsearch": "%s American football" % name, "srlimit": 5, "format": "json"}, headers=UA, timeout=30).json()
+        s = wiki_get(api, action="query", list="search", srsearch="%s American football" % name, srlimit=5, format="json")
     except (requests.RequestException, ValueError):
         return None
     want = _norm_name(name)
@@ -124,7 +151,7 @@ def wikipedia(name, pos):
         if _norm_name(re.sub(r"\s*\(.*?\)\s*$", "", title)) != want:
             continue
         try:
-            j = requests.get(api, params={"action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main", "titles": title, "format": "json", "formatversion": 2}, headers=UA, timeout=30).json()
+            j = wiki_get(api, action="query", prop="revisions", rvprop="content", rvslots="main", titles=title, format="json", formatversion=2)
             wt = j["query"]["pages"][0]["revisions"][0]["slots"]["main"]["content"]
         except (requests.RequestException, ValueError, KeyError, IndexError):
             continue
@@ -198,11 +225,15 @@ def main():
         if c and not a.retry_misses and c.get("miss") and (today - datetime.date.fromisoformat(c["miss"])).days < 30:
             continue
         pos, school = devy[n].get("pos"), devy[n].get("school")
-        hit = wikidata(n, pos)
-        time.sleep(0.5)
-        if not hit:
-            hit = wikipedia(n, pos)
+        hit, refused = None, False
+        for look in (wikidata, wikipedia):
+            try:
+                hit = look(n, pos)
+            except NoAnswer:
+                refused = True
             time.sleep(0.5)
+            if hit:
+                break
         if not hit:
             hit = on3(n, pos, school)
             time.sleep(0.7)
@@ -210,6 +241,8 @@ def main():
             found[n] = hit
             cache[n] = {"birth": hit[0], "src": hit[1], "at": today.isoformat()}
             log("  %-26s %s  (%s)" % (n, hit[0], hit[1]))
+        elif refused:
+            log("  %-26s no answer from Wikipedia, asked again next time" % n)   # not looked up, so no miss either
         else:
             cache[n] = {"miss": today.isoformat()}
             log("  %-26s not found" % n)

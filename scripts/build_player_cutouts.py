@@ -239,7 +239,7 @@ def score_file(name, info, ft, fi, for_search):
     if not yr:
         # undated upload: a year in the title / description is the next best thing
         # ("1986 Jeno's Pizza ad" is an ad, not a 1973 Bills photo)
-        ym = re.search(r'(19[2-9]\d|20[0-2]\d)', text)
+        ym = re.search(r'\b(19[2-9]\d|20[0-2]\d)\b', text)
         yr = int(ym.group(1)) if ym else None
     in_career = bool(yr and yr in years)
     if yr and yr not in years:

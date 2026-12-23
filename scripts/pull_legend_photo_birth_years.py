@@ -21,7 +21,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SRC = os.path.join(ROOT, 'data', 'legend_headshots.js')
 OUT = os.path.join(ROOT, 'data', 'legend_photo_birth_years.js')
 WIKIDATA = 'https://www.wikidata.org/w/api.php'
-UA = 'MyFantasyFootball-legend-photo-birth-years/1.0 (billingsj199@gmail.com)'
+# A general name on purpose (Jack 2026-12-22): this file is public, no e-mail address or site name in it.
+UA = 'legend-photo-birth-years/1.0'
 
 
 def http_get(url):
@@ -35,6 +36,8 @@ def http_get(url):
         except Exception:
             verify = True
         r = requests.get(url, headers={'User-Agent': UA}, timeout=60, verify=verify)
+        if r.status_code == 429:     # asked to slow down: wait as long as they say, the caller then tries again
+            time.sleep(min(int(r.headers.get('Retry-After') or 10), 60))
         r.raise_for_status()
         return r.text
     except ImportError:

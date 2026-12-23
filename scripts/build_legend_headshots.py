@@ -79,7 +79,8 @@ ID_FILES = ['retired_espn_ids.js', 'daily_retired_pool.js',
 
 API = 'https://en.wikipedia.org/w/api.php'
 COMMONS = 'https://commons.wikimedia.org/w/api.php'
-UA = 'MyFantasyFootballLegendHeadshots/1.1 (https://myfantasyfootball.co; billingsj199@gmail.com)'
+# A general name on purpose (Jack 2026-12-22): this file is public, no e-mail address or site name in it.
+UA = 'legend-headshots/1.1'
 BATCH = 50
 IMG_BATCH = 20        # prop=images lists up to 500 files per request; 20 articles keeps it under
 SLEEP = 1.0           # seconds between requests
@@ -174,6 +175,8 @@ def _http_get(url):
             except Exception:
                 pass
         r = _session.get(url, timeout=60)
+        if r.status_code == 429:         # asked to slow down: wait as long as they say, api() then tries again
+            time.sleep(min(int(r.headers.get('Retry-After') or 10), 60))
         r.raise_for_status()
         return r.text
     except ImportError:
@@ -499,9 +502,10 @@ def image_info(file_titles):
 
 
 # Namesake / not-a-headshot guards for loose Commons files (stage C) and article images.
-RELATIVE_RE = re.compile(r'(daughter|son|father|mother|wife|husband|brother|sister|nephew|niece|grandson|granddaughter|widow)\s+of', re.I)
-MEMORIAL_RE = re.compile(r'(memorial|plaque|statue|bust|grave|headstone|ring of honor|ring of honour|tombstone)', re.I)
-OTHER_SPORT_RE = re.compile(r'(rugby|soccer|baseball|basketball|cricket|hockey|outfielder|infielder|pitcher|shortstop|nrl|second rower|prop forward|australian rules|golfer|boxer|wrestler)', re.I)
+# (A game at a Memorial Coliseum / Memorial Stadium is no memorial.)
+RELATIVE_RE = re.compile(r'\b(daughter|son|father|mother|wife|husband|brother|sister|nephew|niece|grandson|granddaughter|widow)\b\s+of\b', re.I)
+MEMORIAL_RE = re.compile(r'\b(memorial(?!\s+(?:coliseum|stadium|field|arena))|plaque|statue|bust|grave|headstone|ring of honor|ring of honour|tombstone)\b', re.I)
+OTHER_SPORT_RE = re.compile(r'\b(rugby|soccer|baseball|basketball|cricket|hockey|outfielder|infielder|pitcher|shortstop|nrl|second rower|prop forward|australian rules|golfer|boxer|wrestler)\b', re.I)
 FOOTBALL_WORD_RE = re.compile(r'\b(football|nfl|quarterback|running back|halfback|fullback|wide receiver|tight end|topps|fleer|bowman|philadelphia gum|trading card)\b', re.I)
 
 
@@ -591,6 +595,8 @@ def tag_candidates(name, seasons, files, info):
             continue                     # someone / something else pictured
         if RELATIVE_RE.search(text) or MEMORIAL_RE.search(text):
             continue                     # a relative, or a plaque / statue of the player
+        if OTHER_SPORT_RE.search(text) and not FOOTBALL_WORD_RE.search(text):
+            continue                     # the man himself or a namesake in another sport: "Ron Kramer (basketball).png"
         if fi['year'] and fi['year'] not in by_year:
             continue                     # dated outside the career (alumni events, rallies) → never a jersey shot
         tags = {}

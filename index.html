@@ -118,9 +118,9 @@ window.addEventListener('load',function(){setTimeout(function(){
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
      dynamic injection (crossOrigin='anonymous') so the preload cache is actually used. -->
 <link rel="preload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" as="script" crossorigin="anonymous" media="(min-width:601px)">
-<link rel="preload" href="data/combine_data.js?v=2026-12-23" as="script">
+<link rel="preload" href="data/combine_data.js?v=2026-12-23pt092158" as="script">
 <link rel="preload" href="data/ep_retired.js?v=2026-12-22-seasons" as="script" data-split-lazy="ep">
-<link rel="preload" href="data/_bundle_lookups.js?v=2026-12-22-careers3" as="script">
+<link rel="preload" href="data/_bundle_lookups.js?v=2026-12-23b" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-22-1919" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css?v=2026-12-22-flex">
@@ -5609,7 +5609,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      bundled — they keep loading as separate script tags so the pipeline doesn't
      need to know about bundling. The 6 bbm_* tables were split into the lazy
      data/_bundle_bbm.js (2026-08-04) — see window._ensureBbmData. -->
-<script src="data/_bundle_lookups.js?v=2026-12-22-careers3" defer></script>
+<script src="data/_bundle_lookups.js?v=2026-12-23b" defer></script>
 <script src="data/d.js?v=2026-12-22-1919" defer></script>
 <script src="data/weekly_projections.js?v=2026-12-22" defer fetchpriority="high"></script>
 <script src="data/nfl_schedule_2026.js?v=2026-05-15c" defer fetchpriority="high"></script>
@@ -5658,7 +5658,7 @@ Jack's Rankings require a <span class="md-premium-link" onclick="document.queryS
      players are filtered out of it). _enrichFromAllPlayers + _applyRetiredBioTeam re-run on
      the 'mff:retireddata' event the loader dispatches. -->
 
-<script src="data/combine_data.js?v=2026-12-23" defer></script>
+<script src="data/combine_data.js?v=2026-12-23pt092158" defer></script>
 <!-- historical_draft_picks.js (~92 KB) LAZY since 2026-08-04 via window._ensureDraftPicksData()
      — HISTORICAL_DRAFT_PICKS is consumed only inside the prospect-model build
      (buildProspectData nflTeam fallback + _pmComputeRoomAdj) and admin console studies,
@@ -5755,8 +5755,8 @@ window.clayLookup = clayLookup;
      data scripts above can be defer'd — it was the only parse-time reader. defer keeps it
      executing after combine_data.js/d.js and before app.js (document order). -->
 <script src="data/combine_d_patches.js?v=2026-12-22-seasons" defer></script>
-<script src="data/devy_headshots.js?v=2026-12-21-b28" defer></script><!-- devy ESPN headshot ids + college team ids (weekly pull_devy_headshots.py) -->
-<script src="data/projected_testing.js?v=2026-12-14" defer></script>
+<script src="data/devy_headshots.js?v=2026-12-23" defer></script><!-- devy ESPN headshot ids + college team ids (weekly pull_devy_headshots.py) -->
+<script src="data/projected_testing.js?v=2026-12-23" defer></script>
 <script defer src="data/draft_proj.js?v=2026-12-23"></script><!-- pre-draft projected forties -> fortyProj (weekly pull_projected_testing.py + apply_projected_testing.py) -->
 <script defer src="data/devy_boards.js?v=2026-12-21-b28"></script><!-- early boards for the devy class: context, not in the grade (weekly pull_devy_boards.py) -->
 <!-- college_stats.js (1.88 MB) + 3 patch files lazy-loaded via window._ensureCollegeStatsData()
@@ -5795,7 +5795,7 @@ window._ensurePffData = (function() {
     if (promise) return promise;
     promise = new Promise(function(resolve) {
       const s = document.createElement('script');
-      s.src = 'data/pff_grades.js?v=2026-12-22-college1';
+      s.src = 'data/pff_grades.js?v=2026-12-23';
       s.async = false;
       s.onload  = function() { resolve(); };
       s.onerror = function() { console.warn('[PFF] load failed'); resolve(); };
@@ -5851,7 +5851,7 @@ window._ensureCollegeStatsData = (function() {
     // In-season devy/future-class rows (weekly auto-refresh, scripts/refresh_devy_stats.py):
     // defines window._csPatchDevy (applied last, below) + this season's COLLEGE_WEEKLY game logs.
     const spz = _loadScript('data/sp_def_z.js?v=2026-09-30');  // SP+ defense z per team-season (RB schedule-adjusted production experiment)
-    const devyCs = _loadScript('data/college_stats_devy.js?v=2026-12-22-college1');
+    const devyCs = _loadScript('data/college_stats_devy.js?v=2026-12-23');
     // + the older COMBINE_DATA rows (deploy split, window._loadCombineOld) the prospect model reads
     const cbOld = (typeof window._loadCombineOld === 'function') ? window._loadCombineOld() : null;
     // _csPatch1/2/3 bodies (moved out of this page 2026-12-16; applied below once college_stats.js is in)

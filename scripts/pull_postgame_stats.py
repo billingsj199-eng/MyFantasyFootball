@@ -23,6 +23,12 @@ What it does
      REPLACES the existing row for that player-week (stat corrections land;
      the Tuesday script's merge is existing-wins and never touches this).
      Every other season is passed through byte-for-byte.
+     (2026-12-23) A week he only dressed for is not a game played. Right after
+     a game Sleeper marks every active player gp 1 and takes it back later, but
+     his row of zeros stays here: Rattler had 11 "games", 6 of them on the bench,
+     and a '26 PPG of 5.6 instead of 12+. Such a row now carries `dnp: 1` (see
+     `benched`) and index.html drops it when the file loads, so nothing on the
+     site counts it. The row itself stays for the Sim Lab, which still reads it.
   4. (2026-10-27) Provisional usage denominators -> data/snap_counts.js, so the
      card's SNP% / TS% / CAR% (and RT%, re-estimated from snaps by the wrapper)
      land with the box score instead of waiting a day for nflverse: Sleeper
@@ -300,6 +306,17 @@ def build_row(pos, wk, tm, opp, s):
             'tgt': i('rec_tgt'), 'fl': i('fum_lost')}
 
 
+def benched(pos, s):
+    """True = dressed but never got in. Special-teams snaps count as playing; a QB with
+    no snap and no stat did not play, whatever Sleeper's early gp says."""
+    if any(s.get(k) for k in ('pts_half_ppr', 'pts_std', 'off_snp', 'pass_att', 'rush_att', 'rec_tgt', 'rec', 'fum_lost')):
+        return False
+    return not s.get('gp') or (pos == 'QB' and not s.get('st_snp'))
+
+
+MAX_BENCHED = 60   # per week; about 14 is normal. More = a broken Sleeper answer, so nothing is marked
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
@@ -332,6 +349,7 @@ def main():
 
     # week -> {name: row}
     new_rows = defaultdict(dict)
+    sat = defaultdict(set)   # week -> names who did not play (their game is final)
     fpa_weeks = {}   # week -> {DEF: {'opp': TM, 'QB': pts, 'RB': .., 'WR': .., 'TE': ..}}
     snaps = defaultdict(dict)                         # name -> {wk: (off_snp, tm_off_snp)}
     team_tgt, team_car = defaultdict(dict), defaultdict(dict)   # team -> {wk: total}
@@ -389,6 +407,9 @@ def main():
                 continue
             name, team = hit
             gp = s.get('gp', 0) or 0
+            if benched(targets[name], s):
+                if (on_file.get((name, wk)) or team) in finals:
+                    sat[wk].add(name)
             if not gp and not (s.get('pts_half_ppr') or 0):
                 continue
             # the team he had that week: from his game log, else from the weekly list
@@ -408,6 +429,10 @@ def main():
                 tm_snaps = max(s['tm_off_snp'], s['off_snp'],
                                snap_max.get((wk, ABBR_FIX.get(sp_tm, sp_tm), s['tm_off_snp']), 0))
                 snaps[name][wk] = (s['off_snp'], tm_snaps)
+        # not in Sleeper's week at all (inactive): an early zero row goes too
+        for sid, (name, _t) in by_sid.items():
+            if sid not in stats and on_file.get((name, wk)) in finals:
+                sat[wk].add(name)
         log('  W%d: %d/%d games final - %d player rows kept, %d held (game not final)' % (wk, n_final, total, kept, skipped_live))
         time.sleep(0.2)
 
@@ -427,18 +452,34 @@ def main():
             if idx is None:
                 weeks.append(row)
                 added += 1
-            elif weeks[idx] != row:
+            elif {k: v for k, v in weeks[idx].items() if k != 'dnp'} != row:
                 weeks[idx] = row
                 replaced += 1
             else:
+                weeks[idx] = row   # a dnp mark is set again below if it still holds
                 unchanged += 1
             weeks.sort(key=lambda w: w.get('wk', 0))
+
+    marked = 0
+    for wk, names in sat.items():
+        rows = []
+        for name in sorted(names):
+            weeks = ((existing.get(name) or {}).get('seasons') or {}).get(yr) or []
+            row = next((w for w in weeks if w.get('wk') == wk), None)
+            if row and not any(v for k, v in row.items() if k not in ('wk', 'tm', 'opp', 'dnp')):
+                rows.append(row)
+        if len(rows) > MAX_BENCHED:
+            log('  WARN W%d: Sleeper says %d players on file did not play - too many, none marked' % (wk, len(rows)))
+            continue
+        for row in rows:
+            row['dnp'] = 1
+            marked += 1
 
     out = {k: existing[k] for k in sorted(existing)}
     js = head + json.dumps(out, separators=(',', ':')) + ';'
     changed = js != raw
-    log('merge: %d rows added, %d replaced (corrections), %d unchanged -> %s' % (
-        added, replaced, unchanged, 'FILE CHANGED' if changed else 'no change'))
+    log('merge: %d rows added, %d replaced (corrections), %d unchanged, %d marked did not play -> %s' % (
+        added, replaced, unchanged, marked, 'FILE CHANGED' if changed else 'no change'))
     if args.dry_run:
         write_snaps(snaps, team_tgt, team_car, dry_run=True)
         log('dry run - not written (fpa_2026.js / snap_counts.js also skipped)')

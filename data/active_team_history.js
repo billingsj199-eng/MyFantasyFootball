@@ -158,7 +158,7 @@ const ACTIVE_TEAM_HISTORY = {
     'Daniel Jones': [{t:'New York Giants',y1:2019,y2:2023},{t:'Minnesota Vikings',y1:2024,y2:2024},{t:'Indianapolis Colts',y1:2025,y2:2025},{t:'Atlanta Falcons',y1:2026,y2:2099}],
     'Dareke Young': [{t:'Seattle Seahawks',y1:2022,y2:2022},{t:'Seattle Seahawks',y1:2024,y2:2025},{t:'Las Vegas Raiders',y1:2026,y2:2099}],
     'Darius Cooper': [{t:'Philadelphia Eagles',y1:2025,y2:2099}],
-    'Darius Slayton': [{t:'New York Giants',y1:2019,y2:2025}],
+    'Darius Slayton': [{t:'New York Giants',y1:2019,y2:2025},{t:'Minnesota Vikings',y1:2026,y2:2099}],
     'Darnell Mooney': [{t:'Chicago Bears',y1:2020,y2:2023},{t:'Atlanta Falcons',y1:2024,y2:2025},{t:'New York Giants',y1:2026,y2:2099}],
     'Darnell Washington': [{t:'Pittsburgh Steelers',y1:2023,y2:2099}],
     'Darren Waller': [{t:'Las Vegas Raiders',y1:2018,y2:2022},{t:'New York Giants',y1:2023,y2:2024},{t:'Miami Dolphins',y1:2025,y2:2025},{t:'Carolina Panthers',y1:2026,y2:2099}],

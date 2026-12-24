@@ -13433,7 +13433,7 @@ function render() {
         const _pm = window.DYNASTY_SIM_2026.meta.picks;
         const _tip = (x.isPick
           ? 'Rookie pick value — what this rookie-draft slot actually turned into (expected points over replacement by season: ' + _byYr + '), from 2015-25 rookie drafts ordered by rookie ADP, busts included; the rookie season is the pick year.'
-            + (x.cls != null && x.cls !== 1 ? ' 2027 class adjustment ×' + x.cls.toFixed(2) + ': the JM prospect model reads this class ' + (x.cls < 1 ? 'weaker' : 'stronger') + ' than an average class at these slots, weighted ' + Math.round(((_pm && _pm.wClass) || 0.25) * 100) + '% — the college season is unfinished and nobody has declared yet.' : '')
+            + (x.cls != null && x.cls !== 1 ? ' 2027 class adjustment ×' + x.cls.toFixed(2) + ': the JM prospect model reads this class ' + (x.cls < 1 ? 'weaker' : 'stronger') + ' than an average class at these slots, weighted ' + Math.round(((_pm && _pm.wClass) || 0.25) * 100) + '%, because a class\'s grades are only a rough guide to how it turns out.' : '')
           : 'Expected points over replacement by season: ' + _byYr + '. Closest comparables (1QB PPR read; their VOR that season): ' + _cmp).replace(/"/g, '&quot;');
         const _bl = _dynSimBlendRank(d);
         const _rkTip = ('Raw SIM rank #' + x.rk + (_bl ? ' · KTC #' + _bl.ktc + ' · 50/50 blend #' + _bl.rk : ' · not on KTC')).replace(/"/g, '&quot;');

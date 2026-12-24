@@ -398,6 +398,7 @@ const ACTIVE_TEAM_HISTORY = {
     'Josh Johnson': [{t:'Tampa Bay Buccaneers',y1:2009,y2:2011},{t:'Cleveland Browns',y1:2012,y2:2012},{t:'Cincinnati Bengals',y1:2013,y2:2013},{t:'Washington Commanders',y1:2018,y2:2018},{t:'New York Jets',y1:2021,y2:2021},{t:'San Francisco 49ers',y1:2022,y2:2022},{t:'Baltimore Ravens',y1:2024,y2:2024},{t:'Washington Commanders',y1:2025,y2:2025},{t:'Arizona Cardinals',y1:2026,y2:2099}],
     'Josh Oliver': [{t:'Jacksonville Jaguars',y1:2019,y2:2019},{t:'Baltimore Ravens',y1:2021,y2:2022},{t:'Minnesota Vikings',y1:2023,y2:2099}],
     'Josh Palmer': [{t:'Los Angeles Chargers',y1:2021,y2:2024},{t:'Buffalo Bills',y1:2025,y2:2099}],
+    'Josh Pitsenberger': [{t:'Houston Texans',y1:2026,y2:2099}],
     'Josh Whyle': [{t:'Tennessee Titans',y1:2023,y2:2024},{t:'Green Bay Packers',y1:2025,y2:2099}],
     'Josh Williams': [{t:'Tampa Bay Buccaneers',y1:2025,y2:2099}],
     'Joshua Dobbs': [{t:'Pittsburgh Steelers',y1:2018,y2:2018},{t:'Pittsburgh Steelers',y1:2020,y2:2020},{t:'Tennessee Titans',y1:2022,y2:2022},{t:'Arizona Cardinals',y1:2023,y2:2023},{t:'San Francisco 49ers',y1:2024,y2:2024},{t:'New England Patriots',y1:2025,y2:2025},{t:'Detroit Lions',y1:2026,y2:2099}],

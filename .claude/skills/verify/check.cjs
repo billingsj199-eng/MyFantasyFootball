@@ -140,7 +140,11 @@ async function testsMode() {
   // Git-ignored files the tests need, which a worktree does not have. Copied, never overwritten.
   for (const f of ['data/depth_charts_2026.json', ...(split ? ['.build-tools'] : [])]) {
     const from = path.join(MAIN, f), to = path.join(ROOT, f);
-    if (!fs.existsSync(to) && fs.existsSync(from)) { fs.cpSync(from, to, { recursive: true }); console.log('Copied ' + f + ' from the main folder.'); }
+    if (fs.existsSync(to) || !fs.existsSync(from)) continue;
+    const tmp = to + '.' + process.pid;   // two halves can start at once: copy aside, then rename into place
+    fs.cpSync(from, tmp, { recursive: true });
+    try { fs.renameSync(tmp, to); console.log('Copied ' + f + ' from the main folder.'); }
+    catch (e) { fs.rmSync(tmp, { recursive: true, force: true }); if (!fs.existsSync(to)) throw e; }
   }
   const probe = await serve(ROOT); const port = new URL(probe.url).port; probe.close();
   const extra = rest.filter(a => a.startsWith('--') && a !== '--split');

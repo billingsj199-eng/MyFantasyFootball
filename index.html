@@ -20,15 +20,15 @@ window.addEventListener('load',function(){setTimeout(function(){
 </style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- DYN SIM data version (data/dynasty_sim_2026.js, lazy-loaded) — bumped by sim_lab/tuesday_stats.ps1 -->
-<meta name="mff-dyn-sim-v" content="2026-12-24">
+<meta name="mff-dyn-sim-v" content="2026-12-24b">
 <!-- MFF VALUE age / health edge + order weights (data/mff_lasting_edge.js, loaded with the Dynasty SIM) -- bumped when sim_lab/build_lasting_edge.py rewrites the file -->
 <meta name="mff-lasting-edge-v" content="2026-12-22">
 <!-- KTC daily value history (data/ktc_history.js, lazy-loaded by TRENDS) — bumped by scripts/build_ktc_history.py -->
 <meta name="mff-ktc-hist-v" content="2026-12-24-1028">
 <!-- Dynasty SIM weekly history (player-card DYNASTY chart, lazy) — bumped by sim_lab/dynasty_sim_refresh.ps1 -->
-<meta name="mff-dyn-hist-v" content="2026-12-24">
+<meta name="mff-dyn-hist-v" content="2026-12-24b">
 <!-- MFF VALUE history (player-card DYNASTY chart, lazy) — bumped by sim_lab/build_mff_value_history.py in the 9am job -->
-<meta name="mff-mffv-hist-v" content="2026-12-24">
+<meta name="mff-mffv-hist-v" content="2026-12-24b">
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-24-faces1" as="script">
+<link rel="preload" href="app.js?v=2026-12-24-ownvalue1" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -6533,7 +6533,7 @@ window.addEventListener('load', function() {
 <script defer src="data/te_start_ranks.js?v=2026-12-22-1"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-22-draftfit"></script>
-<script defer src="app.js?v=2026-12-24-faces1"></script>
+<script defer src="app.js?v=2026-12-24-ownvalue1"></script>
 <script defer src="daily-sleepers.js?v=2026-12-24-faces1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-22-ux1"></script>

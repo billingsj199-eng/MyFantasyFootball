@@ -4736,7 +4736,7 @@ function _cdRender() {
     + [[30, '1M'], [90, '3M'], [180, '6M'], [0, 'ALL']].map(x => chip('data-cdspan', x[0], st.span === x[0], x[1])).join('')
     + '</div></div>' + chg + '</div>'
     + (pts && pts.length ? '<div style="position:relative;margin-top:6px">' + _cdChartSvg(pts, metric, mLbl) + '<div class="cd-tip" style="position:absolute;top:2px;pointer-events:none;background:#0f172a;border:1px solid rgba(148,163,184,.3);border-radius:6px;padding:3px 7px;font-size:.6875rem;color:#e2e8f0;display:none;white-space:nowrap"></div></div>'
-      + '<div style="font-size:.6875rem;color:var(--text2);margin-top:2px">' + (st.src === 'mff' ? 'Daily from the morning value snapshot (weekly Sep 7-28, BALANCED, KTC top 200, PPR); the last point is today\'s live value.'
+      + '<div style="font-size:.6875rem;color:var(--text2);margin-top:2px">' + (st.src === 'mff' ? (_ownOn() ? 'Daily from the morning value snapshot (weekly Sep 7-28, BALANCED, PPR); the last point is today\'s live value. Points before our own value started (Dec 24) come from the old formula, shifted so the line joins.' : 'Daily from the morning value snapshot (weekly Sep 7-28, BALANCED, KTC top 200, PPR); the last point is today\'s live value.')
         : st.src === 'sim' ? 'Weekly — each Tuesday rebuild adds a point (2026 season backfilled from week 0). PPR.' : 'Daily KTC values (KTC history from mid-April; every 3rd day before the last 45).' + _ktcSrcNote()) + '</div>'
       : '<div style="padding:18px 6px;text-align:center;color:var(--text2);font-size:.8rem">' + (note || 'No history for this player yet.') + '</div>')
     + '</div>';
@@ -5055,7 +5055,7 @@ function _fairQbTt(r) { return r && r.qz ? -_FAIR_QB_TT.k * r.qz : 0; }
 function _fairQbTtSig() { return (window.MFF_QB_TT_OFF ? 'off' : (window.BETTING_2026 && window.BETTING_2026.gameTotals ? 'tt' : 'nott')); }
 function _trendGapFor(d) {
   if (!_trendIsDyn() || !window.DYNASTY_SIM_2026 || !window.KTC_HISTORY) return null;
-  const ck = _dynSimSig() + '|' + currentMode + '|' + _fairQbTtSig() + '|' + (_mffRosOn() ? window.SIM_PROJ_2026.updated : '') + '|' + _fairEdgeSig();
+  const ck = _dynSimSig() + '|' + currentMode + '|' + _fairQbTtSig() + '|' + (_mffRosOn() ? window.SIM_PROJ_2026.updated : '') + '|' + _fairEdgeSig() + (_ownOn() ? '|own' + window.DYNASTY_SIM_2026.meta.built : '');
   const c = (window._trendGapCache = window._trendGapCache || {});
   if (!c[ck]) {
     const pool = [];
@@ -5091,6 +5091,8 @@ function _trendGapFor(d) {
     // is read back as today's KTC value at that rank; "peer" = the rank-only drift (M1),
     // so value change minus peer change = what the sim + age add for this player.
     const M = window.DYNASTY_SIM_2026.meta.mktNext;
+    // our own order (no KTC in it), only compared with KTC here: what KTC charges at our rank against what it charges for him
+    const OE = _ownOn() ? window._mffValueBoard(currentMode, true) : null;
     if (M && M.coef) {
       const vals = kr.map(r => r.kv), ovrs = kr.map(r => r.k), n = vals.length;
       const valAt = pr => pr <= 1 ? vals[0] : pr >= n ? vals[n - 1] * Math.pow(n / pr, 1.5)
@@ -5107,6 +5109,7 @@ function _trendGapFor(d) {
         r.mkt = { pr, val: v1, cur: r.kv, chg: v1 / r.kv - 1, peer: vPeer / r.kv - 1,
                   ovr: pr < n ? ovrs[Math.max(0, Math.round(pr) - 1)] : null };
         r._fz = _FAIR_W.m3 * z + _FAIR_W.sim * Math.log(r.sp) + _FAIR_W.mkt * Math.log(r.kp) + _fairRbRec(r) + _fairQbTt(r) + _fairEdge(r, currentMode);
+        if (OE) { const oe = OE.get(r.p.idx != null ? r.p.idx : D.indexOf(r.p)); r._fz = oe != null ? Math.log(oe) : Infinity; }
       });
       // FAIR VALUE NOW (Jack 2026-10-09: "value players in the moment with the idea they
       // have future value"): order the pool by 0.5 x the model's expected market rank +
@@ -5213,18 +5216,46 @@ function _mffBalSimVal(p, e, v, rosY0) {
   const r0 = v.length >= 9 ? rosY0.get(e) : null;
   return r0 != null ? Math.max(0, v[0] - v[4] + r0) : v[0];
 }
-window._mffValueBoard = function(mode) {
+// MFF VALUE WITHOUT KTC (Jack 2026-12-24: "I dont want to use any other site in our model"; KTC only "for our model to
+// predict value"): when the sim file carries meta.own, the board is ours alone. Each player has o[key] = minus the log of
+// the rank our value model expects (sim_lab/dyn_own_value.py: taught by OLD KTC lists, fed only our own numbers); his score
+// is (1 - w) x that + w x the log of his Dynasty SIM rank among everyone, read on a fixed scale of ours. No KTC rank, KTC
+// price, KTC edge or betting line goes in, and rookie picks run on the same two numbers. No meta.own = the KTC mix below.
+function _ownOn() { const S = window.DYNASTY_SIM_2026; return !!(S && S.meta && S.meta.own && S.meta.own.a > 0 && !window.MFF_OWN_OFF); }
+function _ownModel(e, vk, tep) { const o = e && e.o; if (!o) return null; const x = tep && e.pos === 'TE' ? o[vk + '_tep' + tep] : null; return x != null ? x : (o[vk] != null ? o[vk] : null); }
+// rows {i, sv, om, pick, cls} -> r.eff (the rank he is worth) and r.mv (value). Picks are placed among the players.
+function _ownPrice(rows) {
+  const O = window.DYNASTY_SIM_2026.meta.own, w = O.w, pl = rows.filter(r => !r.pick);
+  const sr = pl.slice().sort((a, b) => b.sv - a.sv || b.om - a.om), svs = sr.map(r => r.sv);
+  sr.forEach((r, j) => { r.sp = j + 1; });
+  rows.forEach(r => {
+    if (r.pick) { let j = 0; while (j < svs.length && svs[j] > r.sv) j++; r.sp = j + 1; }
+    r.eff = Math.exp((1 - w) * -r.om + w * Math.log(r.sp));
+  });
+  const top = pl.reduce((m, r) => Math.min(m, r.eff), Infinity);
+  rows.forEach(r => {
+    r.mv = 9999 * Math.exp(-Math.pow(Math.max(0, r.eff - top) / O.a, O.b));
+    // the upcoming class leans a pick a little (the sim part already carries its share)
+    if (r.pick && r.cls > 0 && r.cls !== 1) r.mv *= Math.pow(r.cls, 1 - w);
+  });
+  return rows;
+}
+window._mffValueBoard = function(mode, balanced) {
   if (mode !== 'dynasty' && mode !== 'dynastysf') return null;
   const S = window.DYNASTY_SIM_2026;
   if (!S || !Array.isArray(D) || typeof _ktcRankInfo !== 'function') return null;
   const fmt = mode === 'dynastysf' ? 'sf' : '1qb', vk = fmt + '_' + _dynScoringKey(), tep = _dynTepEff();
-  const MW = _MFF_MODE_W[window._mffMode] || null;
+  const own = _ownOn();
+  if (balanced && !own) return null;
+  const mName = balanced ? 'balanced' : window._mffMode;
+  const MW = _MFF_MODE_W[mName] || null;
   const SPj = window.SIM_PROJ_2026;
   // 10-10 later (Jack "wire it for balanced and rebuilder, all players"): every mode.
   const rosOn = !!(SPj && SPj.weeks) && !window.MFF_CONTENDER_ROS_OFF && !window.MFF_ROS_Y0_OFF;
-  const ck = vk + '|' + tep + '|' + D.length + '|' + (S.meta && S.meta.built) + '|' + window._mffMode + '|' + _fairQbTtSig() + '|' + (rosOn ? SPj.updated : '');
+  const ck = vk + '|' + tep + '|' + D.length + '|' + (S.meta && S.meta.built) + '|' + mName + '|' + (own ? 'own' : _fairQbTtSig()) + '|' + (rosOn ? SPj.updated : '');
   const c = (window._mffBoardCache = window._mffBoardCache || {});
-  if (c[mode] && c[mode].ck === ck) return c[mode].b;
+  const slot = balanced ? mode + '|fair' : mode;
+  if (c[slot] && c[slot].ck === ck) return c[slot].b;
   if (!S._idx) {
     S._idx = {};
     Object.values(S.players).forEach(e => { S._idx[_dynSimNorm(e.n) + '|' + e.pos] = e; });
@@ -5260,6 +5291,30 @@ window._mffValueBoard = function(mode) {
     const sm = y.reduce((s, q, j) => s + q * MW[j], 0), sb = y.reduce((s, q, j) => s + q * _MFF_BAL_W[j], 0);
     return { sv: sm, sb: (out || r0 != null) ? sb : v[0], e, ratio: sb > 5 ? Math.max(sm, 0.1) / sb : 1 };
   };
+  if (own) {
+    const rows = [];
+    D.forEach((p, i) => {
+      if (!p || p._retired || p._isDevy) return;
+      const pick = p._isFuturePick || p.s === 'PICK';
+      if (!pick && p.s !== 'QB' && p.s !== 'RB' && p.s !== 'WR' && p.s !== 'TE') return;
+      const x = pick ? simOf(p.n, 'PICK') : simOf(p.n, p.s, p), om = x ? _ownModel(x.e, vk, tep) : null;
+      if (om == null) return;
+      rows.push({ i, sv: pick ? x.sb : x.sv, ratio: x.ratio, om, pick: pick ? p.n : null, cls: pick && x.e.cls ? x.e.cls[vk] : null });
+    });
+    if (rows.length < 50) return null;
+    _ownPrice(rows);
+    if (balanced) { const m = new Map(rows.filter(r => !r.pick).map(r => [r.i, r.eff])); c[slot] = { ck, b: m }; return m; }
+    if (MW) {
+      const rs = rows.filter(r => !r.pick && r.sv > 0).map(r => r.ratio).filter(x => x > 0).sort((a, b) => a - b);
+      const med = rs.length ? rs[Math.floor(rs.length / 2)] : 1;
+      rows.forEach(r => { if (r.ratio > 0) r.mv *= Math.min(1.6, Math.max(r.pick ? 0.75 : 0.6, Math.sqrt(r.ratio / med))); });
+    }
+    const b = rows.sort((x, y) => y.mv - x.mv).map(r => r.i);
+    window._mffValueOf = window._mffValueOf || {};
+    window._mffValueOf[mode] = new Map(rows.map(r => [r.i, Math.round(r.mv)]));
+    c[slot] = { ck, b };
+    return b;
+  }
   const pool = [], rest = [];
   D.forEach((p, i) => {
     if (!p || p._retired || p._isDevy) return;
@@ -13345,9 +13400,9 @@ function render() {
           const pct = v => (v >= 0 ? '+' : '−') + Math.abs(Math.round(v * 100)) + '%';
           const col = fd >= 0.10 ? '#22c55e' : fd <= -0.10 ? '#ef4444' : 'var(--text2)';
           const tip = ('Fair value now: ' + Math.round(mk.fair).toLocaleString() + ' on today\'s KTC scale (KTC has ' + Math.round(mk.cur).toLocaleString() + ', ' + pct(fd) + ') — about where KTC #' + mk.fairRk + ' sits today.'
-            + ' It prices what he should cost now, future included: the order blends where the market is expected to have him next preseason, the Dynasty SIM production view and his KTC rank today (weights 0.5 / 0.3 / 0.5), then reads today\'s KTC value at that spot.'
+            + (_ownOn() ? ' That is what KTC charges at our own rank for him. Our rank uses no KTC number: a value model fed with our own stats, ages, draft slots and prospect grades, plus the Dynasty SIM.' : ' It prices what he should cost now, future included: the order blends where the market is expected to have him next preseason, the Dynasty SIM production view and his KTC rank today (weights 0.5 / 0.3 / 0.5), then reads today\'s KTC value at that spot.')
             + ' Next preseason the model expects about ' + Math.round(mk.val).toLocaleString() + ' (' + pct(mk.chg) + '; typical for his rank ' + pct(mk.peer) + ').'
-            + ' Backtest 2016-23: this order ranked next year\'s market (.70 vs .65) and 3- / 5-year production (.67 / .65 vs .65 / .63) better than KTC today. Green / red = 10%+ above / below KTC.').replace(/"/g, '&quot;');
+            + (_ownOn() ? '' : ' Backtest 2016-23: this order ranked next year\'s market (.70 vs .65) and 3- / 5-year production (.67 / .65 vs .65 / .63) better than KTC today.') + ' Green / red = 10%+ above / below KTC.').replace(/"/g, '&quot;');
           _statLandingCell = `<span title="${tip}" style="cursor:help;font-weight:700">${Math.round(mk.fair).toLocaleString()}<div style="font-size:.6875rem;line-height:1.2;font-weight:700;color:${col}">${pct(fd)}</div></span>`;
         } else if (g && g.mkt) {
           _statLandingCell = '<span class="cons-lock" aria-label="Premium" title="' + _DYN_LOCK_TIP + '">🔒</span>';
@@ -13421,7 +13476,7 @@ function render() {
         const _dv = window.DYNASTY_SIM_2026 && !d._isFuturePick ? _dynSimFor(d) : null;
         const _kk = !d._isFuturePick && typeof _ktcRankInfo === 'function' ? _ktcRankInfo(d.n, currentMode) : null;
         const _tip = ('MFF VALUE ' + _mvv + (_kk && _kk.val ? ' · KTC ' + _kk.val + ' (#' + _kk.ovr + ')' : '') + (_dv ? ' · Dynasty SIM ' + _dv.val + ' (#' + _dv.rk + ')' : '')
-          + (d._isFuturePick ? ' — rookie pick: KTC pick price blended with its Dynasty SIM value' : '')).replace(/"/g, '&quot;');
+          + (d._isFuturePick ? (_ownOn() ? ' — rookie pick: what such picks were worth in past drafts, plus its Dynasty SIM value' : ' — rookie pick: KTC pick price blended with its Dynasty SIM value') : '')).replace(/"/g, '&quot;');
         _l4Td = _mvv == null ? '<td class="pts-cell l4ppg-cell" style="color:var(--text2)">' + (window.DYNASTY_SIM_2026 ? '—' : '…') + '</td>'
           : `<td class="pts-cell l4ppg-cell" title="${_tip}" style="color:${_mvv >= 6000 ? '#22c55e' : _mvv >= 4000 ? '#4ade80' : _mvv >= 2500 ? '#facc15' : 'var(--text2)'};font-weight:700;cursor:help">${_mvv}</td>`;
       } else if (_isDynSimMode()) {
@@ -16045,7 +16100,7 @@ window._updateRnkStatHeaders = function() {
     } else {
       _set(c2, 'ppg25Header', 'Actual fantasy points per game from the 2025 season (' + fmtLabel + ' scoring).', '\'25 PPG', fmtLabel);
     }
-    if (_isDynSimMode() && currentVersion === 'mffv') _set(c3, 'l4ppgHeader', 'MFF VALUE — our dynasty value score on the KTC scale: today\'s market price re-ordered by the Dynasty SIM and where the market is expected to move (FAIR VALUE, KTC top 200); deeper players and 2026 rookies by Dynasty SIM value on the same scale; rookie picks blend KTC\'s pick price with their sim value. The board is sorted by it. Same order as the MFF VALUE trade calculator source. Free: the top 30.', 'Value', 'MFF');
+    if (_isDynSimMode() && currentVersion === 'mffv') _set(c3, 'l4ppgHeader', (_ownOn() ? 'MFF VALUE — our own dynasty value, 0 to 9,999. No other site\'s rank or price goes in: a value model fed with our own stats, ages, draft slots and prospect grades, plus our Dynasty SIM. The board is sorted by it. Same order as the MFF VALUE trade calculator source. Free: the top 30.' : 'MFF VALUE — our dynasty value score on the KTC scale: today\'s market price re-ordered by the Dynasty SIM and where the market is expected to move (FAIR VALUE, KTC top 200); deeper players and 2026 rookies by Dynasty SIM value on the same scale; rookie picks blend KTC\'s pick price with their sim value. The board is sorted by it. Same order as the MFF VALUE trade calculator source. Free: the top 30.'), 'Value', 'MFF');
     else if (_isDynSimMode()) _set(c3, 'l4ppgHeader', 'Dynasty SIM value — expected points over a replacement starter for the rest of this season and the next two, plus a youth credit for the seasons after (' + (currentMode === 'dynastysf' ? 'superflex' : '1QB') + ', follows the scoring toggle). Same number as the player card\'s OUR VALUE and the DYN SIM view; open DYN SIM for the season split and comparables. Free: the Dynasty SIM top 30.', 'Value', 'Dyn SIM');
     else _set(c3, 'l4ppgHeader', 'Average fantasy PPG over the player\'s last 4 games PLAYED — 2026 games to date, then the end of 2025 (refreshed after every game). Compared to the season PPG column it shows which way a player is trending: ▲ = trending up, ▼ = trending down.', 'L4 PPG', fmtLabel);
   } else if (rnkStatMode === 'proj') {

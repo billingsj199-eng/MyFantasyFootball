@@ -19784,11 +19784,12 @@ function _rosPtsCellHtml(d, colorFn) {
   const R = _simRosTotRow(d);
   if (!R) return null;
   const fi = _rankFmtIndex(rankingScoringFmt);
-  const tip = R.wks.map(([w,v,kind]) => 'W'+w+' '+(v ?? '')+' '+kind).join(' · ');
+  const shown = v => v == null ? null : _rankProjText(d, v);   // the export keeps extra decimals on kickers so close ranks stay apart
+  const tip = R.wks.map(([w,v,kind]) => 'W'+w+' '+(shown(v) ?? '')+' '+kind).join(' · ');
   const short = R.wks.length<=3 ? ' ros-short' : '';
   if (R.out) return '<td class="pts-cell ppg-proj-cell' + short + '" title="' + tip + '" style="cursor:help;color:#ef4444;font-weight:700">OUT<div class="ros-sub">0 in W' + R.wks[0][0] + '-' + R.wks[R.wks.length - 1][0] + '</div></td>';
   const v = R.tot[fi], pc = R.pg?.[fi], col = pc != null && colorFn ? colorFn(pc, d.s) : null;
-  const wk = R.wks.map(([,value,kind]) => '<span'+(kind==='final'?' class="ros-final"':'')+'>'+(value ?? (kind==='bye'?'bye':'—'))+'</span>').join(' ');
+  const wk = R.wks.map(([,value,kind]) => '<span'+(kind==='final'?' class="ros-final"':'')+'>'+(shown(value) ?? (kind==='bye'?'bye':'—'))+'</span>').join(' ');
   return '<td class="pts-cell ppg-proj-cell ros-points' + short + '" title="' + tip + '" style="cursor:help' + (col ? ';color:' + col + ';font-weight:700' : '') + '">' + (v ?? '—')
     + (v > 0 && d.s ? _mobPosRankTag(d, 'disp') : '') + '<div class="ros-sub">' + (pc != null ? pc + '/g · ' : '') + '<span class="ros-wks">' + wk + '</span></div></td>';
 }

@@ -510,6 +510,31 @@ test('ROS sums the same weekly numbers as the player card across scoring formats
   }
 });
 
+test('kicker and D/ST weeks under the ROS total show one decimal, like every other position',async({page})=>{
+  await home(page,390);
+  const rows=await page.evaluate(()=>['K','DST','RB'].map(pos=>{
+    // Extra decimals in the export keep close kicker ranks apart. They must never reach the screen.
+    const table=document.createElement('table'),bad=[];
+    let shown=0;
+    for(const d of D.filter(p=>p.s===pos && !p._retired)) {
+      const html=_rosPtsCellHtml(d);
+      if(!html) continue;
+      table.innerHTML='<tr>'+html+'</tr>';
+      const cell=table.rows[0].cells[0];
+      shown++;
+      const text=[cell.title],walk=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);
+      while(walk.nextNode()) text.push(walk.currentNode.data);
+      const long=text.find(t=>/\d\.\d{2,}/.test(t));
+      if(long) bad.push(d.n+': '+long);
+    }
+    return {pos,shown,bad};
+  }));
+  for(const r of rows) {
+    expect(r.shown,r.pos).toBeGreaterThan(20);
+    expect(r.bad).toEqual([]);
+  }
+});
+
 test('finished weeks count exactly once in ROS and weekly points keep the original projection',async({page})=>{
   await page.route('**/liveNfl',r=>r.abort());
   await page.route('**/nfl/scoreboard*',r=>r.abort());

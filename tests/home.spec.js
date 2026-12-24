@@ -1116,7 +1116,12 @@ test('a late injury override invalidates the same saved lineup and its projected
     window.MffHome.refresh();
   });
   await expect.poll(async()=>Number(await total.textContent())).toBeGreaterThan(before);
-  expect(Number(await rows.nth(1).locator('strong').textContent())).toBeCloseTo(Number(await total.textContent())-before,1);
+  // The total adds exact points and rounds once. The row and both totals are each off by up to 0.05,
+  // so they can disagree by 0.1 on screen, never more.
+  const gained=Number(await total.textContent())-before;
+  const points=Number(await rows.nth(1).locator('strong').textContent());
+  expect(points).toBeGreaterThan(0);
+  expect(Math.abs(points-gained)).toBeLessThan(.15);
   await page.setViewportSize({width:1440,height:900});
   await expect(rows.nth(1).locator('.preview-name')).toHaveText('Jahmyr Gibbs');
 });

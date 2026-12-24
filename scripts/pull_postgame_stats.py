@@ -108,7 +108,7 @@ SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scorebo
 SLEEPER_PLAYERS = 'https://api.sleeper.app/v1/players/nfl'
 SLEEPER_STATS = 'https://api.sleeper.app/v1/stats/nfl/regular/{yr}/{wk}'
 SLEEPER_WEEK = ('https://api.sleeper.com/stats/nfl/{yr}/{wk}?season_type=regular'
-                '&position[]=QB&position[]=RB&position[]=WR&position[]=TE')   # carries each player's team that week
+                '&position[]=QB&position[]=RB&position[]=WR&position[]=TE&position[]=K')   # carries each player's team that week
 UA = {'User-Agent': 'curl/8.4.0', 'Accept': '*/*'}
 # ESPN -> Sleeper/site abbreviations (only the ones that differ).
 ABBR_FIX = {'WSH': 'WAS', 'JAC': 'JAX', 'LA': 'LAR', 'OAK': 'LV', 'SD': 'LAC'}
@@ -367,14 +367,23 @@ def main():
             continue
         stats = get_json(SLEEPER_STATS.format(yr=SEASON, wk=wk))
         kept = skipped_live = 0
-        teams_then = None
-        # complete-league points allowed: every Sleeper skill player whose game is FINAL
+        teams_then = week_teams(wk)
+        # No weekly list: a past week keeps the points allowed already on file (today's
+        # teams would put traded / cut players' games on the wrong defense again); the
+        # current week can still use today's teams.
+        fpa_ok = bool(teams_then) or wk == cur_week
+        if not fpa_ok:
+            log('  W%d: points allowed left as on file' % wk)
+        # complete-league points allowed: every Sleeper skill player whose game is FINAL.
+        # Each game counts for the team he played for THAT week (2026-12-24: today's team
+        # dropped cut players and moved traded ones - ARI QBs read 0 points in W1-7).
         for sid, s in stats.items():
             sp = SLEEPER_DB.get(sid) or {}
-            pos, team = sp.get('position'), sp.get('team') or ''
-            if pos == 'DEF' and not team:
-                team = sid   # Sleeper D/ST ids ARE the team abbr
-            team = ABBR_FIX.get(team, team)
+            pos, now_team = sp.get('position'), sp.get('team') or ''
+            if pos == 'DEF' and not now_team:
+                now_team = sid   # Sleeper D/ST ids ARE the team abbr
+            now_team = ABBR_FIX.get(now_team, now_team)
+            team = teams_then.get(sid) or now_team
             if pos != 'DEF' and team in finals:
                 # complete-league team targets / carries (TS% / CAR% denominators)
                 t, c = s.get('rec_tgt') or 0, s.get('rush_att') or 0
@@ -382,10 +391,10 @@ def main():
                     team_tgt[team][wk] = team_tgt[team].get(wk, 0) + t
                 if c:
                     team_car[team][wk] = team_car[team].get(wk, 0) + c
-                if s.get('off_snp') and s.get('tm_off_snp'):
-                    k = (wk, team, s['tm_off_snp'])
-                    snap_max[k] = max(snap_max.get(k, 0), s['off_snp'])
-            if (pos not in FPA_POS and pos not in FPA_EXTRA_POS) or team not in finals:
+            if pos != 'DEF' and now_team in finals and s.get('off_snp') and s.get('tm_off_snp'):
+                k = (wk, now_team, s['tm_off_snp'])   # today's team, like the lookup below (linemen are not in the weekly list)
+                snap_max[k] = max(snap_max.get(k, 0), s['off_snp'])
+            if not fpa_ok or (pos not in FPA_POS and pos not in FPA_EXTRA_POS) or team not in finals:
                 continue
             pts = s.get('pts_half_ppr') or s.get('pts_std') or 0
             if not pts and not (s.get('gp') or 0):
@@ -416,8 +425,6 @@ def main():
             if (name, wk) in on_file:
                 team = on_file[name, wk]
             else:
-                if teams_then is None:
-                    teams_then = week_teams(wk)
                 team = teams_then.get(sid) or team
             if team not in finals:
                 skipped_live += 1   # game not final yet (or player teamless)

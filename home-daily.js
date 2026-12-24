@@ -419,13 +419,14 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
     });
     draw();
   }
-  function portrait(box,p){
+  async function portrait(box,p){
     const team=eraTeam(p);
     box.style.setProperty('--club',_faceTeamColors(team,p.yr)?.p||'#31516e');
     if(daily||topic){
-      const src=window._triviaPortrait?.(showName(p.name),p.yr);
-      // Only use verified Gemini illustrations in the new editions. Use the
-      // same team jersey on missing or failed assets, including new rookies.
+      // His Gemini illustration for that season, else his real photo (current players
+      // have no illustration). The team jersey is for a face nobody has.
+      if(!window.ESPN_DEBUT_YEARS)await window._loadLegendHeadshots?.()?.catch(()=>{});
+      const {src,art}=window._mffSeasonPhoto(p);
       const jersey=()=>{
         const initials=showName(p.name).replace(/\s+(Jr|Sr|II|III|IV|V)\.?$/i,'').split(' ').map(s=>s[0]).join('').slice(0,3);
         box.innerHTML='<svg class="five-shirt" viewBox="0 0 80 80" fill="none" aria-hidden="true">'+
@@ -435,7 +436,9 @@ function mffTriviaRound(root,arc,{seasonRows,mix,showName,esc}) {
       };
       if(!src)return jersey();
       const image=new Image();
-      image.alt='';image.title='Illustration made with Gemini';
+      image.alt='';image.decoding='async';
+      if(art)image.title='Illustration made with Gemini';
+      else{image.dataset.hsName=p.name;image.dataset.hsPortrait='';image.dataset.hsTeam=p.tm||'';}
       image.onload=()=>image.classList.add('ready');
       image.onerror=jersey;box.appendChild(image);image.src=src;
       return;

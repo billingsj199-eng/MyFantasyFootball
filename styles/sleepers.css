@@ -41,7 +41,8 @@
 .sl-track {height:5px;background:var(--border);border-radius:6px;margin:9px 0 17px;overflow:hidden}
 .sl-track i {display:block;height:100%;background:var(--sea)}
 .sl-player {padding:14px 0;overflow-wrap:anywhere}
-.sl-player img {height:54px;width:54px;object-fit:cover;border:1px solid var(--border);border-radius:14px;background:var(--surface2)}
+.sl-player .mff-face {--fs:54px}
+.sl-options .mff-face {margin-right:8px}
 .sl-player div {flex:1;min-width:0}
 .sl-player strong {font-size:1.4rem;white-space:nowrap}
 .sl-pos {display:grid;place-items:center;color:var(--sea);font-size:.73rem;width:44px;height:44px;border:1px solid var(--border);border-radius:12px;background:#19c69b10}
@@ -63,7 +64,7 @@
  .sl-actions,.sl-options {gap:6px}
  .sl-intro svg {opacity:.16;width:34%}
  .sl-intro h3,.sl-intro p {max-width:none}
- .sl-player img {width:41px;height:41px}
+ .sl-player .mff-face {--fs:41px}
  .sl-pos {width:36px;height:38px;font-size:.69rem}
  .sl-player {gap:8px}
  .sl-rules {font-size:.82rem}

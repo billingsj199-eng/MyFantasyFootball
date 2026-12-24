@@ -32,11 +32,11 @@
 .lq-card button.lq-miss:before {content:'×  ';color:var(--red)}
 .lq-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .lq-choices button {min-height:62px;margin:0}
-.lq-choices img {height:44px;width:44px;object-fit:cover;display:block;margin:0 auto 4px;border-radius:50%}
-.lq-choices:has(img) button {display:flex;flex-direction:column;align-items:center;justify-content:center}
+.lq-choices .mff-face {--fs:44px;display:block;margin:0 auto 4px}
+.lq-choices:has(.mff-face) button {display:flex;flex-direction:column;align-items:center;justify-content:center}
 @media(max-width:365px){
-  .lq-choices:has(img) button {flex-direction:row;gap:5px}
-  .lq-choices img {margin:0;width:30px;height:30px}
+  .lq-choices:has(.mff-face) button {flex-direction:row;gap:5px}
+  .lq-choices .mff-face {--fs:30px;margin:0}
 }
 @media(prefers-reduced-motion:no-preference){
   .lq-card {animation:lq-in .18s ease-out}

@@ -312,14 +312,18 @@ window.mountCustomTrivia = function(root,{esc,mix,showName}){
       store([quiz,...list.filter(x=>x.id!==quiz.id)],'Saved '+quiz.title+'.');
     };
   }
+  // The illustration for that season, else his real photo. No photo: his initials on the team colour.
   function face(el,p){
     if(!p)return;
-    const url=portrait(p);
-    if(!url)return;
+    const {src,art}=window._mffSeasonPhoto(p);
+    const helmet=()=>{if(el.isConnected)el.innerHTML=window._mffFaceFallbackSvg(p.name,p.tm,p.yr)};
+    if(!src)return helmet();
     const img=new Image();
-    img.alt='';img.title='Illustration made with Gemini';
+    img.alt='';
+    if(art)img.title='Illustration made with Gemini';
     img.onload=()=>{if(el.isConnected)el.replaceChildren(img)};
-    img.src=url;
+    img.onerror=helmet;
+    img.src=src;
   }
   function play(title,questions,back){
     const rounds=mix(questions.slice()),history=[];

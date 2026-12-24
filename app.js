@@ -601,13 +601,32 @@ window._thumbHeadshotUrl = function(url) {
     'Chigoziem Okonkwo':   { alias: 'Chig Okonkwo',  espn: '4360635' }
   };
   window.HEADSHOT_NAME_ALIASES = NAME_ALIASES;
+  // Photos the name matching misses, checked by eye 2026-12-24: namesakes whose site name carries a tag
+  // ("Mike Thomas (CIN)") and a few men whose own ESPN number has no picture. ESPN number or full address.
+  const FOUND = {
+    "Mike Thomas (CIN)": '3123986', "Rod Smith Jr.": '2512197', "Aaron Brown": '12635',
+    "Antonio Williams (RB 2020-2020)": '4040629', "James Johnson": '11760', "Jerome Johnson": '12804',
+    "Kyle Williams (WR 2010-2013)": '13488', "Desmond Howard": '285', "Walt Powell": '16871',
+    "Pat Edwards": '15474', "Stanley Morgan Jr.": '3699902', "Kwamie Lassiter II": '4035912',
+    "Nate Byham": '13326', "Mike Higgins": '14400', "Alex Smith (TE)": '8485', "David Johnson (TE)": '12506',
+    "Ryan Grant (WR)": '16845', "Kevin Smith (SEA)": '17257', "Chris Thompson (HOU)": '3054970',
+    "Rodney Smith (CLE)": '16373', "Chris Henry (RB)": '10494',
+    "Jack Strand": 'https://static.www.nfl.com/image/upload/f_auto,q_auto,w_350/league/oadw9h9otuauaiv1vxvz',
+    "Bralon Addison": 'https://static.www.nfl.com/image/private/f_auto,q_auto,w_350/league/otwc8iuqmogqjh2j8zow',
+    "Lonnie Johnson": 'https://static.www.nfl.com/image/upload/f_auto,q_auto,w_350/league/vai81orxhkkuknrjjapv',
+    "Charles Jones II": 'https://static.www.nfl.com/image/private/f_auto,q_auto,w_350/league/cx7tosfq741z1xu3lbnf',
+    "Rod Williams": 'https://static.www.nfl.com/image/upload/f_auto,q_auto,w_350/league/wdqerph3lu151tifksgo'
+  };
+  const espnPhoto = id => 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/' + id + '.png&w=350';
   const rescued = n => {
     const r = window.RESCUED_NFL_HEADSHOTS;
     if (r && n && r[n]) return r[n];
+    const f = n && Object.hasOwn(FOUND, n) && FOUND[n];
+    if (f) return f.startsWith('http') ? f : espnPhoto(f);
     const a = n && NAME_ALIASES[n];
     if (!a) return '';
     if (r && r[a.alias]) return r[a.alias];
-    return 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/' + a.espn + '.png&w=350';
+    return espnPhoto(a.espn);
   };
   window._mffRescuedUrl = rescued;
 
@@ -9055,6 +9074,98 @@ window._mffFaceFallbackSvg = function(name, team, yr) {
     (ini ? `<text x="50" y="89" text-anchor="middle" font-family="'Bebas Neue',Impact,sans-serif" font-size="21" letter-spacing="1" fill="${trim}">${ini}</text>` : '') +
     `</g></svg>`;
 };
+// === ONE FACE FOR EVERY SEARCH LIST, GAME AND CARD (2026-12-24) ===
+// A small round photo on the team colour. Until the photo is in, or when there is none, it shows the
+// initials (drawn by CSS from data-i, so they never become part of the row's text). The tag is
+// <mff-face> and not <span>, so a row's own "span" styles never touch it.
+window._mffFaceFallbackUri = (name, team, yr) => 'data:image/svg+xml,' + encodeURIComponent(window._mffFaceFallbackSvg(name, team, yr));
+(function() {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const plain = n => String(n || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+(?:Jr|Sr|II|III|IV|V)\.?$/i, '');
+  // Our own portraits only exist in the 384px size.
+  const small = u => u.startsWith('headshots/384/') ? u : window._thumbHeadshotUrl(u);
+  // The Gemini portrait of a retired player on the board who has no photo. It goes by name, so the years
+  // have to be his: career tables here can start in 1999 (or miss his early years), hence the slack.
+  const artOf = d => {
+    const rec = d && d._retired && window.TRIVIA_PORTRAITS && window.TRIVIA_PORTRAITS[d.n];
+    if (!Array.isArray(rec) || !d._debut || !d._last) return '';
+    const from = d._debut - (d._debut <= 1999 ? 12 : 5);
+    const hit = (Array.isArray(rec[0]) ? rec : [rec]).find(e => e[1] <= d._last + 1 && e[2] >= from);
+    return hit ? 'headshots/384/' + hit[0] + '.webp' : '';
+  };
+  // His photo for a face: a headshot beats an action shot (a cut-out from a game picture), which in a
+  // circle can be all jersey. All 232 of those men with an ESPN number were checked 2026-12-24.
+  window._mffRowPhoto = function(d) {
+    if (!d) return '';
+    const own = d._slImg || '';
+    if (own && !own.startsWith('img/cutouts/')) return own;
+    const id = own && [window.BAKED_ESPN_IDS, window.RETIRED_ESPN_IDS].map(t => t && t[d.n]).find(Boolean);
+    const deb = id && window.ESPN_DEBUT_YEARS && window.ESPN_DEBUT_YEARS[String(id)];
+    if (id && window._espnIdFits(d.n, id) && !window._mffEspnKnownBad(d.n) && !(deb && d._debut && Math.abs(deb - d._debut) > 4)) return espnUrl(id);
+    return artOf(d) || own;
+  };
+  const espnUrl = id => 'https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/' + id + '.png&w=350';
+  // o: { src, team, yr, cls, contain }
+  window._mffFace = function(name, o) {
+    o = o || {};
+    const c = _faceTeamColors(o.team, o.yr) || (window.COLLEGE_TEAM_COLORS && window.COLLEGE_TEAM_COLORS[o.team]);
+    const ini = o.ini || plain(name).split(/\s+/).map(w => w.replace(/[^A-Za-z]/g, '')[0] || '').join('').slice(0, 2).toUpperCase();
+    const src = o.src ? small(o.src) : '';
+    return '<mff-face class="mff-face' + (o.cls ? ' ' + o.cls : '') + (o.contain ? ' logo' : '') + '" aria-hidden="true" data-i="' + esc(ini) + '"' +
+      (c ? ' style="--fc:' + c.p + '"' : '') + (o.wait ? ' data-face-wait="' + esc(name) + '"' : '') + '>' +
+      (src ? '<img alt="" decoding="async" data-hs-name="' + esc(name) + '" data-hs-portrait' + (o.team ? ' data-hs-team="' + esc(o.team) + '"' : '') +
+        ' src="' + esc(src) + '" onload="this.parentNode.classList.add(\'on\')" loading="lazy" onerror="this.remove()">' : '') + '</mff-face>';
+  };
+  // ...for a player on the board (a D row): team logo for a defense, the round for a draft pick.
+  window._mffFaceOf = function(d, cls) {
+    if (!d || !d.n) return '';
+    if (d._isFuturePick || d.s === 'PICK') return window._mffFace(d.n, { ini: (/\b([1-7])(?:st|nd|rd|th)\b/i.exec(d.n) || ['', 'PK'])[1], cls: ('pick ' + (cls || '')).trim() });
+    if (d.s === 'DST') return window._mffFace(d.n, { src: d._slImg, team: d.t, cls, contain: true });
+    const src = window._mffRowPhoto(d);
+    const old = d._retired && d.career && d.career.length ? d.career[d.career.length - 1].tm : '';
+    if (!src && d._retired) needArt();
+    return window._mffFace(d.n, { src, team: d._retired ? old : d.t, yr: d._retired ? d._last : 0, cls, wait: !src && d._retired && !window.TRIVIA_PORTRAITS });
+  };
+  // A player in one season ({ name, yr, tm, pos }): the Gemini portrait made for those years, else his
+  // real photo. Every step checks the year, so a namesake's face never shows. '' = nobody we are sure of.
+  window._mffSeasonPhoto = function(p) {
+    const yr = +p.yr || 0, art = window._triviaPortrait(p.name, yr) || window._triviaPortrait(String(p.name).replace(/\s\((?:QB|RB|WR|TE)\)$/, ''), yr);
+    if (art) return { src: art, art: true };
+    if (p.local && p.local.startsWith('headshots/')) return { src: p.local };
+    const man = yr ? window._manOf(p.name, yr, p.pos) : p.name;
+    if (!man) return { src: '' };
+    const d = D.find(x => x.n === man), span = d && window._seasonsOf(man);
+    if (d && d._slImg && !d._isDevy && !d._s27Only && (!p.pos || d.s === p.pos) && (!yr || !span || (yr >= span[0] - 1 && yr <= span[1] + 1))) return { src: window._mffRowPhoto(d) };
+    if (d && !d._slImg && artOf(d)) return { src: artOf(d), art: true };
+    const id = [window.FALLBACK_IDS, window.BAKED_ESPN_IDS, window.RETIRED_ESPN_IDS].map(t => t && t[man]).find(Boolean);
+    const espn = id && window._espnIdFits(man, id) && window._espnIdFitsYear(id, yr) ? espnUrl(id) : '';
+    return { src: window._mffHeadshotUrl(man, { current: espn, team: p.tm, size: 'lg', portrait: true }) || p.local || '' };
+  };
+  // The big photo on a player card or Compare card: his helmet and initials when there is no photo.
+  window._mffHeroImg = function(d) {
+    const src = window._mffRowPhoto(d), old = d._retired && d.career && d.career.length ? d.career[d.career.length - 1].tm : '';
+    const team = d._retired ? old : d.t, helmet = window._mffFaceFallbackUri(d.n, team, d._retired ? d._last : 0);
+    if (!src && d._retired) needArt();
+    return '<img src="' + esc(src ? window._fixHeadshotUrl(src) : helmet) + '" alt="' + esc(d.n) + '" data-hs-name="' + esc(d.n) + '"' + (src ? ' loading="lazy"' : '') +
+      (!src && d._retired && !window.TRIVIA_PORTRAITS ? ' data-face-wait="' + esc(d.n) + '"' : '') +
+      ' data-helmet="' + esc(helmet) + '" onerror="this.onerror=null;this.src=this.dataset.helmet">';
+  };
+  // Portraits are a small file of their own, fetched the first time a face needs one. Faces already on
+  // screen are filled in when it lands.
+  let asked = null;
+  function needArt() {
+    if (asked || window.TRIVIA_PORTRAITS || !window._loadPortraits) return;
+    asked = window._loadPortraits().then(() => document.querySelectorAll('[data-face-wait]').forEach(el => {
+      const d = D.find(p => p.n === el.dataset.faceWait), src = artOf(d);
+      el.removeAttribute('data-face-wait');
+      if (!src) return;
+      if (el.tagName === 'IMG') { el.src = src; return; }
+      const img = new Image();
+      img.alt = ''; img.onload = () => el.classList.add('on'); img.onerror = () => img.remove();
+      el.appendChild(img); img.src = src;
+    }), () => { asked = null; });
+  }
+})();
 
 // WEEKLY-only matchup for the active week, structured so the vertical card
 // chip, the ROW card and the PNG export all agree:
@@ -14669,7 +14780,7 @@ document.getElementById('search').addEventListener('input', e => {
     suggest.hidden = false;
     input.setAttribute('aria-expanded', 'true');
     suggest.innerHTML = items.map((d, i) => {
-      const img = d._slImg ? '<img src="' + esc(window._fixHeadshotUrl(d._slImg)) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '<div style="width:28px;height:28px;border-radius:50%;background:var(--surface);flex-shrink:0"></div>';
+      const img = window._mffFaceOf(d, 'lg');
       const posRank = d.myPosRank ? ' · ' + esc(String(d.myPosRank)) : (d.r ? ' · ' + esc(d.r) : '');
       return '<div class="search-suggest-item' + (i === activeIdx ? ' active' : '') + '" role="option" data-idx="' + i + '" tabindex="-1">' + img +
         '<div class="ss-text"><div class="ss-name">' + esc(d.n) + '</div>' +
@@ -26021,7 +26132,7 @@ function _renderCardPinStrip(d, ctxMode) {
     if (!items.length) { suggest.hidden = true; suggest.innerHTML = ''; return; }
     suggest.hidden = false;
     suggest.innerHTML = items.map((p, i) =>
-      '<div class="card-pin-sug' + (i === activeIdx ? ' active' : '') + '" data-idx="' + i + '"><span class="pos-badge ' + p.s + '">' + p.s + '</span> '
+      '<div class="card-pin-sug' + (i === activeIdx ? ' active' : '') + '" data-idx="' + i + '">' + window._mffFaceOf(p) + '<span class="pos-badge ' + p.s + '">' + p.s + '</span> '
       + _cardPinEsc(p.n) + ' <span class="card-pin-sug-team">' + _cardPinEsc(p.t || 'FA') + '</span></div>').join('');
   }
   function closeSearch() {
@@ -26524,7 +26635,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
       <button class="card-close" id="cardClose" aria-label="Close player card">&times;</button>
       <div id="cardLeagues" class="wh"></div>
       <div class="card-hero">
-        ${d._slImg ? `<img src="${window._fixHeadshotUrl(d._slImg)}" alt="${d.n}" loading="lazy" onerror="this.style.display='none'">` : ''}
+        ${window._mffHeroImg(d)}
         <div>
           <div class="card-name">${d.n}${_cardJm != null ? (() => {
             const _jmTt = window._jmTierTooltip ? window._jmTierTooltip(_cardJm, d.s).replace(/"/g, '&quot;') : 'JM Score';
@@ -28182,7 +28293,7 @@ function renderCompareGrid() {
         <div class="card-header" style="position:relative">
           ${removeBtn}${dupBtn}
           <div class="card-hero">
-            ${d._slImg ? `<img src="${window._fixHeadshotUrl(d._slImg)}" alt="${d.n}" loading="lazy" onerror="this.style.display='none'">` : ''}
+            ${window._mffHeroImg(d)}
             <div>
               <div class="card-name">${d.n}</div>
               <div class="card-meta">
@@ -28266,7 +28377,7 @@ function renderCompareGrid() {
       <div class="card-header" style="position:relative">
         ${removeBtn}${dupBtn}
         <div class="card-hero">
-          ${d._slImg ? `<img src="${window._fixHeadshotUrl(d._slImg)}" alt="${d.n}" loading="lazy" onerror="this.style.display='none'">` : ''}
+          ${window._mffHeroImg(d)}
           <div>
             <div class="card-name">${d.n}</div>
             <div class="card-meta">
@@ -29389,6 +29500,11 @@ window._mffGuessNorm = function(s) {
   if (!s) return '';
   try { s = String(s).normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) { s = String(s); }
   return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+};
+// The face next to a name in a guess list. Not used by the Guess Who picture game: it would show the answer.
+window._mffGuessFace = function(p, college) {
+  const d = D.find(x => x.n === p.name && x.s === p.pos && !(college && x._retired));
+  return d ? window._mffFaceOf(d) : window._mffFace(p.name, { team: p.team });
 };
 window._mffGuessMatches = function(pool, val, guessed, limit) {
   const q = window._mffGuessNorm(val);
@@ -32110,7 +32226,7 @@ window.MffArcade.watch();
     const matches = window._mffGuessMatches(pool, val, gwGuesses, 8);
     if (!matches.length) { gwSuggestions.classList.remove('show'); return; }
     gwSuggestions.innerHTML = matches.map(p =>
-      `<div class="ep-sug-item" data-name="${p.name}"><span class="ep-sug-pos ${p.pos}">${p.pos}</span> ${p.name} <span class="ep-sug-team">${gwMode === 'college' ? (p.team || '') : gwModernTeamAbbr(p.team)}</span></div>`
+      `<div class="ep-sug-item" data-name="${p.name}">${window._mffGuessFace(p, gwMode === 'college')}<span class="ep-sug-pos ${p.pos}">${p.pos}</span> ${p.name} <span class="ep-sug-team">${gwMode === 'college' ? (p.team || '') : gwModernTeamAbbr(p.team)}</span></div>`
     ).join('');
     gwSuggestions.classList.add('show');
     gwSuggestions.querySelectorAll('.ep-sug-item').forEach(el => {
@@ -32256,7 +32372,7 @@ window.MffArcade.watch();
     const matches = window._mffGuessMatches(pool, val, [], 8);
     if (!matches.length) { gwCustomSuggestions.classList.remove('show'); return; }
     gwCustomSuggestions.innerHTML = matches.map(p =>
-      '<div class="ep-sug-item" data-name="' + p.name + '"><span class="ep-sug-pos ' + p.pos + '">' + p.pos + '</span> ' + p.name + ' <span class="ep-sug-team">' + gwModernTeamAbbr(p.team) + '</span></div>'
+      '<div class="ep-sug-item" data-name="' + p.name + '">' + window._mffGuessFace(p, gwMode === 'college') + '<span class="ep-sug-pos ' + p.pos + '">' + p.pos + '</span> ' + p.name + ' <span class="ep-sug-team">' + gwModernTeamAbbr(p.team) + '</span></div>'
     ).join('');
     gwCustomSuggestions.classList.add('show');
     gwCustomSuggestions.querySelectorAll('.ep-sug-item').forEach(el => {
@@ -32762,7 +32878,7 @@ window.MffArcade.watch();
       const matches = window._mffGuessMatches(pool, val, guesses, 8);
       if (!matches.length) { suggestions.classList.remove('show'); return; }
       function a(t) { return (typeof TEAM_ABBR_MAP !== 'undefined' && TEAM_ABBR_MAP[t]) ? TEAM_ABBR_MAP[t] : t; }
-      suggestions.innerHTML = matches.map(p => '<div class="ep-sug-item" data-name="' + p.name.replace(/"/g, '&quot;') + '"><span class="ep-sug-pos ' + p.pos + '">' + p.pos + '</span> ' + p.name + ' <span class="ep-sug-team">' + (config.modeLabel === 'College' ? (p.team || '') : a(p.team)) + '</span></div>').join('');
+      suggestions.innerHTML = matches.map(p => '<div class="ep-sug-item" data-name="' + p.name.replace(/"/g, '&quot;') + '">' + window._mffGuessFace(p, config.modeLabel === 'College') + '<span class="ep-sug-pos ' + p.pos + '">' + p.pos + '</span> ' + p.name + ' <span class="ep-sug-team">' + (config.modeLabel === 'College' ? (p.team || '') : a(p.team)) + '</span></div>').join('');
       suggestions.classList.add('show');
       suggestions.querySelectorAll('.ep-sug-item').forEach(el => {
         el.addEventListener('click', () => { input.value = el.dataset.name; suggestions.classList.remove('show'); submitGuess(); });
@@ -34048,6 +34164,19 @@ window.MffArcade.watch();
     fieldBtn.setAttribute('aria-pressed',String(field));
     fieldBtn.textContent=field?'List view':'Field view';
   };
+  // His face for the list and the roster. College drafts go by name, so the NFL photo only counts when
+  // his college seasons lead straight into that player's NFL career (or he is still in college).
+  function fgFace(p, team, yr) {
+    const yrs = String(p._yrs || '').match(/\d{4}/g) || [], last = Math.max(...yrs.map(Number), 0);
+    if (fgLeague === 'college') {
+      const d = D.find(x => x.n === p.n && x.s === p.s), first = d && (d._debut || (window._seasonsOf(p.n) || [])[0]);
+      const his = d && (d._isDevy || d._s27Only ? last >= new Date().getFullYear() - 2 : first ? first > last && first <= last + 2 : last >= new Date().getFullYear() - 2);
+      return window._mffFace(p.n, { src: his ? window._mffRowPhoto(d) : '', team: (p._teams || [])[0] });
+    }
+    const car = _fgCareerOf(p).map(s => +s.yr).filter(Boolean).concat(yrs.map(Number));
+    const abbr = (window.TEAM_ABBR_MAP && window.TEAM_ABBR_MAP[team]) || team || '';
+    return window._mffGameFace({ name: p.n, pos: p.s, tm: abbr, yr: +yr || Math.max(...car, 0), debut: Math.min(...car, 9999), last: Math.max(...car, 0) || 1 });
+  }
   function renderRoster() {
     slotsContainer.innerHTML = '';
     SLOTS.forEach(slot => {
@@ -34082,7 +34211,7 @@ window.MffArcade.watch();
           slotDetail = [pTeam, bestYr ? 'Best: ' + bestYr : '', pYrs].filter(Boolean).join(' · ');
         }
         div.innerHTML = `
-          <span class="fg-slot-pos ${filled.player.s}">${slot.label}</span>
+          <span class="fg-slot-pos ${filled.player.s}">${slot.label}</span>${fgFace(filled.player, filled.draftedFrom, filled.bestSeason && filled.bestSeason.yr)}
           <div class="fg-slot-info">
             <div class="fg-slot-name">${filled.player.n}</div>
             <div class="fg-slot-detail">${slotDetail}</div>
@@ -34361,7 +34490,7 @@ window.MffArcade.watch();
         metaText = getTeamYears(p, currentTeam) || (p._yrs || '');
       }
       card.innerHTML = `
-        <span class="fg-pc-pos ${p.s}">${p.s}</span>
+        <span class="fg-pc-pos ${p.s}">${p.s}</span>${fgFace(p, currentTeam, best && best.yr)}
         <div class="fg-pc-info">
           <div class="fg-pc-name">${p.n}</div>
           <div class="fg-pc-meta">${metaText}</div>
@@ -34451,6 +34580,7 @@ window.MffArcade.watch();
   });
 
   startBtn.addEventListener('click', () => {
+    window._loadLegendHeadshots?.()?.catch(() => {}); // older players' portraits, in by the time the first team lands
     startDraft();
   });
 
@@ -35014,6 +35144,10 @@ window.MffArcade.watch();
   // player is still recent (last season within two years) at the same position: the 2000
   // Rams RB Justin Watson must not wear the current WR's headshot.
   function photoFor(r) {
+    if (!r.last) {
+      const him = ALL_PLAYERS_DB.find(p => p.pos === r.pos && showName(p.name) === showName(r.name) && (p.career || []).some(s => s.yr === r.yr));
+      if (him) r = { ...r, debut: him.debut || 0, last: him.last || Math.max(...him.career.map(s => s.yr)) };
+    }
     const recent = r.last >= new Date().getFullYear() - 2;
     const d = (typeof D !== 'undefined') ? D.find(p => p.n === r.name) : null;
     const active = !!(d && recent && d.s === r.pos && !d._retired && d.t !== 'Retired');
@@ -35043,6 +35177,8 @@ window.MffArcade.watch();
     const smChain = window._mffHeadshotChain ? window._mffHeadshotChain(r.name, { team: r.tm, size: 'lg' }) : [];
     const sm = smChain.find(u => u.indexOf('headshots/') === 0);
     if (sm) return { url: sm };
+    const art = window._triviaPortrait(r.name, r.yr) || window._triviaPortrait(showName(r.name), r.yr);
+    if (art) return { url: art, credit: 'art' };
     const c = cutoutFor(r, false);
     if (c) return c;
     if (!active) { const c2 = cutoutFor(r, true); if (c2) return c2; }
@@ -35071,11 +35207,14 @@ window.MffArcade.watch();
     img.setAttribute('data-hs-name', r.name);
     if (r.tm) img.setAttribute('data-hs-team', r.tm);
     if (info.cutout) img.className = 'hl-cutout';
-    if (info.credit) img.title = 'Photo: ' + info.credit + ' (via Wikimedia Commons)';
+    if (info.credit) img.title = info.credit === 'art' ? 'Illustration made with Gemini' : 'Photo: ' + info.credit + ' (via Wikimedia Commons)';
     img.onerror = () => { if (img.parentNode) img.replaceWith(fallback()); };
     img.src = info.url;
     box.insertBefore(img, mark);
   }
+  // The small round version for rows and buttons (core _mffFace).
+  const face = (r, cls) => { const p = photoFor(r); return window._mffFace(showName(r.name), { src: p && p.url, team: r.tm, yr: r.yr, cls }); };
+  window._mffGameFace = face;
   const teamLabel = t => { const c = canonTm(t); return (c && typeof window._displayTeamForReveal === 'function') ? window._displayTeamForReveal(c) : c; };
 
   const showName = n => String(n).replace(/\s\((?:QB|RB|WR|TE)\)$/, '');
@@ -35303,7 +35442,7 @@ window.MffArcade.watch();
       <div class="br-label"><span>Your order</span><span>${player ? '#1 = Most '+units[rankStat] : 'Total / Rank'}</span></div>
       ${slots.map((p,i) => {
         const rank = order.indexOf(p);
-        return p ? `<div class="br-slot"><b>${i+1}</b><div>${name(p)}<small>${meta(p)}</small></div>
+        return p ? `<div class="br-slot"><b>${i+1}</b>${face(p)}<div>${name(p)}<small>${meta(p)}</small></div>
           ${player ? '<span>Locked</span>' : `<em>${p.pts.toFixed(1)}</em><b class="${rank===i?'br-hit':'br-miss'}">#${rank+1}</b>`}</div>`
           : `<button class="br-slot" data-slot="${i}" aria-label="Rank ${name(player)} number ${i+1}"><b>${i+1}</b>Place here<span>+</span></button>`;
       }).join('')}
@@ -35487,7 +35626,7 @@ window.MffArcade.watch();
         root.insertAdjacentHTML('beforeend',`<div class="lineup-review">
           <div><b>${correct}/5</b><b>Starters · ${pointsText(total(false))}</b><b>Bench · ${pointsText(total(true))}</b></div>
           ${pairs.map((duo,j)=>`<div><b>${slots[j]}</b>${[picks[j],1-picks[j]].map(k=>
-            `<span class="${duo[k].pts>duo[1-k].pts?'made':''}">${label(duo[k])}<b>${pointsText(duo[k].pts)}</b></span>`).join('')}</div>`).join('')}
+            `<span class="${duo[k].pts>duo[1-k].pts?'made':''}">${face(duo[k])}${label(duo[k])}<b>${pointsText(duo[k].pts)}</b></span>`).join('')}</div>`).join('')}
         </div>`+action('again',nextDeal(id),true));
         arc.finish(root,id,correct,correct+'/5 correct · Week '+week+' of '+yr,correct>=3,correct===5);
       } else if(reveal) {
@@ -35547,7 +35686,7 @@ window.MffArcade.watch();
         <div class="cap-board">${rows.map((row,i)=>`<div class="cap-row" role="group" aria-label="${slots[i]}">
           <small>${slots[i]}</small>
           ${row.map((p,j)=>`<button type="button" data-salary="${i*3+j}" aria-pressed="false">
-            <span><b>$${p.price}</b> ${esc(p.tm)}</span>
+            <span class="cap-top">${face(p)}<b>$${p.price}</b> ${esc(p.tm)}</span>
             <strong>${label(p)}</strong><span>${pointsText(p.score)} pts</span>
           </button>`).join('')}
         </div>`).join('')}</div>
@@ -35585,7 +35724,7 @@ window.MffArcade.watch();
       const actual=sum(picks,'score'), max=sum(best,'score'), perfect=actual===max;
       const percent=Math.floor(actual*100/max), won=percent>=95;
       const result=perfect?'Perfect lineup!':won?'You win!':'Just short';
-      const cell=p=>`<span>${label(p)}<b>$${p.price} · ${pointsText(p.score)} pts</b></span>`;
+      const cell=p=>`<span>${face(p)}${label(p)}<b>$${p.price} · ${pointsText(p.score)} pts</b></span>`;
       root.innerHTML=title('Cap Challenge',year+' · Full PPR')+
         `<div class="ag-panel cap-summary"><strong>${percent}% · ${result}</strong>
         <p>${perfect?'You scored the maximum under $100.':pointsText(max-actual)+' points left on the table.'}</p></div>
@@ -35679,7 +35818,7 @@ window.MffArcade.watch();
           <form class="ag-actions"><input placeholder="Full name" aria-label="Full name" autocomplete="off" required><button class="ag-main">Guess</button></form>
           ${shown<p.path.length?action('more','Reveal next team'):''}${action('pass','Give up')}`:''}
         <div class="ag-options">${(hard?[]:choices).map((v,i) =>
-          `<button data-pick="${i}" ${done?'disabled':''} class="${done && v===p?'ag-right':v===answer?'ag-wrong':''}">${label(v)}</button>`).join('')}</div>
+          `<button data-pick="${i}" ${done?'disabled':''} class="${done && v===p?'ag-right':v===answer?'ag-wrong':''}">${done?face(v):''}${label(v)}</button>`).join('')}</div>
         ${done ? `<div class="ag-reveal" role="status">${helmet}<div><strong>${correct?'Correct!':'It was'} ${label(p)}</strong>
           <p>Peak through 2025 · ${p.yr} · ${_ppr(p.peak).toFixed(1)} PPR</p></div></div>
           ${final?`<p>Final score ${score}/5 · Personal best ${best}/5</p>`:''}
@@ -35784,8 +35923,8 @@ window.MffArcade.watch();
         `<div class="ag-panel ag-score" role="status"><small>${outcome}</small>
         <strong>${(total(a)/10).toFixed(1)}${one?'':' – '+(total(b)/10).toFixed(1)}</strong>
         ${one?'Send your friend the same choices.':left+' vs '+right}</div>
-        ${a.map((p,i)=>`<div class="ag-line"><span>${label(p)} <b>${p.pts.toFixed(1)}</b></span>
-          <small>${positions[i]}</small><span>${one?esc(teamLabel(p.tm)):label(b[i])+' <b>'+b[i].pts.toFixed(1)+'</b>'}</span></div>`).join('')}
+        ${a.map((p,i)=>`<div class="ag-line"><span>${face(p)}${label(p)} <b>${p.pts.toFixed(1)}</b></span>
+          <small>${positions[i]}</small><span>${one?esc(teamLabel(p.tm)):face(b[i])+label(b[i])+' <b>'+b[i].pts.toFixed(1)+'</b>'}</span></div>`).join('')}
         <div class="ag-actions">${action('menu',nextDeal('draftbattle'),!one)}${action('copy','Copy challenge link',one)}</div>`;
       root.querySelectorAll('.ag-line').forEach((row,i)=>{
         row.style.animationDelay=(i*230)+'ms';
@@ -35927,7 +36066,8 @@ window.MffArcade.watch();
     function render(message='') {
       const win = solved.length===4, over = win || mistakes===lives();
       const reveal = over ? solved.concat(groups.filter(g=>!solved.includes(g))) : solved;
-      const names = g=>g.tiles.map(label).join(' · ');
+      // Faces only on solved groups: on the open tiles, four matching jerseys would give the team away.
+      const names = g=>'<span class="ag-faces">'+g.tiles.map(p=>face({...p,yr:year})).join('')+'</span>'+g.tiles.map(label).join(' · ');
       root.innerHTML = title('Fantasy Connections',year+' season') +
         (!over && !arc.daily('connections')?`<label class="arc-control">Difficulty <select id="arcDifficulty" ${attempts.size||usedClues?'disabled':''}>${['rookie','classic','pro'].map((v,i)=>'<option value="'+v+'" '+(v===difficulty?'selected':'')+'>'+['Rookie · 6 misses','Classic · 4 misses','Pro · 2 misses, no clues'][i]+'</option>').join('')}</select></label>`:'')+
         `<p>Find four groups of four. Look for a team, a division, a position and a stat milestone in ${year}.</p>
@@ -35991,6 +36131,8 @@ window.MffArcade.watch();
 
 
   function clockGame(root) {
+    // (here p.last is his surname, so the row is built by hand)
+    const tagFace = p => face({name:p.name, pos:p.pos, tm:p.tm, yr:p.year},'sm');
     const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
       .replace(/\b(jr|sr|ii|iii|iv|v)\.?$/i,'').replace(/[^a-z0-9]/g,'');
     const spans = [2020,2015,2010];
@@ -36030,7 +36172,7 @@ window.MffArcade.watch();
         if (!sample) continue;
         const name = showName(p.name);
         const parts = name.replace(/\s+(Jr|Sr|II|III|IV|V)\.?$/i,'').split(' ');
-        players.push({name, pos:p.pos, year:sample.yr, full:normalize(name), last:normalize(parts[parts.length-1])});
+        players.push({name, pos:p.pos, year:sample.yr, tm:sample.tm, full:normalize(name), last:normalize(parts[parts.length-1])});
       }
       found = [];
       combo=points=bonus=lastTick=0;
@@ -36069,7 +36211,7 @@ window.MffArcade.watch();
         found.push(p);
         $('agCount').textContent=found.length;
         status.textContent='+'+(10*multiplier)+' pts · '+p.name+' · '+p.year;
-        root.querySelector('.ag-tags').insertAdjacentHTML('afterbegin','<span>'+esc(p.name)+'</span>');
+        root.querySelector('.ag-tags').insertAdjacentHTML('afterbegin','<span>'+tagFace(p)+esc(p.name)+'</span>');
         if (found.length===players.length) finish();
       };
     }
@@ -36089,7 +36231,7 @@ window.MffArcade.watch();
       clearInterval(timer);
       const best = bestOf(key(),found.length);
       const missed = players.filter(p=>!found.includes(p)).sort((a,b)=>a.name.localeCompare(b.name));
-      const tags = list=>list.map(p=>'<span>'+esc(p.name)+' · '+p.year+'</span>').join('');
+      const tags = list=>list.map(p=>'<span>'+tagFace(p)+esc(p.name)+' · '+p.year+'</span>').join('');
       root.innerHTML = title('Beat the Clock','Best '+best) +
         `<div class="ag-panel ag-score" role="status"><small>${prompt()}</small>
         <strong>${found.length} / ${players.length}</strong>${!missed.length?'Clean sweep!':Date.now()>=end?"Time’s up!":'Round over'}</div>
@@ -36137,14 +36279,14 @@ window.MffArcade.watch();
         if(isLeague){
           if(window.MffLeagueQuiz)return window.MffLeagueQuiz.mount(personal,arc);
           personal.textContent='Opening your leagues…';
-          window._injectScripts(['league-trivia.js?v=2026-12-21-league2','quiz-friends.js?v=2026-12-21-league2'],'LeagueTrivia')
+          window._injectScripts(['league-trivia.js?v=2026-12-24-faces1','quiz-friends.js?v=2026-12-21-league2'],'LeagueTrivia')
             .then(()=>window.MffLeagueQuiz.mount(personal,arc))
             .catch(()=>personal.textContent='Could not open your leagues. Tap Your league to retry.');
         }
         if(!isCustom || started) return;
         started=true;
         builder.textContent='Opening categories…';
-        Promise.all([ensurePool(),window._injectScripts(['custom-trivia.js?v=2026-12-18-friends1','quiz-friends.js?v=2026-12-21-league2'],'CustomTrivia')])
+        Promise.all([ensurePool(),window._injectScripts(['custom-trivia.js?v=2026-12-24-faces1','quiz-friends.js?v=2026-12-21-league2'],'CustomTrivia')])
           .then(([loaded])=>{if(!loaded)throw new Error('Season data unavailable');window.mountCustomTrivia(builder,{esc,mix,showName,seasonRows});})
           .catch(()=>{started=false;builder.textContent='Could not load categories. Tap Custom categories to retry.';});
       }
@@ -40061,7 +40203,7 @@ function sRD(){
   sDE.innerHTML=list.map(p=>{
     const used=already.has(p._key);
     const tag=p._isAvg?'<span style="font-size:.6875rem;padding:1px 4px;border-radius:2px;background:rgba(59,130,246,.15);color:#60a5fa;margin-left:4px">BASELINE</span>':p._retired?'<span style="font-size:.6875rem;padding:1px 4px;border-radius:2px;background:rgba(245,158,11,.15);color:var(--accent);margin-left:4px">RETIRED</span>':'<span style="font-size:.6875rem;padding:1px 4px;border-radius:2px;background:rgba(34,197,94,.15);color:var(--green);margin-left:4px">ACTIVE</span>';
-    return '<div class="lg-drop-item'+(used?' used':'')+'" data-key="'+p._key+'"><span class="lg-badge" style="background:'+_posTint(p.s,12)+';color:'+_POS_COLOR[p.s]+'">'+p.s+'</span><span style="font-weight:600">'+p.n+'</span>'+tag+'<span style="color:var(--text2);font-size:.6875rem;margin-left:auto">'+p.yrs+'</span></div>';
+    return '<div class="lg-drop-item'+(used?' used':'')+'" data-key="'+p._key+'">'+(p._isAvg?'':window._mffFaceOf(D.find(d=>d.n===p.n)||p))+'<span class="lg-badge" style="background:'+_posTint(p.s,12)+';color:'+_POS_COLOR[p.s]+'">'+p.s+'</span><span style="font-weight:600">'+p.n+'</span>'+tag+'<span style="color:var(--text2);font-size:.6875rem;margin-left:auto">'+p.yrs+'</span></div>';
   }).join('');
   sDE.querySelectorAll('.lg-drop-item:not(.used)').forEach(el=>{
     el.onclick=()=>{
@@ -40193,7 +40335,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     dE.innerHTML = list.map(d => {
       const used = have.has(d.n);
       const opp = (typeof window._weeklyOppFor === 'function') ? window._weeklyOppFor(d.t) : null;
-      return '<div class="lg-drop-item' + (used ? ' used' : '') + '" data-n="' + esc(d.n) + '">'
+      return '<div class="lg-drop-item' + (used ? ' used' : '') + '" data-n="' + esc(d.n) + '">' + window._mffFaceOf(d)
         + '<span class="lg-badge" style="background:' + _posTint(d.s, 12) + ';color:' + _POS_COLOR[d.s] + '">' + d.s + '</span>'
         + '<span style="font-weight:600">' + esc(d.n) + '</span>'
         + '<span style="color:var(--text2);font-size:.6875rem;margin-left:auto">' + esc(teamAbbr(d.t)) + (opp ? ' · ' + esc(opp) : '') + '</span></div>';
@@ -40504,8 +40646,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     const d = c.d, wk = c.wk, isDst = d.s === 'DST';
     if (c.baseline) return avgCardHtml(c, isBest);
     const logoId = (typeof TEAM_LOGO_IDS !== 'undefined') ? TEAM_LOGO_IDS[d.t] : null;
-    const img = (d._slImg && !isDst)
-      ? '<img src="' + esc(window._fixHeadshotUrl(d._slImg)) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+    const img = !isDst ? window._mffHeroImg(d)
       : ((logoId || d._devyLogo) ? '<img src="' + window._logoSrc(d, logoId) + '" alt="" loading="lazy" style="object-fit:contain!important;padding:8px;background:var(--elev-1)">' : '');
     // Sentence-case pilot (2026-10-13): this page's box labels, including the
     // shared TD / FG luck box that renders through this same box().
@@ -43982,7 +44123,7 @@ function gameDocFields(doc,keys) {
         drop.innerHTML = matches.map(d => {
           const val = getPlayerValue(d);
           return `<div class="trade-drop-item" data-idx="${d.idx}">
-            <span class="td-pos ${d.s}">${d.s}</span><span>${d.n}</span>
+            ${window._mffFaceOf(d)}<span class="td-pos ${d.s}">${d.s}</span><span>${d.n}</span>
             <span class="td-team">${d.t}</span><span class="td-val">${val}</span>
           </div>`;
         }).join('');
@@ -45375,7 +45516,7 @@ function gameDocFields(doc,keys) {
         if (!matches.length) { drop.classList.remove('show'); return; }
         drop.innerHTML = matches.map(({ d, ownerName }) => {
           const val = getPlayerValue(d);
-          return '<div class="trade-drop-item" data-idx="' + d.idx + '">' +
+          return '<div class="trade-drop-item" data-idx="' + d.idx + '">' + window._mffFaceOf(d) +
             '<span class="td-pos ' + d.s + '">' + d.s + '</span><span>' + _esc(d.n) + '</span>' +
             '<span class="td-team" title="Owned by ' + _esc(ownerName) + '">' + _esc(String(ownerName).slice(0, 14)) + '</span>' +
             '<span class="td-val">' + val + '</span></div>';
@@ -61767,7 +61908,8 @@ function gameDocFields(doc,keys) {
       // "Calvin Johnson 2007–2015"); active players read "2021–pres".
       const _cur = new Date().getFullYear();
       const yrsLbl = (p.y1 && p.y2) ? (p.y1 + '–' + (p.y2 >= _cur ? 'pres' : p.y2)) : '';
-      opt.innerHTML = `${posBadge}<span>${p.name}</span>${yrsLbl ? `<small style="margin-left:auto;color:var(--text2);font-size:.66rem">${yrsLbl}</small>` : ''}`;
+      const _pic = window._mffSeasonPhoto({ name: p.name, yr: p.y2 ? Math.min(p.y2, _cur) : 0, pos: p.pos });
+      opt.innerHTML = `${window._mffFace(p.name, { src: _pic.src })}${posBadge}<span>${p.name}</span>${yrsLbl ? `<small style="margin-left:auto;color:var(--text2);font-size:.66rem">${yrsLbl}</small>` : ''}`;
       opt.addEventListener('mousedown', (e) => {
         e.preventDefault(); // don't blur the input
         inputEl.value = p.name;
@@ -71753,13 +71895,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         if (String(name).toLowerCase().indexOf(q) < 0) return;
         const d = _mtLookupD(name);
         if (!d || ['QB', 'RB', 'WR', 'TE'].indexOf(d.s) < 0) return;
-        hits.push({ name, pos: d.s, rank: _mtGetPlayerRank(name), owner: t.owner, ti });
+        hits.push({ d, name, pos: d.s, rank: _mtGetPlayerRank(name), owner: t.owner, ti });
       });
     });
     hits.sort((a, b) => a.rank - b.rank);
     let html = '';
     hits.slice(0, 8).forEach(h => {
-      html += `<div onmousedown="event.preventDefault()" onclick="window._mtTfPickTarget(${h.ti}, ${JSON.stringify(h.name).replace(/"/g, '&quot;')})" style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(30,42,66,.5);cursor:pointer" onmouseover="this.style.background='rgba(168,85,247,.12)'" onmouseout="this.style.background=''">` +
+      html += `<div onmousedown="event.preventDefault()" onclick="window._mtTfPickTarget(${h.ti}, ${JSON.stringify(h.name).replace(/"/g, '&quot;')})" style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(30,42,66,.5);cursor:pointer" onmouseover="this.style.background='rgba(168,85,247,.12)'" onmouseout="this.style.background=''">` + window._mffFaceOf(h.d) +
         `<span style="font-size:.6875rem;font-weight:700;color:var(--text2);min-width:22px">${_esc(h.pos)}</span>` +
         `<span style="flex:1;min-width:0;font-size:.78rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(h.name)}</span>` +
         `<span style="font-size:.6875rem;color:var(--text2)">#${h.rank < 999 ? h.rank : '—'}</span>` +
@@ -73726,7 +73868,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     if (!matches.length) { box.style.display = 'none'; return; }
     box.style.display = '';
     box.innerHTML = matches.map(p =>
-      `<div onclick="window._mtAddManualPlayer('${p.n.replace(/'/g, "\\'")}')" style="padding:6px 10px;cursor:pointer;font-size:.75rem;color:var(--text);border-bottom:1px solid var(--border)" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">${_esc(p.n)} <span style="color:var(--text2)">${p.s || ''} · ${p.t || ''}</span></div>`
+      `<div onclick="window._mtAddManualPlayer('${p.n.replace(/'/g, "\\'")}')" style="padding:6px 10px;cursor:pointer;font-size:.75rem;color:var(--text);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">${window._mffFaceOf(p)}${_esc(p.n)} <span style="color:var(--text2)">${p.s || ''} · ${p.t || ''}</span></div>`
     ).join('');
   };
 

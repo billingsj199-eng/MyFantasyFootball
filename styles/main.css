@@ -1427,6 +1427,17 @@ header{padding:1rem}h1{font-size:1.8rem}.controls{padding:.75rem 1rem;gap:.4rem}
    defends against a generic img rule (or table-cell sizing) flattening these
    circles into ovals when displayed at small sizes. */
 .player-headshot{width:56px;height:56px;border-radius:50%;object-fit:cover!important;object-position:center top!important;aspect-ratio:1/1!important;border:2px solid var(--border);background:var(--surface);flex-shrink:0}
+/* One round face for every search list and game row (app.js _mffFace). Initials until the photo is in. */
+.mff-face{--fs:30px;position:relative;display:inline-block;flex:none;width:var(--fs);height:var(--fs);border-radius:50%;overflow:hidden;vertical-align:middle;isolation:isolate;background:linear-gradient(160deg,color-mix(in srgb,var(--fc,#475569) 64%,#869ab9),var(--fc,#475569));box-shadow:inset 0 0 0 1px #ffffff38}
+.mff-face::before{content:attr(data-i);position:absolute;inset:0;display:grid;place-items:center;font:700 calc(var(--fs)*.38)/1 'DM Sans',sans-serif;letter-spacing:0;color:#fff;text-shadow:0 0 3px #000a,0 1px 1px #0008}
+.mff-face.on::before{content:none}
+.mff-face img{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:0;background:none;object-fit:cover;object-position:center top}
+.mff-face.logo{background:var(--surface)}
+.mff-face.logo img{object-fit:contain;padding:12%;box-sizing:border-box}
+.mff-face.pick{background:var(--surface2);box-shadow:inset 0 0 0 1px var(--border)}
+.mff-face.pick::before{color:var(--text2);text-shadow:none}
+.mff-face.sm{--fs:22px}
+.mff-face.lg{--fs:34px}
 .player-headshot-sm{width:28px!important;height:28px!important;border-radius:50%;object-fit:cover!important;object-position:center top!important;aspect-ratio:1/1!important;border:1px solid var(--border);vertical-align:middle;margin-right:5px;background:var(--surface);flex-shrink:0}
 .card-hero{display:flex;align-items:center;gap:14px;margin-bottom:4px}
 .card-hero img{width:96px!important;height:96px!important;border-radius:50%!important;object-fit:cover!important;object-position:center top!important;aspect-ratio:1/1!important;border:2px solid var(--border);background:var(--surface);flex-shrink:0!important}
@@ -4621,6 +4632,7 @@ body.mff-chunk-loading::after{content:'';position:fixed;top:0;left:0;height:3px;
 }
 .br-slot b {flex:none;display:grid;place-items:center;width:32px;height:32px;background:var(--surface2);border-radius:7px}
 .br-slot small {display:block;color:var(--text2);font-size:.68rem}
+.br-slot .mff-face {--fs:36px}
 .br-slot span,.br-slot em {margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums}
 .br-slot .br-hit {color:var(--green)}
 .br-slot .br-miss {color:var(--accent)}
@@ -4707,6 +4719,11 @@ button.br-slot:hover,button.br-slot:focus-visible,.br-actions button:hover {back
 .ag-line {border-bottom:1px solid var(--border);padding:8px 0;text-align:center;font-size:.83rem}
 .ag-line span {flex:1;overflow-wrap:anywhere}
 .ag-line small,.ag-life {color:var(--text2)}
+.ag-line .mff-face {--fs:40px;display:block;margin:0 auto 4px}
+.ag-options .mff-face {margin-right:8px}
+.ag-tags .mff-face {margin:-3px 6px -3px -4px}
+.ag-solved .ag-faces {display:flex;justify-content:center;gap:8px;margin:2px 0 6px}
+.ag-solved .mff-face {--fs:38px}
 .ag-line b {display:block;font-variant-numeric:tabular-nums;color:var(--accent);margin-top:3px}
 .ag-life {justify-content:space-between;margin:8px 0}
 .ag-life span:last-child {color:var(--accent)}
@@ -5068,6 +5085,9 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
 .lineup-review>div {grid-template-columns:40px repeat(2,minmax(0,1fr));padding:10px 6px;border-bottom:1px solid var(--border)}
 .lineup-review>div:first-child {background:var(--surface2);border-radius:8px 8px 0 0}
 .lineup-review span b {display:block;margin-top:3px}
+.lineup-review .mff-face {--fs:32px;display:block;margin-bottom:4px}
+.cap-row .cap-top {display:flex;align-items:center;gap:5px}
+.cap-row .mff-face {--fs:34px}
 #gamesCap {--ag-bg:#173972;--ag-glow:#8db8ff}
 .cap-summary strong {font-size:1.35rem}
 #gamesCap .cap-summary {margin-inline:0}
@@ -5105,6 +5125,8 @@ button.br-slot.arc-hover {color:var(--accent);border-color:var(--accent);backgro
   .cap-bar b {font-size:1.05rem}
   #gamesCap .cap-row button {font-size:.79rem;gap:2px;line-height:1.2;padding:7px 5px}
   .cap-row button b {font-size:.79rem;margin-right:0}
+  .cap-row .cap-top {gap:4px}
+  .cap-row .mff-face {--fs:28px}
   .cap-row button span {font-size:.69rem}
   .cap-row [aria-pressed=true]:before {right:3px;top:6px}
   .cap-row button span:first-child {padding-right:10px}

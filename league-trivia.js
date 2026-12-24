@@ -227,11 +227,8 @@
           '<p role="status"></p><button data-lq-next class="lq-main" hidden>'+(index+1===deck.length?'See results':'Next question →')+'</button><button data-lq-back>Change league</button></section>';
         const next=root.querySelector('[data-lq-next]');
         if(q.portrait)for(const btn of root.querySelectorAll('[data-lq-answer]')){
-          const src=window._triviaPortrait?.(btn.textContent,lg.season);
-          if(!src)continue;
-          const img=new Image();
-          img.alt='';img.title='Illustration made with Gemini';img.onerror=()=>img.remove();
-          img.src=src;btn.prepend(img);
+          const d=D.find(p=>p.n===btn.textContent);
+          btn.insertAdjacentHTML('afterbegin',d?window._mffFaceOf(d):window._mffFace(btn.textContent));
         }
         for(const btn of root.querySelectorAll('[data-lq-answer]'))btn.onclick=()=>{
           if(!next.hidden||token!==revision)return;

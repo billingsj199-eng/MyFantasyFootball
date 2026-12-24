@@ -209,8 +209,13 @@
     qs('.sl-track i').style.width=Math.min(100,left/900)+'%';
     return true;
   }
-  function options(names){
-    qs('.sl-options').innerHTML=names.map(n=>'<button type="button" data-name="'+esc(n)+'">'+esc(n)+'</button>').join('');
+  // His face from the season in question: illustration, real photo or initials on the team colour.
+  function face(p,season){
+    const s=season||p.seasons[p.seasons.length-1];
+    return window._mffFace(p.name,{src:window._mffSeasonPhoto({name:p.name,yr:s.yr,tm:s.tm,pos:p.pos}).src,team:s.tm,yr:s.yr});
+  }
+  function options(players){
+    qs('.sl-options').innerHTML=players.map(p=>'<button type="button" data-name="'+esc(p.name)+'">'+face(p)+esc(p.name)+'</button>').join('');
   }
   function hint(){
     const q=board[state.picks.length],random=arc.randomFor('sl-hint'+q.slot,arc.day);
@@ -218,7 +223,7 @@
     const inactive=q.pool.filter(p=>!p.hits.length&&!used(p.name)).sort((a,b)=>b.total-a.total).slice(0,28);
     const values=[take(inactive),take(inactive)];
     values.splice(Math.floor(random()*3),0,take(q.good.filter(p=>!used(p.name))));
-    options(values.map(p=>p.name));
+    options(values);
     state.hint=true;persist();
     qs('.sl-message').textContent='One of these three qualifies. Tap a name, then lock it.';
     qs('[data-sl=hint]').disabled=true;
@@ -232,7 +237,7 @@
       if(!found.length){message.textContent='No matching '+q.slot+' in these seasons. Check the name or use a hint.';return;}
       if(found.length>1){
         message.textContent='Which player? Choose a full name.';
-        options(found.map(p=>p.name));return;
+        options(found);return;
       }
       if(used(found[0].name)){message.textContent='Already in your lineup. Try a different player.';return;}
     }
@@ -254,7 +259,6 @@
   function info(i,expanded){
     const q=board[i],pick=state.picks[i],p=q.pool.find(v=>v.name===pick.name);
     const best=p?.hits[0]||p?.seasons.slice().sort((a,b)=>measure(b,q.key)-measure(a,q.key))[0];
-    const image=p&&window._triviaPortrait?.(p.name,best.yr);
     const title=esc(p?.name||(pick.expired?'Time ran out':'Passed'));
     const alt=q.good.find(x=>x.points===10&&x!==p&&!used(x.name))||q.good[0];
     const breakdown=pick.score?p.base+' for '+p.hits.length+' qualifying season'+(p.hits.length===1?'':'s')+
@@ -264,7 +268,7 @@
       '<p>'+breakdown+'</p>'+
       (pick.score?'<small>Lower PPR total than '+q.good.filter(x=>x.total>p.total).length+' of '+(q.good.length-1)+' other qualifiers.</small>':'')+
       (p?.points&&p.points<10?'<small>10-point pick · '+esc(alt.name)+' · '+line(alt.hits[0],q)+'</small>':'')+'</div>';
-    const head='<div class="sl-player">'+(image?'<img alt="" src="'+esc(image)+'">':'<span class="sl-pos">'+q.slot+'</span>')+
+    const head='<div class="sl-player">'+(p?face(p,best):'<span class="sl-pos">'+q.slot+'</span>')+
       '<div><b>'+title+(pick.captain?' ★':'')+'</b><small>'+(best?(pick.score?'':'Best · ')+line(best,q):q.goal)+'</small></div>'+
       '<strong class="'+(pick.score?'':'sl-bad')+'">+'+pick.score+'</strong></div>'+
       (p&&!state.practice?'<small data-sl-rate="'+i+'"></small>':'');

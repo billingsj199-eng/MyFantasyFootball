@@ -429,12 +429,14 @@ test('Daily Fantasy Trivia uses the advertised edition, grades each format and s
     return (await fetch('data/fantasy-five/'+day+'.json?v='+_SPLIT_LAZY_DATA.five[day][2])).json();
   });
   const full=[];
+  let faces=0;
   for(const q of pack.questions){
     const options=root.locator('.tq-card');
     await expect(options).toHaveCount(4);
     await expect(root.locator('.five-context b')).toHaveText(q.label);
     await expect(root.locator('.five-period')).toContainText(q.period);
     await expect(root.locator('.tq-face img.ready,.tq-face svg.five-shirt')).toHaveCount(4);
+    faces+=await root.locator('.tq-face img.ready').count();
     expect(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
     const winner=q.focus?q.players.findIndex(p=>p.name===q.focus):
       q.players.findIndex(p=>p.value===(q.metric==='pick'?Math.min:Math.max)(...q.players.map(p=>p.value)));
@@ -444,6 +446,8 @@ test('Daily Fantasy Trivia uses the advertised edition, grades each format and s
     if(q.source)await expect(root.locator('.tq-feedback a')).toHaveAttribute('href',q.source);
     await root.locator('[data-answer=next]').press('Enter');
   }
+  // A jersey only stands in for the rare player nobody has a picture of.
+  expect(faces).toBeGreaterThanOrEqual(18);
   await expect(root.locator('.arc-result')).toContainText('+40 XP · 5/5');
   await root.locator('.five-share').tap();
   const shared=await page.evaluate(()=>window.shared);

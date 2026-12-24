@@ -19,3 +19,9 @@ session's uncommitted work may be sitting on disk at any moment.
 - **`?v=` cache-bust bumps in index.html collide across sessions.** Read the
   current value from disk immediately before bumping; never assume the value
   you saw earlier is still current.
+
+## Changing what visitors see
+
+- Read `docs/DESIGN.md` first: how the site should look and feel.
+- Before calling a site change done, and again after it goes live, use the `verify` skill
+  (`.claude/skills/verify/`).

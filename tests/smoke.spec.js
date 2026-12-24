@@ -267,3 +267,39 @@ test.describe('mobile', () => {
     }, { timeout: 20_000, intervals: [200, 350] }).toBeGreaterThan(400);
   });
 });
+
+for (const theme of ['dark', 'light']) {
+  test(`position colors match on phone and desktop, ${theme} theme`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('mff_theme', t), theme);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await bootRankings(page);
+    // The list shown while the page loads must not change color when the real rows arrive.
+    const loading = await page.evaluate(() => {
+      const box = document.createElement('div');
+      box.id = 'bootRank';
+      box.innerHTML = '<p>' + ['RB', 'WR', 'TE'].map(p => `<em class="${p}">${p}1</em>`).join('') + '</p>';
+      document.getElementById('pageRankings').append(box);
+      const colors = Object.fromEntries([...box.querySelectorAll('em')].map(e => [e.className, getComputedStyle(e).color]));
+      box.remove();
+      return colors;
+    });
+    // Phones color the position rank ("TE4"), desktops the position tag. Both use the theme's own variable.
+    for (const [pos, variable] of [['QB', '--qb'], ['RB', '--rb'], ['WR', '--wr'], ['TE', '--te'], ['K', '--text2'], ['DST', '--text2']]) {
+      await page.evaluate(p => document.querySelector(`#pageRankings .pos-btn[data-pos="${p}"]`).click(), pos);
+      const row = page.locator('#tbody tr[data-idx]').first();
+      await expect(row.locator('.pos-badge')).toHaveClass(new RegExp(`\\b${pos}\\b`));
+      const color = await page.evaluate(v => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = `var(${v})`;
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      }, variable);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(row.locator('.pos-rank-cell')).toHaveCSS('color', color);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(row.locator('.pos-badge')).toHaveCSS('color', color);
+      if (loading[pos]) expect(loading[pos]).toBe(color);
+    }
+  });
+}

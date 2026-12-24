@@ -19,6 +19,11 @@ const _PREM_NAME = SEASON_PASS_ON_SALE ? 'Season Pass' : 'premium';
 // signals from the skill positions (see POSITION_SIGNAL_MIX in the SOS block)
 // but they are rated on the same 1-32 scale.
 const _SOS_POS = new Set(['QB', 'RB', 'WR', 'TE', 'K', 'DST']);
+// One color per position, from styles/main.css, so it follows the dark/light theme. K and D/ST are neutral.
+// Canvas can't read var(): the tier-card images have their own hex map (_TCV_POS_COLORS).
+const _POS_COLOR = { QB: 'var(--qb)', RB: 'var(--rb)', WR: 'var(--wr)', TE: 'var(--te)', K: 'var(--text2)', DST: 'var(--text2)' };
+const _posTint = (pos, pct) => `color-mix(in srgb,${_POS_COLOR[pos] || 'var(--text2)'} ${pct}%,transparent)`;
+const _posInk = pos => pos === 'K' || pos === 'DST' ? 'var(--bg)' : '#fff';   // text on a button filled with the position color
 
 // === Lazy app chunks (mobile perf phase 3, 2026-10-13) ===
 // Sections fenced with //#chunk <name> … //#endchunk <name> in this file are cut into
@@ -24321,7 +24326,6 @@ const _MZ_ZONES = [
   { k: 'WR_DEEP', lbl: 'WR · 20+ air yds', pos: 'WR' },
   { k: 'TE', lbl: 'TE', pos: 'TE' },
 ];
-const _MZ_POS_COLORS = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
 let _mzCache = null;
 // per-zone table for the board scoring: raw per game, schedule-adjusted per game, adj rank
 function _mzTable() {
@@ -24424,7 +24428,7 @@ function buildMatchupCardView(d) {
       + ' Schedule-adjusted ' + fmt1(r.adj) + ' (#' + r.rank + ') - offenses faced ' + (r.faced >= 0 ? '+' : '') + fmt1(r.faced) + ' per game vs average. #1 = gives up the most.';
     const mine = myZones.has(i);
     const chips = (lanes[i] || []).map(x => {
-      const me = x.p === d, c = _MZ_POS_COLORS[x.p.s] || '#94a3b8';
+      const me = x.p === d, c = _POS_COLOR[x.p.s] || 'var(--text2)';
       return '<a href="#" data-mzplayer="' + esc(x.p.n) + '" title="' + esc(x.p.n + (x.note ? ' · ' + x.note : '')) + '" style="display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 7px;border-radius:999px;text-decoration:none;font-size:.6875rem;font-weight:' + (me ? 800 : 600) + ';color:var(--text);background:var(--surface,#111827);border:1px solid ' + (me ? '#facc15' : 'var(--border)') + (me ? ';box-shadow:0 0 0 1px #facc15' : '') + '">'
         + '<span style="width:6px;height:6px;border-radius:50%;flex:none;background:' + c + '"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.p.n) + '</span></a>';
     }).join('');
@@ -28137,14 +28141,14 @@ function renderCompareGrid() {
       const removeBtn = `<button class="remove-from-search" data-key="${sr ? sr._key : ''}">&times;</button>`;
       const yrs = ent ? Object.keys(ent.seasons).sort() : [];
       const lo = (d._avgTier.k - 1) * 12 + 1, hi = d._avgTier.k * 12;
-      const _AC = { QB: '#e74c3c', RB: '#22c55e', WR: '#3b82f6', TE: '#a855f7' };
+      const _ac = _POS_COLOR[d.s] || 'var(--accent)';
       const latest = yrs.length ? yrs[yrs.length - 1] : null;
       const who = (ent && latest && ent._members && ent._members[latest]) ? ent._members[latest].join(', ') : '';
       return `<div class="compare-col cmp-avg-col">
         <div class="card-header" style="position:relative">
           ${removeBtn}${dupBtn}
           <div class="card-hero">
-            <div class="cmp-avg-hero" style="color:${_AC[d.s] || 'var(--accent)'};border-color:${_AC[d.s] || 'var(--accent)'}">${d.s}<span>${d._avgTier.k}</span></div>
+            <div class="cmp-avg-hero" style="color:${_ac};border-color:${_ac}">${d.s}<span>${d._avgTier.k}</span></div>
             <div>
               <div class="card-name">${d.n}</div>
               <div class="card-meta">
@@ -28541,11 +28545,9 @@ document.addEventListener('mff:weeklycore', () => {
 function renderSearchChips() {
   const el = document.getElementById('lgChips');
   if (!searchAdded.length) { el.innerHTML = ''; return; }
-  const PC = {QB:"#e74c3c",RB:"#22c55e",WR:"#3b82f6",TE:"#a855f7",K:"#f59e0b"};
-  const PB = {QB:"rgba(231,76,60,.12)",RB:"rgba(34,197,94,.12)",WR:"rgba(59,130,246,.12)",TE:"rgba(168,85,247,.12)",K:"rgba(245,158,11,.12)"};
   el.innerHTML = searchAdded.map(p => {
     const tag = p._retired ? '&#9733;' : '';
-    return '<div class="lg-chip" style="background:'+PB[p.s]+';border:1px solid '+PC[p.s]+'33"><span style="font-size:.6875rem;font-weight:700;color:'+PC[p.s]+'">'+p.s+'</span><span style="font-weight:600;font-size:.78rem">'+p.n+' '+tag+'</span><button class="lg-chip-x" data-key="'+p._key+'">&times;</button></div>';
+    return '<div class="lg-chip" style="background:'+_posTint(p.s,12)+';border:1px solid '+_posTint(p.s,20)+'"><span style="font-size:.6875rem;font-weight:700;color:'+_POS_COLOR[p.s]+'">'+p.s+'</span><span style="font-weight:600;font-size:.78rem">'+p.n+' '+tag+'</span><button class="lg-chip-x" data-key="'+p._key+'">&times;</button></div>';
   }).join('');
   el.querySelectorAll('.lg-chip-x').forEach(b => {
     b.onclick = () => { searchAdded = searchAdded.filter(p => p._key !== b.dataset.key); renderSearchChips(); renderCompareGrid(); };
@@ -40003,8 +40005,6 @@ function _applyRetiredBioTeam() {
 }
 _applyRetiredBioTeam();
 
-const _PC={QB:"#e74c3c",RB:"#22c55e",WR:"#3b82f6",TE:"#a855f7",K:"#f59e0b",DST:"#6b7280"};
-const _PB={QB:"rgba(231,76,60,.12)",RB:"rgba(34,197,94,.12)",WR:"rgba(59,130,246,.12)",TE:"rgba(168,85,247,.12)",K:"rgba(245,158,11,.12)",DST:"rgba(107,114,128,.12)"};
 let sPos="ALL",sDropOpen=false;
 const sSE=document.getElementById('lgSearch'),sDE=document.getElementById('lgDropdown'),sFE=document.getElementById('lgPosFilter');
 
@@ -40044,7 +40044,7 @@ window._cmpResume = function(names) {
 ["ALL","QB","RB","WR","TE","K","DST"].forEach(pos=>{
   const b=document.createElement('button');b.className='lg-pos-btn'+(pos===sPos?' active':'');b.textContent=pos;
   if(pos==="ALL"&&pos===sPos)b.style.cssText='border-color:var(--accent);background:var(--accent);color:var(--accent-ink)';
-  b.onclick=()=>{sPos=pos;sFE.querySelectorAll('.lg-pos-btn').forEach(x=>{const p=x.textContent,a=p===sPos;x.className='lg-pos-btn'+(a?' active':'');if(p==="ALL")x.style.cssText=a?'border-color:var(--accent);background:var(--accent);color:var(--accent-ink)':'';else x.style.cssText=a?'border-color:'+_PC[p]+';background:'+_PC[p]+';color:#fff':'';});sRD();};
+  b.onclick=()=>{sPos=pos;sFE.querySelectorAll('.lg-pos-btn').forEach(x=>{const p=x.textContent,a=p===sPos;x.className='lg-pos-btn'+(a?' active':'');if(p==="ALL")x.style.cssText=a?'border-color:var(--accent);background:var(--accent);color:var(--accent-ink)':'';else x.style.cssText=a?'border-color:'+_POS_COLOR[p]+';background:'+_POS_COLOR[p]+';color:'+_posInk(p):'';});sRD();};
   sFE.appendChild(b);
 });
 
@@ -40060,7 +40060,7 @@ function sRD(){
   sDE.innerHTML=list.map(p=>{
     const used=already.has(p._key);
     const tag=p._isAvg?'<span style="font-size:.6875rem;padding:1px 4px;border-radius:2px;background:rgba(59,130,246,.15);color:#60a5fa;margin-left:4px">BASELINE</span>':p._retired?'<span style="font-size:.6875rem;padding:1px 4px;border-radius:2px;background:rgba(245,158,11,.15);color:var(--accent);margin-left:4px">RETIRED</span>':'<span style="font-size:.6875rem;padding:1px 4px;border-radius:2px;background:rgba(34,197,94,.15);color:var(--green);margin-left:4px">ACTIVE</span>';
-    return '<div class="lg-drop-item'+(used?' used':'')+'" data-key="'+p._key+'"><span class="lg-badge" style="background:'+_PB[p.s]+';color:'+_PC[p.s]+'">'+p.s+'</span><span style="font-weight:600">'+p.n+'</span>'+tag+'<span style="color:var(--text2);font-size:.6875rem;margin-left:auto">'+p.yrs+'</span></div>';
+    return '<div class="lg-drop-item'+(used?' used':'')+'" data-key="'+p._key+'"><span class="lg-badge" style="background:'+_posTint(p.s,12)+';color:'+_POS_COLOR[p.s]+'">'+p.s+'</span><span style="font-weight:600">'+p.n+'</span>'+tag+'<span style="color:var(--text2);font-size:.6875rem;margin-left:auto">'+p.yrs+'</span></div>';
   }).join('');
   sDE.querySelectorAll('.lg-drop-item:not(.used)').forEach(el=>{
     el.onclick=()=>{
@@ -40104,8 +40104,6 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
         fmtE = document.getElementById('sstFmt'), wkE = document.getElementById('sstWeekLbl'),
         clearE = document.getElementById('sstClear');
   const POS = ['QB', 'RB', 'WR', 'TE', 'K', 'DST'];
-  const PC = {QB:'#e74c3c',RB:'#22c55e',WR:'#3b82f6',TE:'#a855f7',K:'#f59e0b',DST:'#6b7280'};
-  const PB = {QB:'rgba(231,76,60,.12)',RB:'rgba(34,197,94,.12)',WR:'rgba(59,130,246,.12)',TE:'rgba(168,85,247,.12)',K:'rgba(245,158,11,.12)',DST:'rgba(107,114,128,.12)'};
   let sPos = 'ALL', dropOpen = false;
   let fmt = 'ppr';           // page-local scoring format (does not touch the rankings table)
   let names = [];            // selected player names, in add order
@@ -40173,7 +40171,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
       fE.querySelectorAll('.lg-pos-btn').forEach(x => {
         const q = x.textContent, a = q === sPos; x.className = 'lg-pos-btn' + (a ? ' active' : '');
         if (q === 'ALL') x.style.cssText = a ? 'border-color:var(--accent);background:var(--accent);color:var(--accent-ink)' : '';
-        else x.style.cssText = a ? 'border-color:' + PC[q] + ';background:' + PC[q] + ';color:#fff' : '';
+        else x.style.cssText = a ? 'border-color:' + _POS_COLOR[q] + ';background:' + _POS_COLOR[q] + ';color:' + _posInk(q) : '';
       });
       renderDrop();
     };
@@ -40195,7 +40193,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
       const used = have.has(d.n);
       const opp = (typeof window._weeklyOppFor === 'function') ? window._weeklyOppFor(d.t) : null;
       return '<div class="lg-drop-item' + (used ? ' used' : '') + '" data-n="' + esc(d.n) + '">'
-        + '<span class="lg-badge" style="background:' + PB[d.s] + ';color:' + PC[d.s] + '">' + d.s + '</span>'
+        + '<span class="lg-badge" style="background:' + _posTint(d.s, 12) + ';color:' + _POS_COLOR[d.s] + '">' + d.s + '</span>'
         + '<span style="font-weight:600">' + esc(d.n) + '</span>'
         + '<span style="color:var(--text2);font-size:.6875rem;margin-left:auto">' + esc(teamAbbr(d.t)) + (opp ? ' · ' + esc(opp) : '') + '</span></div>';
     }).join('');
@@ -40246,7 +40244,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     if (!names.length) { chipsE.innerHTML = ''; if (clearE && clearE.parentNode) clearE.parentNode.removeChild(clearE); return; }
     chipsE.innerHTML = names.map(n => {
       const d = lookup(n); const s = d ? d.s : '?';
-      return '<div class="lg-chip" style="background:' + (PB[s] || 'transparent') + ';border:1px solid ' + (PC[s] || 'var(--border)') + '33"><span style="font-size:.6875rem;font-weight:700;color:' + (PC[s] || 'var(--text2)') + '">' + s + '</span><span style="font-weight:600;font-size:.78rem">' + esc(n) + '</span><button class="lg-chip-x" data-n="' + esc(n) + '">&times;</button></div>';
+      return '<div class="lg-chip" style="background:' + _posTint(s, 12) + ';border:1px solid ' + _posTint(s, 20) + '"><span style="font-size:.6875rem;font-weight:700;color:' + (_POS_COLOR[s] || 'var(--text2)') + '">' + s + '</span><span style="font-weight:600;font-size:.78rem">' + esc(n) + '</span><button class="lg-chip-x" data-n="' + esc(n) + '">&times;</button></div>';
     }).join('');
     chipsE.querySelectorAll('.lg-chip-x').forEach(b => { b.onclick = () => remove(b.dataset.n); });
     if (clearE) { clearE.style.marginLeft = '4px'; chipsE.appendChild(clearE); }
@@ -40653,7 +40651,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     let html = '<div class="compare-col sst-card sst-avg-card' + (c.verdict ? ' sst-v-' + c.verdict.cls : '') + '">';
     html += '<div class="card-header" style="position:relative">';
     html += '<button class="sst-x remove-from-compare" data-n="' + esc(d.n) + '" title="Remove">&times;</button>';
-    html += '<div class="card-hero"><div class="sst-avg-hero" style="color:' + PC[d.s] + ';border-color:' + PC[d.s] + '">' + d.s + '<span>' + d._sstAvg.k + '</span></div><div>';
+    html += '<div class="card-hero"><div class="sst-avg-hero" style="color:' + _POS_COLOR[d.s] + ';border-color:' + _POS_COLOR[d.s] + '">' + d.s + '<span>' + d._sstAvg.k + '</span></div><div>';
     html += '<div class="card-name">' + esc(d.n) + '</div>';
     html += '<div class="card-meta"><span class="pos-badge ' + d.s + '">' + d.s + '</span>'
       + (a ? '<span class="card-team">' + d.s + a.lo + '–' + d.s + a.hi + ' this week</span>' : '')
@@ -40709,7 +40707,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
       const why = (r.items || []).slice(0, 3).map(it => '<span class="sst-edge-item">' + esc(it.lab) + ' <b>' + sgn(it.pct) + '</b>'
         + '<span class="sst-edge-tag ' + (it.priced ? 'in' : 'read') + '">' + (it.priced ? 'IN PROJ' : 'READ') + '</span></span>').join('');
       return '<button type="button" class="sst-edge-row" data-n="' + esc(r.n) + '" title="Add ' + esc(r.n) + ' to Start/Sit">'
-        + '<span class="lg-badge" style="background:' + (PB[r.pos] || '') + ';color:' + (PC[r.pos] || '') + '">' + r.pos + '</span>'
+        + '<span class="lg-badge" style="background:' + _posTint(r.pos, 12) + ';color:' + (_POS_COLOR[r.pos] || 'var(--text2)') + '">' + r.pos + '</span>'
         + '<div class="sst-edge-main"><div class="sst-edge-name">' + esc(r.n) + '<span class="sst-dim">' + esc(r.tm) + (r.home ? ' vs ' : ' @ ') + esc(r.opp) + '</span></div>'
         + '<div class="sst-edge-why">' + why + '</div></div>'
         + '<div><div class="sst-edge-pct ' + (good ? 'good' : 'bad') + '">' + sgn(r.pct) + '</div>'
@@ -40718,7 +40716,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     const upd = Wk.generated ? new Date(Wk.generated) : null;
     let html = '<div class="sst-edges-head"><span class="sst-edges-title">MATCHUP EDGES · WEEK ' + wk + '</span>'
       + '<div class="lg-pos-btns" id="sstEdgePos">' + ['ALL', 'QB', 'RB', 'WR', 'TE'].map(p => '<button class="lg-pos-btn' + (p === ePos ? ' active' : '') + '" data-p="' + p + '"'
-        + (p === ePos ? ' style="' + (p === 'ALL' ? 'border-color:var(--accent);background:var(--accent);color:var(--accent-ink)' : 'border-color:' + PC[p] + ';background:' + PC[p] + ';color:#fff') + '"' : '') + '>' + p + '</button>').join('') + '</div></div>';
+        + (p === ePos ? ' style="' + (p === 'ALL' ? 'border-color:var(--accent);background:var(--accent);color:var(--accent-ink)' : 'border-color:' + _POS_COLOR[p] + ';background:' + _POS_COLOR[p] + ';color:' + _posInk(p)) + '"' : '') + '>' + p + '</button>').join('') + '</div></div>';
     html += '<details class="sst-guide"><summary>How to read matchup edges</summary><div class="sst-sub">The percentage shows how the matchup affects a player’s projection. '
       + '<span class="sst-edge-tag in">IN PROJ</span> is already baked into the projection (opponent points allowed, pass rush, cornerback matchup, O-line injuries, wind). '
       + '<span class="sst-edge-tag read">READ</span> is advanced matchup context that does not change the number: man/zone coverage fit, pressure and blitz vs the QB, run defense, target zones and defensive injuries. '
@@ -49992,8 +49990,8 @@ function gameDocFields(doc,keys) {
     const row = document.createElement('div');
     row.className = 'md-log-row' + (pick.isUser ? ' is-user' : '');
     const pc = pick.player.pos;
-    const posBg = pc==='QB'?'var(--qb-bg)':pc==='RB'?'var(--rb-bg)':pc==='WR'?'var(--wr-bg)':pc==='TE'?'var(--te-bg)':'rgba(245,158,11,.12)';
-    const posCol = pc==='QB'?'var(--qb)':pc==='RB'?'var(--rb)':pc==='WR'?'var(--wr)':pc==='TE'?'var(--te)':'var(--accent)';
+    const posBg = pc==='QB'?'var(--qb-bg)':pc==='RB'?'var(--rb-bg)':pc==='WR'?'var(--wr-bg)':pc==='TE'?'var(--te-bg)':'var(--elev-2)';
+    const posCol = pc==='QB'?'var(--qb)':pc==='RB'?'var(--rb)':pc==='WR'?'var(--wr)':pc==='TE'?'var(--te)':'var(--text2)';
     // JM badge for rookie mode
     let jmBadge = '';
     if (mdMode === 'rookie' && typeof window._pmBuiltData === 'function') {
@@ -71429,9 +71427,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       box.innerHTML = html;
       return;
     }
-    const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b', K: '#a855f7', DST: '#94a3b8', PICK: '#a855f7' };
     const assetHtml = a => `<span title="${_esc(a.name)} · ${a.val}" style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid var(--border);border-radius:4px;background:var(--bg);font-size:.6875rem;max-width:100%">` +
-      `<span style="font-size:.6875rem;font-weight:700;color:${posColors[a.pos] || 'var(--text2)'}">${_esc(a.pos || '?')}</span>` +
+      `<span style="font-size:.6875rem;font-weight:700;color:${a.pos === 'PICK' ? 'var(--accent)' : _POS_COLOR[a.pos] || 'var(--text2)'}">${_esc(a.pos || '?')}</span>` +
       `<span style="color:${a.matched ? 'var(--text)' : 'var(--text2)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(a.name)}</span>` +
       `<span style="font-weight:700;color:${a.val >= 100 ? '#22c55e' : a.val >= 40 ? '#4ade80' : a.val >= 15 ? '#facc15' : 'var(--text2)'}">${a.val}</span></span>`;
     html += `<div style="display:flex;flex-direction:column;gap:6px">`;
@@ -71874,8 +71871,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   }
 
   function _mtTfTargetSection(me, teams) {
-    const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
-    const chip = (name, pos, val) => `<span style="font-weight:600;color:var(--text)">${_esc(name)}</span> <span style="font-size:.6875rem;font-weight:700;color:${posColors[pos] || 'var(--text2)'}">${_esc(pos)}</span> <span style="font-size:.6875rem;color:var(--text2)">${Math.round(val)}</span>`;
+    const chip = (name, pos, val) => `<span style="font-weight:600;color:var(--text)">${_esc(name)}</span> <span style="font-size:.6875rem;font-weight:700;color:${_POS_COLOR[pos] || 'var(--text2)'}">${_esc(pos)}</span> <span style="font-size:.6875rem;color:var(--text2)">${Math.round(val)}</span>`;
     const tgt = _mtTfTarget && teams[_mtTfTarget.ti] ? _mtTfTarget : null;
     let html = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px">` +
       `<span style="font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;font-size:.72rem;letter-spacing:.04em;color:var(--text2)">TARGET A PLAYER</span>` +
@@ -72027,9 +72023,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       if (picked.length >= 10) break;
     }
 
-    const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
     // nowrap: a phone line break must fall BETWEEN players, never inside one ("James Cook RB" / "164").
-    const chip = (p, pos) => `<span style="white-space:nowrap"><span style="font-weight:600;color:var(--text)">${_esc(p.name)}</span> <span style="font-size:.6875rem;font-weight:700;color:${posColors[pos]}">${pos}</span> <span style="font-size:.6875rem;color:var(--text2)">${Math.round(p.val)}</span></span>`;
+    const chip = (p, pos) => `<span style="white-space:nowrap"><span style="font-weight:600;color:var(--text)">${_esc(p.name)}</span> <span style="font-size:.6875rem;font-weight:700;color:${_POS_COLOR[pos]}">${pos}</span> <span style="font-size:.6875rem;color:var(--text2)">${Math.round(p.val)}</span></span>`;
     html += `<div style="display:flex;flex-direction:column;gap:6px">`;
     picked.forEach(o => {
       const sendHtml = o.send.map(p => chip(p, o.givePos)).join(' <span style="color:var(--text2)">+</span> ');
@@ -72127,7 +72122,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const _off = (typeof _isOffseasonNow === 'function') ? _isOffseasonNow() : false;
     const wkNum = (!_off || window._weeklyPublishedWeek) ? (window._weeklyActiveWeek || window._weeklyPublishedWeek || 1) : 0;
 
-    const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b', K: '#a78bfa', DST: '#94a3b8' };
     let html = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">` +
       `<span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:1.5px;color:#4ade80">WAIVER WIRE</span>` +
       `<span style="font-size:.6875rem;color:var(--text2)">Best available in this league · your selected rankings, top 150 · <span style="color:var(--green);font-weight:700">▲ = beats your weakest starter</span></span></div>`;
@@ -72170,7 +72164,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         // Name on its own line, POS · TEAM abbr under it (full team names wrapped
         // into the name on phones: "Tre' Harris WR Los / Angeles Chargers").
         `<div style="flex:1 1 130px;min-width:0;line-height:1.2"><div class="mt-ww-name" style="font-weight:600;font-size:.8rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(d.n)}</div>` +
-        `<div style="font-size:.6875rem;color:var(--text2);white-space:nowrap"><span style="font-weight:700;color:${posColors[d.s] || 'var(--text2)'}">${d.s}</span> · ${_esc(_tfAbbr(d.t || 'FA'))}</div></div>` +
+        `<div style="font-size:.6875rem;color:var(--text2);white-space:nowrap"><span style="font-weight:700;color:${_POS_COLOR[d.s] || 'var(--text2)'}">${d.s}</span> · ${_esc(_tfAbbr(d.t || 'FA'))}</div></div>` +
         `<div class="mt-ww-stats" style="display:flex;align-items:center;gap:10px;margin-left:auto">` +
         upgrade +
         `<div style="min-width:52px;text-align:right"><span style="font-size:.6875rem;color:var(--text2)">VAL </span><span style="font-weight:700;color:var(--text)">${val}</span></div>` +
@@ -72226,7 +72220,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       return '<div style="color:var(--text2);font-size:.75rem;padding:10px">Auction drafts aren\'t supported on the board view yet.</div>';
     }
     const { slotCount, roundCount, picks } = data;
-    const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b', K: '#a78bfa', DST: '#94a3b8' };
 
     // Column owner — redraft snake keeps the physical slot constant per team.
     const slotTeam = {};
@@ -72259,7 +72252,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         : `${_esc(p.name)} · pick ${p.no} vs board #${rank} (${rank <= p.no ? '+' : '−'}${Math.abs(p.no - rank)})`;
       cells[p.round + '-' + p.slot] =
         `<div title="${tip}" style="${border};border-radius:5px;padding:3px 5px;min-height:30px">` +
-        `<div style="display:flex;justify-content:space-between;font-size:.6875rem;color:var(--text2)"><span>${p.round}.${String(p.no - (p.round - 1) * slotCount).padStart(2, '0')}</span><span style="color:${posColors[p.pos] || 'var(--text2)'};font-weight:700">${p.pos}</span></div>` +
+        `<div style="display:flex;justify-content:space-between;font-size:.6875rem;color:var(--text2)"><span>${p.round}.${String(p.no - (p.round - 1) * slotCount).padStart(2, '0')}</span><span style="color:${_POS_COLOR[p.pos] || 'var(--text2)'};font-weight:700">${p.pos}</span></div>` +
         `<div style="font-size:.6875rem;font-weight:600;color:${vColor || 'var(--text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(p.name)}</div>` +
         `</div>`;
     });
@@ -73051,14 +73044,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const ppgHighlight = _mtSortBy === 'ppg' ? 'font-size:.8rem;text-decoration:underline' : 'font-size:.7rem';
       const ppgColor = _mtPosRankColor(ppgRankByTeam.get(t) || teams.length, teams.length);
       html += `<div title="Best-lineup projected PPG · ${_mtOrdinal(ppgRankByTeam.get(t) || teams.length)} in league" style="text-align:center;min-width:32px"><div style="font-size:.6875rem;color:var(--text2)">PPG</div><div style="${ppgHighlight};font-weight:700;color:${ppgColor}">${ppgVal}</div></div>`;
-      const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
       ['QB','RB','WR','TE'].forEach(pos => {
         const ps = sc.posScores[pos] || { pts: 0 };
         const pr = (t.posRanks || {})[pos];
         const highlight = _mtSortBy === pos ? 'font-size:.8rem;text-decoration:underline' : 'font-size:.7rem';
         const lbl = pr ? _mtOrdinal(pr.rank) : ps.pts;
         const tip = pr ? `title="${pos} rank in league (weighted to this lineup's starters) · strength ${pr.strength} · raw value ${ps.pts}"` : '';
-        html += `<div ${tip} style="text-align:center;min-width:28px"><div style="font-size:.6875rem;color:var(--text2)">${pos}</div><div style="${highlight};font-weight:700;color:${posColors[pos]}">${lbl}</div></div>`;
+        html += `<div ${tip} style="text-align:center;min-width:28px"><div style="font-size:.6875rem;color:var(--text2)">${pos}</div><div style="${highlight};font-weight:700;color:${_POS_COLOR[pos]}">${lbl}</div></div>`;
       });
       if (isDynasty && _mtViewMode === 'value') {
         const pickHighlight = _mtSortBy === 'picks' ? 'font-size:.8rem;text-decoration:underline' : 'font-size:.7rem';
@@ -73432,19 +73424,18 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   function _mtRenderBestLineup(lineup) {
     if (!lineup) return '';
     const isWeekly = lineup.basis === 'weekly';
-    const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b', K: '#a855f7', DST: '#94a3b8' };
     const slotLabels = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', FLEX: 'FLX', SUPER_FLEX: 'SF', REC_FLEX: 'RF', WRRB_FLEX: 'WF', DEF: 'DST', BN: 'BN' };
 
-    const slotColors = { ...posColors, FLEX:'#a78bfa', SUPER_FLEX:'#f472b6', REC_FLEX:'#38bdf8' };
+    const slotColors = { ..._POS_COLOR, FLEX: 'var(--accent)', SUPER_FLEX: 'var(--accent-pink)', REC_FLEX: 'var(--accent-blue)' };
     const row = (p, slot) => {
       const label = slotLabels[slot] || slot || '—';
-      const color = slotColors[slot] || slotColors[label] || '#94a3b8';
-      const badge = `<span class="mt-slot" style="color:${color};background:${color}15">${_esc(label)}</span>`;
+      const color = slotColors[slot] || slotColors[label] || 'var(--text2)';
+      const badge = `<span class="mt-slot" style="color:${color};background:color-mix(in srgb,${color} 8%,transparent)">${_esc(label)}</span>`;
       if (!p) return `<div class="mt-lineup-row">${badge}<span class="mt-lineup-name">Empty slot</span><span>—</span></div>`;
 
       const ppgColor = p.ppg >= 15 ? '#22c55e' : p.ppg >= 10 ? '#4ade80' : p.ppg >= 6 ? '#facc15' : '#f59e0b';
       const pos = p.pos && p.pos !== label
-        ? `<span class="mt-slot-pos" style="color:${posColors[p.pos] || 'var(--text2)'}">${_esc(p.pos)}</span> ` : '';
+        ? `<span class="mt-slot-pos" style="color:${_POS_COLOR[p.pos] || 'var(--text2)'}">${_esc(p.pos)}</span> ` : '';
       const injury = typeof window._injPillByName === 'function' ? window._injPillByName(p.name) : '';
       const status = isWeekly && p.out ? ` <span class="mt-lineup-status">${_esc(p.out)}</span>` : '';
       const points = p.ppg > 0 ? p.ppg + _mtPosRankTag(p.pos, p.ppg, isWeekly) : '—';
@@ -73567,7 +73558,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     // treatment in the header box above).
     if (!t.posRanks) _mtComputePosRanks(teams);
     html += `<div class="mt-strengths">`;
-    const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
     // Skill positions only — K/DST rank cards removed 2026-08-11 per Jack
     // (a 1-slot K/DST "rank" is noise).
     const _gridPositions = ['QB','RB','WR','TE'];
@@ -73576,9 +73566,9 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const pr = (t.posRanks || {})[pos];
       const big = pr ? _mtOrdinal(pr.rank) : ps.pts;
       const tip = pr ? ` title="${pos} rank of ${teams.length} teams, weighted to this league's lineup — every required starter (incl. flex share) counts, bench depth barely. Strength ${pr.strength} · raw value ${ps.pts}"` : '';
-      html += `<div${tip} style="text-align:center;padding:8px;background:${posColors[pos]}10;border:1px solid ${posColors[pos]}40;border-radius:8px">`;
+      html += `<div${tip} style="text-align:center;padding:8px;background:${_posTint(pos, 6)};border:1px solid ${_posTint(pos, 25)};border-radius:8px">`;
       html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:.8rem;letter-spacing:1px;color:var(--text2)">${pos}</div>`;
-      html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:${posColors[pos]}">${big}</div>`;
+      html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:${_POS_COLOR[pos]}">${big}</div>`;
       html += `<div style="font-size:.6875rem;color:var(--text2)">${ps.count} player${ps.count !== 1 ? 's' : ''}<span class="mt-strength-value">${ps.pts} val</span></div>`;
       html += `</div>`;
     });
@@ -73626,8 +73616,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const posPpgTotal = Math.round(posPlayers.reduce((s, p) => s + (ppgByName[p.name] || 0), 0) * 10) / 10;
       html += `<div class="mt-pos-section">`;
       // Section header
-      html += `<div class="mt-pos-header" style="border-bottom:2px solid ${posColors[pos]}40">`;
-      html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:1.25rem;letter-spacing:2px;color:${posColors[pos]}">${pos}</span>`;
+      html += `<div class="mt-pos-header" style="border-bottom:2px solid ${_posTint(pos, 25)}">`;
+      html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:1.25rem;letter-spacing:2px;color:${_POS_COLOR[pos]}">${pos}</span>`;
       html += `<span style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px">${ps.count} player${ps.count!==1?'s':''}${posPpgTotal > 0 ? ' · ' + posPpgTotal + ' PPG' : ''}${secRank ? ' · <b style="color:' + _mtPosRankColor(secRank.rank, teams.length) + '">' + _mtOrdinal(secRank.rank) + '</b> in league' : ''}</span>`;
       html += `<div class="mt-roster-stats mt-stat-head" title="Overall rank, position rank and projected points per game"><div>RK</div><div>POS</div><div>PPG</div></div></div>`;
       // Player rows
@@ -75085,8 +75075,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     const teams = window._mtTeams;
     if (typeof window._liveWeekPoke === 'function') window._liveWeekPoke();
     const me = teams.find(t => t.isMyTeam);
-    const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b', K: '#a855f7', DST: '#94a3b8' };
-    const posBadge = p => `<span style="font-size:.6875rem;font-weight:700;color:${posColors[p] || 'var(--text2)'};padding:1px 4px;border-radius:3px;background:${(posColors[p] || '#666')}20">${_esc(p || '?')}</span>`;
+    const posBadge = p => `<span style="font-size:.6875rem;font-weight:700;color:${_POS_COLOR[p] || 'var(--text2)'};padding:1px 4px;border-radius:3px;background:${_posTint(p, 13)}">${_esc(p || '?')}</span>`;
     const wk = _mtLineupWeek();
     if (document.querySelector('#pageMyTeams.active')) _mtPollLineup(_mtActiveSavedLeague(), wk);
     let html = `<div class="mt-check-panel">
@@ -76100,8 +76089,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       holes.push({ wk: null, why: x.tag, player: { name: x.name, pos: (d && d.s) || (p && p.pos) || '?', ppg: p ? p.ppg : 0, d } });
     });
     if (!holes.length) return `<div style="font-size:.6875rem;color:var(--green);margin-bottom:10px">✓ No byes or ruled-out starters to plan around.</div>`;
-    const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b', K: '#a855f7', DST: '#94a3b8' };
-    const posBadge = p => `<span style="font-size:.6875rem;font-weight:700;color:${posColors[p] || 'var(--text2)'};padding:1px 4px;border-radius:3px;background:${(posColors[p] || '#666')}20">${_esc(p || '?')}</span>`;
+    const posBadge = p => `<span style="font-size:.6875rem;font-weight:700;color:${_POS_COLOR[p] || 'var(--text2)'};padding:1px 4px;border-radius:3px;background:${_posTint(p, 13)}">${_esc(p || '?')}</span>`;
     const link = n => { const safe = String(n).replace(/\\/g, '').replace(/"/g, '').replace(/'/g, "\\'"); return `<span onclick="window._mtOpenCardByName('${safe}', true)" style="cursor:pointer;color:var(--text);font-weight:600">${_esc(n)}</span>`; };
     let html = `<div style="font-family:'Bebas Neue',sans-serif;font-size:.75rem;letter-spacing:1px;color:var(--text2);margin:4px 0 4px">YOUR FILL PLAN <span style="font-family:'DM Sans',sans-serif;font-size:.6875rem;letter-spacing:0;font-weight:400">bench cover first, then the best free agents who play that week</span></div>`;
     html += `<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:12px">`;
@@ -82204,7 +82192,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     html += `<span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:1.5px;color:var(--text)">PLAYER EXPOSURE</span>`;
     // Position filter buttons
     html += `<div style="display:flex;gap:3px">`;
-    const posFilterColors = { ALL: 'var(--accent)', QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
+    const posFilterColors = { ALL: 'var(--accent)', ..._POS_COLOR };
     const _expPos = posFilterColors[window._udExpPosFilter] ? window._udExpPosFilter : 'ALL';
     ['ALL','QB','RB','WR','TE'].forEach(pos => {
       const active = pos === _expPos;
@@ -82372,9 +82360,8 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
     ['RB','WR','TE','QB'].forEach(pos => {
       const count = r1Positions[pos] || 0;
       const pct = numDrafts > 0 ? Math.round(100 * count / numDrafts) : 0;
-      const colors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
-      html += `<div style="flex:1;text-align:center;padding:10px;background:${colors[pos]}10;border:1px solid ${colors[pos]}40;border-radius:8px">`;
-      html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:${colors[pos]}">${pct}%</div>`;
+      html += `<div style="flex:1;text-align:center;padding:10px;background:${_posTint(pos, 6)};border:1px solid ${_posTint(pos, 25)};border-radius:8px">`;
+      html += `<div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:${_POS_COLOR[pos]}">${pct}%</div>`;
       html += `<div style="font-size:.75rem;font-weight:600;color:var(--text)">${pos}</div>`;
       html += `<div style="font-size:.6875rem;color:var(--text2)">${count} times</div>`;
       html += `</div>`;
@@ -82407,7 +82394,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
         if (roundPos[rd][p.pos] !== undefined) roundPos[rd][p.pos]++;
       });
     });
-    html += `<table style="width:100%;border-collapse:collapse;font-size:.7rem"><thead><tr style="border-bottom:2px solid var(--border)"><th style="text-align:left;padding:4px 8px;color:var(--text2)">RD</th><th style="text-align:center;padding:4px 8px;color:var(--red)">QB</th><th style="text-align:center;padding:4px 8px;color:var(--green)">RB</th><th style="text-align:center;padding:4px 8px;color:var(--wr)">WR</th><th style="text-align:center;padding:4px 8px;color:var(--accent)">TE</th></tr></thead><tbody>`;
+    html += `<table style="width:100%;border-collapse:collapse;font-size:.7rem"><thead><tr style="border-bottom:2px solid var(--border)"><th style="text-align:left;padding:4px 8px;color:var(--text2)">RD</th><th style="text-align:center;padding:4px 8px;color:var(--qb)">QB</th><th style="text-align:center;padding:4px 8px;color:var(--rb)">RB</th><th style="text-align:center;padding:4px 8px;color:var(--wr)">WR</th><th style="text-align:center;padding:4px 8px;color:var(--te)">TE</th></tr></thead><tbody>`;
     Object.keys(roundPos).sort((a, b) => Number(a) - Number(b)).forEach(rd => {
       const rp = roundPos[rd];
       const total = rp.QB + rp.RB + rp.WR + rp.TE;
@@ -82416,8 +82403,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       ['QB','RB','WR','TE'].forEach(pos => {
         const pct = total > 0 ? Math.round(100 * rp[pos] / total) : 0;
         const barW = Math.max(pct, 2);
-        const colors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
-        html += `<td style="text-align:center;padding:3px 8px"><div style="display:flex;align-items:center;gap:4px;justify-content:center"><div style="width:${barW}px;height:10px;background:${colors[pos]};border-radius:2px"></div><span style="color:var(--text2)">${pct}%</span></div></td>`;
+        html += `<td style="text-align:center;padding:3px 8px"><div style="display:flex;align-items:center;gap:4px;justify-content:center"><div style="width:${barW}px;height:10px;background:${_POS_COLOR[pos]};border-radius:2px"></div><span style="color:var(--text2)">${pct}%</span></div></td>`;
       });
       html += `</tr>`;
     });
@@ -83327,8 +83313,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           html += `<div style="display:flex;gap:3px">`;
           ['QB','RB','WR','TE'].forEach(pos => {
             const ps = t.posScores[pos] || { pts: 0 };
-            const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
-            html += `<div style="text-align:center;min-width:24px"><div style="font-size:.6875rem;color:var(--text2)">${pos}</div><div style="font-size:.6875rem;font-weight:700;color:${posColors[pos]}">${ps.pts}</div></div>`;
+            html += `<div style="text-align:center;min-width:24px"><div style="font-size:.6875rem;color:var(--text2)">${pos}</div><div style="font-size:.6875rem;font-weight:700;color:${_POS_COLOR[pos]}">${ps.pts}</div></div>`;
           });
           html += `</div>`;
           // v0.9.91: Roster Construction % — composite score (build shape +
@@ -83403,7 +83388,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           // Group roster by position (Underdog-style). Within each position
           // keep draft order so the pick column still tells a coherent story.
           const _posOrder = ['QB','RB','WR','TE'];
-          const _posColorsHdr = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
           const _grouped = {};
           t.rosterDetails.forEach(p => {
             const key = _posOrder.includes(p.pos) ? p.pos : 'OTHER';
@@ -83413,13 +83397,13 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
           if (_grouped.OTHER && _grouped.OTHER.length) _renderOrder.push('OTHER');
           _renderOrder.forEach(pos => {
             const group = _grouped[pos];
-            const _hdrColor = _posColorsHdr[pos] || '#94a3b8';
+            const _hdrColor = _POS_COLOR[pos] || 'var(--text2)';
             const _totalProj = Math.round(group.reduce((s, p) => s + (p.proj != null ? p.proj : 0), 0) * 10) / 10;
             const _totalSzn = Math.round(group.reduce((s, p) => s + (p.seasonPts != null ? p.seasonPts : 0), 0));
             const _totalVor = Math.round(group.reduce((s, p) => s + (p.vor != null ? p.vor : 0), 0));
             const _vorClr = _totalVor > 100 ? '#22c55e' : _totalVor > 0 ? '#4ade80' : _totalVor > -100 ? '#facc15' : '#ef4444';
             const _grpLive = _liveOn ? group.reduce((acc, p) => { const r = _udPlayerSeasonPts(p.name, live); if (r.pts != null) acc.pts = (acc.pts || 0) + r.pts; _wkCols.forEach((w, k) => { const v = _wkPts(p.name, w); if (v != null) acc.wk[k] = (acc.wk[k] || 0) + v; }); return acc; }, { pts: null, wk: _wkCols.map(() => null) }) : null;
-            html += `<tr class="bb-pos-section-row" style="background:${_hdrColor}10;border-top:2px solid ${_hdrColor}50;border-bottom:1px solid ${_hdrColor}30">
+            html += `<tr class="bb-pos-section-row" style="background:${_posTint(pos, 6)};border-top:2px solid ${_posTint(pos, 31)};border-bottom:1px solid ${_posTint(pos, 19)}">
               <td colspan="5" style="padding:5px 6px;font-family:'Bebas Neue',sans-serif;font-size:.85rem;letter-spacing:1.5px;color:${_hdrColor}">${pos} <span style="font-size:.6875rem;color:var(--text2);letter-spacing:.5px;font-family:'DM Sans',sans-serif;margin-left:6px">${group.length} player${group.length===1?'':'s'}</span></td>
               ${_liveOn ? `<td style="padding:5px 6px;text-align:right;font-weight:700;color:var(--green)">${_grpLive.pts != null ? _grpLive.pts.toFixed(1) : '—'}</td>${_grpLive.wk.map(v => `<td style="padding:5px 6px;text-align:right;color:var(--green)">${v != null ? v.toFixed(1) : '—'}</td>`).join('')}` : ''}
               <td style="padding:5px 6px;text-align:right;font-weight:700;color:${_hdrColor}">${_totalProj > 0 ? _totalProj : '—'}</td>
@@ -83428,7 +83412,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
               <td></td>
             </tr>`;
             group.forEach(p => {
-            const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
             // ADP delta = pick - adp. Positive = took after ADP (got value),
             // negative = reach. Color follows the same convention used on the
             // header row's aggregate ADP val number.
@@ -83481,7 +83464,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
               <td style="padding:3px 6px;color:var(--text2)">${p.pick != null ? p.round : '—'}</td>
               <td style="padding:3px 6px;text-align:right;color:var(--text2)">${p.pick != null ? p.pick : '—'}</td>
               <td style="padding:3px 6px;color:var(--text);white-space:nowrap"><span onclick="window._mtOpenCardByName('${String(_bbMatch ? _bbMatch.n : p.name).replace(/\\/g, '').replace(/"/g, '').replace(/'/g, "\\'")}')" style="cursor:pointer" title="Open player card">${_bbHsHtml}${_esc(p.name)}</span>${wkBadge}</td>
-              <td style="padding:3px 6px;color:${posColors[p.pos] || 'var(--text2)'};font-weight:600">${p.pos || '—'}</td>
+              <td style="padding:3px 6px;color:${_POS_COLOR[p.pos] || 'var(--text2)'};font-weight:600">${p.pos || '—'}</td>
               <td style="padding:3px 6px;color:var(--text2)">${_esc(_udTeamNow(p.name, p.pos, p.team))}</td>
               ${_liveOn ? (() => { const r = _udPlayerSeasonPts(p.name, live); return `<td style="padding:3px 6px;text-align:right;font-weight:700;color:${r.pts != null && r.pts > 0 ? '#22c55e' : 'var(--text2)'}">${r.pts != null ? r.pts.toFixed(1) : '—'}</td>${_wkCols.map(w => { const v = _wkPts(p.name, w); return `<td style="padding:3px 6px;text-align:right;color:var(--text)">${v != null ? v.toFixed(1) : '—'}</td>`; }).join('')}`; })() : ''}
               <td style="padding:3px 6px;text-align:right;font-weight:700;color:${projColor}">${p.proj != null ? p.proj.toFixed(1) : '—'}</td>
@@ -83804,7 +83787,6 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       const matched = _udMatchPlayer(name);
       const rank = matched ? _mtGetPlayerRank(matched.n) : null;
       const barColor = pct >= 30 ? 'var(--accent)' : pct >= 15 ? '#3b82f6' : 'var(--text2)';
-      const posColors = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
       const safeName = name.replace(/"/g, '&quot;');
       // Small headshot lifts scannability on a long ownership list. Lazy-loaded;
       // hidden cleanly via onerror if the URL is missing or 404s.
@@ -83820,7 +83802,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       html += `<div onclick="window._udToggleExpRow(this.parentNode.getAttribute('data-udexp-row'))" style="display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer;transition:background .12s" onmouseover="this.style.background='rgba(255,255,255,.02)'" onmouseout="this.style.background='transparent'">`;
       html += `<div style="width:24px;text-align:center;font-size:.6875rem;color:var(--text2)"><span class="udexp-caret" style="display:inline-block;transition:transform .12s">▸</span> ${idx + 1}</div>`;
       html += headshotHtml;
-      html += `<span style="font-size:.6875rem;padding:1px 4px;border-radius:3px;background:${posColors[info.pos] || 'var(--text2)'}20;color:${posColors[info.pos] || 'var(--text2)'};font-weight:600">${info.pos}</span>`;
+      html += `<span style="font-size:.6875rem;padding:1px 4px;border-radius:3px;background:${_posTint(info.pos, 13)};color:${_POS_COLOR[info.pos] || 'var(--text2)'};font-weight:600">${info.pos}</span>`;
       html += `<div style="flex:1;min-width:0">`;
       html += `<div style="font-size:.78rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span onclick="event.stopPropagation();window._mtOpenCardByName('${String(name).replace(/\\/g, '').replace(/"/g, '').replace(/'/g, "\\'")}')" title="Open player card — click anywhere else on the row to expand drafts" style="cursor:pointer">${_esc(name)}</span> <span style="font-weight:400;color:var(--text2);font-size:.6875rem">${_esc(_udTeamNow(name, info.pos, info.team))}</span></div>`;
       html += `<div style="display:flex;align-items:center;gap:6px;margin-top:2px">`;
@@ -83977,11 +83959,11 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
       topCo.forEach(([coName, count]) => {
         const coInfo = data.players[coName];
         const pos = coInfo ? coInfo.pos : '';
-        const posColor = { QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' }[pos] || 'var(--text2)';
+        const posColor = _POS_COLOR[pos] || 'var(--text2)';
         const pctWithThis = Math.round((count / totalDraftsWithPlayer) * 100);
         const safeCoName = String(coName).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
         h += `<button onclick="event.preventDefault();event.stopPropagation();window._udDrillToPlayer('${safeCoName}')" style="padding:5px 9px;background:var(--surface);border:1px solid var(--border);border-radius:6px;font-size:.7rem;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:border-color .12s,background .12s" onmouseover="this.style.borderColor='var(--accent)';this.style.background='rgba(245,158,11,.06)'" onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--surface)'">`;
-        h += `<span style="font-size:.6875rem;padding:1px 4px;border-radius:3px;background:${posColor}25;color:${posColor};font-weight:700">${pos}</span>`;
+        h += `<span style="font-size:.6875rem;padding:1px 4px;border-radius:3px;background:${_posTint(pos, 15)};color:${posColor};font-weight:700">${pos}</span>`;
         h += `<span style="color:var(--text);font-weight:600">${_esc(coName)}</span>`;
         h += `<span style="color:var(--text2);font-size:.6875rem">${count}× &middot; ${pctWithThis}%</span>`;
         h += `</button>`;
@@ -84149,7 +84131,7 @@ window._mtGetPlayoffSosWeekly = _mtGetPlayoffSosWeekly;
   window._udFilterExposurePos = function(pos) {
     window._udExpPosFilter = pos;
     // Update button styles
-    const posFilterColors = { ALL: 'var(--accent)', QB: '#ef4444', RB: '#22c55e', WR: '#3b82f6', TE: '#f59e0b' };
+    const posFilterColors = { ALL: 'var(--accent)', ..._POS_COLOR };
     document.querySelectorAll('[data-udposfilter]').forEach(btn => {
       const p = btn.dataset.udposfilter;
       const active = p === pos;

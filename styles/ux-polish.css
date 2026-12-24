@@ -38,15 +38,13 @@ html:not(.mff-starting) #bootRank header{visibility:hidden}
 #bootRank p .boot-face{width:28px;margin-right:-1px}
 #bootRank p>:nth-child(3){flex:1;min-width:0;padding-right:19px;text-align:left}
 #bootRank p small{display:block;margin-top:2px;color:var(--text2);font-weight:400;font-size:11.52px}
-#bootRank em{width:42px;font-style:normal;font-size:11px;letter-spacing:.44px;color:#86efac}
-#bootRank em.WR{color:#93c5fd}
-#bootRank em.TE{color:#fcd34d}
+#bootRank em{width:42px;font-style:normal;font-size:11px;letter-spacing:.44px;color:var(--rb)}
+#bootRank em.WR{color:var(--wr)}
+#bootRank em.TE{color:var(--te)}
 #bootRank strong{width:57px;font-weight:600;color:#4ade80}
 #bootRank strong+strong{width:40px;font-size:12.48px;color:var(--text2)}
 #bootRank strong small{margin-top:0;font-size:10.56px;letter-spacing:.37px;text-transform:uppercase}
-[data-theme=light] #bootRank :is(em,strong:not(strong+strong)){color:var(--rb)}
-[data-theme=light] #bootRank em.WR{color:var(--wr)}
-[data-theme=light] #bootRank em.TE{color:var(--te)}
+[data-theme=light] #bootRank strong:not(strong+strong){color:var(--rb)}
 @media(max-width:369px){
   #bootRank p{gap:3px;padding:7px 6px}
   #bootRank p>b{width:22px;margin-right:16px}
@@ -140,11 +138,6 @@ html:not([data-theme=light]) .ds-pos{filter:brightness(1.3)}
   /* 7. Rankings: search, help, premium and sign in share one row, so players start higher. */
   body #pageRankings .controls .search-box:not(#x){flex:1 1 90px;min-width:90px}
   #pageRankings .controls #globalAuthBar{gap:6px}
-  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.QB) .pos-rank-cell{color:var(--qb)}
-  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.RB) .pos-rank-cell{color:var(--rb)}
-  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.WR) .pos-rank-cell{color:var(--wr)}
-  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.TE) .pos-rank-cell{color:var(--te)}
-  [data-theme=light] #pageRankings #tbody tr:has(.pos-badge.K) .pos-rank-cell{color:var(--text2)}
   /* Open filters: "TOP" and its box stay together instead of splitting over two lines. */
   body.rnk-mob-ctl-open #rnkFilterRows .pos-filters:has(#rankTopNInput)::after{content:"";order:1;flex:0 0 100%;height:0}
   body.rnk-mob-ctl-open #rnkFilterRows :is(#rankTopNLbl,#rankTopNInput){order:2}

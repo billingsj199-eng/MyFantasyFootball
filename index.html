@@ -107,12 +107,12 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-22-flex" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-24-poscolors" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-23-fillins" as="script">
+<link rel="preload" href="app.js?v=2026-12-24-poscolors" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -123,7 +123,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-23c" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-23-1744" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-22-flex">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-24-poscolors">
 <link rel="stylesheet" href="styles/rank-views.css?v=2026-12-22-draftfit">
 <link rel="stylesheet" href="styles/dst-matchups.css?v=2026-12-22-dstranks2">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-matchcard1">
@@ -390,7 +390,7 @@ document.addEventListener('DOMContentLoaded', function(){ if (window._fbBootAuth
   if(/[?&]embed=/.test(location.search))return;
   c.add('boot');if(/^#?\/?(home)?$/.test(location.hash))c.add('boot-home');
 })(document.documentElement.classList)</script>
-<link rel="stylesheet" href="styles/ux-polish.css?v=2026-12-22-ux1">
+<link rel="stylesheet" href="styles/ux-polish.css?v=2026-12-24-poscolors">
 </head>
 <body>
 <div class="noise"></div>
@@ -1345,12 +1345,12 @@ CLEAR ALL
     #pageRankings tbody tr td:nth-child(4){display:none!important}
     /* Position rank ("WR6") — colour-coded chip, position-tinted background */
     #pageRankings tbody .pos-rank-cell{flex:0 0 auto;font-size:.6875rem;font-weight:700;font-family:'DM Sans',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:2px 5px!important;min-width:26px;text-align:center!important;border-radius:4px;line-height:1.1}
-    #pageRankings tbody tr:has(.pos-badge.QB) .pos-rank-cell{background:rgba(239,68,68,.18);color:#fca5a5}
-    #pageRankings tbody tr:has(.pos-badge.RB) .pos-rank-cell{background:rgba(34,197,94,.18);color:#86efac}
-    #pageRankings tbody tr:has(.pos-badge.WR) .pos-rank-cell{background:rgba(59,130,246,.18);color:#93c5fd}
-    #pageRankings tbody tr:has(.pos-badge.TE) .pos-rank-cell{background:rgba(245,158,11,.18);color:#fcd34d}
-    #pageRankings tbody tr:has(.pos-badge.K) .pos-rank-cell{background:rgba(148,163,184,.18);color:#cbd5e1}
-    #pageRankings tbody tr:has(.pos-badge.DST) .pos-rank-cell{background:rgba(148,163,184,.18);color:#cbd5e1}
+    #pageRankings tbody tr:has(.pos-badge.QB) .pos-rank-cell{background:var(--qb-bg);color:var(--qb)}
+    #pageRankings tbody tr:has(.pos-badge.RB) .pos-rank-cell{background:var(--rb-bg);color:var(--rb)}
+    #pageRankings tbody tr:has(.pos-badge.WR) .pos-rank-cell{background:var(--wr-bg);color:var(--wr)}
+    #pageRankings tbody tr:has(.pos-badge.TE) .pos-rank-cell{background:var(--te-bg);color:var(--te)}
+    #pageRankings tbody tr:has(.pos-badge.K) .pos-rank-cell{background:var(--elev-2);color:var(--text2)}
+    #pageRankings tbody tr:has(.pos-badge.DST) .pos-rank-cell{background:var(--elev-2);color:var(--text2)}
     /* ADP and PROJ — value on top, tiny label below, Underdog-style */
     #pageRankings tbody .adp-cell,
     #pageRankings tbody .ppg-proj-cell{
@@ -4972,7 +4972,7 @@ Only 2026 class prospects are updated. Values outside 0–10 are flagged.</div>
 .tla-row.tla-hd .tla-cell + .tla-cell{border-left-color:transparent}
 .tla-slot{text-align:center;font-family:'DM Sans',sans-serif;font-weight:600;font-size:.6875rem;color:var(--text2)}
 .tla-pos{font-size:.6875rem;font-weight:700;padding:0 4px;border-radius:3px;color:var(--text2);background:rgba(148,163,184,.12)}
-.tla-pos.QB{color:#ef4444;background:rgba(239,68,68,.12)}.tla-pos.RB{color:#22c55e;background:rgba(34,197,94,.12)}.tla-pos.WR{color:#3b82f6;background:rgba(59,130,246,.12)}.tla-pos.TE{color:#f59e0b;background:rgba(245,158,11,.12)}.tla-pos.K{color:#a855f7;background:rgba(168,85,247,.12)}
+.tla-pos.QB{color:var(--qb);background:var(--qb-bg)}.tla-pos.RB{color:var(--rb);background:var(--rb-bg)}.tla-pos.WR{color:var(--wr);background:var(--wr-bg)}.tla-pos.TE{color:var(--te);background:var(--te-bg)}.tla-pos.K,.tla-pos.DST{color:var(--text2);background:var(--elev-2)}
 .tla-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--text)}
 .tla-name[data-tlcard]{cursor:pointer}
 .tla-tag{font-size:.625rem;font-weight:700;letter-spacing:.04em;padding:0 4px;border-radius:3px;white-space:nowrap}
@@ -5198,9 +5198,9 @@ Additional ADP sources require a <span class="md-premium-link" id="mdAdpPremiumL
 <div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--wr-bg);color:var(--wr)">WR</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="WR" aria-label="Remove WR slot">−</button><span class="md-step-val md-lu-val" data-lupos="WR">2</span><button class="md-step-btn md-lu-inc" data-lupos="WR" aria-label="Add WR slot">+</button></div></div>
 <div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--te-bg);color:var(--te)">TE</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="TE" aria-label="Remove TE slot">−</button><span class="md-step-val md-lu-val" data-lupos="TE">1</span><button class="md-step-btn md-lu-inc" data-lupos="TE" aria-label="Add TE slot">+</button></div></div>
 <div class="md-lineup-slot"><span class="md-ls-pos" style="background:rgba(245,158,11,.12);color:var(--accent)">FLEX</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="FLEX" aria-label="Remove FLEX slot">−</button><span class="md-step-val md-lu-val" data-lupos="FLEX">1</span><button class="md-step-btn md-lu-inc" data-lupos="FLEX" aria-label="Add FLEX slot">+</button></div></div>
-<div class="md-lineup-slot" id="mdSflexSlot"><span class="md-ls-pos" style="background:rgba(168,85,247,.1);color:#a855f7">SFLEX</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="SFLEX" aria-label="Remove SFLEX slot">−</button><span class="md-step-val md-lu-val" data-lupos="SFLEX">0</span><button class="md-step-btn md-lu-inc" data-lupos="SFLEX" aria-label="Add SFLEX slot">+</button></div></div>
-<div class="md-lineup-slot" id="mdKSlot"><span class="md-ls-pos" style="background:rgba(245,158,11,.12);color:var(--accent)">K</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="K" aria-label="Remove K slot">−</button><span class="md-step-val md-lu-val" data-lupos="K">1</span><button class="md-step-btn md-lu-inc" data-lupos="K" aria-label="Add K slot">+</button></div></div>
-<div class="md-lineup-slot" id="mdDstSlot"><span class="md-ls-pos" style="background:rgba(107,114,128,.12);color:#6b7280">D/ST</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="DST" aria-label="Remove DST slot">−</button><span class="md-step-val md-lu-val" data-lupos="DST">1</span><button class="md-step-btn md-lu-inc" data-lupos="DST" aria-label="Add DST slot">+</button></div></div>
+<div class="md-lineup-slot" id="mdSflexSlot"><span class="md-ls-pos" style="background:color-mix(in srgb,var(--accent-pink) 12%,transparent);color:var(--accent-pink)">SFLEX</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="SFLEX" aria-label="Remove SFLEX slot">−</button><span class="md-step-val md-lu-val" data-lupos="SFLEX">0</span><button class="md-step-btn md-lu-inc" data-lupos="SFLEX" aria-label="Add SFLEX slot">+</button></div></div>
+<div class="md-lineup-slot" id="mdKSlot"><span class="md-ls-pos" style="background:var(--elev-2);color:var(--text2)">K</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="K" aria-label="Remove K slot">−</button><span class="md-step-val md-lu-val" data-lupos="K">1</span><button class="md-step-btn md-lu-inc" data-lupos="K" aria-label="Add K slot">+</button></div></div>
+<div class="md-lineup-slot" id="mdDstSlot"><span class="md-ls-pos" style="background:var(--elev-2);color:var(--text2)">D/ST</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="DST" aria-label="Remove DST slot">−</button><span class="md-step-val md-lu-val" data-lupos="DST">1</span><button class="md-step-btn md-lu-inc" data-lupos="DST" aria-label="Add DST slot">+</button></div></div>
 <div class="md-lineup-slot"><span class="md-ls-pos" style="background:var(--elev-2);color:var(--text2)">BENCH</span><div class="md-stepper"><button class="md-step-btn md-lu-dec" data-lupos="BN" aria-label="Remove BN slot">−</button><span class="md-step-val md-lu-val" data-lupos="BN">6</span><button class="md-step-btn md-lu-inc" data-lupos="BN" aria-label="Add BN slot">+</button></div></div>
 </div>
 <div class="md-roster-total" id="mdRosterTotal">Roster size: 15 — Rounds will match</div>
@@ -6529,7 +6529,7 @@ window.addEventListener('load', function() {
 <script defer src="data/te_start_ranks.js?v=2026-12-22-1"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-22-draftfit"></script>
-<script defer src="app.js?v=2026-12-23-fillins"></script>
+<script defer src="app.js?v=2026-12-24-poscolors"></script>
 <script defer src="daily-sleepers.js?v=2026-12-18-slrank1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-22-ux1"></script>

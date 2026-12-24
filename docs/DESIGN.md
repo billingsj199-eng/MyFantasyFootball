@@ -30,7 +30,7 @@ Dark is the default and light must work too, so always use the variables, never 
 - One amber-filled button per area. Other buttons are outlined; selected tabs are a neutral raised pill.
 - Stats are color coded by how good they are, using the existing scales (`posFptsColor` for points). Within
   a position use that position's scale; in Flex every position shares one scale.
-- Known exception to clean up, not copy: some pages and dark-mode phones still show TE in yellow.
+- K and D/ST are neutral grey (`--text2`). In `app.js`, take position colors from `_POS_COLOR` and `_posTint()`.
 
 ## Text
 

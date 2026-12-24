@@ -23,6 +23,22 @@ class DraftProjectionTest(unittest.TestCase):
         self.assertEqual(projected_capital(dict(consensus=263)), (None, "outside"))
         self.assertEqual(projected_capital({}), (None, "unlisted"))
 
+    def test_lone_official_mock_far_later_than_board_uses_board(self):
+        # Arch Manning, 2026-12-21: one staff mock 181, big board 21, not in the weekly mock.
+        self.assertEqual(projected_capital(dict(official=181, consensus=21)), (21, "consensus"))
+        self.assertEqual(projected_capital(dict(official=43, consensus=21)), (21, "consensus"))
+        # up to twice as late is normal disagreement: the mock stays
+        self.assertEqual(projected_capital(dict(official=42, consensus=21)), (42, "official"))
+        self.assertEqual(projected_capital(dict(official=84, consensus=49)), (84, "official"))
+
+    def test_late_rule_leaves_every_other_case_alone(self):
+        # the weekly average of mocks still wins over both
+        self.assertEqual(projected_capital(dict(mock_window="1_week", mock=28, official=183, consensus=35)), (28, "weekly"))
+        # earlier than the board, or no usable board rank: the official pick stays
+        self.assertEqual(projected_capital(dict(official=22, consensus=90)), (22, "official"))
+        self.assertEqual(projected_capital(dict(official=181)), (181, "official"))
+        self.assertEqual(projected_capital(dict(official=250, consensus=290)), (250, "official"))
+
 
 if __name__ == "__main__":
     unittest.main()

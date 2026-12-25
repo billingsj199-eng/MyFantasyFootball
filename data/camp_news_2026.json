@@ -1,6 +1,77 @@
 {
-"updated": "2026-12-24T23:15:00Z",
+"updated": "2026-12-25T23:15:01Z",
 "items": [
+{
+"player": "Zach Charbonnet",
+"team": "SEA",
+"pos": "RB",
+"date": "2026-12-25",
+"headline": "Charbonnet (concussion) ruled out for Christmas night vs. Rams",
+"take": "Officially out \u2014 hasn't cleared protocol since the Week 15 hit; Emanuel Wilson is Seattle's lead back tonight.",
+"url": "https://www.seahawks.com/news/week-16-injury-report-rams-at-seahawks",
+"tag": "injury",
+"avail": {
+"k": "out",
+"wk": 16
+},
+"src_type": "team"
+},
+{
+"player": "Emanuel Wilson",
+"team": "SEA",
+"pos": "RB",
+"date": "2026-12-25",
+"headline": "Wilson set as Seahawks' lead back vs. Rams with Charbonnet out (concussion)",
+"take": "Streamable flex/FLEX play tonight in a game Seattle needs to win for playoff seeding.",
+"url": "https://www.seahawks.com/news/week-16-injury-report-rams-at-seahawks",
+"tag": "role",
+"src_type": "team"
+},
+{
+"player": "Josh Jacobs",
+"team": "GB",
+"pos": "RB",
+"date": "2026-12-25",
+"headline": "Jacobs (finger/illness) active for Christmas Day game vs. Bears",
+"take": "Playing through the nagging finger/illness issues \u2014 treat as a normal workhorse start.",
+"url": "https://dknetwork.draftkings.com/2026/12/22/nfl-injury-report-week-16/",
+"tag": "injury",
+"avail": {
+"k": "play",
+"wk": 16
+},
+"src_type": "report"
+},
+{
+"player": "Christian Watson",
+"team": "GB",
+"pos": "WR",
+"date": "2026-12-25",
+"headline": "Watson (quad) active for Christmas Day game vs. Bears",
+"take": "Cleared to play after a limited practice week \u2014 fine as a complementary WR play.",
+"url": "https://dknetwork.draftkings.com/2026/12/22/nfl-injury-report-week-16/",
+"tag": "injury",
+"avail": {
+"k": "play",
+"wk": 16
+},
+"src_type": "report"
+},
+{
+"player": "Chase Brown",
+"team": "CIN",
+"pos": "RB",
+"date": "2026-12-25",
+"headline": "Brown (ankle) trending toward playing Saturday at Colts after full practice-week presence",
+"take": "Went from 'real doubt' earlier in the week to working through practice; still not a lock \u2014 have Samaje Perine ready as a pivot.",
+"url": "https://www.espn.com/nfl/story/_/id/50858667/source-bengals-rb-chase-brown-ankle-sprain",
+"tag": "injury",
+"avail": {
+"k": "doubt",
+"wk": 16
+},
+"src_type": "insider"
+},
 {
 "player": "Darius Cooper",
 "team": "PHI",
@@ -2709,166 +2780,6 @@
 "wk": 13
 },
 "src_type": "insider"
-},
-{
-"player": "Myles Price",
-"team": "MIN",
-"pos": "WR",
-"date": "2026-12-03",
-"headline": "Downgraded to Out (groin) after not practicing Thursday",
-"take": "Minnesota's top return man/garbage-time scorer is off the board this week in return-yardage and best-ball formats.",
-"url": "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill",
-"tag": "injury",
-"avail": {
-"k": "out",
-"wk": 13
-},
-"src_type": "team"
-},
-{
-"player": "James Cook",
-"team": "BUF",
-"pos": "RB",
-"date": "2026-12-03",
-"headline": "Questionable at New England after missing practice with illness",
-"take": "Lead Bills back on the injury report; check Friday's report before trusting him in lineups.",
-"url": "https://www.cbssports.com/nfl/injuries/",
-"tag": "injury",
-"avail": {
-"k": "gtd",
-"wk": 13
-},
-"src_type": "team"
-},
-{
-"player": "DK Metcalf",
-"team": "PIT",
-"pos": "WR",
-"date": "2026-12-03",
-"headline": "Added to injury report, limited Thursday (groin) vs. Texans",
-"take": "No game status yet; Steelers hope he's fine but it's unconfirmed until Friday.",
-"url": "https://sports.yahoo.com/nfl/articles/dk-metcalf-michael-pittman-jr-223405650.html",
-"tag": "injury",
-"src_type": "report"
-},
-{
-"player": "Michael Pittman Jr.",
-"team": "PIT",
-"pos": "WR",
-"date": "2026-12-03",
-"headline": "Added to injury report, limited Thursday (foot) vs. Texans",
-"take": "Joins Metcalf as a second Steelers WR to monitor into Friday's report.",
-"url": "https://sports.yahoo.com/nfl/articles/dk-metcalf-michael-pittman-jr-223405650.html",
-"tag": "injury",
-"src_type": "report"
-},
-{
-"player": "Josh Jacobs",
-"team": "GB",
-"pos": "RB",
-"date": "2026-12-03",
-"headline": "Practices with a protective glove on fractured finger, trending to play Sunday",
-"take": "Promising sign for Green Bay's lead back vs. the Saints; Packers to finalize closer to game day.",
-"url": "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill",
-"tag": "injury",
-"src_type": "team"
-},
-{
-"player": "Justin Herbert",
-"team": "LAC",
-"pos": "QB",
-"date": "2026-12-03",
-"headline": "Upgraded to full practice participation, closing in on concussion clearance",
-"take": "Trending to play Week 13, but still needs final protocol clearance before locking him in.",
-"url": "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill",
-"tag": "injury",
-"src_type": "team"
-},
-{
-"player": "Cam Skattebo",
-"team": "NYG",
-"pos": "RB",
-"date": "2026-12-03",
-"headline": "Missed a second straight practice with a new calf injury",
-"take": "Adds uncertainty to a Giants backfield already watching Malik Nabers' heel; clarity likely waits for Friday.",
-"url": "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill",
-"tag": "injury",
-"src_type": "team"
-},
-{
-"player": "Brock Purdy",
-"team": "SF",
-"pos": "QB",
-"date": "2026-12-03",
-"headline": "Limited again Thursday but team says he's \"on track to play\" Sunday vs. Giants",
-"take": "Trending positive for San Francisco's offense; still worth a Friday check before full confidence.",
-"url": "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill",
-"tag": "injury",
-"avail": {
-"k": "play",
-"wk": 13
-},
-"src_type": "team"
-},
-{
-"player": "Harrison Wallace III",
-"team": "ARI",
-"pos": "WR",
-"date": "2026-12-03",
-"headline": "Newly Questionable (quadriceps) for Sunday vs. Eagles",
-"take": "Deep WR room in Arizona gets thinner into the weekend; speculative add only if active.",
-"url": "https://www.cbssports.com/nfl/injuries/",
-"tag": "injury",
-"avail": {
-"k": "gtd",
-"wk": 13
-},
-"src_type": "report"
-},
-{
-"player": "Colston Loveland",
-"team": "CHI",
-"pos": "TE",
-"date": "2026-12-03",
-"headline": "Officially Out vs. Jaguars; Bears now targeting a Week 16 return",
-"take": "Confirms he's done for Sunday; dynasty stash only, nothing for redraft lineups this week.",
-"url": "https://www.cbssports.com/nfl/injuries/",
-"tag": "injury",
-"avail": {
-"k": "out",
-"wk": 13
-},
-"src_type": "team"
-},
-{
-"player": "Jalen Royals",
-"team": "KC",
-"pos": "WR",
-"date": "2026-12-03",
-"headline": "Ankle (DNP) has him Out for tonight's TNF vs. Rams",
-"take": "Deep Chiefs WR depth piece; minimal fantasy relevance.",
-"url": "https://www.nfl.com/injuries/",
-"tag": "injury",
-"avail": {
-"k": "out",
-"wk": 13
-},
-"src_type": "team"
-},
-{
-"player": "Tee Higgins",
-"team": "CIN",
-"pos": "WR",
-"date": "2026-12-03",
-"headline": "Returns to practice, now Questionable (hamstring, not ankle) at Cleveland",
-"take": "Issue reclassified from the earlier ankle report; trending the right direction for Sunday.",
-"url": "https://www.cbssports.com/nfl/injuries/",
-"tag": "injury",
-"avail": {
-"k": "gtd",
-"wk": 13
-},
-"src_type": "report"
 },
 {
 "player": "Xavier Legette",

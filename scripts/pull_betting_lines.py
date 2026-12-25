@@ -401,7 +401,8 @@ BOOK_ORDER = ('DK', 'FD', 'MGM', 'UD', 'PP')
 STAT_ORDER = ['py', 'pyo', 'pyu', 'ptd', 'ptdo', 'ptdu', 'int', 'into', 'intu',
               'ry', 'ryo', 'ryu', 'rl', 'rlo', 'rlu', 'rtd', 'ra',
               'rec', 'reco', 'recu', 'rcy', 'rcyo', 'rcyu', 'rcl', 'rclo', 'rclu',
-              'rctd', 'rrtd', 'fgm', 'kpts', 'atd', 'atd2', 'atd3']
+              'rctd', 'rrtd', 'fgm', 'fgmo', 'fgmu', 'xpm', 'xpmo', 'xpmu',
+              'kpts', 'kptso', 'kptsu', 'atd', 'atd2', 'atd3']
 
 # WEEKLY pass-TD / INT juice (added 2026-09-24). Nearly every QB's pass-TD
 # line is 1.5 and every INT line 0.5, so the number alone can't separate
@@ -420,7 +421,9 @@ STAT_ORDER = ['py', 'pyo', 'pyu', 'ptd', 'ptdo', 'ptdu', 'int', 'into', 'intu',
 PRICE_KEYS = {'ptd': ('ptdo', 'ptdu'), 'int': ('into', 'intu'),
               'py': ('pyo', 'pyu'), 'ry': ('ryo', 'ryu'),
               'rec': ('reco', 'recu'), 'rcy': ('rcyo', 'rcyu'),
-              'rcl': ('rclo', 'rclu'), 'rl': ('rlo', 'rlu')}
+              'rcl': ('rclo', 'rclu'), 'rl': ('rlo', 'rlu'),
+              'fgm': ('fgmo', 'fgmu'), 'xpm': ('xpmo', 'xpmu'),
+              'kpts': ('kptso', 'kptsu')}
 # TD-count ladders: which key a "N+ TDs" market lands in (1+ = anytime).
 TD_LADDER_KEYS = {1: 'atd', 2: 'atd2', 3: 'atd3'}
 
@@ -439,6 +442,8 @@ def _set_prices(stats, stat, over, under):
     keys = PRICE_KEYS.get(stat)
     over, under = _american(over), _american(under)
     if not keys or over is None or under is None:
+        return 0
+    if stat in ('fgm', 'xpm', 'kpts') and min(abs(over), abs(under)) < 100:
         return 0
     stats[keys[0]], stats[keys[1]] = over, under
     return 1
@@ -739,7 +744,7 @@ UD_WEEKLY_STAT_KEYS = {
     'receptions': 'rec', 'receiving_rec': 'rec',  # UD renamed it receiving_rec (v1 board, 2026-09)
     'receiving_long': 'rcl', 'rushing_long': 'rl',  # longest reception / rush (tail shape)
     'rushing_rec_yds': None, 'rush_rec_yds': None,  # combined yds: no clean key
-    'kicking_points': 'kpts', 'field_goals_made': 'fgm',  # kicker boards, if/when UD posts them
+    'kicking_points': 'kpts', 'field_goals_made': 'fgm', 'extra_points_made': 'xpm',
 }
 
 PP_STAT_KEYS = {
@@ -957,6 +962,8 @@ DK_WEEKLY_OU_SUBS = {
     'longest reception o/u': 'rcl', 'longest reception': 'rcl',
     'longest rush o/u': 'rl', 'longest rush': 'rl',
     'kicking points o/u': 'kpts', 'kicking pts o/u': 'kpts',
+    'total kicking points o/u': 'kpts', 'pat made o/u': 'xpm', 'xp made o/u': 'xpm',
+    'extra points made o/u': 'xpm', 'extra points o/u': 'xpm',
     'field goals o/u': 'fgm', 'field goals made o/u': 'fgm', 'fg made o/u': 'fgm',
 }
 
@@ -964,8 +971,8 @@ DK_WEEKLY_OU_SUBS = {
 _DK_MKT_SUFFIX = re.compile(
     r'\s+(?:passing|rushing|receiving)\s+(?:yards|touchdowns)(?:\s+o/u)?$'
     r'|\s+receptions(?:\s+o/u)?$|\s+longest\s+(?:reception|rush)(?:\s+o/u)?$'
-    r'|\s+kicking\s+(?:points|pts)(?:\s+o/u)?$'
-    r'|\s+field\s+goals(?:\s+made)?(?:\s+o/u)?$', re.I)
+    r'|\s+(?:total\s+)?kicking\s+(?:points|pts)(?:\s+o/u)?$'
+    r'|\s+(?:extra\s+points|pat|xp|field\s+goals|fg)(?:\s+made)?(?:\s+o/u)?$', re.I)
 
 
 def pull_dk_weekly_stats(week_by_matchup):

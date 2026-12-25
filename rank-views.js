@@ -32,23 +32,6 @@
     if (r.rookie) b.classList.add('rv-incoming');
     return b;
   }
-  function weekly(host, pack, rows) {
-    host.hidden = !rows.length;
-    if (!rows.length) { host.replaceChildren(); return; }
-    const signature = [pack.year, pack.week, ...rows.map(r => r.name + r.pts)].join('|');
-    if (host.firstChild && host.dataset.view === signature) return;
-    const wasOpen = host.firstChild?.open;
-    host.replaceChildren();
-    host.dataset.view = signature;
-    const {box, info, body} = shell(host, 'weekly', 'TE start ranks · Week ' + pack.week);
-    box.open = !!wasOpen;
-    info.textContent = rows.slice(0, 3).map((r, i) => (i + 1) + '. ' + r.name).join('   ·   ');
-    body.append(node('p', 'rv-caption', 'Half PPR · In-house projections based on routes, blocking, targets and red-zone usage. This pregame list covers available tight ends with a role forecast. The main table keeps its regular projections.'));
-    const grid = node('div', 'rv-grid');
-    rows.forEach((r, i) => grid.append(card(r, String(i + 1), r.pts.toFixed(1), r.tm + ' · TE')));
-    const missing = pack.missingTeams?.length ? ' No role estimates for ' + pack.missingTeams.join(' or ') + '.' : '';
-    body.append(grid, node('p', 'rv-caption', 'Role estimates as of ' + pack.asOf + '.' + missing + ' Players drop off when ruled out or when live scoring begins.'));
-  }
   // This selector belongs to the private panel. It never mutates the global scoring controls.
   function draftSettings(size, repaint) {
     const engine=window.MffDraftFormat;
@@ -341,5 +324,5 @@
     }
     box.updateBoard(rows, label, isSim, context);
   }
-  window.MffRankViews = { weekly, draft };
+  window.MffRankViews = { draft };
 })();

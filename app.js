@@ -9279,6 +9279,29 @@ window._weeklyOutHeldIn = function(d, wk) {
   if (typeof _isOffseasonNow === 'function' && _isOffseasonNow()) return false;
   return window._weeklyAutoOutCall(d, wk);
 };
+// IS HE OUT THIS WEEK (Jack 2026-12-25: "we either have them at 0 for out or what their projection is if they play")?
+// The one answer behind every weekly number (_simProjRow, _weeklyAdjustPpg):
+//   'out' = 0 points: ruled out by the NFL, IR / PUP / suspended, or on Jack's ASSUME OUT list
+//   'in'  = our own odds have him under 50%, but nobody ruled him out: the number he gets if he plays
+//   ''    = nothing to decide, his number stands. Questionable alone never lowers it.
+// mt = home, My Teams and Start/Sit (Jack 2026-10-09): Jack's list does not count there and Doubtful is out.
+// A game that has started keeps its pregame number, so a player hurt in it does not drop to 0 afterwards.
+window._weekCall = function(d, wk, mt) {
+  if (!d || d.s === 'DST' || d._retired) return '';
+  if (d._qbOutWeek === wk || d._skillOutWeek === wk || d._kOutWeek === wk) return 'out';
+  if (!mt && window._weeklyAssumedOut(d.n, wk)) return 'out';
+  const t = String(d.inj || '').toLowerCase(), ru = window._simAvailFor(d.n, wk);
+  if ((!t && !ru) || (typeof _isOffseasonNow === 'function' && _isOffseasonNow())) return '';
+  const started = () => {
+    const live = typeof window._liveKickedTeams === 'function' ? window._liveKickedTeams(wk) : null;
+    return !!(live && live.has(teamAbbr(d.t))) || (+((window.SIM_PROJ_2026 || {}).currentWeek) === +wk && _ivKicked(d, null));
+  };
+  if (/\bir\b|\bpup\b|suspend|out for season|season.?ending/.test(t)) return started() ? '' : 'out';
+  if (!mt && window._weeklyOutHeldIn(d, wk)) return 'in';
+  if ((mt && /doubtful/.test(t)) || (/\bout\b/.test(t) && window._weeklyOutConfirmed(d, wk))) return started() ? '' : 'out';
+  if (!ru || !ru.out || window._weeklyActivated(d.n, wk)) return '';
+  return mt && (window._weeklyOutFrozen(wk) || /questionable/.test(t)) ? 'in' : 'out';
+};
 window._weeklyAssumeOutApply = function(map) {
   map = (map && typeof map === 'object') ? map : {};
   if (JSON.stringify(map) === JSON.stringify(window._weeklyAssumeOutMap)) return false;
@@ -15081,37 +15104,11 @@ function _sim2027IsAdmin() {
 function _is27() { return currentVersion === 'sim27' || currentVersion === 'jacks27'; }
 // The version whose boards a card opened for another format reads: the 2027 versions only have their own two.
 function _cardBoardVer() { return _is27() ? (_s27.prev && _s27.prev.version) || 'consensus' : currentVersion; }
-// Additional views never write to the user's ordering, scoring or saved tiers.
+// The draft board never writes to the user's ordering, scoring or saved tiers.
 function _renderExtraRankViews() {
   const views = window.MffRankViews;
   if (!views) return;
   const open = d => openPlayerCard(d);
-  const teHost = document.getElementById('teStartBoard');
-  const pack = window.MFF_TE_STARTS, sp = window.SIM_PROJ_2026;
-  const wk = +(window._weeklyActiveWeek || window._weeklyPublishedWeek || 0);
-  const weekly = currentMode === 'weekly' && filter === 'TE' && !window._injOnly &&
-    pack && wk === pack.week && sp && pack.year === sp.season && sp.weeks?.[wk];
-  if (teHost && weekly) {
-    const byName = Object.create(null);
-    for (const d of D) {
-      if (d.s === 'TE' && !d._retired) byName[_campNewsNorm(d.n)] = d;
-    }
-    _foldSimAliases(byName);
-    const rows = [];
-    for (const [name, tm, pts] of pack.rows) {
-      const d = byName[_campNewsNorm(name)];
-      if (!d || teamAbbr(d.t) !== tm || sp.teamOf?.[name] !== tm ||
-          window._weeklyAssumedOut?.(d.n, wk) || window._weeklyAssumedOut?.(name, wk) ||
-          window._irIsOut?.(d.n) || _rankWeekScore(d, wk)) continue;
-      const base = _simProjRow(d, wk);
-      if (!(base?.[0] > 0) || window._simAvailFor?.(d.n, wk)?.out) continue;
-      rows.push({ name, tm, pts, open: () => open(d) });
-    }
-    views.weekly(teHost, pack, rows);
-  } else if (teHost && !teHost.hidden) {
-    teHost.hidden = true;
-    teHost.replaceChildren();
-  }
   // Jack's draft board: inside the tab, destroyed together with it on close or sign-out, and only
   // while it is open (OPTIONS > DRAFT BOARD, _s27DraftBoard).
   const host = document.getElementById('sim2027Bar');
@@ -16922,16 +16919,15 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       if (d._kReplacement !== +wk && d._qbReplacement !== +wk && (!row || !(row.h > 0 || row.p > 0))) return true;
     }
     if (typeof _simProjRow === 'function') {
-      const sr = _simProjRow(d, wk);
+      const sr = _simProjRowSim(d, wk);
       if (sr && sr[0] === 0 && sr[1] === 0) return true;
     }
     return false;
   };
 
   // Weekly PROJ PPG. Priority order:
-  //   1. Ruled-out players (IR/PUP/SUS, or an Out CONFIRMED for this week by
-  //      _weeklyOutConfirmed) -> 0; Doubtful -> half; unconfirmed Out -> x0.75.
-  //      Skipped in the offseason where lingering 2025 tags would wrongly zero players.
+  //   1. Out this week (window._weekCall) -> 0. Everyone else gets the full
+  //      number he is projected for if he plays (Jack 2026-12-25).
   //   2. DST: season proj (or Clay own-defense-rank baseline) ± the
   //      OPPONENT's implied total — the generic factors don't apply.
   //   3. Posted weekly prop board (UD/PP via _weeklyPropLinesFor): score the
@@ -16960,47 +16956,15 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
     const entry = sched[wk];
     if (!entry) return basePpg;
     if (entry.bye) { _tag('bye'); return 0; }
-    if (d._qbOutWeek === wk || d._skillOutWeek === wk) { _tag('out'); return 0; }
-    if (!_mt && typeof window._weeklyAssumedOut === 'function' && window._weeklyAssumedOut(d.n, wk)) { _tag('out'); return 0; }
-    const _held = !_mt && typeof window._weeklyOutHeldIn === 'function' && window._weeklyOutHeldIn(d, wk);
-    // Injury gate (in-season only — offseason tags are stale)
-    let injMult = 1;
-    const _offseason = (typeof _isOffseasonNow === 'function') ? _isOffseasonNow() : false;
-    if (!_offseason && d.inj) {
-      const t = String(d.inj).toLowerCase();
-      if (/\bir\b|\bpup\b|suspend|out for season|season.?ending/.test(t)) { _tag('out'); return 0; }
-      // Sleeper "Out" lingers from Sunday's inactives (and Monday news) until
-      // the Wednesday report — the Tue 07:00 week seed was zeroing Nacua /
-      // Jefferson / Collins / Evans and sinking them under the 0.3-proj tail.
-      // Jack 2026-09-30: anyone at least Questionable ranks in projection
-      // order; he moves the non-players out himself. So an Out tag only
-      // zeroes when something week-scoped agrees (_weeklyOutConfirmed);
-      // otherwise it is treated like Questionable + DNP (the engine's
-      // 'out-unconfirmed' x0.75 on the fallback paths; sim rows already
-      // price it).
-      if (/\bout\b/.test(t)) {
-        if (_held) injMult = 1;
-        else if (window._weeklyOutConfirmed(d, wk)) { _tag('out'); return 0; }
-        else injMult = 0.75;
-      } else if (/doubtful/.test(t)) {
-        if (_mt) { _tag('out'); return 0; }
-        injMult = 0.5;
-      }
-    }
-    // FROZEN WEEK (window._weeklyOutHeldIn): not on Jack's list = playing — his if-active sim row, not the zeroed one
-    if (_held && typeof window._simHeldInRow === 'function') {
-      const _hr = window._simHeldInRow(d, wk);
-      const _hv = _hr && _hr[scoringFmt === 'ppr' ? 1 : scoringFmt === 'std' ? 2 : 0];
-      if (typeof _hv === 'number' && isFinite(_hv) && _hv > 0) { _tag('sim'); return _hv; }
-    }
+    // Out = 0 (window._weekCall). Nobody is lowered for being Questionable or Doubtful: he is in or he is out. Sleeper's
+    // "Out" lingers from Sunday's inactives until the Wednesday report, so by itself it does not count (Jack 2026-09-30).
+    if (window._weekCall(d, wk, _mt) === 'out') { _tag('out'); return 0; }
     // SIM-FIRST (Jack 2026-08-26): the Sim Lab weekly export is THE weekly
     // number wherever it has a row — same value as the PROJ column and the
-    // card's 2026 log, all positions. Sim rows already price injuries as of
-    // the last run (daily + 30-min-pre-kickoff), so injMult is NOT re-applied
-    // here (the hard-zero gate above still catches statuses fresher than the
-    // last run). Everything below is fallback for players without a sim row.
+    // card's 2026 log, all positions. Everything below is fallback for
+    // players without a sim row.
     if (typeof _simProjRow === 'function') {
-      const _sr = _simProjRow(d, wk, _mt ? window._qsInjFlip(d.n, wk) : undefined);
+      const _sr = _simProjRow(d, wk, _mt ? window._qsInjFlip(d.n, wk) : undefined, _mt);
       if (_sr) {
         const _sv = _sr[scoringFmt === 'ppr' ? 1 : scoringFmt === 'std' ? 2 : 0];
         if (typeof _sv === 'number' && isFinite(_sv)) { _tag('sim'); return _sv; }
@@ -17033,7 +16997,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       const oppTT = window._weeklyOppTeamTotalFor(d.t);
       if (oppTT != null) dv = 0.781 * dv + 8.076 - 0.2984 * oppTT;
       _tag('dst');
-      return Math.round(Math.max(1, dv * injMult) * 10) / 10;
+      return Math.round(Math.max(1, dv) * 10) / 10;
     }
     // Kickers: per the 2026-08 correlate study, the only matchup signals that
     // move a kicker week are THIS game's implied total and the roof — the
@@ -17049,7 +17013,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       const venueIndoor = _K_INDOOR[entry.home ? abbr : entry.opp] ? 1 : 0;
       kv += 0.45 * (venueIndoor - _kIndoorShare(abbr));
       _tag('kicker');
-      return Math.round(Math.max(2, Math.min(14, kv * injMult)) * 10) / 10;
+      return Math.round(Math.max(2, Math.min(14, kv)) * 10) / 10;
     }
     // Props-first: score the posted weekly lines directly. Requires a Clay
     // projection as the fill source for stats the books don't post (weekly
@@ -17082,7 +17046,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       }
       const pts = pick('py') / 25 - pick('int') * 2 + pick('ptd') * 4
         + pick('ry') / 10 + pick('rcy') / 10 + pick('rec') * recMult + rrtd * 6;
-      if (isFinite(pts)) { _tag('props'); return Math.round(pts * injMult * 10) / 10; }
+      if (isFinite(pts)) { _tag('props'); return Math.round(pts * 10) / 10; }
     }
     // Consensus weekly projection (data/weekly_projections.js, Sleeper —
     // Phase J of the daily job). Real per-week numbers for the players the
@@ -17107,7 +17071,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
         const v = scoringFmt === 'ppr' ? row.p : scoringFmt === 'std' ? row.s : row.h;
         if (typeof v === 'number' && isFinite(v)) {
           _tag('consensus');
-          return Math.round(v * injMult * 10) / 10;
+          return Math.round(v * 10) / 10;
         }
       }
     }
@@ -17148,7 +17112,7 @@ window._JSMODEL_ADMIN_EMAILS = _JSMODEL_ADMIN_EMAILS;
       oppFactor = Math.max(0.85, Math.min(1.15, oppFactor));
     }
     _tag('heuristic');
-    return Math.round(basePpg * ttFactor * oppFactor * injMult * 10) / 10;
+    return Math.round(basePpg * ttFactor * oppFactor * 10) / 10;
   };
 
   // Track the published week separately from admin's editing selection.
@@ -19245,16 +19209,25 @@ function _foldSimAliases(idx) {
 // inj.pl for this week's game-status read when m === pl), so a 40% week showed 40% of a game. Un-blend each such row
 // at load: odds >= 50% = assumed playing at his full if-active projection (row / odds), below = out (0, no boom/bust).
 // Boom/bust on a playing row still carries the engine's blended odds. Rows for games already kicked off are left alone.
+// 2026-12-25 (Jack: "we either have them at 0 for out or what their projection is if they play"): the same for two kinds of
+// player it used to miss: a practice-report read (m = odds x playing hurt) and a teammate inside the in/out runs (SP.qs),
+// whose number there was still scaled by his OWN odds: Gibbs read 21.9 at 93% instead of 23.5.
 (function _binarySimAvailability() {
   const SP = window.SIM_PROJ_2026;
   if (!SP || !SP.weeks || !SP.inj) return;
   const cur = +SP.currentWeek || 1;
+  const runs = {}, listed = new Set();
+  const teams = (SP.qs && +SP.qs.wk === cur && SP.qs.teams) || {};
+  Object.keys(teams).forEach(tm => {
+    (teams[tm].q || []).forEach(n => listed.add(n));
+    Object.keys(teams[tm].v || {}).forEach(n => { runs[n] = teams[tm].v; });
+  });
   // _simAvailRule[name][wk] = {out, full}: which rows this rule decided and the full if-active row, so ACTIVATE can put
   // a rule-out player in at full workload and the questionable combos (_qsMask) default to the same call.
   const R = window._simAvailRule = {};
   const fix = (k, w, q) => {
     const row = SP.weeks[w] && SP.weeks[w][k];
-    if (!row || !(q > 0 && q < 1)) return;
+    if (!row || !(q > 0 && q < 1) || (R[k] && R[k][w])) return;
     const full = [0, 1, 2].map(i => Math.round(row[i] / q * 10) / 10).concat([row[3], row[4]]);
     (R[k] = R[k] || {})[w] = { out: q < 0.5, full: full };
     SP.weeks[w][k] = q < 0.5 ? [0, 0, 0, null, null] : full;
@@ -19262,8 +19235,15 @@ function _foldSimAliases(idx) {
   Object.keys(SP.inj).forEach(k => {
     const r = SP.inj[k];
     if (!r) return;
+    // the share of a full game this week's exported number holds; kf = the same, kept by the export once his game has started
+    const part = r.kf || (r.c && r.c[cur]) || (!r.kd && +r.f === cur && r.m) || 1;
     if (r.c) Object.keys(r.c).forEach(w => { if (+w >= cur) fix(k, w, r.c[w]); });
     if (!r.kd && r.pl > 0 && r.pl < 1 && r.m === r.pl && r.f != null) fix(k, String(r.f), r.pl);
+    if (!(part > 0 && part < 1) || (listed.has(k) && runs[k])) return;   // on a questionable list = already run fully in and fully out
+    const full = x => typeof x === 'number' ? Math.round(x / part * 10) / 10 : x;
+    if (runs[k]) runs[k][k] = runs[k][k].map(full);
+    const row = SP.weeks[cur] && SP.weeks[cur][k];
+    if (row && !(R[k] && R[k][cur])) SP.weeks[cur][k] = [full(row[0]), full(row[1]), full(row[2]), row[3], row[4]];
   });
   window._simBinaryAvail = true;
 })();
@@ -19439,7 +19419,20 @@ document.addEventListener('click', function(ev) {
   ev.preventDefault(); ev.stopPropagation();
   window._seasonScenSet(b.getAttribute('data-sscen'), b.getAttribute('data-sscen-sel') || '');
 }, true);
-function _simProjRow(d, wk, flip) {
+// The number for one week, on every page: 0 when he is out, else what he is projected for if he plays (_weekCall).
+// flip = a what-if on the team card; a player it names is in or out by the flip alone. mt: see _weekCall.
+function _simProjRow(d, wk, flip, mt) {
+  const r = _simProjRowSim(d, wk, flip);
+  if (!r || !d || d.s === 'DST' || +wk !== +(window._weeklyActiveWeek || (window.SIM_PROJ_2026 || {}).currentWeek || 1)) return r;
+  if (flip && !mt && Object.prototype.hasOwnProperty.call(flip, _qsNorm(d.n))) return r;
+  const call = window._weekCall(d, +wk, mt);
+  if (call === 'out') return [0, 0, 0, null, null];
+  if (call !== 'in' || r[0] || r[1] || r[2]) return r;
+  const full = window._simHeldInRow(d, wk);
+  return full ? [full[0], full[1], full[2], r[3], r[4]] : r;
+}
+// The Sim Lab's row by itself (scenario, ACTIVATE and in/out runs applied), before _weekCall.
+function _simProjRowSim(d, wk, flip) {
   if (d && d.s !== 'DST') {
     const sw = _seasonScenWorld(d.n);
     const v = sw && sw.rows.w && sw.rows.w[wk];
@@ -24288,12 +24281,7 @@ function buildTeamCardView(d) {
   // projections: board state (ASSUMED OUT list) vs this tab's flips
   const hasFlip = Object.keys(flip).length > 0;
   const projOf = (p, useFlip) => {
-    const r0 = _simProjRowRaw(p, wk);
-    if (useFlip && hasFlip && typeof window._qsValue === 'function') {
-      const v = window._qsValue(p.n, wk, flip);
-      if (v) return { v: v[fi], out: v[fi] === 0 && !!r0 && r0[3] == null };
-    }
-    const r = _simProjRow(p, wk);
+    const r = _simProjRow(p, wk, useFlip && hasFlip ? flip : undefined);
     if (!r) return null;
     return { v: r[fi], out: r[fi] === 0 && r[3] == null };
   };
@@ -24790,7 +24778,7 @@ function buildWeeklyCardView(d) {
   try {
     const _qt = (typeof window._qsTeammates === 'function') ? window._qsTeammates(d.n, wk) : null;
     const _fi = rankingScoringFmt === 'ppr' ? 1 : rankingScoringFmt === 'std' ? 2 : 0;
-    if (_qt && _qt.q.length) {
+    if (_qt && _qt.q.length && (_qt.self >= 0 || window._weekCall(d, wk) !== 'out')) {   // he is out himself: no plays / sits numbers
       const nowV = window._qsValue(d.n, wk);
       const aoList = (window._weeklyAssumeOutMap && window._weeklyAssumeOutMap[String(wk)]) || [];
       const rowsQ = [];
@@ -86273,10 +86261,9 @@ function _rsScatter(cfg) {
   function _wkSim(r) {
     const S = window.SIM_PROJ_2026;
     if (!S || !S.weeks) return null;
+    const d = _qsLookupD(_qsNorm(r.n)), shown = d && _simProjRow(d, _wkNum());
+    if (shown) return shown;   // same number as the rankings PROJ
     const v = _wkFind(S.weeks[_wkNum()] || S.weeks[String(_wkNum())], r.n);
-    // questionable in/out list (SIM_PROJ_2026.qs, Jack 2026-10-08) - same number as the rankings PROJ
-    const q = (typeof window._qsValue === 'function') ? window._qsValue(r.n, _wkNum()) : null;
-    if (q) return [q[0], q[1], q[2], Array.isArray(v) ? v[3] : null, Array.isArray(v) ? v[4] : null];
     return Array.isArray(v) ? v : null;
   }
   function _wkProj(r) { const v = _wkSim(r); return v && typeof v[FMT_I[_fmt]] === 'number' && (v[0] || v[1] || v[2]) ? v[FMT_I[_fmt]] : null; }

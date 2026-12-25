@@ -9281,9 +9281,11 @@ window._weeklyOutHeldIn = function(d, wk) {
 };
 // IS HE OUT THIS WEEK (Jack 2026-12-25: "we either have them at 0 for out or what their projection is if they play")?
 // The one answer behind every weekly number (_simProjRow, _weeklyAdjustPpg):
-//   'out' = 0 points: ruled out by the NFL, IR / PUP / suspended, or on Jack's ASSUME OUT list
-//   'in'  = our own odds have him under 50%, but nobody ruled him out: the number he gets if he plays
-//   ''    = nothing to decide, his number stands. Questionable alone never lowers it.
+//   'out'  = 0 points: ruled out by the NFL, IR / PUP / suspended, or on Jack's ASSUME OUT list
+//   'odds' = 0 points too, but only our own odds say so (under 50%): the pages do not call him OUT, and the
+//            CONSENSUS tab keeps the outside sites' numbers for him
+//   'in'   = our own odds have him under 50% and he still counts as playing: the number he gets if he plays
+//   ''     = nothing to decide, his number stands. Questionable alone never lowers it.
 // mt = home, My Teams and Start/Sit (Jack 2026-10-09): Jack's list does not count there and Doubtful is out.
 // A player hurt in this week's game keeps the number he went into it with.
 window._weekCall = function(d, wk, mt) {
@@ -9300,7 +9302,7 @@ window._weekCall = function(d, wk, mt) {
   if (!mt && window._weeklyOutHeldIn(d, wk)) return 'in';
   if ((mt && /doubtful/.test(t)) || (/\bout\b/.test(t) && window._weeklyOutConfirmed(d, wk))) return played() ? '' : 'out';
   if (!ru || !ru.out || window._weeklyActivated(d.n, wk)) return '';
-  return mt && (window._weeklyOutFrozen(wk) || /questionable/.test(t)) ? 'in' : 'out';
+  return mt && (window._weeklyOutFrozen(wk) || /questionable/.test(t)) ? 'in' : 'odds';
 };
 window._weeklyAssumeOutApply = function(map) {
   map = (map && typeof map === 'object') ? map : {};
@@ -19369,7 +19371,7 @@ window._qsInjFlip = function(name, wk) {
   const flip = {};
   (T.q || []).forEach(nm => {
     const k = _qsNorm(nm);
-    flip[k] = window._weekCall(_qsLookupD(k), +wk, true) === 'out';
+    flip[k] = ['out', 'odds'].includes(window._weekCall(_qsLookupD(k), +wk, true));
   });
   return flip;
 };
@@ -19419,7 +19421,7 @@ function _simProjRow(d, wk, flip, mt) {
   if (!r || !d || d.s === 'DST' || +wk !== +(window._weeklyActiveWeek || (window.SIM_PROJ_2026 || {}).currentWeek || 1)) return r;
   if (flip && !mt && Object.prototype.hasOwnProperty.call(flip, _qsNorm(d.n))) return r;
   const call = window._weekCall(d, +wk, mt);
-  if (call === 'out') return [0, 0, 0, null, null];
+  if (call === 'out' || call === 'odds') return [0, 0, 0, null, null];
   if (call !== 'in' || r[0] || r[1] || r[2]) return r;
   const full = window._simHeldInRow(d, wk);
   return full ? [full[0], full[1], full[2], r[3], r[4]] : r;
@@ -24771,7 +24773,7 @@ function buildWeeklyCardView(d) {
   try {
     const _qt = (typeof window._qsTeammates === 'function') ? window._qsTeammates(d.n, wk) : null;
     const _fi = rankingScoringFmt === 'ppr' ? 1 : rankingScoringFmt === 'std' ? 2 : 0;
-    if (_qt && _qt.q.length && (_qt.self >= 0 || window._weekCall(d, wk) !== 'out')) {   // he is out himself: no plays / sits numbers
+    if (_qt && _qt.q.length && (_qt.self >= 0 || !['out', 'odds'].includes(window._weekCall(d, wk)))) {   // he is out himself: no plays / sits numbers
       const nowV = window._qsValue(d.n, wk);
       const aoList = (window._weeklyAssumeOutMap && window._weeklyAssumeOutMap[String(wk)]) || [];
       const rowsQ = [];

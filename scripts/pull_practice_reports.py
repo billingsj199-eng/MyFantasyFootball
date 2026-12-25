@@ -19,6 +19,9 @@ injury layer (Questionable + DNP -> x0.75, NFL Out/Doubtful when Sleeper
 lags). Names are the NFL's display names; the engine matches on its own
 norm() (suffix/punctuation-insensitive).
 
+NFL PLAYOFFS (2026-12-25): the page goes on as /post1 to /post4 with 12, 8, 4 and 2 teams;
+filed as weeks 19 (Wild Card) to 22 (Super Bowl), the numbers sim_lab's engine uses there.
+
 Output: window.PRACTICE_2026 = {updated, week, src, players: {name: {tm, pos,
 inj, pr: 'DNP'|'LP'|'FP'|'', gs: 'Out'|'Doubtful'|'Questionable'|''}}}
 
@@ -286,7 +289,8 @@ def main():
     # ignores a report whose week != the sim week anyway).
     teams = sum(1 for n in re.findall(r'<div class="d3-o-section-sub-title"><span>([^<]*)', r.text)
                 if n.strip() in NICK_TO_ABBR)
-    if teams < 20:
+    page = re.search(r'/injuries/league/\d{4}/(reg|post)(\d+)', r.text)
+    if teams < (2 if page and page.group(1) == 'post' else 20):
         sys.exit(f'!! only {teams} team sections on {URL} — page layout changed? nothing written')
     if not players:
         print(f'no reports posted yet ({teams} teams listed) — nothing written')
@@ -294,12 +298,12 @@ def main():
     week = None
     try:
         st = requests.get(STATE_URL, timeout=20).json()
-        week = int(st.get('week') or 0) if st.get('season_type') == 'regular' else 1
+        week = {'regular': 0, 'post': 18}.get(st.get('season_type'), -99) + int(st.get('week') or 0)
+        week = week if week >= 0 else 1
     except Exception:
         pass
-    m = re.search(r'/injuries/league/(\d{4})/reg(\d+)', r.text)
-    if m:
-        week = int(m.group(2))
+    if page:
+        week = int(page.group(2)) + (18 if page.group(1) == 'post' else 0)
     skill = {n: v for n, v in players.items() if v['pos'] in ('QB', 'RB', 'WR', 'TE', 'K')}
     dnp_q = [n for n, v in skill.items() if v['gs'] == 'Questionable' and v['pr'] == 'DNP']
     outs = [n for n, v in skill.items() if v['gs'] in ('Out', 'Doubtful')]

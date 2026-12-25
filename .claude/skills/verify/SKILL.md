@@ -14,7 +14,7 @@ that holds your change (normally your worktree).
 node .claude/skills/verify/check.cjs look rankings trade
 ```
 
-Name the pages you touched; no names checks all 12 (about a minute). It opens each one signed out on desktop,
+Name the pages you touched; no names checks all 13 (about a minute). It opens each one signed out on desktop,
 phone, phone in light mode and a small phone, and lists script errors, missing files, sideways scroll,
 anything cut off at the edge, text under 11px and small tap targets. The live site is checked at the same time,
 so only problems that are **new** in your copy are listed.
@@ -49,6 +49,7 @@ node .claude/skills/verify/check.cjs tests smoke layout
 | Home | `home daily-home daily-ranks` |
 | My Teams, leagues, Underdog | `myteams my-scores ud-playoffs account-loading` |
 | Trade, Start/Sit, Compare | `tools` |
+| NFL Playoffs | `nfl-playoffs` |
 | Prospects | `prospects site-memory` |
 | Games, trivia, polls | `gameroom game-extras archive blindrank sleepers custom-trivia quiz-friends community` |
 

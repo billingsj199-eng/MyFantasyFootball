@@ -24,7 +24,7 @@ const MODULES = [path.join(ROOT, 'tests', 'node_modules'), path.join(MAIN, 'test
 if (!MODULES) { console.error('Playwright is missing. Run: npm install  (in ' + path.join(MAIN, 'tests') + ')'); process.exit(2); }
 const load = name => require(require.resolve(name, { paths: [MODULES] }));
 
-const PAGES = ['home', 'rankings', 'myteams', 'trade', 'startsit', 'mockdraft', 'draftstrategy', 'prospect', 'compare', 'games', 'trivia', 'account'];
+const PAGES = ['home', 'rankings', 'myteams', 'trade', 'startsit', 'mockdraft', 'draftstrategy', 'prospect', 'compare', 'playoffs', 'games', 'trivia', 'account'];
 const VIEWS = [
   { name: 'desktop', width: 1440, height: 900, theme: 'dark' },
   { name: 'phone', width: 390, height: 844, theme: 'dark' },

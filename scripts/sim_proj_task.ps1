@@ -58,7 +58,7 @@ if (Test-RepoBlocked -Log { param($m) Write-Log $m } -Job 'sim proj export') { e
 
 # Refuse to run over uncommitted work on the target files.
 $Files = @('data/sim_proj_2026.js', 'data/sim_proj_2026.json', 'data/injury_updates.js', 'data/weather_2026.js', 'index.html', 'data/future_totals_2026.js',
-           'data/practice_2026.js', 'data/depth_charts_2026.js', 'data/matchup_edges_2026.js', 'data/proj_why_2026.json')  # the .json twins are gitignored (local-only, like weather_2026.json)
+           'data/practice_2026.js', 'data/depth_charts_2026.js', 'data/matchup_edges_2026.js', 'data/proj_why_2026.json', 'data/playoff_proj_2026.json')  # the .json twins are gitignored (local-only, like weather_2026.json)
 # 2026-12-16: leftovers of an unfinished automatic run are committed instead of blocking every update (Week 13: 3 days stale)
 . (Join-Path $Repo 'scripts\heal_leftovers.ps1')
 $dirty = git status --porcelain -- @Files
@@ -171,6 +171,23 @@ $out = & $Node (Join-Path $SimLab 'export_notes.js') --scoring half --repo $Repo
 Write-Log ("matchup edges: " + (($out -split "`n" | Where-Object { $_ -match 'matchup|failed' } | Select-Object -First 2) -join ' | '))
 }
 
+# 2a2. NFL playoffs (2026-12-25): each team's chance to play every round (build_playoffs.py, ~15 s), then each player's points per
+#      round against the opponents he can meet (the same exporter with --playoffs, ~25 s) -> data/playoff_proj_2026.json for the
+#      #playoffs page. December to the Super Bowl. Non-fatal: after a failure the last numbers stay up.
+$today = Get-Date
+$inPlayoffTime = $today.Month -in 12, 1 -or ($today.Month -eq 2 -and $today.Day -le 15)
+if (-not $held -and $inPlayoffTime -and (Test-Path $OwnPy) -and (Test-Path (Join-Path $SimLab 'build_playoffs.py'))) {
+    $odds = Join-Path $SimLab 'data\playoff_odds_2026.json'
+    $out = & $OwnPy (Join-Path $SimLab 'build_playoffs.py') 2>&1 | Out-String
+    $poExit = $LASTEXITCODE
+    if ($poExit -eq 0) {
+        $out = & $Node (Join-Path $SimLab 'export_site_proj.js') --repo $Repo --playoffs $odds (Join-Path $Repo 'data\playoff_proj_2026.json') 2>&1 | Out-String
+        $poExit = $LASTEXITCODE
+    }
+    Write-Log ("playoff projections (exit $poExit): " + (($out -split "`n" | Where-Object { $_ -match 'playoffs:|Error' } | Select-Object -First 3) -join ' | '))
+    if ($poExit -ne 0) { try { Send-MffAlert -Key 'playoff-projections' -Message 'The NFL playoff projections did not update, the page keeps its last numbers. Details: scripts\sim_proj_log.txt' -CooldownMin 1440 } catch {} }
+}
+
 # 2b. Sim Lab deploy when a per-game lock landed (hosting only — no data
 #     refresh; refresh_data.py already ran in step 1 for this same export).
 if ((Get-SnapSig) -ne $snapBefore) {
@@ -212,6 +229,7 @@ if (-not $changed) {
     if ($html2 -ne $html) { [System.IO.File]::WriteAllText($idx, $html2) }
 
     git add data/sim_proj_2026.js data/sim_proj_2026.json data/injury_updates.js data/weather_2026.js data/future_totals_2026.js index.html data/practice_2026.js data/depth_charts_2026.js data/matchup_edges_2026.js data/proj_why_2026.json   # proj_why: lazy-loaded with ?d= (no ?v= bump); tracked despite the local data/*.json exclude
+    if (Test-Path (Join-Path $Repo 'data\playoff_proj_2026.json')) { git add data/playoff_proj_2026.json }
     git commit -m ('Sim proj auto-export {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'))
     if ($LASTEXITCODE -ne 0) {
         Write-Log "COMMIT FAILED (exit $LASTEXITCODE) - pre-commit guard or git error; nothing pushed"

@@ -57,7 +57,7 @@ async function openBoard(page,{who='admin',week=10,offline=false,presets=null,pa
 const rows=page=>page.locator('#tbody tr[data-idx]');
 const wall=page=>page.locator('#premiumWallRow');
 const heading=page=>page.locator('#whHeading');
-const tabs=page=>page.locator('.mode-tab:visible');
+const tabs=page=>page.locator('.mode-tab:not(#playoffTab):visible');   // the boards; NFL PLAYOFFS beside them opens its own page
 const pills=(page,pos)=>page.locator('#pageRankings .pos-btn[data-pos="'+pos+'"]');
 const model=(page,name)=>page.locator('.version-tab[data-version="'+(name==='jack' ? 'jacks' : 'sims')+'"]');
 const controls=page=>page.click('#rnkMobCtlToggle');

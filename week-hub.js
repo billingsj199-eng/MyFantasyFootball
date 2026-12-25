@@ -826,7 +826,7 @@
         $('pageRankings').scrollTop=0;
         break;
       case 'matchups': case 'lineup': case 'myteams': openTeam(lg,action); break;
-      case 'startsit': case 'trade': case 'mockdraft': case 'draftstrategy': case 'compare': switchPage(action); break;
+      case 'startsit': case 'playoffs': case 'trade': case 'mockdraft': case 'draftstrategy': case 'compare': switchPage(action); break;
     }
     refresh();
   });

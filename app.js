@@ -10219,7 +10219,7 @@ function _premiumWallCardHtml(pol, lead) {
   const card = (icon, title, body, btn) =>
     '<div style="text-align:center;padding:2rem 1rem;background:var(--bg);white-space:normal"><div style="max-width:360px;margin:0 auto;padding:1.5rem;border-radius:12px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2)"><div style="font-size:2rem;margin-bottom:.5rem">' + icon + '</div><div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.3rem;letter-spacing:2px;color:var(--text1);margin-bottom:.5rem">' + title + '</div><div style="font-size:.78rem;color:var(--text2);margin-bottom:1rem;line-height:1.5">' + body + '</div>' + btn + '</div></div>';
   // The card names the board it is on (MFF VALUE used to read "all of Jack's rankings").
-  const what = pol.is27 ? 'the full 2027 Redraft board' : pol.isSims ? 'the full SIM VOR board' : pol.isMffv ? 'the full MFF VALUE board' : 'all of Jack\'s rankings';
+  const what = pol.what ? pol.what : pol.is27 ? 'the full 2027 Redraft board' : pol.isSims ? 'the full SIM VOR board' : pol.isMffv ? 'the full MFF VALUE board' : 'all of Jack\'s rankings';
   if (pol.isMine && !pol.signedIn) return card('&#128221;', 'SIGN IN TO CREATE YOUR RANKINGS', 'Sign in to build and customize your own player rankings, save them to the cloud, and sync across devices.', signInBtn);
   if (pol.isMine) return card('&#128274;', 'UPGRADE TO EDIT BEYOND TOP ' + n, 'Free accounts can rank the top ' + n + ' players in this filter. Upgrade to PRO to build full personalized rankings across every position.', upgradeBtn);
   if (!pol.signedIn) return card('&#128274;', 'UNLOCK FULL RANKINGS', free + 'Create a free account, then upgrade to PRO to see ' + what + '.', signInBtn);
@@ -28791,8 +28791,8 @@ const PAGE_CHUNKS = { research: ['prospect', 'research'], draftstrategy: ['draft
 })();
 
 // === Page Navigation ===
-const pageMap = { home: 'pageHome', rankings: 'pageRankings', compare: 'pageCompare', startsit: 'pageStartSit', games: 'pageGames', trade: 'pageTrade', mockdraft: 'pageMockdraft', account: 'pageAccount', prospect: 'pageProspect', trivia: 'pageTrivia', myteams: 'pageMyTeams', askjack: 'pageAskJack', backtest: 'pageBacktest', draftstrategy: 'pageDraftStrategy', research: 'pageResearch' };
-const anchorMap = { home: 'authAnchorHome', rankings: 'authAnchorRankings', compare: 'authAnchorCompare', startsit: 'authAnchorStartSit', games: 'authAnchorGames', trade: 'authAnchorTrade', mockdraft: 'authAnchorMockdraft', account: 'authAnchorAccount', prospect: 'authAnchorProspect', trivia: 'authAnchorTrivia', myteams: 'authAnchorMyTeams', askjack: 'authAnchorAskJack', backtest: 'authAnchorBacktest', draftstrategy: 'authAnchorDraftStrategy', research: 'authAnchorResearch' };
+const pageMap = { home: 'pageHome', rankings: 'pageRankings', compare: 'pageCompare', startsit: 'pageStartSit', playoffs: 'pagePlayoffs', games: 'pageGames', trade: 'pageTrade', mockdraft: 'pageMockdraft', account: 'pageAccount', prospect: 'pageProspect', trivia: 'pageTrivia', myteams: 'pageMyTeams', askjack: 'pageAskJack', backtest: 'pageBacktest', draftstrategy: 'pageDraftStrategy', research: 'pageResearch' };
+const anchorMap = { home: 'authAnchorHome', rankings: 'authAnchorRankings', compare: 'authAnchorCompare', startsit: 'authAnchorStartSit', playoffs: 'authAnchorPlayoffs', games: 'authAnchorGames', trade: 'authAnchorTrade', mockdraft: 'authAnchorMockdraft', account: 'authAnchorAccount', prospect: 'authAnchorProspect', trivia: 'authAnchorTrivia', myteams: 'authAnchorMyTeams', askjack: 'authAnchorAskJack', backtest: 'authAnchorBacktest', draftstrategy: 'authAnchorDraftStrategy', research: 'authAnchorResearch' };
 function switchPage(page) {
   routeReady=true;
   // Admin-only pages — silently redirect non-admins to home. Trivia is public
@@ -28955,6 +28955,7 @@ function _pageEnterHooks(page) {
   if (page === 'compare') renderCompareGrid();
   // Start/Sit: render on every open — week / lines / sim data may have landed since.
   if (page === 'startsit' && typeof window._sstRender === 'function') window._sstRender();
+  if (page === 'playoffs') _playoffsOpen();
   // Ask Jack (own tab since 2026-11-04): its code rides the myteams chunk, so this
   // no-ops until the chunk lands and switchPage re-runs the hooks.
   if (page === 'askjack' && typeof window._qaRenderPanel === 'function') window._qaRenderPanel();
@@ -28980,6 +28981,20 @@ function _pageEnterHooks(page) {
   }
 }
 window.switchPage = switchPage;
+// NFL PLAYOFFS page (2026-12-25): playoffs.js and its styles are fetched when the page first opens.
+function _playoffsOpen() {
+  if (window._poOpen) { window._poOpen(); return; }
+  if (_playoffsOpen.busy) return;
+  _playoffsOpen.busy = true;
+  const v = '?v=2026-12-25-playoffs1', get = (tag, set) => new Promise((ok, no) => {
+    const el = Object.assign(document.createElement(tag), set, { onload: ok, onerror: () => { el.remove(); no(); } });
+    document.head.appendChild(el);
+  });
+  Promise.all([get('link', { rel: 'stylesheet', href: 'styles/playoffs.css' + v }), get('script', { src: 'playoffs.js' + v })])
+    .then(() => window._poOpen())
+    .catch(() => { document.getElementById('poRoot').textContent = 'Could not load this page. Check your connection and open it again.'; })
+    .finally(() => { _playoffsOpen.busy = false; });
+}
 // Read #<page> from URL on initial load and on hashchange (back/forward).
 (function _initHashRouter() {
   function _applyHash() {
@@ -47703,6 +47718,7 @@ function gameDocFields(doc,keys) {
   // mid-session (sign-in, premium loaders, sign-out).
   window._jacksResubscribe = function() {
     _s27Audience();   // the 2027 copies follow the same status
+    window._poRender?.();   // so does the free part of the NFL playoffs page
     if (!db) return;
     const want = _jacksDocId();
     if (jacksUnsubscribe && want === _jacksSubDocId) return;

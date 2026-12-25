@@ -1,0 +1,75 @@
+/* NFL playoff projections (#playoffs, playoffs.js). Same look as the rankings table: one line per player, tinted numbers. */
+#pagePlayoffs{overflow-y:auto}
+#poRoot button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.po-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.po-head>:first-child{flex:1}
+.po-head h1{font:750 clamp(1.25rem,2.2vw,1.75rem)/1.25 'DM Sans',system-ui,sans-serif;letter-spacing:-.03em;color:var(--text)}
+.po-sub{margin:var(--space-1) 0 var(--space-3);color:var(--text2);font-size:.85rem;line-height:1.45}
+.po-sub span{color:var(--text3);white-space:nowrap}
+.po-seg{display:flex;flex:none;gap:2px;padding:2px;border-radius:8px;background:var(--elev-1);border:1px solid var(--border)}
+#poRoot .po-seg button{min-height:34px;padding:0 14px;border-radius:6px;font-size:.8rem;font-weight:600;color:var(--text2)}
+.po-pills{display:flex;gap:var(--space-1);margin-bottom:var(--space-1);overflow-x:auto;scrollbar-width:none}
+.po-pills::-webkit-scrollbar{display:none}
+.po-pos{margin-bottom:var(--space-3)}
+#poRoot .po-pills button{flex:none;min-height:36px;padding:0 12px;border-radius:8px;font-size:.8rem;font-weight:600;color:var(--text2);white-space:nowrap}
+#poRoot :is(.po-seg,.po-pills) button:hover{color:var(--text)}
+#poRoot :is(.po-seg,.po-pills) button[aria-pressed=true]{background:var(--surface2);color:var(--text);box-shadow:inset 0 0 0 1px var(--border)}
+#poRoot .po-pills .po-tm{margin-left:auto;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.po-wrap{border:1px solid var(--border);border-radius:10px;background:var(--surface);overflow:clip}
+.po-t{width:100%;min-width:0;table-layout:auto;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.po-t th{position:sticky;top:0;z-index:2;height:42px;padding:0 8px;border-bottom:1px solid var(--border-strong);background:var(--surface);color:var(--text2);font-size:.6875rem;font-weight:600;letter-spacing:.04em;text-align:center;white-space:nowrap}
+#poRoot .po-t th button{min-height:40px;padding:0 4px;font-size:inherit;font-weight:inherit;letter-spacing:inherit;text-transform:inherit}
+#poRoot .po-t th button:hover,.po-t th[aria-sort=descending]{color:var(--text)}
+.po-t th[aria-sort=descending] button::after{content:' ▾';color:var(--accent)}
+.po-t td{height:46px;padding:4px 8px;border-bottom:1px solid var(--border);font-size:.85rem;text-align:center;white-space:nowrap}
+.po-t tr:last-child td{border-bottom:0}
+.po-t tbody tr:hover{background:var(--elev-1)}
+.po-t .po-n{width:44px;font-weight:700}
+.po-t .po-who{text-align:left}
+#poRoot .po-man{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;text-align:left}
+.po-man>span{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.po-man b{font-weight:600;font-size:.9rem}
+#poRoot .po-man:hover b{color:var(--accent)}
+.po-man small{color:var(--text3);font-size:.72rem}
+.po-t .po-s{display:none}
+.po-t .po-rk{font-size:.75rem;font-weight:600}
+.po-t .po-tot{font-size:.95rem;font-weight:700}
+.po-t .po-g{color:var(--text2);font-weight:600}
+.po-t .po-pt{font-weight:600;background:color-mix(in srgb,currentColor var(--heat-mix),transparent);box-shadow:inset 0 0 0 1px var(--heat-edge);text-shadow:var(--heat-ink)}
+.po-t td>small{display:block;color:var(--text2);font-size:.6875rem;font-weight:500;text-shadow:none}
+.po-t .po-no{color:var(--text3)}
+.po-t .po-gone{opacity:.5}
+.po-t .po-pc{font-weight:600;background:color-mix(in srgb,var(--green) calc(var(--p)*.24%),transparent);box-shadow:inset 0 0 0 1px var(--heat-edge)}
+.po-out{opacity:.5}
+.po-wall{margin-top:var(--space-3)}
+.po-msg{padding:var(--space-6) 0;color:var(--text2);text-align:center}
+.po-how{margin:var(--space-4) 0 var(--space-5);color:var(--text2);font-size:.82rem;line-height:1.55}
+.po-how summary{min-height:40px;display:flex;align-items:center;cursor:pointer;color:var(--text);font-weight:600}
+.po-how summary::after{content:'▾';margin-left:6px;color:var(--text3)}
+.po-how p{max-width:75ch;margin-bottom:var(--space-2)}
+html:not([data-theme=light]) .po-pt[style*="#b91c1c"]{color:#ef4444!important}
+/* light mode: the darker shades the rankings table uses (ux-polish.css) */
+[data-theme=light] .po-pt:is([style*="#4ade80"],[style*="#22c55e"]){color:#15803d!important}
+[data-theme=light] .po-pt[style*="#60a5fa"]{color:#1d4ed8!important}
+[data-theme=light] .po-pt[style*="#facc15"]{color:#854d0e!important}
+[data-theme=light] .po-pt[style*="#f97316"]{color:#b83a08!important}
+[data-theme=light] .po-pt[style*="#ef4444"]{color:#b91c1c!important}
+@media(max-width:860px){.po-t .po-w{display:none}}
+@media(max-width:600px){
+  #authAnchorPlayoffs{padding:8px 12px 0!important}
+  #poRoot{padding:12px}
+  .po-head>:first-child{flex:1 0 100%}
+  #poRoot .wh-kicker{font-size:.6875rem}
+  #poRoot :is(.po-seg,.po-pills) button{min-height:40px}
+  #poRoot .po-pills button{padding:0 10px}
+  .po-t .po-l{display:none}
+  .po-t .po-s{display:inline}
+  .po-t :is(th,td){padding-inline:3px}
+  #poRoot .po-t th button{padding:0}
+  #poRoot .po-man{gap:8px}
+  .po-man .mff-face{--fs:30px}
+  .po-t th,.po-man b{white-space:normal}
+  .po-t .po-n{width:26px}
+  .po-t .po-who{width:60%}
+  .po-t .po-tot{font-size:1rem}
+}

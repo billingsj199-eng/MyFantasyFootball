@@ -470,6 +470,10 @@ Continue with Google
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
 <span class="nav-label">Trade Calc</span>
 </button>
+      <button class="nav-btn" data-nav-tier="2" data-page="playoffs" data-navgrp="inseason" title="NFL playoff projections" aria-label="NFL Playoffs">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4c0 3 1 5 3.5 5.5M17 6h3c0 3-1 5-3.5 5.5M12 15v4M8 20h8"/></svg>
+<span class="nav-label">NFL Playoffs</span>
+</button>
       <button class="nav-btn" data-nav-tier="2" data-page="compare" data-navgrp="more" title="Compare" aria-label="Compare Players">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/></svg>
 <span class="nav-label">Compare</span>
@@ -548,8 +552,10 @@ Continue with Google
     if(b){location.hash=b.dataset.page;mark(b.dataset.page)}
   });
 })()</script>
-<script>/* Sidebar phase order (2026-10-13): draft group first Feb-Aug, in-season group first Sep-Jan (main.css .nav-draft-phase). 2026-11-09: same window swaps the (in-season by default) title + meta description to draft-season copy. */(function(){var m=new Date().getMonth(),draft=m>=1&&m<=7;document.documentElement.classList.toggle("nav-draft-phase",draft);if(draft&&!/[?&](player|ranks|daily)=/.test(location.search)){document.title="MyFantasyFootball — Dynasty Rankings, Mock Drafts & Prospect Model (Free)";var d=document.querySelector('meta[name="description"]');if(d)d.content="Free dynasty and redraft fantasy football rankings, mock draft simulator, JM prospect model, trade calculator, and ESPN / Sleeper / Yahoo league import. Weekly rankings and start/sit in season."}})();</script>
+<script>/* Sidebar phase order (2026-10-13): draft group first Feb-Aug, in-season group first Sep-Jan (main.css .nav-draft-phase). 2026-11-09: same window swaps the (in-season by default) title + meta description to draft-season copy. */(function(){var m=new Date().getMonth(),draft=m>=1&&m<=7;document.documentElement.classList.toggle("nav-draft-phase",draft);/* NFL Playoffs links: December 1 to February 20 only (the search list skips a page whose nav button is hidden like this) */if(!(m===11||m===0||(m===1&&new Date().getDate()<=20))){document.documentElement.classList.add("no-playoffs");document.querySelector(".nav-btn[data-page=playoffs]").style.display="none"}if(draft&&!/[?&](player|ranks|daily)=/.test(location.search)){document.title="MyFantasyFootball — Dynasty Rankings, Mock Drafts & Prospect Model (Free)";var d=document.querySelector('meta[name="description"]');if(d)d.content="Free dynasty and redraft fantasy football rankings, mock draft simulator, JM prospect model, trade calculator, and ESPN / Sleeper / Yahoo league import. Weekly rankings and start/sit in season."}})();</script>
 
+<!-- Home shows Playoffs only once Rest of season is gone, so the switch never holds three buttons -->
+<style>.no-playoffs :is([data-hub=playoffs],#playoffTab),.mff-embed #playoffTab,[data-hub="period:redraft"]:not([hidden])~[data-hub=playoffs]{display:none!important}</style>
 <!-- Main Content Area -->
 <div class="main-content">
 
@@ -1034,6 +1040,7 @@ PREMIUM ACTIVE
            <div class="home-modes" role="group" aria-label="Rankings period">
              <button data-hub="period:weekly" aria-pressed="true">Weekly</button>
              <button data-hub="period:redraft" aria-pressed="false">Rest of season</button>
+             <button data-hub="playoffs" title="Playoff projections">Playoffs <span aria-hidden="true">↗</span></button>
            </div>
          </div>
          <div class="home-line"><div id="homePositions" role="group" aria-label="Rankings position"></div></div>
@@ -1760,6 +1767,8 @@ CLEAR ALL
      so restoring <button class="mode-tab" data-mode="superflex">SUPERFLEX</button> brings the board back. -->
 <button class="mode-tab" data-mode="dynasty">DYNASTY 1QB</button>
 <button class="mode-tab" data-mode="dynastysf">DYNASTY SF</button>
+<!-- NFL PLAYOFFS: not a board mode, it opens the #playoffs page (playoffs.js). -->
+<button class="mode-tab" id="playoffTab" title="Playoff projections: points in every round, and each team's chance to get there" onclick="switchPage('playoffs')">NFL PLAYOFFS</button>
 <button class="mode-tab" data-mode="weekly" id="weeklyModeTab" style="display:none" title="Weekly rankings — live while a week is published">WEEKLY</button>
 </div>
 <!-- 2027 REDRAFT on (body.sim2027-on): the Model row offers the two 2027 models only (SIM MODEL / JACK'S RANKS),
@@ -2445,6 +2454,12 @@ img.hs-sq{object-view-box:inset(0 0 32% 0)}
 <div class="compare-grid" id="sstGrid"></div>
 <div class="sst-edges" id="sstEdges"></div>
 </div>
+</div>
+
+<!-- NFL PLAYOFFS PAGE (2026-12-25): filled by playoffs.js, fetched when the page first opens (app.js _playoffsOpen) -->
+<div class="page" id="pagePlayoffs">
+<div class="auth-anchor" id="authAnchorPlayoffs"></div>
+<div class="tool-shell" id="poRoot"></div>
 </div>
 
 <!-- Game room -->
@@ -6704,6 +6719,7 @@ window.addEventListener('load', function() {
     { kind: 'page', label: 'My Teams',       page: 'myteams',   hint: 'Sleeper / Underdog imports' },
     { kind: 'page', label: 'Compare',        page: 'compare',   hint: 'Side-by-side player view' },
     { kind: 'page', label: 'Start / Sit',    page: 'startsit',  hint: 'Weekly proj · matchup · Vegas lines' },
+    { kind: 'page', label: 'NFL Playoffs',   page: 'playoffs',  hint: 'Playoff projections + team odds' },
     { kind: 'page', label: 'Trade Calculator', page: 'trade',   hint: 'Evaluate trades' },
     { kind: 'page', label: 'Ask Jack',       page: 'askjack',   hint: 'Premium · weekly start/sit + trade question' },
     { kind: 'page', label: 'Mock Draft',     page: 'mockdraft', hint: 'CPU draft simulator' },

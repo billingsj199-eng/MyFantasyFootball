@@ -9285,20 +9285,20 @@ window._weeklyOutHeldIn = function(d, wk) {
 //   'in'  = our own odds have him under 50%, but nobody ruled him out: the number he gets if he plays
 //   ''    = nothing to decide, his number stands. Questionable alone never lowers it.
 // mt = home, My Teams and Start/Sit (Jack 2026-10-09): Jack's list does not count there and Doubtful is out.
-// A game that has started keeps its pregame number, so a player hurt in it does not drop to 0 afterwards.
+// A player hurt in this week's game keeps the number he went into it with.
 window._weekCall = function(d, wk, mt) {
   if (!d || d.s === 'DST' || d._retired) return '';
   if (d._qbOutWeek === wk || d._skillOutWeek === wk || d._kOutWeek === wk) return 'out';
   if (!mt && window._weeklyAssumedOut(d.n, wk)) return 'out';
   const t = String(d.inj || '').toLowerCase(), ru = window._simAvailFor(d.n, wk);
   if ((!t && !ru) || (typeof _isOffseasonNow === 'function' && _isOffseasonNow())) return '';
-  const started = () => {
-    const live = typeof window._liveKickedTeams === 'function' ? window._liveKickedTeams(wk) : null;
-    return !!(live && live.has(teamAbbr(d.t))) || (+((window.SIM_PROJ_2026 || {}).currentWeek) === +wk && _ivKicked(d, null));
+  const played = () => {
+    const log = _weeklyGameLog(d, wk);
+    return log ? !log.dnp : Number.isFinite(window._liveActualFor?.(d, 'half'));
   };
-  if (/\bir\b|\bpup\b|suspend|out for season|season.?ending/.test(t)) return started() ? '' : 'out';
+  if (/\bir\b|\bpup\b|suspend|out for season|season.?ending/.test(t)) return played() ? '' : 'out';
   if (!mt && window._weeklyOutHeldIn(d, wk)) return 'in';
-  if ((mt && /doubtful/.test(t)) || (/\bout\b/.test(t) && window._weeklyOutConfirmed(d, wk))) return started() ? '' : 'out';
+  if ((mt && /doubtful/.test(t)) || (/\bout\b/.test(t) && window._weeklyOutConfirmed(d, wk))) return played() ? '' : 'out';
   if (!ru || !ru.out || window._weeklyActivated(d.n, wk)) return '';
   return mt && (window._weeklyOutFrozen(wk) || /questionable/.test(t)) ? 'in' : 'out';
 };
@@ -19209,19 +19209,16 @@ function _foldSimAliases(idx) {
 // inj.pl for this week's game-status read when m === pl), so a 40% week showed 40% of a game. Un-blend each such row
 // at load: odds >= 50% = assumed playing at his full if-active projection (row / odds), below = out (0, no boom/bust).
 // Boom/bust on a playing row still carries the engine's blended odds. Rows for games already kicked off are left alone.
-// 2026-12-25 (Jack: "we either have them at 0 for out or what their projection is if they play"): the same for two kinds of
-// player it used to miss: a practice-report read (m = odds x playing hurt) and a teammate inside the in/out runs (SP.qs),
-// whose number there was still scaled by his OWN odds: Gibbs read 21.9 at 93% instead of 23.5.
+// 2026-12-25 (Jack: "we either have them at 0 for out or what their projection is if they play"): the same for a
+// practice-report read (m = odds x playing hurt), which used to stay scaled. Teammates need nothing here: the export runs
+// every man fully in or fully out (SP.qs).
+// The fences: scripts/in_or_out_json.js runs this same text on the published JSON the helpers read, so it may only use
+// window.SIM_PROJ_2026.
+//#rule in-or-out
 (function _binarySimAvailability() {
   const SP = window.SIM_PROJ_2026;
   if (!SP || !SP.weeks || !SP.inj) return;
   const cur = +SP.currentWeek || 1;
-  const runs = {}, listed = new Set();
-  const teams = (SP.qs && +SP.qs.wk === cur && SP.qs.teams) || {};
-  Object.keys(teams).forEach(tm => {
-    (teams[tm].q || []).forEach(n => listed.add(n));
-    Object.keys(teams[tm].v || {}).forEach(n => { runs[n] = teams[tm].v; });
-  });
   // _simAvailRule[name][wk] = {out, full}: which rows this rule decided and the full if-active row, so ACTIVATE can put
   // a rule-out player in at full workload and the questionable combos (_qsMask) default to the same call.
   const R = window._simAvailRule = {};
@@ -19235,18 +19232,16 @@ function _foldSimAliases(idx) {
   Object.keys(SP.inj).forEach(k => {
     const r = SP.inj[k];
     if (!r) return;
-    // the share of a full game this week's exported number holds; kf = the same, kept by the export once his game has started
-    const part = r.kf || (r.c && r.c[cur]) || (!r.kd && +r.f === cur && r.m) || 1;
     if (r.c) Object.keys(r.c).forEach(w => { if (+w >= cur) fix(k, w, r.c[w]); });
     if (!r.kd && r.pl > 0 && r.pl < 1 && r.m === r.pl && r.f != null) fix(k, String(r.f), r.pl);
-    if (!(part > 0 && part < 1) || (listed.has(k) && runs[k])) return;   // on a questionable list = already run fully in and fully out
-    const full = x => typeof x === 'number' ? Math.round(x / part * 10) / 10 : x;
-    if (runs[k]) runs[k][k] = runs[k][k].map(full);
+    // a practice report read (m = odds x playing hurt) makes nobody out, it only goes back to his full number
     const row = SP.weeks[cur] && SP.weeks[cur][k];
-    if (row && !(R[k] && R[k][cur])) SP.weeks[cur][k] = [full(row[0]), full(row[1]), full(row[2]), row[3], row[4]];
+    if (!row || r.kd || +r.f !== cur || !(r.m > 0 && r.m < 1) || (R[k] && R[k][cur])) return;
+    SP.weeks[cur][k] = [0, 1, 2].map(i => Math.round(row[i] / r.m * 10) / 10).concat([row[3], row[4]]);
   });
   window._simBinaryAvail = true;
 })();
+//#endrule in-or-out
 // The 50%-rule entry for a player's week ({out, full}) or null; site names are matched to sim keys like _simProjRowRaw.
 window._simAvailFor = function(name, wk) {
   const R = window._simAvailRule;
@@ -19357,9 +19352,8 @@ window._qsTeammates = function(name, wk) {
   const T = window.SIM_PROJ_2026.qs.teams[hit.tm];
   return T ? { tm: hit.tm, q: T.q.slice(), self: T.q.findIndex(q => _qsNorm(q) === _qsNorm(hit.key || name)) } : null;
 };
-// My Teams in/out state (Jack 2026-10-09): injury tags, not the ASSUME OUT list -
-// Questionable = IN, Doubtful / confirmed Out / IR / PUP / suspended = OUT. Returned as
-// a _qsMask flip for the player's team, so teammates follow the same world.
+// My Teams in/out state (Jack 2026-10-09): injury tags, not the ASSUME OUT list (_weekCall with mt). Returned as
+// a _qsMask flip for the player's team, so teammates follow the same call as the player himself.
 function _qsLookupD(k) {
   if (typeof D === 'undefined') return null;
   let m = window._qsDByNorm;
@@ -19374,9 +19368,8 @@ window._qsInjFlip = function(name, wk) {
   if (!T) return null;
   const flip = {};
   (T.q || []).forEach(nm => {
-    const k = _qsNorm(nm), pd = _qsLookupD(k), t = String((pd && pd.inj) || '').toLowerCase();
-    flip[k] = /doubtful|\bir\b|\bpup\b|suspend/.test(t)
-      || (/\bout\b/.test(t) && typeof window._weeklyOutConfirmed === 'function' && !!window._weeklyOutConfirmed(pd, wk));
+    const k = _qsNorm(nm);
+    flip[k] = window._weekCall(_qsLookupD(k), +wk, true) === 'out';
   });
   return flip;
 };

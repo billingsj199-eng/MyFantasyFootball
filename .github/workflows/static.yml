@@ -37,6 +37,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      # The helper extensions and the live tracker read data/sim_proj_2026.json as it is, without the site's rule that a
+      # hurt player shows his full number or 0. Apply it to the published copy. Runs before app.js is split and minified
+      # because the rule is read out of app.js. Anything unexpected leaves the file whole (never fails the deploy).
+      - name: Full number or 0 in the projections the helpers read
+        run: node scripts/in_or_out_json.js
       # Minify app.js IN THE DEPLOY ARTIFACT ONLY — the repo keeps unminified source,
       # so the edit-and-push workflow is unchanged. Same filename + ?v= URL, so
       # index.html and the service worker need no awareness of this step.
@@ -88,7 +93,7 @@ jobs:
       # over-the-wire win is small since Pages gzips anyway. Runs in ~3 s.
       # The grep guard fails the deploy if a future esbuild version ever
       # starts renaming top-level names (node --check alone wouldn't catch it).
-      # data/*.json (extension live-fetch) is untouched.
+      # data/*.json (extension live-fetch) is untouched here.
       - name: Minify data files
         run: |
           npx -y esbuild@0.21.5 data/*.js --minify --charset=utf8 --outdir=data.min --log-level=error

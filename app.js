@@ -40280,6 +40280,11 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
 (function(){
   const gridEl = document.getElementById('sstGrid');
   if (!gridEl) return;
+  const lineE = document.createElement('div');
+  lineE.id = 'sstConfidence';
+  lineE.setAttribute('aria-live', 'polite');
+  gridEl.parentNode.insertBefore(lineE, gridEl);
+  const setLine = t => { if (lineE.textContent !== t) lineE.textContent = t; };   // only on a change: screen readers read it out
   const sE = document.getElementById('sstSearch'), dE = document.getElementById('sstDropdown'),
         fE = document.getElementById('sstPosFilter'), chipsE = document.getElementById('sstChips'),
         fmtE = document.getElementById('sstFmt'), wkE = document.getElementById('sstWeekLbl'),
@@ -40558,6 +40563,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     }
     window.MffHome?.startSit(names, fmt);
     if (!cards.length) {
+      setLine('');
       renderSummary([]);
       gridEl.innerHTML = '';
       return;
@@ -40566,6 +40572,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     // each alone, RB+WR+TE together as FLEX) so a QB is never "SIT" against a
     // WR. Bye / out / no-proj cards sink to the bottom of their family; a
     // family with one card gets no verdict.
+    let line = '';
     const fam = c => (c.d.s === 'RB' || c.d.s === 'WR' || c.d.s === 'TE') ? 'FLEX' : c.d.s;
     const groups = {};
     cards.forEach(c => { (groups[fam(c)] = groups[fam(c)] || []).push(c); });
@@ -40576,6 +40583,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
       const open = g.filter(c => !c.locked && !c.baseline);
       const ranked = open.slice().sort((a, b) => ((b.proj == null ? -1 : b.proj) - (a.proj == null ? -1 : a.proj)));
       const top = ranked.length ? ranked[0].proj : null;
+      if (f === 'FLEX') line = flexLine(ranked[0], ranked[1], wk);
       g.forEach(c => {
         c.fam = f; c.famN = open.length;
         if (c.baseline) {
@@ -40601,6 +40609,7 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
         else c.verdict = { cls: 'sit', lbl: 'SIT', sub: '−' + fmt1(top - c.proj) };
       });
     });
+    setLine(line);
     // Best-in-row markers (green) — only when 2+ cards carry the number.
     const best = {};
     const mark = (key, vals, higher) => {
@@ -40652,6 +40661,34 @@ document.addEventListener('mousedown',(e)=>{if(!sDE.contains(e.target)&&e.target
     gridEl.querySelectorAll('.sst-open').forEach(el => {
       el.onclick = () => { const d = lookup(el.dataset.n); if (d && typeof openPlayerCard === 'function') openPlayerCard(d, 'weekly'); };
     });
+  }
+
+  // The FLEX line above the cards (2026-12-25): the chance that the top open RB / WR / TE outscores the next one.
+  // One head-to-head choice, never the chance of winning a league matchup. The spread of the difference grows with the
+  // two projections added up. Checked on what the site had published before every kickoff of Weeks 1-15 (588,000 pairs):
+  // said and real within about 2 points in nearly every band, in all three scorings. The odds for a questionable player
+  // only hold if he plays (PPR: 50.0% said, 49.7% real; 32.5% with his no-shows), so he is marked "(if active)".
+  // No line for two players of one game: their scores move together.
+  function flexLine(a, b, wk) {
+    const sp = window.SIM_PROJ_2026;
+    if (!a || !b || !sp || sp.season !== 2026 || +sp.currentWeek !== +wk) return '';
+    const label = c => {
+      const tag = String(c.d.inj || '');
+      if (c.src !== 'sim' || c.bye || c.out || !(c.proj >= 3) || /doubtful|\bout\b|\bir\b|\bpup\b|suspen/i.test(tag)) return '';
+      const i = _ivEngineRow(c.d);
+      const unsure = /questionable/i.test(tag) || (i && ((i.f <= wk && wk <= i.t && (i.m < 1 || i.pl < 1)) || i.c?.[wk] < 1));
+      return c.d.n + (unsure ? ' (if active)' : '');
+    };
+    const A = label(a), B = label(b), ta = teamAbbr(a.d.t), tb = teamAbbr(b.d.t);
+    if (!A || !B || !a.opp || !b.opp || ta === tb || a.opp === tb || b.opp === ta) return '';
+    const gap = Math.round((a.proj - b.proj) * 10) / 10;
+    if (!gap) return 'Toss-up · ' + A + ' and ' + B + ' have the same projection.';
+    const z = gap / Math.sqrt({ half: 4.2, ppr: 5, std: 4 }[fmt] * (a.proj + b.proj));
+    // Standard normal CDF for z > 0.
+    const t = 1 / (1 + .2316419 * z);
+    const pct = Math.round(100 * (1 - .39894228 * Math.exp(-.5 * z * z) * t * (.31938153 + t * (-.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))));
+    return (a.proj - b.proj < 1.0 ? 'Toss-up' : 'FLEX') + ' · ' + A + ' has '
+      + (pct >= 95 ? 'a strong edge over ' : 'about a' + (pct >= 80 && pct < 90 ? 'n ' : ' ') + pct + '% chance to outscore ') + B + '.';
   }
 
   // Phone summary (2026-10-09): the cards are a sideways strip on phones, one

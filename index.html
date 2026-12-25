@@ -107,12 +107,12 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <link rel="dns-prefetch" href="https://site.api.espn.com">
 <link rel="dns-prefetch" href="https://sports.core.api.espn.com">
-<link rel="preload" href="styles/main.css?v=2026-12-24-faces1" as="style">
+<link rel="preload" href="styles/main.css?v=2026-12-25-flexline" as="style">
 <!-- Preload the largest deferred scripts: their tags sit deep in the ~475 KB document, so on
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-25-oneproj" as="script">
+<link rel="preload" href="app.js?v=2026-12-25-flexline" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -123,7 +123,7 @@ window.addEventListener('load',function(){setTimeout(function(){
 <link rel="preload" href="data/_bundle_lookups.js?v=2026-12-25" as="script">
 <link rel="preload" href="data/d.js?v=2026-12-25" as="script">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/main.css?v=2026-12-24-faces1">
+<link rel="stylesheet" href="styles/main.css?v=2026-12-25-flexline">
 <link rel="stylesheet" href="styles/rank-views.css?v=2026-12-22-draftfit">
 <link rel="stylesheet" href="styles/dst-matchups.css?v=2026-12-22-dstranks2">
 <link rel="stylesheet" href="styles/week-hub.css?v=2026-12-18-matchcard1">
@@ -6531,7 +6531,7 @@ window.addEventListener('load', function() {
 <script defer src="dst-matchups.js?v=2026-12-22-16mnf"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-25-oneproj"></script>
-<script defer src="app.js?v=2026-12-25-oneproj"></script>
+<script defer src="app.js?v=2026-12-25-flexline"></script>
 <script defer src="daily-sleepers.js?v=2026-12-24-faces1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-22-ux1"></script>

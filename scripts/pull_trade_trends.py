@@ -38,12 +38,12 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 ET = ZoneInfo("America/New_York")
 
 
-def fetch(url, headers=None, tries=3):
+def fetch(url, headers=None, tries=3, timeout=40):
     last = None
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
-            with urllib.request.urlopen(req, timeout=40) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read().decode("utf-8", "ignore")
         except Exception as e:  # noqa: BLE001 - network/HTTP errors all retry the same way
             last = e
@@ -114,7 +114,8 @@ def pull_league_trades(days):
     except OSError:
         return None, "no export key file"
     try:
-        j = json.loads(fetch(f"{FN_URL}?days={days:g}", headers={"x-export-key": key}, tries=2))
+        # It reads every visitor's leagues: 22 s for 2,082 visitors (2026-12-25), and it may take 120.
+        j = json.loads(fetch(f"{FN_URL}?days={days:g}", headers={"x-export-key": key}, tries=2, timeout=120))
     except Exception as e:  # noqa: BLE001
         return None, f"exportLeagueTrades unavailable ({e})"
     return j, None

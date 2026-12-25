@@ -107,6 +107,16 @@ test('a player hurt in this week\'s game keeps the number he went in with', asyn
   expect((await show(page, 'column')).played).toBe(0);
 });
 
+test('no "Why this projection" under a 0', async ({page}) => {
+  await open(page);
+  const has = await page.evaluate(WK => {
+    window._weeklyLastSettings = {};     // the week is not locked to Jack's list yet: under 50% by our own odds = 0
+    window._PROJ_WHY = {week:WK, players:Object.fromEntries(Object.values(window._men).map(d => [d.n, {c:[9,9,9], p:[9,9,9], s:[]}]))};
+    return ['mate','limited','unlikely','reserve'].map(k => buildWeeklyCardView(window._men[k]).includes('Why this projection'));
+  }, WK);
+  expect(has).toEqual([true, true, false, false]);
+});
+
 test('later weeks: likely back = full number, not likely = 0', async ({page}) => {
   await open(page);
   const got = await page.evaluate(wk => ['reserve','unlikely','mate'].map(k => _simProjRow(window._men[k], wk)[0]), WK+1);

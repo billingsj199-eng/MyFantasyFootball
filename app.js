@@ -24837,7 +24837,7 @@ function buildWeeklyCardView(d) {
   // Practice report right above recent games (Jack 2026-10-08)
   try { html += _practiceReportHtml(d, wk, box); } catch (_e) { console.warn('[Card] practice report failed:', _e); }
   html += _recentHtml;
-  if (out.src === 'sim' && typeof _projWhyHtml === 'function') html += _projWhyHtml(d, wk, proj, esc);
+  if (out.src === 'sim' && proj > 0) html += _projWhyHtml(d, wk, proj, esc);   // no steps under a 0
 
   return html;
 }

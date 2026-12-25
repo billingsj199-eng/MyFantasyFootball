@@ -23366,7 +23366,10 @@ window._seasonStripRefresh = _seasonStrip;
     const pts=f1(window._liveActualFor(d,fmt));
     const score=g.pts!=null&&g.oppPts!=null?(g.home?'vs ':'@ ')+g.opp+' '+g.pts+'–'+g.oppPts:'';
     const live=g.st==='in';
-    return {cls:live?'in':'post',label:(live?'LIVE '+g.tag:'FINAL')+(pts!=null?' · '+pts:''),
+    // The rankings on phones show only the middle part: the points stand in the next column.
+    const parts=[live?'LIVE ':'',live?g.tag:'FINAL',pts!=null?' · '+pts:''];
+    return {cls:live?'in':'post',label:parts.join(''),
+      html:parts.map((p,i)=>i===1?esc(p):p&&'<span class="wk-live-more">'+p+'</span>').join(''),
       title:(live?'In progress — '+g.tag:'Final')+(score?' · '+score:'')+(pts!=null?' · '+pts+(live?' pts so far':' pts'):'')};
   }
   window._wkStatusChipHtml = function(d, fmt) {
@@ -23376,7 +23379,7 @@ window._seasonStripRefresh = _seasonStrip;
       return g.kickLbl ? '<span class="wk-live wk-live-pre" title="Kicks off ' + esc(g.kickLbl) + ' ET">' + esc(g.kickLbl) + '</span>' : '';
     }
     const chip=chipInfo(d,g,fmt);
-    return '<span class="wk-live wk-live-'+chip.cls+'" title="'+esc(chip.title)+'">'+esc(chip.label)+'</span>';
+    return '<span class="wk-live wk-live-'+chip.cls+'" title="'+esc(chip.title)+'">'+chip.html+'</span>';
   };
   let boardPhase='', pendingBoard=false;
   const phaseKey=()=>activeWeek()+'|'+S.sbWeek+'|'+Object.keys(S.games).sort().map(k=>k+S.games[k].st).join('|')+
@@ -23401,8 +23404,8 @@ window._seasonStripRefresh = _seasonStrip;
       if(!row)continue;
       const d=D[+row.dataset.idx], g=window._liveGameFor(d);
       if(!g)continue;
-      const {label:t,title:desc}=chipInfo(d,g);
-      if(chip.textContent!==t)chip.textContent=t;
+      const {label,html,title:desc}=chipInfo(d,g);
+      if(chip.textContent!==label)chip.innerHTML=html;
       if(chip.title!==desc)chip.title=desc;
     }
     // A clock or score change can move the forecast between player stat updates.

@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-25-oldgames" as="script">
+<link rel="preload" href="app.js?v=2026-12-25-livelabel" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -1425,10 +1425,12 @@ CLEAR ALL
     /* xFP STATS view: show xFP/Gm (the '26 PPG swap cell) beside actual PPG. */
     body[data-rnk-stat="xfp"] #pageRankings tbody tr:not(.devy-row) td.ppg25-cell{display:block!important;flex:0 0 auto;text-align:center!important;font-size:.82rem;padding:0 3px!important;min-width:34px!important;line-height:1.05}
     body[data-rnk-stat="xfp"] #pageRankings tbody tr:not(.devy-row) td.ppg25-cell::after{content:"xFP";display:block;font-size:.6875rem;opacity:.55;font-family:'DM Sans',sans-serif;text-transform:uppercase;letter-spacing:.04em;font-weight:400;margin-top:1px;color:var(--text2)}
-    /* WEEKLY OPP: the kickoff / live pill already says it's the game — drop
-       the OPP label under it and shrink the pill (cell was 74px wide). */
+    /* WEEKLY OPP: once a game starts, its pill replaces the OPP label. Only the clock or
+       FINAL (the points stand beside it), one width for all: nothing runs off the card or
+       moves as the clock ticks. */
     body.format-weekly #pageRankings tbody td.opp-cell:has(.wk-live-in,.wk-live-post)::after{display:none}
-    body.format-weekly #pageRankings tbody td.opp-cell .wk-live{font-size:.58rem;padding:1px 3px;letter-spacing:.02em;margin-top:2px}
+    body.format-weekly #pageRankings tbody td.opp-cell .wk-live{width:auto;margin:2px -5px 0;padding:1px 0;letter-spacing:-.02em}
+    .opp-cell .wk-live-more{display:none}
     /* Pre-game kickoff pill ("SUN 4:25P") was the widest thing on the weekly
        card; the kickoff lives on the player card. Live + final pills stay. */
     body.format-weekly #pageRankings tbody td.opp-cell .wk-live-pre{display:none}
@@ -6561,7 +6563,7 @@ window.addEventListener('load', function() {
 <script defer src="dst-matchups.js?v=2026-12-22-16mnf"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-25-oneproj"></script>
-<script defer src="app.js?v=2026-12-25-oldgames"></script>
+<script defer src="app.js?v=2026-12-25-livelabel"></script>
 <script defer src="daily-sleepers.js?v=2026-12-24-faces1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-25-playoffs"></script>

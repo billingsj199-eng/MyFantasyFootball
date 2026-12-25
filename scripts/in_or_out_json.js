@@ -37,10 +37,13 @@ try {
   const tags = {};
   for (const [n, t] of Object.entries(site.window.INJURY_UPDATES.players)) tags[norm(n)] = String(t).toLowerCase();
   const started = new Set(SP.injKd || []);
+  const logs = vm.runInNewContext(read('data/weekly_stats_active.js') + '\n;WEEKLY_STATS_ACTIVE');
+  const played = n => (((logs[n] || {}).seasons || {})[2026] || []).some(g => g.wk === wk && !g.dnp);
   // same reading as window._weekCall(d, wk, true) in app.js
   const isOut = n => {
     const t = tags[norm(n)] || '', r = (SP.inj || {})[n] || {};
-    if (started.has(SP.teamOf[n])) return r.gs === 'Out' || r.src === 'out-gameday';   // ruled out before kickoff; a tag since then is about next week
+    // ruled out before kickoff; a tag since then is about next week, and a man hurt during the game played it
+    if (started.has(SP.teamOf[n])) return (r.gs === 'Out' || r.src === 'out-gameday') && !(r.pd && played(n));
     if (/\bir\b|\bpup\b|suspend|out for season|season.?ending|doubtful/.test(t)) return true;
     return /\bout\b/.test(t) && (r.gs === 'Out' || r.m === 0 || !!(ruled[n] && ruled[n][wk] && ruled[n][wk].out));
   };

@@ -35,7 +35,7 @@ const made = n => ({
     [n.reserve]:  {f:WK, t:WK, m:.5, pl:.5, c:{[WK+1]:.6}},
     [n.unlikely]: {f:WK, t:WK, m:.3, pl:.3, c:{[WK+1]:.4}},
     [n.limited]:  {f:WK, t:WK, m:.72, pl:.8},
-    [n.played]:   {f:WK, t:WK, m:0, pl:0, kd:1},
+    [n.played]:   {f:WK, t:WK, m:0, pl:0, src:'out-gameday', kd:1, pd:1},
   },
   // one full set of numbers per combination: everyone in, star out, doubtful out, both out
   qs: {wk:WK, teams:{AA:{q:[n.star,n.doubtful], st:1, bb:{}, v:{[n.star]:runs(15,0,16,0), [n.doubtful]:runs(7,8,0,0), [n.mate]:runs(9,12,10,13)}}}},
@@ -134,6 +134,7 @@ test('the published file the helpers read says what home says', async ({page}) =
       return fs.readFileSync(file, 'utf8');
     };
     fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(path.join(dir, 'data', 'weekly_stats_active.js'), 'const WEEKLY_STATS_ACTIVE = ' + JSON.stringify({[n.played]:{seasons:{2026:[{wk:WK,fpts:6.1}]}}}) + ';');
     fs.writeFileSync(path.join(dir, 'data', 'injury_updates.js'), 'window.INJURY_UPDATES = ' + JSON.stringify({players:Object.fromEntries(Object.keys(MEN).filter(k => MEN[k].tag).map(k => [n[k], MEN[k].tag]))}) + ';');
     const got = JSON.parse(publish(RULE_FILE));
     expect(Object.fromEntries(Object.keys(MEN).map(k => [k, got.weeks[WK][n[k]][0]]))).toEqual(await show(page, 'home'));

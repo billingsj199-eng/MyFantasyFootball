@@ -49,6 +49,22 @@ def nrm(s): return PM.nrm(s)
 
 
 # ------------------------------------------------------------------ 2026 data into a private work dir
+def verified_schedule(week):
+    s = pd.read_csv(os.path.join(PM.CACHE, "schedules_games.csv"))
+    s = s[(s.game_type == "REG") & (s.season == 2026) & (s.week <= week)].copy()
+    scores = ["home_score", "away_score"]
+    p = pd.read_csv(os.path.join(PM.CACHE, "play_by_play_2026.csv.gz"),
+                    usecols=["game_id","season_type","week"] + scores + ["total_"+k for k in scores])
+    final = p[(p.season_type == "REG") & (p.week <= week)].groupby("game_id").last()
+    if not len(s) or sorted(s.game_id) != sorted(final.index) or not (s.week == s.game_id.map(final.week)).all():
+        raise ValueError("Schedule and play-by-play games differ")
+    for side in scores:
+        recovered = s.game_id.map(final[side])
+        if not (final[side] == final["total_"+side]).all() or not (s[side].fillna(recovered) == recovered).all():
+            raise ValueError(f"Conflicting {side} in final scores")
+        s[side] = recovered
+    return s
+
 def build_work_data():
     W26, TG26 = BPW.season(2026)
     W26 = W26[W26.week <= LAST_WK]
@@ -63,7 +79,7 @@ def build_work_data():
     Wall = pd.concat([pd.read_parquet(os.path.join(PM.DATA, "player_weeks.parquet")), W26], ignore_index=True)
     Wall.to_parquet(os.path.join(WORK, "player_weeks.parquet"), index=False)
     # team games 2026 (completed weeks) from the schedule
-    S = pd.read_csv(os.path.join(PM.CACHE, "schedules_games.csv")); S = S[(S.game_type == "REG") & (S.season == 2026) & (S.week <= LAST_WK) & S.home_score.notna()]
+    S = verified_schedule(LAST_WK)
     rec = []
     for r in S.itertuples(index=False):
         h, a = PM.tm(r.home_team), PM.tm(r.away_team)
@@ -329,7 +345,7 @@ def md_table(df, cols, heads):
     return "\n".join(lines)
 
 
-def main():
+def main(post_fa_chart=None):
     global LOG
     LOG = open(os.path.join(OUT, "output_rankings.log"), "w", encoding="utf-8")   # earlier logs kept as output_rankings_v1..v6.log
     t0 = time.time()
@@ -338,7 +354,7 @@ def main():
     idx = name_index()
     recent = W26.groupby("pid").week.max().to_dict()
     ch26 = load_chart(os.path.join(WORK, "depth_charts_2026_preseason.js"), r"window\.DEPTH_2026")
-    ch27 = load_chart(os.path.join(PM.SIM, "data", "sim_depth.js"), r"window\.SIM_DEPTH_2026")
+    ch27 = post_fa_chart if post_fa_chart is not None else load_chart(os.path.join(PM.SIM, "data", "sim_depth.js"), r"window\.SIM_DEPTH_2026")
     dc26, qb26 = chart_maps(ch26, idx, recent); dc27, qb27 = chart_maps(ch27, idx, recent)
     # 2027 ROLE RULE = HYBRID (A21 "USEPGQ2"; Jack 2026-11-24: "Yes, QBs unchanged"; evidence _board_tests/a21_depth_history.log,
     # a21_stability_roles.log, a21_qb_hybrid.log, usepgq_compare.log; write-up output/preseason_2027_readiness.md sections I, I10).
@@ -377,6 +393,9 @@ def main():
     for g, t in first_team.items(): team26.setdefault(g, t)
     team27 = {g: t for g, (t, r) in dc27.items()}
     for g, t in last_team.items(): team27.setdefault(g, t)
+    if post_fa_chart is not None:
+        from offseason_stages import chart_roles
+        dc27, qb27, team27 = chart_roles(post_fa_chart, idx, recent, last_team, chart_maps, posof)
     P(f"  charts: 2026 preseason {len(dc26)} skill players / {len(qb26)} QB1s; current {len(dc27)} / {len(qb27)}")
     patch(dc26, qb26, dc27, qb27, team26, team27)
     D_all = PM.build()
@@ -426,7 +445,7 @@ def main():
     R27 = SV.format_ranks(R27)   # rank_ppr / pos_rank_ppr / rank_std / pos_rank_std (re-done after the rookies by a15 insert)
     R27[cols27 + ["dc", "rb_car_pg", "rb_tgt_pg", "T_car_hat", "T_tgt_hat", "rb_tier", "ppg_v5"] + FMT + SV.FMT_RANKS].to_csv(os.path.join(OUT, "2027_inhouse_early.csv"), index=False)
     # ---------------- markdown
-    H26 = ["Rk", "Player", "Pos", "Team", "Pos rk", "Proj PPG", "Proj G", "Proj total", "p10", "p90", "ADP rk", "ADP pos rk", "2026 PPG (wk1-10)", "2026 G", "2026 pos rk"]
+    H26 = ["Rk", "Player", "Pos", "Team", "Pos rk", "Proj PPG", "Proj G", "Proj total", "p10", "p90", "ADP rk", "ADP pos rk", f"2026 PPG (wk1-{LAST_WK})", "2026 G", "2026 pos rk"]
     with open(os.path.join(OUT, "2026_inhouse_check.md"), "w", encoding="utf-8") as f:
         f.write("# 2026 check: in-house preseason model (no ADP input)\n\n")
         f.write("Built only from data before week 1 of 2026, the same way as the backtest. "
@@ -442,16 +461,16 @@ def main():
         f.write("## Biggest disagreements\n\nOne season and 10 weeks is a small sample. 'Closer so far' compares the actual 2026 position rank with each side's position rank.\n\n")
         f.write("### Model much HIGHER than ADP\n\n" + md_table(hi, dcols, dh) + "\n\n### Model much LOWER than ADP\n\n" + md_table(lo, dcols, dh) + "\n\n")
         f.write(f"**Tally (30 players): {tally}**\n")
-    H27 = ["Rk", "Player", "Pos", "Team", "Pos rk", "Proj PPG", "Proj G", "Proj total", "p10", "p90", "2026 PPG (wk1-10)", "Age (2027)"]
+    H27 = ["Rk", "Player", "Pos", "Team", "Pos rk", "Proj PPG", "Proj G", "Proj total", "p10", "p90", f"2026 PPG (wk1-{LAST_WK})", "Age (2027)"]
     with open(os.path.join(OUT, "2027_inhouse_early.md"), "w", encoding="utf-8") as f:
         f.write("# Early 2027 look: in-house model, PRELIMINARY (no ADP input)\n\n")
         f.write(f"Built from data through week {LAST_WK} of 2026. Scoring: half-PPR. Order: 12-team 1QB (QB, 2 RB, 3 WR, TE, FLEX), overall rank by value over replacement.\n\n")
         f.write("**What it can't know yet:**\n\n"
                 "- the rest of the 2026 season (it uses a partial season, scaled to a 17-game rate)\n"
-                "- free agency and trades\n"
-                "- the 2027 draft: no 2027 rookies are in the list\n"
+                + ("- later transactions after the supplied post-free-agency chart\n" if post_fa_chart is not None else "- free agency and trades\n") +
+                "- rookie landing spots before the NFL draft. The veteran tables exclude rookies.\n"
                 "- coaching changes\n"
-                "- 2027 depth charts: RB / WR / TE roles are each player's 2026 usage per game (3+ games; WRs two to a string); QBs use today's ESPN chart and most 2026 starts\n"
+                + ("- final depth charts. This version uses post-free-agency roles, with unlisted players marked TBD.\n" if post_fa_chart is not None else "- 2027 depth charts. RB, WR and TE roles use 2026 volume per game. QB roles use the current depth chart and starts.\n") +
                 "- the 2027 Vegas win totals: team strength is set to the league median\n"
                 "- offseason injuries and retirements\n\n"
                 "Age is age on Sept 1, 2027.\n\n")

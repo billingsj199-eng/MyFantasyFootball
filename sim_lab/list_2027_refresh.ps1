@@ -1,38 +1,46 @@
-# Weekly 2027 list refresh (Jack 2026-11-24: "schedule the jm export and rookie step", then the
+﻿# Weekly 2027 list refresh (Jack 2026-11-24: "schedule the jm export and rookie step", then the
 # same day "Yes, do those" to one weekly job for the whole list; replaces rookies_2027_refresh.ps1).
 # Task Scheduler: "MFF 2027 List Refresh", weekly TUESDAY 10:00 - after Monday's devy refresh has
 # pushed the week's college stats / mock draft to the site (JM is scored in the browser from those)
 # and after the Tuesday stats chain and the morning play-by-play pull.
 #
-#   1. JM export: scripts\pull_jm_scores.py loads the live site in headless Chrome and dumps the
-#      prospect-model scores to the site repo's data\jm_scores.json (git-excluded). The new file
+#   1. JM export: preseason2027\pull_board_jm.py runs the live model with the latest complete
+#      draft inputs into private preseason2027\data\jm_scores.json. The new file
 #      must parse, still hold the 2027 class and not be more than 3% short of the previous one,
 #      or the previous one is put back. A failed export does NOT stop step 2: the veterans are
 #      still rebuilt and the rookies are re-placed from the previous export.
-#      (The Tuesday Dynasty SIM refresh runs the same export earlier in the morning; this job
-#      runs its own so the order of the two never matters.)
+#      Dynasty and the 2027 list keep independent exports so neither can overwrite the other.
 #   2. Full rebuild: preseason2027\refresh_2027.py (normal run) - veterans through the latest
 #      completed 2026 week, the superflex view, then the PROVISIONAL rookie class from the JM
-#      scores. It checks its inputs first, restores the outputs itself if a step fails, and
+#      scores and the optional Blend order. It checks inputs, restores outputs if a step fails, and
 #      writes a dated snapshot, a changelog and output\2027_refresh_status.md. The output files
 #      are also backed up here first and put back if the result does not check out.
+#   2b. The rankings on the site since 2026-12-23 (Jack "push it live"): preseason2027\best2027\code\refresh_list.py refits the new
+#      models through the same week (about 5 minutes) and writes best2027\output\2027_site_format.csv. The older list from step 2
+#      stays because it is one of the inputs. If 2b fails or its result looks wrong, the last new list stays on the site.
+#      Back to the older list: README.md in best2027.
 #   3. Put the list on the site (Jack 2026-11-24: "make it so I dont have to load a file and its
 #      just on the site"): upload_2027_list.py POSTs the CSV to the key-gated Cloud Function
-#      importSim2027, which writes the private doc the admin-only 2027 tab reads. No file step
-#      for Jack. If the upload fails the alert says so and gives the manual way (2027 tab ->
-#      UPDATE SIM FILE -> output\2027_inhouse_early.csv -> SAVE SIM FILE).
+#      importSim2027, which writes the private doc the admin-only 2027 REDRAFT board reads. No file step
+#      for Jack. If the upload fails the alert says so and gives the manual way (2027 REDRAFT -> OPTIONS ->
+#      UPDATE SIM FILE -> best2027\output\2027_site_format.csv -> SAVE SIM FILE).
 #   4. If players moved (veterans 10+ points, rookies 1+, or anyone new / gone): toast / alert
 #      Jack with the biggest movers.
 #
 # It fetches nothing but the JM scores, re-tunes nothing, and does not touch git. The only
 # upload is the list itself, to the private admin-only database doc.
 #
+# From 2027-02-17 on nothing is fitted again: step 2b starts from the saved December forecast and only the news of the offseason moves
+# a veteran (best2027\README.md, "The offseason").  The older list then only brings the rookie class, so if step 2 fails, 2b still runs.
+#
+# -NewsOnly: just 2b and 3, for the days between two Tuesdays (task "MFF 2027 News Refresh", daily from late March to the first
+#            game).  Does nothing before 2027-02-17.
 # -DryRun: runs the JM export into preseason2027\output\_list_dryrun\ and stops (the rebuild has
 #          no scratch mode; use preseason2027\_gate_teamcodes\run_list_scratch.py for that).
 # Exit 0 = list rebuilt (moved or not), 1 = the rebuild failed (previous files restored).
 # Log: preseason2027\list_refresh.log (last ~400 lines kept).
 
-param([switch]$DryRun, [string]$PullScript = '')   # -PullScript: another copy of pull_jm_scores.py (testing)
+param([switch]$DryRun, [switch]$NewsOnly, [string]$PullScript = '')   # -PullScript: another copy of pull_jm_scores.py (testing)
 
 $ErrorActionPreference = 'Continue'
 $env:PYTHONIOENCODING = 'utf-8'
@@ -42,10 +50,12 @@ $OutDir  = Join-Path $Here 'output'
 $Log     = Join-Path $Here 'list_refresh.log'
 $SchedPy = 'C:\Users\billi\AppData\Local\Python\pythoncore-3.14-64\python.exe'      # has selenium (JM export)
 $SimPy   = 'C:\Users\billi\AppData\Local\Programs\Python\Python313\python.exe'      # has pandas / scipy (Sim Lab)
-$JmFile  = Join-Path $SiteDir 'data\jm_scores.json'
+$JmFile  = Join-Path $Here 'data\jm_scores.json'
 $ListCsv = Join-Path $OutDir '2027_inhouse_early.csv'
 $OutFiles = @('2026_inhouse_check.csv', '2026_inhouse_check.md', '2027_inhouse_early.csv', '2027_inhouse_early.md', '2027_inhouse_early_norookies.csv', '2027_refresh_status.md')
-$Tag = if ($DryRun) { 'list-2027 (dry run)' } else { 'list-2027' }
+$Tag = if ($DryRun) { 'list-2027 (dry run)' } elseif ($NewsOnly) { 'list-2027 (news)' } else { 'list-2027' }
+$News = (Get-Date) -ge [datetime]'2027-02-17'   # the season is over: the same date as NEWS_FROM in refresh_list.py
+if ($NewsOnly -and -not $News) { exit 0 }
 
 function Write-Log($msg) {
     Add-Content -Path $Log -Value ('[{0}] {1}: {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Tag, $msg) -Encoding utf8
@@ -71,8 +81,13 @@ function Read-List($csv) {
 }
 function Is-Rookie($r) { return ($r.provisional -and [double]$r.provisional -eq 1) }
 
+# one run at a time: Tuesday's job and the daily news run can start together when the PC was off
+$Turn = New-Object System.Threading.Mutex($false, 'mff-list-2027')
+try { $mine = $Turn.WaitOne([TimeSpan]::FromMinutes(25)) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
+if (-not $mine) { Write-Log 'another run is still busy - nothing done'; exit 0 }
+
 Write-Log '=== start ==='
-if (-not $PullScript) { $PullScript = Join-Path $SiteDir 'scripts\pull_jm_scores.py' }
+if (-not $PullScript) { $PullScript = Join-Path $Here 'pull_board_jm.py' }
 foreach ($p in $SchedPy, $SimPy, $PullScript, (Join-Path $Here 'refresh_2027.py'), $ListCsv) {
     if (-not (Test-Path $p)) { Send-Alert 'missing' "MISSING $p - nothing done"; exit 1 }
 }
@@ -80,14 +95,14 @@ foreach ($p in $SchedPy, $SimPy, $PullScript, (Join-Path $Here 'refresh_2027.py'
 $Work = if ($DryRun) { Join-Path $OutDir '_list_dryrun' } else { Join-Path $OutDir '_list_bak' }
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 
+if (-not $NewsOnly) {
 # ---- 1. JM export -------------------------------------------------------------------------
-# The export must be the version that waits for the site's data before the prospect build
-# (pull_jm_scores.py "def settle", 2026-11-24). The older one dumped whatever the page had built
+# The export waits for the site's data before the prospect build. Older versions dumped whatever the page had built
 # first: two exports on the same day came out 1456 vs 1623 scores, and that noise alone moved 124
 # of 137 rookies. With the old script the export is skipped and the previous scores are used.
 $prevJm = Read-Jm $JmFile
 if (-not (Select-String -Path $PullScript -Pattern 'def settle' -SimpleMatch -Quiet)) {
-    Send-Alert 'old-export' 'JM export SKIPPED - scripts\pull_jm_scores.py in the site checkout is the old version that exports before the page has loaded (unstable scores). Rookies stay on the previous export.'
+    Send-Alert 'old-export' 'JM export skipped. The export script lacks the page-settle check. Rookies stay on the previous export.'
 } else {
     if ($DryRun) {
         # pull_jm_scores.py writes data\jm_scores.json under the current folder: run it from the dry-run folder.
@@ -97,7 +112,7 @@ if (-not (Select-String -Path $PullScript -Pattern 'def settle' -SimpleMatch -Qu
     } else {
         if (Test-Path $JmFile) { Copy-Item $JmFile (Join-Path $Work 'jm_scores.json') -Force }
         $jmTarget = $JmFile
-        Push-Location $SiteDir
+        Push-Location $Here
     }
     $pull = & $SchedPy $PullScript 2>&1 | Out-String
     $pullExit = $LASTEXITCODE
@@ -135,17 +150,46 @@ else {
         if ($nRk -lt 50) { $problem = "only $nRk rookies in the result" }
         elseif ($nVet -lt 0.9 * $nVetBefore) { $problem = "veterans fell from $nVetBefore to $nVet" }
         elseif (@($after.Values | Where-Object { -not $_.total -or -not $_.rank }).Count) { $problem = 'rows without a total or rank' }
+        elseif (@($after.Values | Where-Object { -not $_.blend -or -not $_.blend_sf -or -not $_.blend_ppr -or -not $_.blend_std }).Count) { $problem = 'incomplete draft board orders' }
+        elseif (@($after.Values | Where-Object { (Is-Rookie $_) -and (-not $_.jm -or -not $_.pick) }).Count) { $problem = 'incomplete rookie inputs' }
     } catch { $problem = 'result could not be read: ' + $_.Exception.Message }
 }
 if ($problem) {
     foreach ($f in $OutFiles) { $bak = Join-Path $Work $f; if (Test-Path $bak) { Copy-Item $bak (Join-Path $OutDir $f) -Force } }
-    Send-Alert 'rebuild-failed' ("REBUILD FAILED ($problem) - previous list restored. " + ($res.Trim() -split "`n" | Select-Object -Last 1))
-    exit 1
+    Send-Alert 'rebuild-failed' ("REBUILD FAILED ($problem) - previous list restored. " + $(if ($News) { 'The rankings still follow the news, only the rookie class is last week''s. ' }) + ($res.Trim() -split "`n" | Select-Object -Last 1))
+    if (-not $News) { exit 1 }
 }
 $wk = ''
 $st = Select-String -Path (Join-Path $OutDir '2027_refresh_status.md') -Pattern 'through week (\d+)' | Select-Object -First 1
 if ($st) { $wk = 'through week ' + $st.Matches[0].Groups[1].Value + ': ' }
 $cl = ($res -split "`n" | Where-Object { $_ -match '^change log (\S+\.md)' } | Select-Object -Last 1)
+
+# ---- 2b. the new rankings, the ones on the site (2026-12-23) -------------------------------
+if (-not $problem) { Write-Log ("older list rebuilt: $($after.Count) rows ($nVet veterans, $nRk rookies). " + $(if ($cl) { $cl.Trim() } else { '' })) }
+}
+$cl = ''; $wk = ''
+$NewPy  = Join-Path $Here 'best2027\code\refresh_list.py'
+$NewCsv = Join-Path $Here 'best2027\output\2027_site_format.csv'
+$before = Read-List $NewCsv
+$newOk = $false; $newMsg = 'refresh_list.py is missing'
+if (Test-Path $NewPy) {
+    Push-Location (Split-Path $NewPy)
+    $nr = & $SimPy -W ignore $NewPy 2>&1 | Out-String
+    $newOk = ($LASTEXITCODE -eq 0)
+    Pop-Location
+    $newMsg = ([string]($nr.Trim() -split "`n" | Select-Object -Last 1)).Trim()
+}
+Write-Log ('new rankings: ' + $newMsg)
+if (-not $newOk) {
+    Send-Alert 'new-rankings-failed' ('THE 2027 RANKINGS WERE NOT UPDATED, the last ones stay on the site: ' + ($newMsg -replace '^FAILED, the last list stays: (\S+\.(py|cjs): )?', ''))
+    exit 1
+}
+# one of the late-summer extras (experts' lists, camp notes) has just stopped working: say so once, the list goes on without it
+if ($newMsg -match 'NOW (WITHOUT .+)$') { Send-Alert 'extra-missing' ('the 2027 rankings were updated, but ' + $Matches[1] + '. They come back by themselves when the source works again.') }
+$after = Read-List $NewCsv
+$nRk = @($after.Values | Where-Object { Is-Rookie $_ }).Count
+$nVet = $after.Count - $nRk
+if ($newMsg -match 'through week (\d+)') { $wk = 'through week ' + $Matches[1] + ': ' }
 
 # ---- 3. what moved ------------------------------------------------------------------------
 $vets = @(); $rks = @()
@@ -174,8 +218,8 @@ if (Test-Path $Uploader) {
     $upMsg = ($up.Trim() -split "`n" | Select-Object -Last 1)
 }
 Write-Log ('site upload: ' + $upMsg)
-$Manual = 'Do it by hand: 2027 tab -> UPDATE SIM FILE -> sim_lab\preseason2027\output\2027_inhouse_early.csv -> SAVE SIM FILE.'
-$siteNote = if ($upOk) { ' The 2027 tab on the site shows the new list.' } else { ' SITE UPLOAD FAILED (' + $upMsg + '). ' + $Manual }
+$Manual = 'Do it by hand: 2027 REDRAFT -> OPTIONS -> UPDATE SIM FILE -> sim_lab\preseason2027\best2027\output\2027_site_format.csv -> SAVE SIM FILE.'
+$siteNote = if ($upOk) { ' 2027 Redraft on the site shows the new list.' } else { ' SITE UPLOAD FAILED (' + $upMsg + '). ' + $Manual }
 
 if (-not $vets.Count -and -not $rks.Count) {
     Write-Log "${wk}nobody moved (veterans 10+ points, rookies 1+)"
@@ -188,6 +232,20 @@ if (-not $vets.Count -and -not $rks.Count) {
     if ($vets.Count) { $parts += ("$($vets.Count) veterans moved 10+ points (" + (& $lead $vets) + ')') }
     if ($rks.Count)  { $parts += ("$($rks.Count) rookies moved (" + (& $lead $rks) + ')') }
     Send-Alert 'updated' ($wk + ($parts -join '; ') + '.' + $siteNote)
+}
+
+# ---- the dynasty models (2027 to 2030) learn the same week, then the Dynasty SIM is built again (2026-12-24) ----
+# Off = a file named OFF in best2027\dynasty\live. A failure leaves the last dynasty values up and never stops this job.
+$DynDir = Join-Path $Here 'best2027\dynasty'
+if (-not (Test-Path $DynDir)) { $DynDir = 'E:\MyFantasyFootball\sim_lab\preseason2027\best2027\dynasty' }
+if ((Test-Path (Join-Path $DynDir 'refresh_dynasty.py')) -and -not (Test-Path (Join-Path $DynDir 'live\OFF')) -and $newMsg -match 'through week (\d+): ' -and $newMsg -notmatch 'offseason|news ') {
+    $dr = & $SimPy -W ignore (Join-Path $DynDir 'refresh_dynasty.py') --week $Matches[1] 2>&1 | Out-String
+    $dynOk = ($LASTEXITCODE -eq 0)
+    Write-Log ('dynasty models: ' + $dr.Trim())
+    if ($dynOk) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'E:\MyFantasyFootball\sim_lab\dynasty_sim_refresh.ps1' -Log $Log
+        Write-Log ("dynasty sim rebuilt after the 2027 list, exit $LASTEXITCODE")
+    } else { Send-Alert 'dynasty-models-failed' ('the new dynasty models were not updated, the last ones stay: ' + $dr.Trim()) }
 }
 
 $lines = Get-Content $Log

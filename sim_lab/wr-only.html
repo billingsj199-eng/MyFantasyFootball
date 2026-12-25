@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WR projections · Sim Lab</title>
+<style>*{box-sizing:border-box} :root{color-scheme:dark;--green:#6cdda8;--aqua:#82c9ff;--text:#f2f5fb;--soft:#a6b4c8;--bg:#0c1119;--card:#121c28;--border:#263445;--bad:#ffad92}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.54 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header{max-width:1260px;padding:0 28px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:20px;border-bottom:1px solid var(--border)}nav, .controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px}header a{font-weight:600;text-decoration:none}a{color:var(--aqua);text-underline-offset:4px}a:hover{text-decoration:underline}
+main{padding-bottom:70px}section{margin:34px 0 18px}h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(29px,4.5vw,46px);letter-spacing:-.04em;line-height:1.15}h2{font-size:23px;letter-spacing:-.025em;line-height:1.25}h3{font-size:17px}p{max-width:84ch;color:var(--soft)}b,strong{color:var(--text)}.good,.mark{color:var(--green)}.bad{color:var(--bad)}.blue{color:var(--aqua)}.mark{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px}
+input,select,button{font:inherit;color:inherit;background:#172331;border:1px solid #35465a;border-radius:8px;padding:9px 12px;max-width:100%}input{min-width:100px;flex:1}button,select{cursor:pointer}button:hover{border-color:var(--green)}label{display:grid;gap:5px;font-size:13px;color:var(--soft)}label>*{color:var(--text);font-size:15px}button.link{background:transparent;padding:0;border:0;font-weight:650;text-align:left;line-height:1.25}button.link:hover{color:var(--green);text-decoration:underline}small,.small{font-size:13px;color:var(--soft)}td small{display:block;margin-top:3px;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:18px 0}.stat{border-radius:12px;border:1px solid var(--border);background:var(--card);padding:14px 16px}.stat span{display:block;color:var(--soft);font-size:13px}.stat b{display:block;font-size:26px;letter-spacing:-.025em}.stat b.good{color:var(--green)}.scroll{max-width:100%;overflow:auto;border-radius:12px;border:1px solid var(--border);background:var(--card);margin:12px 0 16px}
+table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;text-align:right;font-size:14px}
+td,th{padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card)}
+th{position:sticky;top:0;font-size:12px;font-weight:600;background:#192634;color:#c2d2e5;z-index:2}
+tr:last-child td{border:0}tr:hover td{background:#192735}td:first-child,th:first-child{text-align:left;position:sticky;left:0;z-index:1;box-shadow:1px 0 var(--border)}th:first-child{z-index:3}
+.left{text-align:left}details{margin:14px 0;border-bottom:1px solid var(--border);padding-bottom:12px}summary{cursor:pointer;font-weight:600;color:var(--aqua)}details p{margin:10px 0}hr{border:0;border-top:1px solid var(--border);margin:25px 0}
+dialog{background:#0f1722;border:1px solid #385067;border-radius:16px;width:min(600px,94vw);padding:22px;color:var(--text)}dialog::backdrop{background:#000a}dialog form{float:right}dialog .grid{grid-template-columns:repeat(3,1fr)}.item{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding:8px 0}.sub{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+@media(max-width:650px){main,header{padding-inline:14px}header{font-size:13px;gap:7px;flex-wrap:wrap}nav{gap:10px}section{margin-top:22px}body{font-size:14px}.controls{gap:8px}input{flex-basis:100%}td,th{padding:10px 11px}td:first-child{white-space:normal;min-width:133px;max-width:145px}td:first-child small{font-size:11px}.stat{padding:10px}.stat b{font-size:21px}.grid,dialog .grid{grid-template-columns:repeat(2,1fr)}dialog{padding:15px}.scroll{border-radius:8px}select{font-size:14px;padding:9px}header a b{font-size:14px}}
+#board{max-height:72vh}#board td:nth-child(2){font-weight:700;color:var(--green)}.flag{color:#ffd58c}.who{white-space:normal;width:22%;min-width:186px}
+</style>
+<header><a href="index.html"><b>Sim <span class="good">Lab</span></b> / Weekly</a>
+<nav><a id="wrCash" href="preseason2027/research/2026-12-21/wr-extra-conversion/results.html">Extra targets &amp; 20-point games ↗</a><a id="wrSpot" href="preseason2027/research/2026-12-21/wr-focal-point/results.html">New focal WRs &amp; role changes ↗</a><a id="wrOutlet" href="preseason2027/research/2026-12-21/wr-pressure-preference/results.html">QB pressure &amp; preferred WRs ↗</a><a id="wrCrosspool" href="preseason2027/research/2026-12-21/wr-cross-position/results.html">WR gains from RBs &amp; TEs ↗</a><a id="wrTakeover" href="preseason2027/research/2026-12-21/wr-takeover/results.html">WR takeovers &amp; teammate share ↗</a><a id="wrAbsorb" href="preseason2027/research/2026-12-21/wr-extra-targets/results.html">Pass-heavy games &amp; extra targets ↗</a><a id="wrShift" href="preseason2027/research/2026-12-21/wr-first-read-surprises/results.html">First-read spikes &amp; target share ↗</a><a id="wrProgression" href="preseason2027/research/2026-12-21/wr-second-read/results.html">Second reads &amp; target spikes ↗</a><a id="wrPriority" href="preseason2027/research/2026-12-21/wr-first-read/results.html">First reads &amp; share spikes ↗</a><a id="wrDemand" href="preseason2027/research/2026-12-21/wr-volume-surprises/results.html">Volume &amp; surprise targets ↗</a><a id="wrShareUpside" href="preseason2027/research/2026-12-21/wr-share-upside/results.html">Target share &amp; upside ↗</a><a id="wrWorkload" href="preseason2027/research/2026-12-21/wr-workload/results.html">Target floors &amp; spikes ↗</a><a id="wrDeepYac" href="preseason2027/research/2026-12-21/wr-deep-yac/results.html">Deep throws &amp; YAC ↗</a><a id="wrZones" href="preseason2027/research/2026-12-21/wr-zones/results.html">Red zone &amp; end zone ↗</a><a id="wrRedistribution" href="preseason2027/research/2026-12-21/wr-redistribution/results.html">Targets &amp; TDs ↗</a><a id="wrSpikes" href="preseason2027/research/2026-12-21/wr-spikes/results.html">Target spikes &amp; multiple TDs ↗</a><a id="wrBurst" href="preseason2027/research/2026-12-21/wr-burst/results.html">20 points on 6–9 targets ↗</a><a id="wrConversion" href="preseason2027/research/2026-12-21/wr-conversion/results.html">30% share &amp; scoring ↗</a><a id="wrThirty" href="preseason2027/research/2026-12-21/wr-thirty/results.html">30% share ↗</a><a id="wrSurge" href="preseason2027/research/2026-12-21/wr-surge/results.html">10–15 targets ↗</a><a id="wrJoint" href="preseason2027/research/2026-12-21/wr-joint/results.html">8+ targets &amp; TD ↗</a><a id="wrCeiling" href="preseason2027/research/2026-12-21/wr-ceiling/results.html">15+ &amp; 20+ ↗</a><a id="wrFinish" href="preseason2027/research/2026-12-21/wr-finish/results.html">TD & big plays ↗</a><a id="wrVolume" href="preseason2027/research/2026-12-21/wr-volume/results.html">WR targets ↗</a><a id="wrFive" href="preseason2027/research/2026-12-21/wr-five/results.html">Top WR tests ↗</a><a href="preseason2027/research/2026-12-21/wr-standalone/results.html">Backtests ↗</a><a id="cornerReplay" href="preseason2027/research/2026-12-21/wr-corners/results.html">CB weights ↗</a><a id="reserves" href="preseason2027/research/2026-12-21/wr-reserves/results.html">CB replacements ↗</a><a id="defenseLab" href="preseason2027/research/2026-12-21/wr-defense/results.html">QB targeting ↗</a></nav></header>
+<main>
+<section><div class="mark">2026 &nbsp; / &nbsp; Half PPR &nbsp; / &nbsp; 6,000 simulations per team</div>
+<h1>Wide receiver projections</h1>
+<p>Our own simulations supply every projection. <b>Expected</b> is the scoring average, including missed games. The experimental <b>lineup score</b> accounts for each receiver’s role, practice status, upside and past forecast errors.</p>
+<details><summary>How to read the probabilities</summary>
+<p><b>Breakout</b> means at least 15 points and at least five above the player’s recent average. A role increase has its own three-game outlook. <b>Risk</b> covers a missed game or less than half the usual route participation. Coaching decisions can cause a reduced role too.</p>
+<p>We assign team targets and simulate catches, yardage, touchdowns and carries. The projections use no outside player forecasts, ADP or betting lines. Each row is frozen before kickoff and scored once final stats arrive. Injury news after the listed forecast time won’t change that row. Defensive absence bonuses are off.</p></details></section>
+<div class="controls"><input id="find" placeholder="Search receiver or team" aria-label="Search receiver or team" type="search">
+<select id="week" aria-label="Week"><option value="">All weeks</option></select>
+<select id="context" aria-label="Player situation"><option value="">All players</option><option value="alert">Role increase</option><option value="flag">Health flag</option><option value="return">Returning</option><option value="graded">Graded</option></select>
+<select id="sort" aria-label="Sort descending"><option value="feedback">By lineup score</option><option value="expected">By expected points</option><option value="sim_targets">By targets</option><option value="p15">By 15+ chance</option><option value="p_break">By breakout</option><option value="risk">By risk</option><option value="p_miss">By absence</option></select></div>
+<div class="sub small"><span id="count" role="status"></span><span>Choose a receiver to see the calculation</span></div>
+<div class="scroll" id="board" tabindex="0"><table aria-label="Receiver forecasts"><thead><tr><th>Receiver</th><th>Lineup</th><th>Expected</th><th>Targets</th><th>15+ pts</th><th>Breakout</th><th>Risk</th><th>Miss game</th><th>Actual</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty" hidden>No matching forecasts. Try a different search or week.</p>
+<p class="small" id="foot"></p>
+</main>
+<dialog id="profile" aria-labelledby="player"><form method="dialog"><button aria-label="Close player">Close</button></form><div id="info"></div></dialog>
+<script src="data/sim_wr_solo.js?v=1798207677"></script>
+<script>
+'use strict';
+const el=k=>document.getElementById(k), all=window.SIM_WR_SOLO?.rows||[];
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const f=(n,d=1)=>n==null?'—':Number(n).toFixed(d), pct=n=>n==null?'—':f(n*100,1)+'%', sig=n=>(n>0?'+':'')+f(n,2);
+const local=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const match=r=>'W'+r.week+' · '+safe(r.team)+' vs '+safe(r.opp);
+const context=r=>[r.alert?'Role increase':'',r.own_return?'Returning':'',r.q_group==='Clear'?'':safe(r.q_group)].filter(Boolean).join(' · ');
+for(const w of [...new Set(all.map(r=>r.week))].sort((a,b)=>a-b))el('week').add(new Option('Week '+w,w));
+function render(){
+ const wk=el('week').value,s=el('find').value.trim().toLowerCase(),sort=el('sort').value,c=el('context').value;
+ const z=all.filter(r=>(!wk||r.week==wk)&&(!s||(r.name+' '+r.team).toLowerCase().includes(s))&&(!c||({alert:r.alert,flag:r.q_group!=='Clear',return:r.own_return,graded:r.actual!=null})[c])).sort((a,b)=>b[sort]-a[sort]||a.name.localeCompare(b.name));
+ const done=z.filter(r=>r.actual!=null);
+ el('count').textContent=z.length+' of '+all.length+' forecasts · '+done.length+' graded';
+ el('rows').innerHTML=z.map(r=>'<tr><td class="who"><button class="link" data-i="'+all.indexOf(r)+'">'+safe(r.name)+'</button><small>'+match(r)+'</small>'+(context(r)?'<small class="flag">'+context(r)+'</small>':'')+'</td>'+[f(r.feedback),f(r.expected),f(r.sim_targets),pct(r.p15),pct(r.p_break),pct(r.risk),pct(r.p_miss),f(r.actual)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+ el('board').scrollTop=0;el('empty').hidden=!!z.length;
+ const mae=k=>f(done.reduce((sum,r)=>sum+Math.abs(r[k]-r.actual),0)/done.length,3);
+ el('foot').textContent=done.length?'Average absolute error on graded rows · Expected '+mae('expected')+' · Lineup '+mae('feedback')+' · Prior-season choice '+mae('chosen'):'Frozen pregame forecasts · The latest archive covers the remaining Week 15 game and Week 16.';
+}
+function detail(r){
+ const grid=pairs=>'<div class="grid">'+pairs.map(([k,v])=>'<div class="stat"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>';
+ const lines=pairs=>pairs.map(([k,v])=>'<div class="item"><span>'+k+'</span><b>'+v+'</b></div>').join('');
+ el('info').innerHTML='<div class="mark">'+match(r)+'</div><h2 id="player">'+safe(r.name)+'</h2><p>'+ (context(r)||'No flagged change')+'</p>'+
+ grid([['Expected',f(r.expected,2)],['Lineup',f(r.feedback,2)],['Targets',f(r.sim_targets)]])+
+ '<h3>From average to lineup score</h3>'+lines([['Past misses · '+r.history_n+' games',sig(r.player_shift)],['Move toward median of '+f(r.median),sig(r.role_shift)],['Breakout upside',sig(r.growth_bonus)],['Practice adjustment',sig(r.restore_points)]])+
+ '<p class="small">The lineup score has a floor of zero. The rule selected using earlier seasons alone scores this player at '+f(r.chosen,2)+'.</p>'+
+ '<h3>Workload and outcomes</h3>'+lines([['Team targets',f(r.team_budget)],['Route rate · last four',pct(r.runrate4)],['Targets per route · last four',pct(r.rate4)],['Score at least 15',pct(r.p15)],['Personal breakout · '+f(r.break_threshold)+'+',pct(r.p_break)],['Score below 5',pct(r.p_bust)],['Miss game',pct(r.p_miss)],['Miss or sharply reduced role',pct(r.risk)],['Expected if active',f(r.active_mean)],['Expected with normal role',f(r.healthy_mean)],...(r.alert?[['Keep larger role over three games',pct(r.p_hold)]]:[]),...(r.actual!=null?[['Actual points',f(r.actual,2)]]:[])])+
+ '<p class="small">Frozen '+local(r.registered)+' · Kickoff '+local(r.kick)+'</p>'+
+ '<a href="preseason2027/research/2026-12-21/wr-standalone/results.html?defense='+encodeURIComponent(r.opp)+'#watch">View '+safe(r.opp)+' defenders and possible replacements ↗</a>';
+ el('profile').showModal(); el('profile').scrollTop=0;
+}
+el('rows').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)detail(all[b.dataset.i]);});
+for(const k of ['week','context','sort','find'])el(k).addEventListener('input',render);render();
+</script></html>

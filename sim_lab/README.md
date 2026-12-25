@@ -4518,3 +4518,34 @@ importance-weighted, final week dropped, 10,542 player-weeks; (seasons better of
   WR1-12 -2.3%; everything below the top tier -3 to -9%.
   REST OF SEASON by ADP: 1-10 +4.1% (Clay better, we win 4/7), 11-30 -12.1% (6/7), 31-60 -5.3%, 61-100 -5.0%, 101-150 -11.3%.
   Pattern: the very top (top 10 / QB1-6 / TE1-6) is a tie or slightly Clay; the edge grows down the board.
+
+## Rest days are not injuries - 2026-12-24 (LIVE; undo: `window.SIM_REST_FIX = false` in overrides.js; backups `*.bak_pre_restday_20261224`)
+- Seen: Michael Pittman Jr. at 0.4 for Week 16 (13% to play) off a Wednesday `Not Injury Related - Resting Player`.
+- Cause: nfl.com prints a reason only for players with a game status, so his rest day reached the engine as a missed practice with no reason. The
+  injury-exit rule (28% of snaps in W15 + "listed" in W16) then dropped W15 from his games, so he "missed a game", and the typical timeline priced him.
+- Fix: `build_injury_signals.py` reads the reason + every report day from FootballDB (`practice_why()`, kept in `data/practice_why_2026.json`; off:
+  env `SIM_PRAC_WHY=0`). In `prac[wk][n]`: `why` = the reason, which may CLEAR a rest day and never makes a healthy man hurt. `rdw` / `rdnw` = the report
+  offered for a returning player; the engine reads it only for a RB / WR / TE with a real injury who missed (or left hurt) his last game (Goedert, Loveland).
+- Tested (`_tmp/restday_1224/exit_bt.py`, `ret_bt.py`; 2019-25 + 2026 W3-14): rest-only listing, played last week = plays 98.7% (457 of 463).
+  Returning players: this week's report beats the timeline Thu Brier .127 vs .203 (8/8 seasons), final report .051 vs .197 (8/8), Wed .169 vs .205 (7/8).
+- FAILED, do not rerun: counting a game he left hurt as "played" (worse in 7 of 8 seasons Wed; the exit = missed count stays); own rest flag per week in
+  the player-history layer (better in 1 of 8); switching the play odds on for every listed player (docked McCaffrey / Mahomes for routine listings).
+
+## Old hand-set chances + settled in/out runs - 2026-12-25 (LIVE; undo: `window.SIM_SET_FACTS = false` in overrides.js for the first half; backups `*.bak_pre_settled_20261225`, for point 3 `*.bak_pre_cardsteps_20261225`)
+- Jack: "for projections we dont impact injuries in the sense of lower with questionable and we either have them at 0 for out or what their projection
+  is if they play". The site shows that; two things here still leaked into it.
+- 1. `INJ_SET_2026` (hand-set chances of 12-16 / 12-21) outlived the facts: Gibbs 93%, Willis 65%, Brian Robinson 40% after playing W15, Lawrence 70% with
+  two full practices, Lamar Jackson 25% on IR while the books list Brissett. Now (engine.js, "THE FACTS WIN") a set value is dropped once he has scored in
+  a game after it was set, yields to a full practice (`rdnw`) and to "on IR, no practice this week" / the other QB's passing line (`shut`).
+- Tested on 2019-25 (men with a real role): hurt, came back and played last week, no status this week = plays 98.1% (591), others 97.5% (19,688);
+  hurt last week, full Wed + Thu = 95.2% (187), QBs 88.9% (45); on IR the week before, no practice listed = 3% (33 of 1,120 without the Covid list of 2020-21).
+- 2. The questionable runs (`qs`) forced only the listed men in or out; everybody else with in-between odds stayed a mix, so his teammates' numbers held a
+  bit of both worlds. `settled` in export_site_proj.js puts each of them in (or out: IR, PUP, suspended, Out, Doubtful) in every run, and gives his team
+  a run even without a questionable list. `st: 1` on a team = nothing left to undo there (app.js `_binarySimAvailability`). The weekly rows
+  `weeks[wk]` stay priced by his chance to play, as before: grading, season totals and the guard read them.
+- 3. "Why this projection" on the player card (`SimLabWhy` in app.js -> `proj_why_2026.json`) kept the odds: Bijan Robinson's card said 18.4, the box under it
+  ended at 3.2 with "injury status -14.0". `export_notes.js` now asks for `SimLabWhy(week, true)`: the same in / out calls as the site export with every
+  questionable player in (`E.settledForce` in engine.js, one rule for both). Cards whose box ends 0.3 or more off the number: 69 -> 25, all of them teams
+  that already played or teammates of somebody on Jack's out list. The export itself gives the same numbers as before, every one checked.
+- A full number runs a little high for a man playing through a questionable tag: 91.3% of forecast, 2014-26, under 100% in 13 of 13 seasons (QB 99, RB 91,
+  WR 88, TE 93). Shown in full anyway, that is Jack's rule. Do not add a discount back.

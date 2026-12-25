@@ -29,3 +29,11 @@ Backup: overrides.js.bak_20261115. Statuses come from data/injury_updates.js (Sl
 ### Could not verify / left to the IR designation
 - Tyrone Tracy Jr. (hamstring, IR ~10/27; GM says not season-ending; return week unclear), Michael Pittman Jr. (foot, IR, running again, no timeline), Travis Etienne Jr. (hamstring, IR since early Oct; no news after that), Xavier Legette (IR, practice window opened 11/11), Jacory Croskey-Merritt, Jaylin Noel. No entry was added for any of them.
 - SEASON_SCENARIOS 'Josh Jacobs' note still says "Commissioner's Exempt List - no ruling yet", back: 6. This is stale (he is now out after finger surgery). Left for Jack.
+
+## 2026-12-19 (Sat, W15)
+Removed expired (window ended before W15; designation takes over): Isiah Pacheco, Jonathon Brooks, Mike Evans, Alec Pierce, James Conner, Christian Kirk, Jeremiyah Love, Romeo Doubs, Aaron Rodgers, Daniel Jones, RJ Harvey.
+Davis Allen | [13,16] unchanged, date -> 12-19 | earliest return W17 (RotoWire/SI Rams, med): https://www.rotowire.com/football/headlines/davis-allen-injury-bound-for-injured-reserve-650291
+Unchanged (season-ending, still valid): Dart, Pearsall, Reed, Higgins, Benson, Brazzell, Ferguson, Malik Davis, Lock, Tonges, Huntley, Irving (Jack 12-16 retired).
+Unchanged, NOT verified (web search returned no 2026 W15 Friday report): Will Mallory, Mo Alie-Cox (both lastOut W15 = current week).
+No new entries added: search could not surface current-week IR news.
+Correction: Jeremiyah Love object-format entry (p: {15..17}) was kept; only his old array entry was removed.

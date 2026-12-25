@@ -30,6 +30,11 @@ SKILL = ("QB", "RB", "WR", "TE")
 # INJURY FIXES (2026-12-16, injury_return_1216 step 2): plain errors only. Kill: env SIM_INJ_FIX=0 (the engine half: window.SIM_INJ_FIX = false)
 INJ_FIX = os.environ.get("SIM_INJ_FIX", "1") != "0"
 IR_CACHE = os.path.join(DATA, "ir_runs_2026.json")
+# REST DAYS (2026-12-24, Pittman W16 projected 0.4 off a veteran rest day). nfl.com prints the injury only for men with a game status, so every
+# early-week listing, and every player who was never Questionable or worse, had no reason in our archive. FootballDB prints it for all of them
+# ("Not Injury Related - Resting Player", "Shoulder"). Read once per run, kept in practice_why_2026.json. Kill: env SIM_PRAC_WHY=0.
+PRAC_WHY = os.environ.get("SIM_PRAC_WHY", "1") != "0"
+WHY_PATH = os.path.join(DATA, "practice_why_2026.json")
 TEAMS = "ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LAC LAR LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS".split()
 
 def norm(n):
@@ -414,6 +419,39 @@ def _seq_merge(seq, payload):
         if v.get("inj"): r["inj"] = v["inj"]
         r["gs"] = v.get("gs") or ""; r["tm"] = v.get("tm") or r["tm"]
 
+def practice_why(cur):
+    """{wk: {norm: {inj, tm, d: {date: DNP|LP|FP}}}}: the listed reason and every report day, from FootballDB. The latest page replaces the
+    week (a Wednesday rest day can become a Thursday knee). A failed pull keeps what is saved."""
+    if not PRAC_WHY: return {}
+    try: C = json.load(open(WHY_PATH, encoding="utf-8"))
+    except Exception: C = {}
+    try:
+        import requests
+        sp = os.path.join(REPO, "scripts")
+        if sp not in sys.path: sys.path.append(sp)
+        import fdb_practice as F
+        t = requests.get(F.URL, headers=F.UA, timeout=30); t.raise_for_status()
+        if F.week_of(t.text) == cur:
+            rows = {norm(x["name"]): {"inj": x["inj"], "tm": x["tm"], "pos": x["pos"], "d": {d: lv for _, d, lv in x["days"] if lv}} for x in F.parse(t.text, 2026) if x["pos"] in SKILL}
+            if rows:
+                C[str(cur)] = rows
+                tmp = WHY_PATH + ".tmp"
+                json.dump(C, open(tmp, "w", encoding="utf-8"), separators=(",", ":")); os.replace(tmp, WHY_PATH)
+        else: print(f"  practice reasons: FootballDB is not on week {cur} yet - using what is saved")
+    except Exception as e: print(f"  WARN practice reasons not pulled ({e}) - using what is saved")
+    return C
+
+def rest_only(inj):
+    a = [x.strip() for x in str(inj or "").split(",") if x.strip()]
+    return bool(a) and all(re.search(r"not injury related|resting player|^rest|^personal", x, re.I) for x in a)
+
+def why_row(why, wk, n, r):
+    W = why.get(str(wk)) or {}; w = W.get(n)
+    if not w:                                                  # Tank / Nathaniel Dell: same team, last name and position, only one
+        c = [v for k, v in W.items() if k.split(" ")[-1] == n.split(" ")[-1] and v.get("tm") == r.get("tm") and v.get("pos") == r.get("pos")]
+        w = c[0] if len(c) == 1 else None
+    return w if w and (not w.get("tm") or not r.get("tm") or w["tm"] == r["tm"]) else {}
+
 def _git(*a):
     return subprocess.run(["git", "-C", REPO] + list(a), capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 
@@ -596,22 +634,38 @@ def build(allp=None, now=None):
         bp = p.get("injury_body_part") or ""
         body[n] = {"name": nm.strip(), "tm": p.get("team"), "pos": p.get("position"), "b": bp, "n": p.get("injury_notes") or "", "g": grp(bp), "s": p.get("injury_status") or ""}
     # --- practice sequence ---
-    seq = practice_seq()
+    seq = practice_seq(); why = practice_why(cur)
     prac = {}
     for wk, W in seq.items():
         if int(wk) > cur: continue
+        # report days the archive missed (nfl.com only shows the latest one, so a Thursday team's Monday was never kept). Only days
+        # before his team's newest archived day: today's practice still waits for the official page, which carries the game status.
+        full = {}
+        for n, r in W.items():
+            dd = r.get("days") or {}; top = max((d for x in W.values() if x.get("tm") == r.get("tm") for d in (x.get("days") or {})), default="")
+            full[n] = dict(dd) if int(wk) != cur else {**{d: v for d, v in (why_row(why, wk, n, r).get("d") or {}).items() if d < top}, **dd}
+        adays = {}
+        for r in W.values(): adays.setdefault(r.get("tm"), set()).update(r.get("days") or {})
         wk_days = {d for r in W.values() for d in (r.get("days") or {})}; reached = max(wk_days, default="")
         prac[wk] = {}
         for n, r in W.items():
             # a day with no report archived for HIS TEAM is a gap, not a full practice (Vidal W14 read FP-DNP-DNP)
-            td = {d for x in W.values() if x.get("tm") == r.get("tm") for d in (x.get("days") or {})} if INJ_FIX else wk_days
-            rd, rdn = report_seq(r.get("days") or {}, (kicks.get(str(wk)) or {}).get(r.get("tm") or ""), reached, td)
+            # (a player FootballDB does not list keeps only the archived days: a day we cannot see is not a full practice)
+            td = (adays[r.get("tm")] | ({d for m, x in W.items() if x.get("tm") == r.get("tm") for d in full[m]} if why_row(why, wk, n, r) else set())) if INJ_FIX else wk_days
+            rd, rdn = report_seq(full[n], (kicks.get(str(wk)) or {}).get(r.get("tm") or ""), reached, td)
             # early-week reports come without the injury text: use Sleeper's body part for the current week
             ij = r.get("inj", "") or ((body.get(n) or {}).get("b", "") if INJ_FIX and int(wk) == cur else "")
             # no injury named anywhere and no game status: it may be a rest day, so the report is not read until the reason is listed
             # (Tuesday 12-15: Smith-Njigba and Charbonnet DNP, text blank, healthy on Sleeper)
-            if INJ_FIX and int(wk) == cur and not ij and not r.get("gs"): rd = rdn = ""
+            # 2026-12-24: FootballDB names the reason. It does not switch the play odds on for every listed player (rdw is only offered; the engine
+            # reads it for a man who missed his last game with a real injury, SIM_REST_FIX), so a listed player who played last week is not docked.
+            wj = why_row(why, wk, n, r).get("inj", ""); rdw = rdnw = ""
+            if INJ_FIX and int(wk) == cur and not ij and not r.get("gs"):
+                if wj and not rest_only(wj): rdw, rdnw = rd, rdn
+                rd = rdn = ""
             prac[wk][n] = {"inj": ij, "g": grp(ij), "gs": r.get("gs", ""), "seq": seq_str(r.get("days") or {}), "rd": rd, "rdn": rdn}
+            if wj and not r.get("inj"): prac[wk][n]["why"] = wj      # its own field: it may clear a rest day, it never makes a healthy man hurt
+            if rdw: prac[wk][n].update(rdw=rdw, rdnw=rdnw, gw=grp(wj))
     # 2026-12-16 PLAYER HISTORY (P-20261216-5, Jack "mike evans does this every week then plays"): for this week's listed players,
     # every earlier 2026 week whose first report day was DNP / LP -> [rd, gs, played that week, missed his previous team game].
     # The engine prices those weeks with the same model at this week's stage and nudges him toward how often he really played.

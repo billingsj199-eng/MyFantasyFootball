@@ -487,10 +487,8 @@ def build_k_luck_2026():
 # DST COMPONENT INTEL (backtest_dst_regression.py, 2026-09-15) - INTEL ONLY.
 # Season-to-date DST points split into components (Sleeper-default scoring:
 # sack 1, INT/FR 2, def+return TD 6, safety/block 2, points-allowed buckets).
-# Def/ST TDs are pure noise (early->late r .06, YoY .11) and NO realized
-# component beats the Vegas-only DST mean (dstWeeklyMean), so nothing here
-# feeds projections - it flags DSTs whose season-to-date points are riding
-# TDs (people over-rate them) for the NOTES leaderboard.
+# Touchdowns are descriptive only. build_dst_matchups supplies pre-week
+# pressure, sack and interception profiles separately.
 DST_LG_TD_PG = 0.73   # league def/ST TD points per team-game, 2025
 
 def build_dst_luck_2026():
@@ -502,7 +500,10 @@ def build_dst_luck_2026():
             return out
         df = pd.read_csv(pbp_p, usecols=["season_type", "week", "defteam", "game_id", "home_team", "away_team",
                                          "home_score", "away_score", "sack", "interception", "fumble_lost",
-                                         "touchdown", "td_team", "safety", "field_goal_result", "punt_blocked"], low_memory=False)
+                                         "touchdown", "td_team", "safety", "field_goal_result", "punt_blocked",
+                                         "kickoff_attempt", "punt_attempt", "extra_point_result",
+                                         "fumbled_1_team", "fumbled_2_team", "fumble_recovery_1_team",
+                                         "fumble_recovery_2_team"], low_memory=False)
         df = df[df.season_type == "REG"]
         acc = {}
         def add(team, wk, k, p):
@@ -512,12 +513,34 @@ def build_dst_luck_2026():
         d = df[df.defteam.notna()]
         for r in d[d.sack == 1][["defteam", "week"]].itertuples(index=False): add(r.defteam, r.week, "sack", 1)
         for r in d[d.interception == 1][["defteam", "week"]].itertuples(index=False): add(r.defteam, r.week, "to", 2)
-        for r in d[d.fumble_lost == 1][["defteam", "week"]].itertuples(index=False): add(r.defteam, r.week, "to", 2)
-        for r in d[(d.touchdown == 1) & d.td_team.notna()][["defteam", "td_team", "week"]].itertuples(index=False):
-            if r.td_team == r.defteam: add(r.defteam, r.week, "td", 6)
+        # The recovering team can be the kicking side on a muff. Touchbacks
+        # without a recovery don't earn recovery points. Prefer the team feed
+        # for multiple changes of possession when all that week's stats are in.
+        log_path = os.path.join(os.path.dirname(__file__), "..", "MyFantasyFootball Files", "data", "dst_weekly.js")
+        recoveries = {}
+        if os.path.isfile(log_path):
+            with open(log_path, encoding="utf-8") as f:
+                text = f.read()
+            logs = json.loads(text[text.index("{"):text.rindex("}")+1])
+            recoveries = {(team, w["wk"]): w["fr"] for team, seasons in logs.items()
+                          for w in seasons.get(str(SEASON), [])}
+        for i in (1, 2):
+            lost, got = df[f"fumbled_{i}_team"], df[f"fumble_recovery_{i}_team"]
+            for team, wk in df.loc[got.notna() & lost.notna() & (got != lost),
+                                   [f"fumble_recovery_{i}_team", "week"]].itertuples(index=False, name=None):
+                if (tm(team), wk) not in recoveries:
+                    add(team, wk, "to", 2)
+        covered = {(tm(t), int(w)) for t, w in d[["defteam", "week"]].drop_duplicates().itertuples(index=False, name=None)}
+        for (team, wk), fr in recoveries.items():
+            if (team, wk) in covered:
+                add(team, wk, "to", 2 * fr)
+        scores = df[(df.touchdown == 1) & df.td_team.notna() &
+                    ((df.td_team == df.defteam) | (df.kickoff_attempt == 1) | (df.punt_attempt == 1))]
+        for r in scores[["td_team", "week"]].itertuples(index=False): add(r.td_team, r.week, "td", 6)
         for r in d[d.safety == 1][["defteam", "week"]].itertuples(index=False): add(r.defteam, r.week, "misc", 2)
         for r in d[d.field_goal_result == "blocked"][["defteam", "week"]].itertuples(index=False): add(r.defteam, r.week, "misc", 2)
         for r in d[d.punt_blocked == 1][["defteam", "week"]].itertuples(index=False): add(r.defteam, r.week, "misc", 2)
+        for r in d[d.extra_point_result == "blocked"][["defteam", "week"]].itertuples(index=False): add(r.defteam, r.week, "misc", 2)
         def pa_pts(pa):
             return 10 if pa == 0 else 7 if pa <= 6 else 4 if pa <= 13 else 1 if pa <= 20 else 0 if pa <= 27 else -1 if pa <= 34 else -4
         games = df.dropna(subset=["home_team"]).groupby("game_id").first()
@@ -861,6 +884,11 @@ def build():
     fetch(f"https://github.com/nflverse/nflverse-data/releases/download/pbp_participation/pbp_participation_{SEASON}.parquet",
           os.path.join(CACHE, f"pbp_participation_{SEASON}.parquet"))
     build_context_2026()
+    try:
+        import build_dst_matchups
+        build_dst_matchups.build()
+    except Exception as e:
+        print(f"WARN D/ST matchups skipped ({e})")
     build_routes_2026()
     build_zones_2026()
     try:   # PFF scheme/alignment intel (build_scheme.py) - needs the weekly facet CSVs from scripts/pull_pff_weekly.py

@@ -1,0 +1,151 @@
+2026 games 272, played 224, remaining 48; sd 12.95, HFA 1.40, sims 50000
+QB effect (pts): {'CLE': -0.22, 'NE': -5.91, 'PIT': -1.51} | starter-level ratings: {'BUF': np.float64(6.9), 'DEN': np.float64(4.3), 'JAX': np.float64(5.0), 'CIN': np.float64(2.4), 'KC': np.float64(3.0), 'PIT': np.float64(1.5), 'NE': np.float64(2.3), 'CLE': np.float64(-2.1)}
+  5000 sims, 5s
+  10000 sims, 11s
+  15000 sims, 16s
+  20000 sims, 22s
+  25000 sims, 27s
+  30000 sims, 32s
+  35000 sims, 38s
+  40000 sims, 43s
+  45000 sims, 49s
+  50000 sims, 54s
+{
+ "modal": {
+  "AFC": [
+   [
+    "BUF",
+    "DEN",
+    "JAX",
+    "CIN",
+    "KC",
+    "PIT",
+    "NE"
+   ],
+   0.0867
+  ],
+  "NFC": [
+   [
+    "SF",
+    "DET",
+    "NYG",
+    "CAR",
+    "MIN",
+    "CHI",
+    "SEA"
+   ],
+   0.0871
+  ]
+ },
+ "bracket": {
+  "note": "favourite in each game given the modal seeding; probabilities from end-of-sim base ratings (not hot); home = better seed, SB neutral",
+  "AFC": [
+   {
+    "round": "Wild Card",
+    "home": "#2 DEN",
+    "away": "#7 NE",
+    "p_home": 0.606,
+    "favourite": "DEN",
+    "p_fav": 0.606
+   },
+   {
+    "round": "Wild Card",
+    "home": "#3 JAX",
+    "away": "#6 PIT",
+    "p_home": 0.649,
+    "favourite": "JAX",
+    "p_fav": 0.649
+   },
+   {
+    "round": "Wild Card",
+    "home": "#4 CIN",
+    "away": "#5 KC",
+    "p_home": 0.527,
+    "favourite": "CIN",
+    "p_fav": 0.527
+   },
+   {
+    "round": "Divisional",
+    "home": "#1 BUF",
+    "away": "#4 CIN",
+    "p_home": 0.675,
+    "favourite": "BUF",
+    "p_fav": 0.675
+   },
+   {
+    "round": "Divisional",
+    "home": "#2 DEN",
+    "away": "#3 JAX",
+    "p_home": 0.522,
+    "favourite": "DEN",
+    "p_fav": 0.522
+   },
+   {
+    "round": "Conference Championship",
+    "home": "#1 BUF",
+    "away": "#2 DEN",
+    "p_home": 0.621,
+    "favourite": "BUF",
+    "p_fav": 0.621
+   }
+  ],
+  "NFC": [
+   {
+    "round": "Wild Card",
+    "home": "#2 DET",
+    "away": "#7 SEA",
+    "p_home": 0.497,
+    "favourite": "SEA",
+    "p_fav": 0.503
+   },
+   {
+    "round": "Wild Card",
+    "home": "#3 NYG",
+    "away": "#6 CHI",
+    "p_home": 0.346,
+    "favourite": "CHI",
+    "p_fav": 0.654
+   },
+   {
+    "round": "Wild Card",
+    "home": "#4 CAR",
+    "away": "#5 MIN",
+    "p_home": 0.454,
+    "favourite": "MIN",
+    "p_fav": 0.546
+   },
+   {
+    "round": "Divisional",
+    "home": "#1 SF",
+    "away": "#7 SEA",
+    "p_home": 0.567,
+    "favourite": "SF",
+    "p_fav": 0.567
+   },
+   {
+    "round": "Divisional",
+    "home": "#5 MIN",
+    "away": "#6 CHI",
+    "p_home": 0.49,
+    "favourite": "CHI",
+    "p_fav": 0.51
+   },
+   {
+    "round": "Conference Championship",
+    "home": "#1 SF",
+    "away": "#6 CHI",
+    "p_home": 0.591,
+    "favourite": "SF",
+    "p_fav": 0.591
+   }
+  ],
+  "Super Bowl": {
+   "afc": "BUF",
+   "nfc": "SF",
+   "p_afc": 0.517,
+   "favourite": "BUF",
+   "p_fav": 0.517
+  }
+ }
+}
+done 55s

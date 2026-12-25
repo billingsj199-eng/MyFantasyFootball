@@ -1,0 +1,15 @@
+from core import *
+X=load('full'); PS=pd.read_parquet(OUT+'PS_full.parquet')
+E=X[(X.season>=2001)&(X.season<=2026)].copy() if False else X[(X.season<=2026)].copy()
+# year-over-year change among players who mattered: 6+ games last year and 6+ ppg (QB 12+)
+thr=E.pos.map({'QB':12,'RB':7,'WR':6.5,'TE':5}); rel=E[(E.p1_g>=6)&(E.p1_ppg>=thr)].copy()
+rel['ppg2']=rel.y_ppg.where(rel.y_g>=4); rel['d']=rel.ppg2-rel.p1_ppg
+rel['fall']=((rel.y_g<4)|(rel.ppg2<.7*rel.p1_ppg)).astype(float); rel['injout']=(rel.y_g<4).astype(float)
+base=E[(E.p1_g>=6)&(E.p1_ppg.between(3,30))].copy(); base['ppg2']=base.y_ppg.where(base.y_g>=6); star={'QB':17.5,'RB':12,'WR':11,'TE':9}; base['st']=base.pos.map(star)
+nb_=base[(base.p1_ppg<base.st)&(base.c_best.fillna(0)<base.st)]; nb_['jump']=((nb_.ppg2>=nb_.st)&(nb_.ppg2-nb_.p1_ppg>=3)).astype(float)
+print('FIRST BIG JUMP: chance a non-star with 6+ games becomes a star the next year (QB 17.5+, RB 12+, WR 11+, TE 9+ half-PPR ppg)')
+nb_['e']=nb_.exp.clip(upper=9); print((nb_.pivot_table(index='e',columns='pos',values='jump',aggfunc='mean')*100).round(1).to_string()); print(nb_.pivot_table(index='e',columns='pos',values='jump',aggfunc='size').to_string())
+print('\nFALL-OFF: chance a useful player loses 30%+ of his ppg or barely plays, by age'); rel['a']=rel.age.round().clip(21,37)
+print((rel.pivot_table(index='a',columns='pos',values='fall',aggfunc='mean')*100).round(0).to_string()); print(rel.pivot_table(index='a',columns='pos',values='fall',aggfunc='size').to_string())
+print('\nmean ppg change by experience (season entering)'); rel['e']=rel.exp.clip(upper=12); print(rel.pivot_table(index='e',columns='pos',values='d',aggfunc='mean').round(1).to_string())
+nb_.to_parquet(OUT+'jump.parquet'); rel.to_parquet(OUT+'fall.parquet')

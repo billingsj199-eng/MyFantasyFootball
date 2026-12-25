@@ -136,7 +136,9 @@
         if (Math.log(u) < 0.5 * x * x + d * (1 - v2 + Math.log(v2))) return d * v2 * th;
       }
     }
-    return { rand: rand, normal: normal, gamma: gamma };
+    // Keep the original draws for every other position identical when K is enabled.
+    return { rand: rand, normal: normal, gamma: gamma,
+      kickRand: seed != null ? mulberry32(seed ^ 0x4b1c2026) : Math.random };
   }
 
   // ---------- schedule from Vegas game totals ----------
@@ -189,6 +191,14 @@
   // 2019-25 (backtest_snap_level_horizon.py) - this is Jack's rule over that average. Kill: window.SIM_INJ_EXIT = false.
   var INJ_EXIT = { frac: 0.60, minMed: 50, newsDays: 10,
                    limitRe: /snap count|pitch count|limited (snaps|role|workload|reps|usage)|ease[sd]? (him |her )?(back|in)|reduced (role|workload|snaps)|split (work|reps)|managed workload/i };
+  // 2026-12-24 REST DAYS (Pittman W16 at 0.4): an injury exit needs an injury. A listing whose reason is only a rest day / personal matter, or
+  // that gives no reason and no game status yet this week, does not make a quiet game an exit. Kill: window.SIM_REST_FIX = false.
+  function restFix() { return !(typeof window !== 'undefined' && window.SIM_REST_FIX === false); }
+  // only rest / non-injury reasons on the report ("Not Injury Related - Resting Player"; not "... Resting Player, Foot")
+  function restOnly(inj) {
+    var a = String(inj || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    return a.length > 0 && a.every(function (x) { return /not injury related|resting player|^rest\b|^personal\b/i.test(x); });
+  }
   function prepInjuryExits() {
     var w = typeof window !== 'undefined' ? window : null;
     if (!w || w.SIM_INJ_EXIT === false) return;
@@ -217,8 +227,9 @@
       var exits = wks.filter(function (k) {
         if (!(rec.w[k] < INJ_EXIT.frac * med)) return false;
         var a = IS.prac[k] && IS.prac[k][nk], b = IS.prac[String(+k + 1)] && IS.prac[String(+k + 1)][nk];
-        var listed = function (r) { return !!r && !/rest|not injury/i.test(String(r.inj || '')) && (r.gs || r.seq || r.inj); };
-        return listed(a) || listed(b);
+        var listed = restFix() ? function (r, w) { return !!r && !restOnly(r.inj || r.why) && !!(r.gs || r.inj || r.why || (r.seq && w < +IS.week)); }
+          : function (r) { return !!r && !/rest|not injury/i.test(String(r.inj || '')) && (r.gs || r.seq || r.inj); };
+        return listed(a, +k) || listed(b, +k + 1);
       });
       if (!exits.length) return;
       w._injExits[name] = exits.map(Number);
@@ -315,7 +326,34 @@
     // 2026-12-16 K1 ONLY (Jack 10-12 rule): ESPN keeps IR / benched kickers as K2-K3 (W15: Grupe LAR torn ACL, Loop BAL IR, Butker KC benched for Tucker), so only chart index 0 kicks.
     var kChart = {}, dChart = dpl && typeof window !== 'undefined' && window.SIM_DEPTH_2026 && window.SIM_DEPTH_2026.teams;
     if (dChart) Object.keys(dChart).forEach(function (t) { var kl = dChart[t] && dChart[t].K; if (kl && kl.length) kChart[normTeam(t)] = kl.map(norm); });
+    // A one-game elevation is a second player with his own accuracy and history.
+    // Keep the season K1 and the depth chart intact for every other week.
+    var kWeek = (window.SIM_DEPTH_2026 || {}).weeklyKickers || {};
+    var kChanges = kWeek.teams || {}, kFill = {};
+    if (kWeek.week && Object.keys(kChanges).length) {
+      clay = Object.assign({}, clay);
+      Object.keys(kChanges).forEach(function (tm) {
+        var change = kChanges[tm], nm = change.name;
+        if (!nm || !kChart[tm] || kChart[tm][0] === norm(nm)) return;
+        var nk = keyOf(nm);
+        // Use the roster spelling even when the preseason sheet has a different alias.
+        Object.keys(clay).forEach(function (old) {
+          if (old !== nm && keyOf(old) === nk && /^(K|PK)$/.test(clay[old].pos)) delete clay[old];
+        });
+        clay[nm] = { pos: 'K', tm: tm, gm: 17, rec: 0, pts: 0 };
+        dplAdded[nm] = 1;
+        kFill[nm] = tm;
+        chartAt[nk] = { tm: tm, pos: 'K' };
+      });
+    }
     var kOff = [];
+    // CUT PLAYERS (2026-12-21, Jack "make sure all rosters are always correct and cycling with the nfl"): a sheet / pool player who is on no
+    // depth chart and has no NFL team in Sleeper's live list (SIM_SLEEPER_META tm '') was released - skip him, like the kickers above. He kept
+    // his preseason team's line for weeks (W16: Rodgers PIT 6.8 after his week-12 release, Jennings MIN 4.5, Najee Harris NYG 3.7). Not done as an
+    // "out" in the injury layer: that hands his share to teammates a second time (Skattebo +0.7), their recent games already have it.
+    // Only once games have been played: in the offseason a free agent keeps his sheet team. Back by himself the day he signs. The site
+    // export still writes his history from cutOff. Kill: window.SIM_CUT_PLAYERS = false. Backup engine.js.bak_pre_cutplayers_20261221.
+    var cutOn = chartOn && !(typeof window !== 'undefined' && window.SIM_CUT_PLAYERS === false) && Object.keys(jsData().players || {}).length > 0, cutOff = [];
     Object.keys(clay).forEach(function (name) {
       var c = clay[name];
       var pos = c.pos === 'PK' ? 'K' : c.pos;
@@ -331,6 +369,7 @@
       // metadata is missing: no NFL history + age <= 23.
       var mt = (typeof window !== 'undefined' && window.SIM_SLEEPER_META && sl && sl.sid)
         ? window.SIM_SLEEPER_META[String(sl.sid)] : null;
+      if (cutOn && mt && mt.tm === '' && chartAt[nk] === undefined) { cutOff.push({ name: name, norm: nk, pos: pos, tm: normTeam(c.tm) }); return; }
       var exp = mt && typeof mt.exp === 'number' ? mt.exp : null;
       var isRookie = exp != null ? exp === 0 : (!sg && age != null && age <= 23);
       // Volatility: past tendencies where we have them, widened for youth /
@@ -375,10 +414,12 @@
         ktcSf: sl && typeof sl.ktcSf === 'number' ? sl.ktcSf : null,
         depthExtra: !!dplAdded[name]   // depth-chart pool row: his line is past-role history, so he never counts as a REGULAR (fill-in / promo)
       };
+      if (pos === 'K' && kFill[name]) p.kWeekOnly = kWeek.week;
       if (chartOn) {   // CHART TEAMS (see above): chart team, else Sleeper's current team
         var ca = chartAt[nk], curTm = ca ? ca.tm : (ca === undefined && sl && sl.sTm ? normTeam(sl.sTm) : null);
         if (curTm && curTm !== p.tm) { p.teamMoved = p.tm; teamMoves.push(name + ' ' + p.tm + '->' + curTm); p.tm = curTm; }
       }
+      if (pos === 'K' && kChanges[p.tm] && keyOf(kChanges[p.tm].out) === nk) p.kOutWeek = kWeek.week;
       // slow weekly tuner (data/sim_tuning.js, tune_weekly.py): per-position
       // TD-rate multipliers and a kicker level multiplier, applied to the Clay
       // PRIOR's components with season points kept consistent (Clay PPR basis:
@@ -433,7 +474,7 @@
       if (p.sid) bySid[p.sid] = p;
     });
 
-    // DST synthetics — mean derived weekly from opponent implied total.
+    // D/ST mean and point spread are set per matchup in weeklyProjection.
     Object.keys(DST_NAMES).forEach(function (tm) {
       var p = {
         name: DST_NAMES[tm] + ' D/ST', norm: norm(DST_NAMES[tm] + ' D/ST'), pos: 'DST', tm: tm,
@@ -474,7 +515,7 @@
     });
     _roster = players; _rosterByTm = null; _tmQb1 = null; // rate-track teammate guard
     _poolByNorm = byNorm;   // for the shadow's chart-availability check (effectiveString)
-    return { list: players, byNorm: byNorm, bySid: bySid, recByTeam: recByTeam, schedule: schedule, chartAlias: chartAlias, teamMoves: teamMoves, kOff: kOff,
+    return { list: players, byNorm: byNorm, bySid: bySid, recByTeam: recByTeam, schedule: schedule, chartAlias: chartAlias, teamMoves: teamMoves, kOff: kOff, cutOff: cutOff,
              _ix: buildIndex(players, recByTeam, schedule) };
   }
 
@@ -1465,6 +1506,7 @@
   }
   function shadowOut(p, wk, raw) {
     if (!raw && qbIrNow(p, wk)) return null;
+    if (p && _inj && _inj.week === wk && _inj.forceIn && _inj.forceIn[p.name]) return null;
     if (!p || (typeof window !== 'undefined' && window.SIM_NC_OUT === false)) return null;
     if (_inj && _inj.week >= 1 && wk > _inj.week && !(typeof window !== 'undefined' && window.SIM_NC_RETURN === false)) return null;   // later weeks: the injury layer (iA) decides
     var ov = (typeof window !== 'undefined' && window.IN_SEASON_OUT_OVERRIDES) ? window.IN_SEASON_OUT_OVERRIDES[p.name] : null;
@@ -2380,8 +2422,9 @@
     var toSheet = xh > 0 ? xs / xh : 1;   // half-PPR -> this scoring sheet, by his own expected stat mix
     return { xfpPg: uHalf * toSheet, lam: lam, half: uHalf, snap: snapAvg, route: rSum / nR, xfpHalf: xh / gN, hurtG: nHurt };
   }
+  var omitUsageForLock = false;
   function shadowUsage(p, wk, sc) {
-    if (typeof window !== 'undefined' && window.SIM_NC_USAGE === false) return null;
+    if (omitUsageForLock || (typeof window !== 'undefined' && window.SIM_NC_USAGE === false)) return null;
     var sch = NC_SHADOW.usageLam[p.pos]; if (!sch) return null;
     var X = typeof window !== 'undefined' ? window.SIM_XFP_2026 : null, xr = X && X[p.norm], d = jsData(), rec = d.players && d.players[p.norm];
     if (!xr || !xr.w || !rec || !rec.g) return null;
@@ -2532,11 +2575,52 @@
     });
     return d;
   }
-  function dstWeeklyMean(oppImplied, sc) {
+  // The market already prices the scoring environment. Restrict the additional
+  // opportunity estimate to one point, using only weeks preceding the matchup.
+  function dstMatchup(tm, opp, wk, sc) {
+    var w = typeof window !== 'undefined' && window;
+    var data = w && w.SIM_DST_MATCHUPS;
+    if (!data || w.SIM_DST_MATCHUP === false || data.season !== SEASON || !data.weeks || !(wk > 1)) return 0;
+    var prior = data.weeks[Math.min(wk, data.through + 1)];
+    var off = prior && prior[opp], def = prior && prior[tm];
+    if (!off || !def) return 0;
+    var rules = w.SIM_DST_LEAGUE_SCORING !== false && sc && sc.dst;
+    var sack = rules && typeof rules.sack === 'number' ? rules.sack : 1;
+    var pick = rules && typeof rules.int === 'number' ? rules.int : 2;
+    // Starting in 2026 W16, triple the two opponent rate effects. off[0]
+    // already includes off[4] once plus a volume effect that stays at 1x.
+    // Keep the original formula for earlier weeks and four-field caches.
+    var boost = (SEASON !== 2026 || wk >= 16) && w.SIM_DST_OPPONENT_RATES !== false &&
+      Number.isFinite(off[4]) ? 2 * (0.75 * off[4] + 0.08 * off[1]) : 0;
+    var delta = sack * (0.75 * off[0] + 0.08 * off[1] + 0.12 * def[2] + boost) + 0.25 * pick * def[3];
+    return isFinite(delta) ? Math.max(-1, Math.min(1, delta)) : 0;
+  }
+
+  // The standard residual was trained AFTER the existing, capped matchup term.
+  // Use the offense we face and our defense once each, with only earlier games.
+  function dstEfficiency(tm, opp, wk) {
+    var w = typeof window !== 'undefined' && window;
+    var data = w && w.SIM_DST_MATCHUPS, eff = data && data.efficiency;
+    if (!eff || data.season !== SEASON || wk < 16 || !eff.weeks ||
+        w.SIM_DST_MATCHUP === false || w.SIM_DST_EFFICIENCY === false) return 0;
+    var prior = eff.weeks[Math.min(wk, eff.through + 1)];
+    var off = prior && prior[opp], def = prior && prior[tm];
+    return off && def && Number.isFinite(off[0]) && Number.isFinite(def[1]) ? off[0] + def[1] : 0;
+  }
+
+  // Variance in points, fitted on 3,038 D/ST team-games (2020-25,
+  // final weeks excluded). The percent-of-mean width is the fallback.
+  function dstWeeklySD(mean) {
+    var tuning = typeof window !== 'undefined' && window.SIM_TUNING;
+    var k = tuning && tuning.dstRangeVersion === 2 && tuning.sigmaMult && tuning.sigmaMult.DST;
+    return Math.sqrt(16.26 + 2.25 * Math.max(0, mean)) * (k > 0 ? k : 1);
+  }
+
+  function dstWeeklyMean(oppImplied, sc, matchup) {
     // refit on 3,625 pbp-reconstructed DST weeks vs closing implied totals:
     // realized 16.2 - 0.436x (engine's synthesized 15.5 - 0.42x was ~0.35
     // pts low but the slope was dead on)
-    var m = 16.2 - 0.436 * oppImplied;
+    var m = 16.2 - 0.436 * oppImplied + (matchup || 0);
     // slow weekly tuner (data/sim_tuning.js): additive DST level shift, shrunk to 0
     if (typeof window !== 'undefined' && window.SIM_TUNING && typeof window.SIM_TUNING.dstShift === 'number') m += window.SIM_TUNING.dstShift;
     m = Math.max(1.0, m);
@@ -3231,6 +3315,20 @@
     list.forEach(function (p) { if (!p.isDST && outN[p.norm]) force[p.name] = 'out'; });
     return { force: force, cands: C };
   }
+  // NOBODY IN BETWEEN (2026-12-25, Jack: "we either have them at 0 for out or what their projection is if they play"): the call for
+  // every QB/RB/WR/TE who still carries in-between odds this week without being a questionable candidate (a hand-set chance, a
+  // practice read): on IR / PUP / suspended / Out / Doubtful = out, anybody else = in, the way the site shows him. inj = what
+  // applyInSeasonInjuries returned, byTm = qsCandidates().byTm. Used by the site export and by the steps on the player card.
+  function settledForce(players, cw, inj, byTm, opts) {
+    var force = {};
+    (players.list || players).forEach(function (p) {
+      var z = inj && inj.map && inj.map[p.norm];
+      if (p.isDST || !QS_CAND.pos[p.pos] || !z || !(z.mult > 0 && z.mult < 1) || cw < z.from || cw > z.to) return;
+      if ((opts && opts.skipTeam && opts.skipTeam(p.tm)) || (byTm[p.tm] || []).indexOf(p) >= 0) return;
+      force[p.name] = /^(ir|pup|nfi|sus|out|doubtful)/i.test(String(p.injFlag || '')) ? 'out' : 'in';
+    });
+    return force;
+  }
   // QB STARTERS FROM THE DEPTH CHART (2026-10-09, Jack "use depth charts for the qb starters"). From the current week on, a team's
   // ESPN chart QB1 starts every remaining game. QB start windows (QB_ROOM_OVERRIDES / the Clay split) keep the games already
   // played, but a FUTURE handoff gives way to the chart (CLE Sanders from game 11 and LV Mendoza from game 13 were bye-week guesses,
@@ -3327,6 +3425,283 @@
     if (dp) { var ks = Object.keys(dp); for (var i = 0; i < ks.length; i++) { var r = dp[ks[i]]; if (r && r.pos === 'QB' && /^depth QB1, slot prior/.test(r.src || '') && r.pts > 0) return r; } }
     return { gm: 17, py: 3309, ptd: 22, ry: 198, rtd: 2.6, pts: 238 };
   }
+  // One missing player, two separate jobs. Each row is one prior TEAM
+  // game [snap %, carries, targets, carries inside 10, 3rd/4th down targets,
+  // short targets, deep targets]. A missing row before a player's debut is
+  // not a zero. Never look at a result from the week being simulated.
+  function roleEvidence(z, candidates, weeks, j) {
+    // Include extended absences while there is still an active game in the
+    // sample. Recent backups often have several starts by the fourth week.
+    var recent = weeks.slice(-8);
+    var starts = recent.filter(function (w) { return z[w] && (z[w][0] >= 30 || z[w][1] >= 5 || z[w][2] >= 3); });
+    if (!starts.length) return null;
+    var peak = Math.max.apply(null, recent.map(function (w) { return z[w] ? z[w][0] : 0; }));
+    var first = weeks.find(function (w) { return !!z[w]; });
+    var normal = recent.filter(function (w) { return z[w] && (z[w][0] >= Math.max(15, peak * .55) || z[w][j] >= (j === 1 ? 6 : 4)); });
+    if (!normal.length) return null;
+    var avg = function (g, ws, k) {
+      var n = 0, sum = 0;
+      ws.forEach(function (w) { if (g[w]) { n++; sum += g[w][k]; } });
+      return n ? sum / n : 0;
+    };
+    var vacated = avg(z, normal, j);
+    if (vacated < (j === 1 ? 3 : 1)) return null;
+    var scores = {}, proof = {}, total = 0, coverage = 0;
+    candidates.forEach(function (q) {
+      var g = q.g, withZ = normal.filter(function (w) { return !!g[w]; });
+      var without = recent.filter(function (w) { return w > first && g[w] && (!z[w] || z[w][0] <= peak * .3); });
+      var n = 0, sn = 0, vol = 0, special = 0;
+      recent.slice().reverse().forEach(function (w, i) {
+        if (!g[w]) return;
+        var wt = Math.pow(.72, i);
+        n += wt; sn += wt * g[w][0] / 100; vol += wt * g[w][j];
+        special += wt * g[w][j === 1 ? 3 : 4];
+      });
+      var score = 0;
+      if (n) {
+        coverage += Math.min(1,n);
+        // Include personnel with no touches yet. Shrink small samples and
+        // distinguish the pass-down back from the inside runner.
+        var role = (vol + 1.5 * special + (j === 1 ? 4 : 2) * sn) / (n + .65);
+        if (j === 2) {
+          var distance = [5,6].reduce(function (v,k) {
+            return v + Math.abs(avg(z,normal,k)/(vacated+1) - avg(g,recent,k)/(avg(g,recent,2)+1));
+          },0);
+          role *= 1 - .35 * Math.min(1,distance);
+        }
+        var lift = 0;
+        if (without.length && withZ.length) {
+          // Prior games without this specific starter. Require overlap on
+          // this team and shrink the difference toward the usage prior.
+          var count = Math.min(without.length,withZ.length);
+          lift = Math.max(0, avg(g,without,j) - avg(g,withZ,j)) +
+                 vacated * Math.max(0,avg(g,without,0) - avg(g,withZ,0)) / 100;
+          lift = Math.min(vacated,lift) * count / (count + 2);
+        }
+        score = (.22 + role + 2 * lift) * Math.min(1,.35+n);
+      }
+      scores[q.id] = score; total += score;
+      proof[q.id] = {games:without.length, with:avg(g,withZ,j), without:avg(g,without,j)};
+    });
+    if (!(total > 0)) return null;
+    Object.keys(scores).forEach(function (id) { scores[id] /= total; });
+    return {shares:scores, volume:vacated, proof:proof, confidence:Math.min(1,normal.length/2,coverage/Math.min(2,candidates.length))};
+  }
+
+  // Reallocate only the missing RB's rush evidence. Each situation uses the
+  // original carry shares as a four-carry prior. Late downs outside the five
+  // retain those shares, as do situations without any peer observations.
+  function splitRBCarries(ev, history, candidates, weeks, fields) {
+    if (candidates.length < 2 || !Array.isArray(fields)) return;
+    var goal = fields.indexOf('goalLine'), early = fields.indexOf('earlyDown'), carry = fields.indexOf('carry');
+    if (goal < 0 || early < 0 || carry < 0) return;
+    var recent = weeks.slice(-8).reverse();
+    function count(g, col) {
+      return recent.reduce(function (sum, w, i) {
+        return sum + Math.pow(.86, i) * (g[w] && g[w][col] || 0);
+      }, 0);
+    }
+    var total = count(history, carry);
+    if (!(total > 0)) return;
+    var base = candidates.map(function (p) { return ev.shares[p.id]; });
+    function allocate(col, weight) {
+      var mass = count(history, col);
+      if (!(mass > 0)) return;
+      var observed = candidates.map(function (p) { return count(p.g, col); });
+      var pool = observed.reduce(function (sum, n) { return sum + n; }, 0);
+      if (!(pool > 0)) return;
+      candidates.forEach(function (p, i) {
+        var share = (observed[i] + 4 * base[i]) / (pool + 4);
+        ev.shares[p.id] += weight * (mass / total) * (share - base[i]);
+      });
+    }
+    allocate(goal, .30);
+    allocate(early, .55);
+  }
+
+  // Use the same split in the stat-based and points-based branches. Change
+  // who receives the existing pool, never add a second injury bonus.
+  function weeklySkillRoles(list, wk, sched, map, reports, force, rank, inWindow) {
+    var data = (window.SIM_DEPTH_2026 || {}).roleGames;
+    var plans = {}, outs = {}, groups = {}, enabled = window.SIM_WEEKLY_ROLES !== false;
+    _inj.skillOut = outs;
+    _inj.skillMoves = {};
+    if (!enabled || !sched || !sched.byTeam) return plans;
+    list.forEach(function (p) {
+      if (p.isDST || !POOL[p.pos] || !sched.byTeam[p.tm] || !sched.byTeam[p.tm][wk]) return;
+      var m = map[p.norm], report = reports[p.norm] || reports[norm(p.name)];
+      var forced = force && force[p.name];
+      // A final report for THIS game beats an earlier probability estimate.
+      // Scenario runs still need to be able to put him back in.
+      if (!forced && report && /^out$/i.test(report.gs || '') &&
+          (!m || m.from > wk || m.to < wk || m.mult !== 0)) {
+        m = map[p.norm] = {from:wk, to:wk, mult:0, play:0, src:'nfl-out', g:m && m.g, curve:m && m.curve};
+      }
+      if (!inWindow(p,wk)) return;
+      var zero = m && m.from <= wk && wk <= m.to && m.mult === 0;
+      var official = zero && (/^(nfl-out|out-gameday|news-out|news-season|dx-season|ir-closed)$/.test(m.src) ||
+                     (report && /^out$/i.test(report.gs || '')));
+      if (official && !forced) outs[p.name] = p.tm;
+      if (!data || data.week !== wk || !data.teams || !data.teams[p.tm]) return;
+      var k = p.tm + '|' + p.pos;
+      var room = groups[k] || (groups[k] = {out:[], available:[]});
+      if (zero) {
+        var sw = window.SIM_SLEEPER_WEEKLY;
+        if (official || /^(override|inj-set|news|ir|scenario-out|scenario-season-out|scenario-back)$/.test(m.src) ||
+            (m.src === 'out' && sw && +sw.week === wk && sw.p && !(sw.p[p.norm] > 0))) room.out.push(p);
+      } else if ((!m || m.from > wk || wk > m.to || m.mult >= 1) && !shadowOut(p,wk)) room.available.push(p);
+    });
+    Object.keys(groups).forEach(function (k) {
+      var room = groups[k], first = room.out[0];
+      if (!first || !room.available.length) return;
+      var team = data.teams[first.tm], weeks = team.weeks.filter(function (w) { return w < wk; });
+      var history = function (p) { return team.players[p.norm.replace(/[^a-z0-9]/g,'')] || {}; };
+      var peers = room.available.sort(function (a,b) {
+        return rank(a)-rank(b) || (b.ptsPPR || 0)-(a.ptsPPR || 0) || a.norm.localeCompare(b.norm);
+      });
+      var candidates = peers.map(function (p) { return {id:p.norm, g:history(p)}; });
+      room.out.forEach(function (z) {
+        var g = history(z), rec = roleEvidence(g,candidates,weeks,2);
+        var rush = z.pos === 'RB' ? roleEvidence(g,candidates,weeks,1) : null;
+        if (rush) splitRBCarries(rush,g,candidates,weeks,data.fields);
+        if (!rec && !rush) return;
+        var split = function (ev, run, sec, wh) {
+          if (!ev) return null;
+          var rule = POOL[z.pos][sec ? 'sec' : 'lead'], budget = 0, shares = {};
+          // WR has only a target pool. Keep the confidence discount for thin histories.
+          var weight = ev.confidence * ({RB:.9,WR:.8,TE:.5})[z.pos];
+          peers.forEach(function (q,i) {
+            var old = run ? (wh && i === 0 ? WORKHORSE.car : rule.carSame[i] || 0) : poolTgtShare(rule,z.pos,sec,i,q);
+            budget += old; shares[q.norm] = old;
+          });
+          if (!budget) return null;
+          peers.forEach(function (q) {
+            var n = q.norm;
+            shares[n] += weight * (ev.shares[n] * budget - shares[n]);
+          });
+          return shares;
+        };
+        // Only settled moves belong on the public board. Hypothetical
+        // lineups are exported separately using the existing scenario masks.
+        if (!force) {
+          _inj.skillMoves[z.name] = {tm:z.tm, pos:z.pos, names:peers.slice(0,z.pos === 'WR' ? 4 : 3).map(function (p) { return p.name; })};
+        }
+        plans[z.norm] = {name:z.name, tm:z.tm, pos:z.pos, recipients:peers.map(function (p) { return p.name; }),
+          targets:rec && rec.volume, carries:rush && rush.volume,
+          lead:split(rec,false,false), sec:split(rec,false,true), car:split(rush,true,false), wh:split(rush,true,false,true)};
+      });
+    });
+    return plans;
+  }
+
+  // Weekly QB handoff. Keep the room on the season board, resolve only the
+  // game being simulated, and rerun on every scenario (including restore).
+  function weeklyQbChanges(list, schedule, wk, map, reports, force) {
+    var depth = window.SIM_DEPTH_2026 || {}, profiles = depth.qbRoles || {};
+    var decisions = (window.QB_WEEKLY_STARTS || {})[wk] || {}, result = {};
+    if (window.SIM_WEEKLY_QBS === false) return result;
+    var key = function (s) { var n = norm(s); return (CLAY_NORM_ALIAS[n] || n).replace(/[^a-z0-9]/g, ''); };
+    var rooms = {};
+    list.forEach(function (p) {
+      if (p.pos === 'QB' && !p.isDST) (rooms[p.tm] = rooms[p.tm] || {})[key(p.name)] = p;
+    });
+    // Fit on 2013-25 team-games conditional on implied points, spread, venue
+    // and prior team production. Features are pregame changes in EPA per
+    // dropback, QB runs, target depth and RB/TE target shares (weekly_qbs.py).
+    var passCatchers = [0.469955, -1.107324, -0.017005, -0.822361, 0.064481];
+    var backs = [-0.096590, -0.617197, 0.000931, 1.246457, 0.078923];
+    Object.keys(rooms).forEach(function (tm) {
+      var room = rooms[tm], chart = depth.teams && depth.teams[tm] && depth.teams[tm].QB;
+      if (!chart || !chart.length || !schedule || !schedule.byTeam[tm] || !schedule.byTeam[tm][wk]) return;
+      var call = decisions[tm], ordered = chart.map(function (n) { return room[key(n)]; });
+      var match = function (name) { return room[key(name)]; };
+      var status = function (q) { return String((reports[q.norm] || reports[norm(q.name)] || {}).gs || '').toLowerCase(); };
+      var absent = function (q) {
+        if (!q || (force && force[q.name] === 'in')) return false;
+        var m = map[q.norm];
+        if (status(q) === 'out') return true;
+        // A Sleeper-only tag can be left over from last week's inactive list.
+        if (m && m.src === 'out') {
+          var sw = window.SIM_SLEEPER_WEEKLY;
+          if (!sw || +sw.week !== +wk || !sw.p || sw.p[q.norm] > 0) return false;
+        }
+        return !!(m && m.from <= wk && m.to >= wk && m.mult === 0 &&
+          /^(override|inj-set|out|nfl-out|out-gameday|ir|ir-closed|news|news-season|news-out|dx-season|scenario-out|scenario-season-out|scenario-back)$/.test(m.src));
+      };
+      // The man ruled out by name can drop off the roster list before kickoff (injured reserve, released). Nobody else sits in his
+      // place: before 2026-12-23 the first man on the chart was marked out instead (McKee, W16). Test: test_weekly_qbs.cjs.
+      var gone = !!(call && call.out && !match(call.out));
+      var primary = gone ? { name: call.out } : call && match(call.out) || ordered[0];
+      var valid = profiles.week === wk;
+      if (!call && !absent(primary)) {
+        // A chart refresh can already have demoted the QB who started the previous game.
+        var previous = valid && match(profiles.previous[tm]);
+        if (previous && previous !== primary && absent(previous)) primary = previous;
+        else return;
+      }
+      if (!primary || (force && force[primary.name] === 'in')) return;
+      function eligible(q) {
+        if (!q || q === primary || absent(q)) return false;
+        var m = map[q.norm];
+        return !m || m.from > wk || m.to < wk || m.mult >= .5;
+      }
+      var named = call && call.name && match(call.name);
+      var next = eligible(named) ? named : ordered.filter(eligible)[0];
+      var cause = call && (!call.name || named === next) ? call.source : 'current-week absence and depth chart';
+      var m = map[primary.norm];
+      if (!gone && (!m || m.from > wk || m.to < wk || m.mult !== 0)) {
+        map[primary.norm] = { from:wk, to:wk, mult:0, play:0, src:'nfl-out', note:cause, curve:m && m.curve };
+      }
+      if (!next) {
+        result[tm] = {out:primary.name, name:null, source:'replacement pending'};
+        return;
+      }
+      var base = valid && profiles.teams[tm], profile = valid && (profiles.profiles[key(next.name)] || profiles.prior);
+      var factor = function (coeff) {
+        if (!base || !profile || window.SIM_QB_ROLE_EFFECTS === false) return 1;
+        var change = coeff.reduce(function (sum, c, i) { return sum + c * (profile[i] - base[i]); }, 0);
+        return isFinite(change) ? +Math.max(.92, Math.min(1.08, 1 + change)).toFixed(5) : 1;
+      };
+      result[tm] = { out:primary.name, name:next.name, source:cause,
+        receivers:factor(passCatchers), backs:factor(backs), priorOnly:!valid || !profiles.profiles[key(next.name)] };
+    });
+    return result;
+  }
+
+  // Final roster pass, after the return model and saved play probabilities.
+  // Match the scheduled inactive check (export_guard/gameday_update.py).
+  // A late export of an old roster is not confirmation for this game.
+  function applyGameDayInactives(list, wk, map, force, wnd) {
+    var sample = wnd.SIM_ROSTER_SAMPLE, kicks = (wnd.SIM_KICKOFFS_2026 || {})[wk];
+    if (!sample || !sample.teams || !kicks || !wnd.SIM_SLEEPER_META) return;
+    var at = Date.parse(sample.at), now = +wnd.SIM_NOW_MS || Date.now();
+    if (!(at > 0 && at <= now)) return;
+    var due = {};
+    Object.keys(sample.teams).forEach(function (tm) {
+      var kickoff = Date.parse(kicks[tm]);
+      if (sample.teams[tm] && now < kickoff && at >= kickoff - 88 * 60000) due[tm] = true;
+    });
+    if (!Object.keys(due).length) return;
+    list.forEach(function (p) {
+      if (!due[p.tm] || !p.sid || (!POOL[p.pos] && p.pos !== 'QB') || (force && force[p.name])) return;
+      var row = wnd.SIM_SLEEPER_META[p.sid];
+      if (!row || !row.tm || normTeam(row.tm) !== p.tm) return;
+      // A questionable listing or a generic roster status alone is insufficient.
+      if (!/^(out|ir|pup|nfi|sus|suspended|dnr)$/i.test(row.inj || '')) return;
+      var prior = map[p.norm];
+      if (prior && prior.from <= wk && wk <= prior.to && prior.mult === 0 &&
+          !/^(out|timeline|inj-set)$/.test(prior.src)) return;
+      var curve = Object.assign({}, prior && prior.curve);
+      delete curve[wk];
+      if (prior) {
+        for (var w = Math.max(wk + 1, prior.from); w <= prior.to; w++) curve[w] = prior.mult;
+      }
+      map[p.norm] = {from:wk, to:wk, mult:0, play:0, cond:1, src:'out-gameday',
+        curve:curve, g:prior && prior.g, missed:prior && prior.missed,
+        note:'Pregame roster: ' + row.inj + ' (' + sample.at + ')'};
+    });
+  }
+
   function applyInSeasonInjuries(players, currentWeek, opts) {
     _ncCache = {}; _qbfMu = {};   // v2.12: the shadow redistribution cache (and the QB floor mean, 10-09) follows the injury state
     _fillinCache = {};   // fill-in rescale: "back" reads the injury layer
@@ -3390,6 +3765,13 @@
       }
       if (legacy < 1) map[p.norm] = { from: currentWeek, to: currentWeek, mult: legacy, src: src };
     };
+    // 2026-12-24 RETURNING PLAYERS: nfl.com gives no reason until the final report, so a man coming back from a real injury was left unread and the
+    // typical timeline priced him as if he had not practiced this week (Goedert W16: full, full, no game status, 28%). His report is offered as
+    // rdw / rdnw with FootballDB's reason; read it when he missed his last game. Not QBs (benched and hurt look the same there).
+    if (restFix() && SIG && SIG.prac && SIG.prac[currentWeek]) list.forEach(function (p) {
+      var r = p.isDST ? null : SIG.prac[currentWeek][p.norm];
+      if (r && r.rdw && !r.rd && /^(RB|WR|TE)$/.test(p.pos) && missStreak(p) >= 1) { r.rd = r.rdw; r.rdn = r.rdnw; r.inj = r.inj || r.why; r.g = r.g || r.gw; }
+    });
     var ovAsOf = String(wnd.IN_SEASON_OUT_OVERRIDES_ASOF || '');
     // PRACTICE REPORT (data/sim_practice.js <- nfl.com/injuries, 2026-09-09):
     // latest practice participation + the NFL's own game status. Rules on
@@ -3408,6 +3790,13 @@
     // designation (full strength), 'out' = zeroed this week, his share flows to teammates as for any Out. Export-only (the
     // site's ASSUMED OUT toggle reads the per-scenario rows); never set on the live run.
     var force = opts.force || null;
+    if (force) {
+      // forceIn below is specific to the skill-player redistribution pass.
+      // Weekly context must also respect quarterback and return-date overrides.
+      _inj.contextOverrides = Object.assign({},force);
+      _inj.forceIn = {};
+      list.forEach(function (p) { if (POOL[p.pos] && force[p.name] === 'in') _inj.forceIn[p.name] = true; });
+    }
     list.forEach(function (p) {
       if (p.isDST) return;
       if (force && force[p.name] === 'in') return;
@@ -3489,6 +3878,9 @@
               if (ipr && /\b(LP|FP)\b/.test(String(ipr.seq || ''))) { irOpen = true; break; }
             }
             if (!irOpen) {
+              // The curve gets copied into the play-probability map later.
+              // Keep it consistent with the closed return window for this week.
+              ncv[currentWeek] = 0;
               map[p.norm] = { from: currentWeek, to: currentWeek, mult: 0, play: 0, cond: 1, src: 'ir-closed', curve: ncv, note: 'still on IR, return window not opened (no practice since wk ' + nwin.from + ') - ' + nwin.date + ' ' + nwin.hl };
               return;
             }
@@ -3781,7 +4173,7 @@
         if (!seen || k < 1) return;                              // never played this season, or did not miss his last game
         var pw = function (w) { return SIG && SIG.prac && SIG.prac[w] ? SIG.prac[w][p.norm] : null; };
         var cur = pw(currentWeek), last = pw(gw.filter(function (w) { return w < currentWeek; }).slice(-1)[0]), pr = prMap[p.norm] || null;
-        var hurtRep = function (x) { return !!x && !!(x.inj || x.gs || /DNP|LP/.test(String(x.seq || x.rd || ''))); };
+        var hurtRep = function (x) { return !!x && !(restFix() && restOnly(x.inj || x.why)) && !!(x.inj || x.gs || /DNP|LP/.test(String(x.seq || x.rd || ''))); };
         if (!m && !tInj && !hurtRep(cur) && !hurtRep(last) && !(pr && pr.pr && pr.pr !== 'FP')) return;   // nothing says he is hurt (benched, healthy scratch, full practice with no listing)
         if (p.pos === 'QB' && !/^(prac-model|q-)/.test(msrc) && qbLine[normTeam(p.tm)] && qbLine[normTeam(p.tm)] !== p.norm) lineOut = true;
         var fr = pw(first), g = (fr && fr.g) || (SIG && SIG.body && SIG.body[p.norm] ? SIG.body[p.norm].g : '') || 'unlisted';
@@ -3802,7 +4194,7 @@
         if (p.age != null && p.age >= 30) f.old = 1;
         var KO = wnd.SIM_KICKOFFS_2026, kIso = KO && KO[currentWeek] ? (KO[currentWeek][normTeam(p.tm)] || KO[currentWeek][p.tm]) : null;
         var hrs = kIso ? (Date.parse(kIso) - (+wnd.SIM_NOW_MS || Date.now())) / 3600000 : null;
-        var p4 = null, surv = 1, curve = {}, now = null;
+        var p4 = null, surv = 1, curve = {}, now = null, shut = false;
         ahead.slice(off).forEach(function (w, i) {
           var v;
           if (i < 4) { v = tlP(i + 1, f); p4 = v; } else { surv *= 0.8; v = 1 - (1 - p4) * surv; }
@@ -3812,7 +4204,7 @@
         });
         if (playsNow) {
           if (sureOut) now = m ? m.mult : 0;
-          else if (lineOut) now = 0;
+          else if (lineOut) { now = 0; shut = true; }
           else if (msrc === 'prac-model' || /^q-/.test(msrc) || msrc === 'doubtful' || msrc === 'nfl-doubtful') now = m.mult;                                // this week's own report speaks
           else if (!isIr && curP === 'DNP' && wnd.SIM_TL_DNP !== false) {
             // no practice on this week's report but the practice model was skipped (Sleeper Out with no projection: Loveland, Vidal): the typical
@@ -3820,13 +4212,13 @@
             var tdS = String(cur.rd || cur.seq || '').split('-').filter(Boolean).slice(-3);
             now = Math.min(now == null ? 1 : now, pracPlay(p.pos, tdS, '', true, { rest: false, vet: p.age != null && p.age >= 30, conc: g === 'concussion' }));
           }
-          else if (isIr && !open && (hrs == null || hrs < 96)) now = 0;                                    // IR and no practice by Wednesday: 0 (P-20261216-4)
+          else if (isIr && !open && (hrs == null || hrs < 96)) { now = 0; shut = true; }                   // IR and no practice by Wednesday: 0 (P-20261216-4)
         }
         if (wnd.SIM_INJ_TL_MONO === true) { var run = sureOut ? 0 : (now || 0); ahead.forEach(function (w) { if (w === currentWeek || curve[w] == null) return; run = curve[w] = Math.max(run, curve[w]); }); }   // tested variant: never falls week to week
         var note = 'typical timeline: missed ' + k1 + (lock ? ', IR minimum ' + lock + ' more' : isIr ? (open ? ', IR window open' : ', IR window closed') : '') + ', ' + g;
         var keepCond = sureOut || msrc === 'prac-model' || /^q-/.test(msrc) || msrc === 'doubtful' || msrc === 'nfl-doubtful';
         map[p.norm] = { from: currentWeek, to: currentWeek, mult: now == null ? 0 : +(+now).toFixed(3), play: keepCond && m && m.play != null ? m.play : (now == null ? 0 : +(+now).toFixed(3)), cond: keepCond && m && m.cond != null ? m.cond : 1,
-          src: keepCond && m ? m.src : 'timeline', g: g, missed: k1, curve: curve, note: (m && m.note ? m.note + '; ' : '') + note };
+          src: keepCond && m ? m.src : 'timeline', g: g, missed: k1, shut: shut, curve: curve, note: (m && m.note ? m.note + '; ' : '') + note };
       });
     }
     var SET = wnd.SIM_INJ_SET !== false ? (wnd.INJ_SET_2026 || null) : null;
@@ -3839,16 +4231,27 @@
         if (e.exp && todayS > String(e.exp)) return;
         var sn = newsOn ? SIG.news[p.norm] : null, sd = String(e.date || '');
         if (sn && ((sn.win && sn.win.date > sd) || (sn.out && sn.out.date > sd))) return;
-        var m0 = map[p.norm] || null;
+        // THE FACTS WIN (2026-12-25; README "Old hand-set chances"): a set value is a guess about when he is back, so
+        //   - he has scored in a game after it was set (a bench week has a row too, at 0): the whole entry is done, his own report decides
+        //     (Gibbs, Willis, Brian Robinson: still at 93 / 65 / 40% after playing W15; such men play 98%, like anybody else);
+        //   - a full practice this week counts as the newer report also when nfl.com gives no reason (rdnw: Lawrence, 70%);
+        //   - on IR without a practice this week, or the books list the other quarterback: out (Lamar Jackson, 25%).
+        // Kill: window.SIM_SET_FACTS = false.
+        var facts = wnd.SIM_SET_FACTS !== false, pg = wnd.SIM_2026 && wnd.SIM_2026.players && wnd.SIM_2026.players[p.norm];
+        if (facts && sd && pg && pg.wf && Object.keys(pg.wf).some(function (w) {
+          var K = (pg.wf[w] && (wnd.SIM_KICKOFFS_2026 || {})[w]) || {}, ko = K[normTeam(p.tm)] || K[p.tm];
+          return !!ko && new Date(Date.parse(ko) - 5 * 3600000).toISOString().slice(0, 10) > sd;   // the game's date in New York
+        })) return;
+        var m0 = map[p.norm] || null, shut = facts && !!m0 && !!m0.shut && m0.mult === 0 && m0.from === currentWeek;
         var ruleAt = function (w) { if (!m0) return 1; if (w >= m0.from && w <= m0.to) return m0.mult; return (m0.curve && m0.curve[w] != null) ? m0.curve[w] : 1; };
         // does this week's report already say more than the entry knew?
         var rr = SIG && SIG.prac && SIG.prac[currentWeek] ? SIG.prac[currentWeek][p.norm] : null, rpr = prMap[p.norm] || null;
         var rgs = String((rr && rr.gs) || (rpr && rpr.gs) || '').toLowerCase();
-        var rdays = String((rr && rr.rdn) || '').split(',').filter(Boolean), seenD = e.seen && e.seen[currentWeek] ? DAYN.indexOf(e.seen[currentWeek]) : (sd && currentWeek === wkOfDate(sd) ? (new Date(sd + 'T12:00:00Z').getUTCDay() + 5) % 7 : -1);   // no seen: reports through the day before `date` were known
+        var rdays = String((rr && (rr.rdn || (facts && /FP$/.test(rr.rdw || '') ? rr.rdnw : ''))) || '').split(',').filter(Boolean), seenD = e.seen && e.seen[currentWeek] ? DAYN.indexOf(e.seen[currentWeek]) : (sd && currentWeek === wkOfDate(sd) ? (new Date(sd + 'T12:00:00Z').getUTCDay() + 5) % 7 : -1);   // no seen: reports through the day before `date` were known
         var newer = !!rgs || rdays.some(function (d) { return DAYN.indexOf(d) > seenD; });
         var keys = Object.keys(e.p).map(Number).sort(function (a, b) { return a - b; }), lastK = keys[keys.length - 1];
         var gw = (players.schedule && players.schedule.gameWeeks && players.schedule.gameWeeks[p.tm]) || [];
-        var curW = (newer || e.p[currentWeek] == null) ? ruleAt(currentWeek) : +e.p[currentWeek];
+        var curW = (newer || shut || e.p[currentWeek] == null) ? ruleAt(currentWeek) : +e.p[currentWeek];
         // a missed practice never RAISES him above the researched chance (Loveland: coach said no practice all week = 0, 2026-12-16). Kill: SIM_SET_DNP_CAP = false.
         if (wnd.SIM_SET_DNP_CAP !== false && newer && !rgs && e.p[currentWeek] != null && rr && /DNP$/.test(String(rr.rd || rr.seq || '')) && curW > +e.p[currentWeek]) {
           curW = +e.p[currentWeek]; if (m0) { m0.mult = +curW.toFixed(3); m0.play = +curW.toFixed(3); m0.cond = 1; }
@@ -3861,7 +4264,7 @@
         });
         var curNote = (newer || e.p[currentWeek] == null) ? (m0 && m0.note ? m0.note : '') : '';
         var setTxt = 'set ' + sd + ': ' + keys.map(function (k) { return 'W' + k + ' ' + Math.round(100 * e.p[k]) + '%'; }).join(' / ') + (e.src ? ' (' + e.src + ')' : '') + (newer ? ' - W' + currentWeek + ' from the newer report' : '');
-        if (newer && m0 && m0.from === currentWeek && m0.to === currentWeek) {
+        if ((newer || shut) && m0 && m0.from === currentWeek && m0.to === currentWeek) {
           m0.curve = curve; m0.note = (m0.note ? m0.note + '; ' : '') + setTxt; m0.set = 1;
         } else {
           map[p.norm] = { from: currentWeek, to: currentWeek, mult: +curW.toFixed(3), play: +curW.toFixed(3), cond: 1, src: newer && m0 ? m0.src : 'inj-set', curve: curve,
@@ -3869,6 +4272,9 @@
         }
       });
     }
+    applyGameDayInactives(list,currentWeek,map,force,wnd);
+    _inj.weeklyQBs = weeklyQbChanges(list, players.schedule, currentWeek, map, prMap, force);
+    _inj.roles = weeklySkillRoles(list,currentWeek,sched,map,prMap,force,depthRankOf,inWindow);
     var weeks = {};
     Object.keys(map).forEach(function (n) { for (var w = map[n].from; w <= map[n].to; w++) weeks[w] = 1; if (map[n].curve) Object.keys(map[n].curve).forEach(function (cw) { weeks[cw] = 1; }); });
     Object.keys(weeks).forEach(function (wkS) {
@@ -3887,6 +4293,8 @@
           // starts, so the healthy in-window QB with the best depth rank
           // (tie: higher level) is the room's only absorber — tracked here.
           if (p.pos === 'QB') {
+            var pick = wk === currentWeek && _inj.weeklyQBs[p.tm];
+            if (pick && pick.name !== p.name) return;
             var cur = nextQb[g];
             // level on weeklyProjection's own scale (season/17 without a
             // window) — `base` above divides by Clay's games, which for a
@@ -3914,7 +4322,15 @@
           var st = poolStats(p, p.qbWindow ? (p.qbWindow.games || 17) : (p.clayGames || 17));
           var g = p.tm + '|' + p.pos;
           var v = vac[g] = vac[g] || { tgt: 0, car: 0, lead: false };
-          v.tgt += st.tgt * (1 - mult); v.car += st.car * (1 - mult);
+          var plan = wk === currentWeek && _inj.roles[p.norm];
+          var targetShares = plan && (st.tgt >= (topTgt[p.tm] || 0) - 1e-9 ? plan.lead : plan.sec);
+          if (targetShares) {
+            Object.keys(targetShares).forEach(function (n) { gainT[n] = (gainT[n] || 0) + st.tgt * targetShares[n]; });
+            v.separate = (v.separate || 0) + st.tgt;
+          } else v.tgt += st.tgt * (1 - mult);
+          if (plan && plan.car) {
+            Object.keys(plan.car).forEach(function (n) { gainC[n] = (gainC[n] || 0) + st.car * plan.car[n]; });
+          } else v.car += st.car * (1 - mult);
           if (st.tgt >= (topTgt[p.tm] || 0) - 1e-9) v.lead = true;
         });
         Object.keys(vac).forEach(function (g) {
@@ -3932,7 +4348,7 @@
             var others = healthy.filter(function (q) { return q.pos !== apos && q.pos !== 'RB'; });
             var tot = 0, st = {};
             others.forEach(function (q) { st[q.norm] = poolStats(q, q.qbWindow ? (q.qbWindow.games || 17) : (q.clayGames || 17)).tgt; tot += st[q.norm]; });
-            if (tot > 0) others.forEach(function (q) { gainT[q.norm] = (gainT[q.norm] || 0) + v.tgt * rule.tgtOther * st[q.norm] / tot; });
+            if (tot > 0) others.forEach(function (q) { gainT[q.norm] = (gainT[q.norm] || 0) + (v.tgt + (v.separate || 0)) * rule.tgtOther * st[q.norm] / tot; });
           }
         });
       }
@@ -4006,6 +4422,8 @@
     return (ramp && back < ramp.length) ? ramp[back] : 1;
   }
   function injAdj(p, wk) {
+    if (p.kOutWeek === +wk) return 0;
+    if (p.kWeekOnly) return p.kWeekOnly === +wk ? 1 : 0;
     if (!_inj) return 1;
     var a = _inj.adj[p.norm];
     return a && a[wk] != null ? a[wk] : 1;
@@ -4044,20 +4462,201 @@
     return snapMult(p, wk) >= 1.05 && routeMult(p, wk) >= 1.03;
   }
 
+  // Current-week TE workload. Fit on 2019-25 half PPR forecast residuals
+  // with a 1,000 ridge penalty, after centering and scaling the inputs.
+  // This is a final points adjustment, applied once after player lines.
+  function teWorkload(p, wk, sc, schedule, wp) {
+    if (_ncPass || _peckPass || _qbfPass || typeof window === 'undefined' ||
+        window.SIM_TE_WORKLOAD === false || window.SIM_USE_JS_MEAN === false ||
+        window.SIM_BASE_BLEND === false || window.SIM_PROP_ANCHOR === false ||
+        ![0, .5, 1].includes(sc.rec) || sc.bonus_rec_te || sc.rec_yd !== .1 || sc.rush_yd !== .1 ||
+        sc.rec_td !== 6 || sc.rush_td !== 6 || injAdj(p,wk) <= 0 || !(effMean(wp)>0)) return 0;
+    var data = (window.SIM_DEPTH_2026 || {}).roleGames;
+    var team = data && data.week === +wk && data.teams && data.teams[p.tm];
+    var hist = team && team.players && team.players[p.norm.replace(/[^a-z0-9]/g,'')];
+    var ctx = (window.SIM_GAMECTX_2026 || {})[p.tm];
+    if (!hist || !ctx || !data.fields || data.fields.slice(0,3).join() !== 'snap,carry,target') return 0;
+    var exits = (window._injExits || {})[p.name] || [];
+    var games = Object.keys(hist).map(Number).filter(function(w) {
+      var r = hist[w];
+      return w > 0 && w < wk && exits.indexOf(w) === -1 && r && (r[0]>0 || r[1]>0 || r[2]>0);
+    }).sort(function(a,b) {return a-b;});
+    var n = games.length;
+    if (n < 3 || wk-games[n-1] > 3) return 0;
+    var total = 0, recent = 0;
+    for (var i=0; i<n; i++) {
+      var w = games[i], r = hist[w], plays = ctx[w] && ctx[w].pl;
+      if (!(plays>0) || !r.slice(0,3).every(Number.isFinite)) return 0;
+      var work = 1.45*r[2] + .60*r[1], share = work*62/Math.max(35,plays);
+      total += .02621862265*work + .00766172098*r[0] + .02213651354*share;
+      if (i>=n-3) recent += .01775217798*work + .01009644473*r[0] + .00674154364*share;
+    }
+    // Use one common reference so format changes do not change his role.
+    var half = sc.rec === .5 ? wp : baseWeeklyProjection(p,wk,PRESETS.half,schedule);
+    var mu = half && effMean(half);
+    if (!(mu>=2)) return 0;
+    var delta = -1.15999654957 - .07385257395*mu + total/n + recent/3;
+    var cap = Math.min(1.5, .15*mu);
+    return Math.max(-cap,Math.min(cap,delta)) * Math.min(1,injAdj(p,wk));
+  }
+  // OWN MULTI-SEASON WEEKLY MODEL (2026-12-23, Jack "push it live"): eight models trained on every game since 2013. The weekly
+  // number is half this engine, half the new model, and that replaces the 25% lean toward Sleeper for those players.
+  // 2020-25, every season forecast from earlier ones only: average miss 5.38 to 5.32, close start/sit calls 53.9% to 55.0%, rank
+  // order better in all 6 seasons. 13 locked 2026 weeks against the live numbers: average miss 5.25 to 5.22, close calls even.
+  // The feed holds both halves as they stood when it was built (points if active: new model, then this engine). Half of the
+  // difference is added to today's engine number, so late news and the in/out scenarios move a player by the full amount.
+  // Feed: data/sim_own_weekly.js, refreshed before the exports by preseason2027/best2027/ship/weekly/refresh_feed.py.
+  // No feed, an old feed or no row = this engine as it was, Sleeper lean included. Kill switch: window.SIM_OWN_MODEL = false.
+  function ownWeekly(p, wk, sc) {
+    if (!_inj || _inj.week !== wk || _ncPass || _peckPass || _qbfPass ||
+        typeof window === 'undefined' || window.SIM_OWN_MODEL === false ||
+        window.SIM_USE_JS_MEAN === false || window.SIM_BASE_BLEND === false || window.SIM_PROP_ANCHOR === false ||
+        !/^(QB|RB|WR|TE)$/.test(p.pos)) return null;
+    var format = sc === PRESETS.half ? 0 : sc === PRESETS.ppr ? 1 : sc === PRESETS.std ? 2 : -1;
+    var feed = window.SIM_OWN_WEEKLY, rows = feed && feed.season === SEASON && feed.weeks && feed.weeks[wk];
+    if (format < 0 || !rows) return null;
+    var now = +window.SIM_NOW_MS || Date.now(), at = Date.parse(feed.updated);
+    var kick = window.SIM_KICKOFFS_2026 && window.SIM_KICKOFFS_2026[wk];
+    if (!(now-at <= 8*86400000) || (kick && now >= Date.parse(kick[p.tm]))) return null;
+    var row = rows[p.norm], chance = Math.min(1, injAdj(p,wk));
+    // One size gate for all formats, so a change of scoring never switches the model on or off for a player.
+    if (!row || !(row[3] >= 2) || !(row[format] > 0) || !(row[3+format] > 0) || !(chance > 0)) return null;
+    return {mean: row[format], was: row[3+format], chance: chance};
+  }
+  // The same fresh feed used for availability has separate point totals per scoring format.
+  // Keep this final adjustment out of the internal depth, market and redistribution passes.
+  function weeklyReference(p, wk, sc, wp, schedule) {
+    if (!_inj || _inj.week !== wk || _ncPass || _peckPass || _qbfPass ||
+        typeof window === 'undefined' || window.SIM_WEEK_REFERENCE === false ||
+        window.SIM_USE_JS_MEAN === false || window.SIM_BASE_BLEND === false || window.SIM_PROP_ANCHOR === false ||
+        !/^(RB|WR|TE)$/.test(p.pos) || injAdj(p,wk) < 1 || injPlay(p,wk) < 1 ||
+        (_inj.forceIn && _inj.forceIn[p.name])) return;
+    var format = sc === PRESETS.half ? 0 : sc === PRESETS.ppr ? 1 : sc === PRESETS.std ? 2 : -1;
+    if (format < 0 || (format === 2 && p.pos === 'WR')) return;
+    var feed = window.SIM_SLEEPER_WEEKLY;
+    if (!feed || feed.season !== SEASON || feed.week !== wk || !feed.formats) return;
+    var now = +window.SIM_NOW_MS || Date.now(), at = Date.parse(feed.updated);
+    var kick = window.SIM_KICKOFFS_2026 && window.SIM_KICKOFFS_2026[wk];
+    if (!(at <= now && now-at <= 48*3600000) || (kick && now >= Date.parse(kick[p.tm]))) return;
+    var ref = feed.formats[p.norm];
+    if (!ref || !(ref[0]>0) || !Number.isFinite(ref[format]) || !(ref[format]>0)) return;
+    var half = format === 0 ? wp : baseWeeklyProjection(p,wk,PRESETS.half,schedule);
+    if (!half) return;
+    // Store the half-PPR level before TE usage so the no-usage audit can re-evaluate the gate.
+    wp.referenceHalf = effMean(Object.assign({},half,{teWorkload:0}));
+    wp.reference = ref[format];
+    wp.halfTarget = ref[0];
+  }
+  // The two corrections were tested against the final weekly forecast, after lines
+  // and reference blending. Neither should change teammate allocation or role inputs.
+  function contextEligible(p, wk, sc) {
+    if (!_inj || _inj.week !== wk || _ncPass || _peckPass || _qbfPass ||
+        typeof window === 'undefined' || window.SIM_USE_JS_MEAN === false ||
+        window.SIM_BASE_BLEND === false || window.SIM_PROP_ANCHOR === false ||
+        (sc !== PRESETS.half && sc !== PRESETS.std && sc !== PRESETS.ppr) ||
+        injAdj(p,wk) < 1 || injPlay(p,wk) < 1 || (_inj.contextOverrides && _inj.contextOverrides[p.name])) return false;
+    var times = window.SIM_KICKOFFS_2026 && window.SIM_KICKOFFS_2026[wk];
+    return !!times && (+window.SIM_NOW_MS || Date.now()) < Date.parse(times[p.tm]);
+  }
+  function qbForm(p, wk, mu) {
+    var rec = (jsData().players || {})[p.norm], wf = rec && rec.wf;
+    var teams = (window.SIM_TEAM_WEEKS_2026 || {})[p.name];
+    if (!wf || !teams || !(mu >= 10)) return;
+    var games = Object.keys(wf).map(Number).filter(function(w) {
+      return w > 0 && w < wk && normTeam(teams[w]) === p.tm && Number.isFinite(wf[w]);
+    }).sort(function(a,b) { return a-b; }).slice(-16);
+    var n = games.length;
+    if (n < 3 || wk-games[n-1] > 3) return;
+    var scores = games.map(function(w) { return wf[w]; });
+    var avg = scores.reduce(function(x,y) { return x+y; },0) / n;
+    var recent = (scores[n-1]+scores[n-2]+scores[n-3])/3;
+    var sd = Math.sqrt(scores.reduce(function(s,y) { return s+(y-avg)*(y-avg); },0)/(n-1));
+    // 2019-25 regularized residual fit, net of a projection-only fit.
+    var delta = .048408857585 + .003576756655*mu - .029541117452*avg +
+      .013636147287*scores[n-1] + .011768459042*recent - .006094827538*sd;
+    return {kind:'qbForm', delta:Math.max(-1,Math.min(1,delta)), games:n, recent:recent, avg:avg};
+  }
+  function weeklyContext(p, wk, sc, wp, schedule) {
+    if ((p.pos !== 'QB' && p.pos !== 'RB') || !contextEligible(p,wk,sc)) return;
+    var wx, rate;
+    if (p.pos === 'RB') {
+      if (window.SIM_RB_WIND === false || window.SIM_WEATHER === false) return;
+      var home = wp.slot.home ? p.tm : wp.slot.opp;
+      var weather = window.SIM_WEATHER_2026 || {}, team = weather[home] || weather[normTeam(home)];
+      wx = team && team[wk];
+      if (!wx || !Number.isFinite(wx.wind) || wx.wind <= 8 || !Number.isFinite(wx.lead) ||
+          wx.lead < 0 || !(Date.parse(wx.fc) <= (+window.SIM_NOW_MS || Date.now()))) return;
+      rate = -.003*Math.min(12,wx.wind-8)*windLeadWeight(wx);
+      if (!rate) return;
+    } else if (window.SIM_QB_FORM === false) return;
+    // Use one half-PPR level for all three presets, even for receiving backs.
+    var mu = wp.referenceHalf;
+    if (mu == null) {
+      var half = sc === PRESETS.half ? wp : baseWeeklyProjection(p,wk,PRESETS.half,schedule);
+      if (!half) return;
+      mu = effMean(half);
+    }
+    if (p.pos === 'QB') return qbForm(p,wk,mu);
+    if (!(mu >= 3)) return;
+    var blended = mu + (wp.halfTarget > 0 ? Math.max(-1.5,Math.min(1.5,(wp.halfTarget-mu)*.25)) : 0);
+    return {kind:'rbWind', wind:wx.wind, delta:rate*blended, noRef:rate*mu};
+  }
+  // Prospective challenger only. This never changes rankings, the weekly
+  // distribution or any projection returned by effMean.
+  function teChanceComparison(p,wk,sc,wp,final) {
+    if (sc !== PRESETS.half || !contextEligible(p,wk,sc) ||
+        !(effMean(Object.assign({},wp,{reference:null,teWorkload:0})) >= 3)) return;
+    var data = (window.SIM_DEPTH_2026 || {}).roleGames;
+    var team = data && data.week === wk && data.teChances && data.teChances[p.tm];
+    var hist = team && team[p.norm.replace(/[^a-z0-9]/g,'')];
+    if (!hist) return;
+    var exits = (window._injExits || {})[p.name] || [];
+    var games = Object.keys(hist).map(Number).filter(function(w) {
+      return w > 0 && w < wk && exits.indexOf(w) < 0;
+    }).sort(function(a,b) { return a-b; }).slice(-16);
+    if (games.length < 3 || wk-games[games.length-1] > 3) return;
+    var total = 0;
+    for (var i=0;i<games.length;i++) {
+      var r = hist[games[i]];
+      if (!Array.isArray(r) || r.length !== 2 || !r.every(Number.isFinite)) return;
+      total += .960531135337*r[0] + .896084179749*r[1];
+    }
+    var change = -.142600715448 - .017517326598*final + total/games.length;
+    return final + Math.max(-1,Math.min(1,change));
+  }
   // Weekly mean + per-stat component means for player p in week wk.
   // Returns null on bye / no game.
   function weeklyProjection(p, wk, sc, schedule) {
+    if (p.kWeekOnly && p.kWeekOnly !== +wk) return null;
+    var wp = baseWeeklyProjection(p, wk, sc, schedule);
+    if (wp && p.pos === 'TE') wp.teWorkload = teWorkload(p, wk, sc, schedule, wp);
+    var own = wp && ownWeekly(p, wk, sc);
+    if (wp && !own) weeklyReference(p, wk, sc, wp, schedule);
+    if (wp && (p.pos === 'QB' || p.pos === 'RB')) wp.weekContext = weeklyContext(p,wk,sc,wp,schedule);
+    if (own) wp.own = own;   // last, so the short-term corrections above read the engine half alone
+    if (wp && p.pos === 'K' && typeof window !== 'undefined' && window.KickerSim && window.SIM_K_BLEND !== false) {
+      wp.kick = window.KickerSim.project(window.SIM_KICKERS_2026, p, wk, wp.slot, effMean(wp), injAdj(p, wk));
+    }
+    return wp;
+  }
+  function baseWeeklyProjection(p, wk, sc, schedule) {
     var slot = schedule.byTeam[p.tm] && schedule.byTeam[p.tm][wk];
     if (!slot) return null;
+    var roleRush = 0, roleRec = 0;
     // game number for this team (byes don't count) — drives windows + ramps
     var weeksList = schedule.gameWeeks[p.tm] || [];
     var gameIdx = weeksList.indexOf(wk) + 1;
-    if (p.qbWindow && (gameIdx < p.qbWindow.s || gameIdx > p.qbWindow.e)) return null; // not the starter yet / anymore
+    var qbChange = _inj && _inj.week === +wk && _inj.weeklyQBs && _inj.weeklyQBs[p.tm];
+    var qbStart = qbChange && p.pos === 'QB' && qbChange.name === p.name;
+    if (!qbStart && p.qbWindow && (gameIdx < p.qbWindow.s || gameIdx > p.qbWindow.e)) return null; // not the starter yet / anymore
     var mult, mean;
     if (p.isDST) {
       mult = 1;
-      mean = dstWeeklyMean(slot.oppImplied, sc);
-      return { mean: mean, mult: mult, slot: slot, comps: {} };
+      var matchup = dstMatchup(p.tm, slot.opp, wk, sc);
+      var efficiency = dstEfficiency(p.tm, slot.opp, wk);
+      mean = Math.max(0.5, dstWeeklyMean(slot.oppImplied, sc, matchup) + efficiency);
+      return { mean: mean, mult: mult, slot: slot, comps: {}, dstMatchup: matchup,
+        dstEfficiency: efficiency, dstSD: dstWeeklySD(mean) };
     }
     var vegTA = vegasTeamAvg(p, schedule);   // P-20261023-1: null = league-relative form (week 1 / kill switch)
     mult = vegasMult(slot.implied, schedule.avgImplied, p.pos, vegTA);
@@ -4116,6 +4715,16 @@
     // window IS the starter for the weeks inside it - the depth-chart backup cap must not apply there (Sanders W12+ read 0.9 with a
     // 14.5 Clay window prior), and his relief cameos (0-2 pts) are not evidence of his level as a starter. Kill: window.SIM_QB_WINDOW_FIX = false.
     var inWin = p.pos === 'QB' && p.qbWindow && (p.qbWindow.src === 'override' || p.qbWindow.src === 'injury-start' || p.qbWindow.src === 'clay-split') && wk >= p.qbWindow.s && wk <= p.qbWindow.e && !(typeof window !== 'undefined' && window.SIM_QB_WINDOW_FIX === false);
+    // A relief appearance is not a start. If the backup has no starter line,
+    // give him the existing QB1 slot prior for this game, never an extra workload.
+    if (qbStart && iA >= 1) {
+      inWin = true;
+      if (clayPg0 < 8) {
+        var slotLine = qb1SlotLine();
+        var starterPg = seasonPoints({pos:'QB', comps:slotLine, ptsPPR:slotLine.pts}, sc) / (slotLine.gm || 17);
+        if (starterPg > 0) qbInh = Math.max(qbInh, starterPg);
+      }
+    }
     var winEvid = null;
     if (inWin) {
       var wrec = jsData().players ? jsData().players[p.norm] : null;
@@ -4138,6 +4747,10 @@
       }
     }
     var qbJoin = function (own) {   // own per-game number + the inherited role, the live backup-QB way
+      // One quarterback workload. A chart replacement can already have a scheduled
+      // start while the previous starter is injured. Apply the same max rule as a
+      // regular fill-in, so the window never adds two per-start workloads.
+      if (inWin && qbInh > 0) return Math.max(own, qbInh);
       if (!qb2On) return own + qbInh;
       if (qb2Cap != null && own > qb2Cap) own = qb2Cap;
       return qbInh > 0 ? Math.max(own, qbInh) : own;
@@ -4156,7 +4769,7 @@
     // fixed 4 better in 6 of 7 seasons on next game, rest of season with and without the survivor filter (forward 3 of 4);
     // 3 scored more (next game -0.15% everyone, -0.67% on its rows) but 4 keeps ~55% of the gain at less risk. Rows WITHOUT
     // usage evidence get worse, so the condition requires it. Usage branch only: JS_PRIOR_STRENGTH (also the TD-luck weight),
-    // jsBaseNoU / jsNoUse (the usage scorecard's comparison) are unchanged. Off switch: window.SIM_LIVE_BLEND_POS = false.
+    // These are the legacy Clay-path fields. Never use them to grade the active model.
     // Backup engine.js.bak_pre_wrlate_20261005.
     var livePs = (p.pos === 'WR' && lvU && (p.adp == null || p.adp > 60)
                   && !(typeof window !== 'undefined' && window.SIM_LIVE_BLEND_POS === false)) ? 4 : null;
@@ -4183,7 +4796,7 @@
     var luckFull = (qb2Cap != null && !(qbInh > 0)) ? 0 : tdLuckAdj(p, sc) * Math.min(1, iA);   // a held backup carries no TD luck from his fill-in starts
     var luckAdj = luckFull * (lvU ? 1 - lvU.lam : 1);   // only the points share of the evidence carries touchdown luck
     var jsMean = Math.max(0, jsPg * jsChain + luckAdj);
-    var jsNoUse = lvU ? Math.max(0, (jsBaseNoU * mRook + qbInh) * jsChain + luckFull) : null;   // the same number without the usage evidence (usage_scorecard.py)
+    var jsNoUse = lvU ? Math.max(0, (jsBaseNoU * mRook + qbInh) * jsChain + luckFull) : null;   // legacy only
     var jsRawPk = jsMean;   // before the pecking-order dock: the learned shadow was fit on this number
     var pkHalf = seasonPoints(p, PRESETS.half) / perGameDiv, peckR = peckDock(p, wk, sc, schedule, jsRawPk, (pkHalf > 0 && clayPg0 > 0) ? jsRawPk * pkHalf / clayPg0 : jsRawPk);
     var mPeck = peckR.m, mVol = volumeMult(p, slot), mDock = mPeck * mVol;   // model-side docks: pecking order x volume context
@@ -4576,12 +5189,25 @@
             // 'gain <= own' cap binds for low-baseline backups (Washington-like rows 10.2 actual vs 6.7). Cell: carry share .30, gain cap
             // max(own, 6): LOYO 6/7, MAE -0.8%, forward 2/4 (just under the 3/4 bar - shipped on Jack's call). Kill: SIM_WORKHORSE = false.
             var whOn = !(typeof window !== 'undefined' && window.SIM_WORKHORSE === false), carSh = rule.carSame[i] || 0;
-            if (whOn && Z.pos === 'RB' && p.pos === 'RB' && i === 0) {
+            var plan = wk === _inj.week && _inj.roles && _inj.roles[Z.norm];
+            var workhorse = false;
+            if (whOn && Z.pos === 'RB' && p.pos === 'RB' && (i === 0 || (plan && plan.car))) {
               var roomRush = 0; all.forEach(function (q) { if (q.pos === 'RB') { var cq = C[q.norm]; roomRush += cq.full * (1 - cq.rf); } });
-              if (roomRush > 0 && cz.full * (1 - cz.rf) / roomRush >= WORKHORSE.share) { carSh = WORKHORSE.car; whCap = true; }
+              workhorse = roomRush > 0 && cz.full * (1 - cz.rf) / roomRush >= WORKHORSE.share;
+              if (workhorse && (plan && plan.car ? plan.recipients[0] === p.name : i === 0)) { carSh = WORKHORSE.car; whCap = true; }
             }
+            var targetShares = plan && (zSec ? plan.sec : plan.lead);
+            var carryShares = plan && (workhorse ? plan.wh : plan.car);
             var gZ = 0;
-            if (i >= 0) gZ += poolTgtShare(rule, Z.pos, zSec, i, p) * lostRec * POOL_EFF_T + carSh * lostRush * POOL_EFF_C;
+            if (i >= 0) {
+              var targetSh = targetShares ? targetShares[p.norm] || 0 : poolTgtShare(rule, Z.pos, zSec, i, p);
+              if (carryShares) carSh = carryShares[p.norm] || 0;
+              var recvPts = targetSh * lostRec * POOL_EFF_T, runPts = carSh * lostRush * POOL_EFF_C;
+              gZ = recvPts + runPts;
+              if (targetShares || carryShares) {
+                roleRec += recvPts; roleRush += runPts;
+              }
+            }
             if (rule.tgtOther > 0 && p.pos !== Z.pos && p.pos !== 'RB') {
               var others = healthy.filter(function (q) { return q.pos !== Z.pos && q.pos !== 'RB'; }), tot = 0;
               others.forEach(function (q) { tot += C[q.norm].own * C[q.norm].rf; });
@@ -4705,6 +5331,17 @@
       var qrRec = jsData().players ? jsData().players[p.norm] : null, playedLast = !!(qrRec && qrRec.wks && qrRec.wks.indexOf(wk - 1) >= 0);
       if (!playedLast) { ncMean *= NC_SHADOW.qRet.mult; ncSrc += '+qret'; }
     }
+    // Apply the QB profile only to the model side, before the prop anchor.
+    // The live total is already priced for the new starter. No second line cut.
+    if (qbChange && qbChange.name && iA > 0) {
+      var roleScale = p.pos === 'RB' ? qbChange.backs : (p.pos === 'WR' || p.pos === 'TE') ? qbChange.receivers : 1;
+      if (roleScale !== 1) {
+        if (jsMean != null) jsMean *= roleScale;
+        if (ncMean != null) ncMean *= roleScale;
+        bbRatio *= roleScale;
+        ncSrc = (ncSrc || '') + '+qbrole';
+      }
+    }
     var compsWk = {};
     factor = factor * mDock;  // stat lines carry the pecking-order and volume docks like every other model-side dock
     Object.keys(p.comps).forEach(function (k) {
@@ -4730,6 +5367,23 @@
         var ev = cuE.u ? lm * cuE.u[k] + (1 - lm) * act : act;
         if (!prior && !ev) return;                                  // never had the stat, never produced it: leave the key absent
         compsU[k] = +(((COMP_USAGE.P * prior + cuE.g * ev) / (COMP_USAGE.P + cuE.g)) * factor).toFixed(2);
+      });
+    }
+    // The points budget above has already been applied. Update the rushing /
+    // receiving mix of projected stats without increasing that total again.
+    if (p.pos === 'RB' && roleRush + roleRec > 0 && ncOwn > 0 && ncAtVac > ncOwn) {
+      var inherited = Math.min(ncAtVac - ncOwn, ncVk * (roleRush + roleRec));
+      var fraction = inherited / ncAtVac, rushMix = roleRush / (roleRush + roleRec);
+      [compsWk, compsU].forEach(function (line) {
+        if (!line) return;
+        var run = (line.ry || 0) * sc.rush_yd + (line.rtd || 0) * sc.rush_td;
+        var rec = (line.rcy || 0) * sc.rec_yd + (line.rec || 0) * sc.rec + (line.rctd || 0) * sc.rec_td;
+        if (!(run > 0 && rec > 0)) return;
+        var desired = run * (1 - fraction) + (run + rec) * fraction * rushMix;
+        ['ry','rtd','rec','rcy','rctd'].forEach(function (k) {
+          if (line[k]) line[k] = +(line[k] * (k === 'ry' || k === 'rtd' ? desired/run : (run+rec-desired)/rec)).toFixed(3);
+        });
+        line.rrtd = +((line.rtd || 0) + (line.rctd || 0)).toFixed(3);
       });
     }
     // Prop anchor (see PROP_ANCHOR_SPEC.md): blend toward the books' weekly
@@ -4880,12 +5534,28 @@
   // jsMean === mean identically, so this is a provable no-op until real
   // games exist. Kill switch for A/B: window.SIM_USE_JS_MEAN = false.
   function effMean(wkProj) {
+    if (wkProj.kick) return wkProj.kick.mean;
     var w = typeof window !== 'undefined' ? window : null;
     // Prop anchor first (default ON, kill switch window.SIM_PROP_ANCHOR =
     // false) — null propMean (no lines / gate / K / DST) falls through.
-    if ((!w || w.SIM_PROP_ANCHOR !== false) && wkProj.propMean != null) return wkProj.propMean;
+    var delta = wkProj.teWorkload || 0;
     var useJs = !w || w.SIM_USE_JS_MEAN !== false;
-    return (useJs && wkProj.jsMean != null) ? wkProj.jsMean : wkProj.mean;
+    var value = (!w || w.SIM_PROP_ANCHOR !== false) && wkProj.propMean != null ? wkProj.propMean :
+      (useJs && wkProj.jsMean != null) ? wkProj.jsMean : wkProj.mean;
+    if (delta) value = Math.max(0,value+delta);
+    if (wkProj.own && value > 0) {
+      var c0 = wkProj.weekContext, o = wkProj.own;   // short-term corrections belong to the engine half; the new model has its own
+      if (c0) value = Math.max(0,value + (c0.kind === 'rbWind' ? c0.noRef : c0.delta));
+      return Math.max(0,value + .5*o.chance*(o.mean-o.was)*Math.min(1,value/o.chance/o.was));
+    }
+    if (wkProj.reference > 0 && value > 0 && wkProj.referenceHalf >= 3) {
+      value += Math.max(-1.5,Math.min(1.5,(wkProj.reference-value)*.25));
+    }
+    var ctx = wkProj.weekContext;
+    if (ctx && value > 0) {
+      value = Math.max(0,value + (ctx.kind === 'rbWind' && !wkProj.reference ? ctx.noRef : ctx.delta));
+    }
+    return value;
   }
   // mean of max(.25, 1 + s*z): what the .25 floor below adds to the average at common-factor spread s
   function qbTrunc(rel, f2) {
@@ -4904,10 +5574,19 @@
   }
   function samplePlayerScore(p, wkProj, env, rng, meanScale) {
     if (!wkProj || wkProj.mean <= 0.05) return 0;
-    var base = effMean(wkProj) * (meanScale || 1);
+    // Draw the original component even on event-model games to preserve the shared RNG stream.
+    var base = (wkProj.kick ? wkProj.kick.legacyRaw : effMean(wkProj)) * (meanScale || 1);
     var totalRel = p._relW !== undefined ? p._relW
       : Math.sqrt(Math.pow(RESID_SHRINK * p.sigmaPct, 2) + 0.04);
     var ld = playerLoading(p, wkProj, env, rng);
+    if (p.isDST && !(typeof window !== 'undefined' && window.SIM_DST_POINT_SD === false)) {
+      // Keep the shared opponent passing factor. Apply it additively so a low
+      // projection can still have a negative day without moving its average.
+      var width = (wkProj.dstSD || dstWeeklySD(wkProj.mean)) * (meanScale || 1);
+      var shifted = Math.max(0.01, base + DST_SHIFT + width * ld.L);
+      var variance = width * width * (1 - ld.f2);
+      return rng.gamma(shifted * shifted / variance, variance / shifted) - DST_SHIFT;
+    }
     var qr = qbFlatRel(p, wkProj);
     if (qr != null) { base *= qbTrunc(totalRel, ld.f2) / qbTrunc(qr, ld.f2); totalRel = qr; }
     var m = base * Math.max(0.25, 1 + totalRel * ld.L);
@@ -4920,17 +5599,124 @@
       return rng.gamma((mS * mS) / (sd * sd), (sd * sd) / mS) - DST_SHIFT;
     }
     var k = (m * m) / (sd * sd), th = (sd * sd) / m;
-    return rng.gamma(k, th);
+    var legacyDraw = rng.gamma(k, th);
+    return wkProj.kick ? window.KickerSim.sample(wkProj.kick, legacyDraw, rng.kickRand || rng.rand, meanScale || 1) : legacyDraw;
   }
 
   // ---------- WEEK SIM ----------
+  // The weekly expectation already includes the injury layer. For the optional
+  // outlook, move the missing-game share to zero and preserve the original
+  // simulated mean. This is a scenario, not an extra availability penalty.
+  function weekOutlook(arr, mean, play, thresholds) {
+    var p = Math.max(0, Math.min(1, play));
+    if (!p) return { play: 0, mean: 0, floor: 0, ceiling: 0, boom: 0, bust: 1 };
+    function tail(q) {
+      if (q <= 1 - p) return 0;
+      return pct(arr, (q - (1 - p)) / p) / p;
+    }
+    var high = 0, low = 0;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] >= thresholds.boom * p) high++;
+      if (arr[i] < thresholds.bust * p) low++;
+    }
+    return { play: p, mean: mean, floor: tail(.1), ceiling: tail(.9),
+      boom: p * high / arr.length, bust: 1 - p + p * low / arr.length };
+  }
+  function weekPreference(outlook, tilt) {
+    var fraction = Math.min(1, Math.abs(tilt) / 100) * .5;
+    return outlook.mean + fraction * ((tilt < 0 ? outlook.floor : outlook.ceiling) - outlook.mean);
+  }
+  // Private Week Sim comparison only. Retain team context, chart and availability
+  // signals. Do not substitute a third-party points projection for missing data.
+  function houseWeek(p, wk, wp) {
+    if (!wp || !/^(QB|RB|WR|TE)$/.test(p.pos) || !(wp.ncMean > 0) ||
+        !isFinite(wp.ncMean) || /^clay-fallback/.test(wp.ncSrc || '') || injAdj(p, wk) <= 0) return null;
+    return Object.assign({}, wp, { mean: wp.ncMean, jsMean: wp.ncMean, propMean: null, teWorkload: 0,
+      propW: null, propSrc: null, rmMean: null, rmFinal: null, espnPts: null, reference: null, weekContext:null });
+  }
+  // Rank-preserving, conditional-on-playing distribution. Move the lowest
+  // draws to zero and rescale the remainder to keep the original sample mean.
+  function adjustRoleDraws(arr, mu, pos, wk, rates) {
+    if (!rates || rates.season !== SEASON || rates.through >= wk || !(mu > 0 && mu < 7)) return 0;
+    var knots = rates.rates[pos];
+    if (!knots || knots.length !== 15) return 0;
+    var lo = Math.floor(mu * 2), f = mu * 2 - lo;
+    var count = Math.round(arr.length * ((1 - f) * knots[lo] + f * knots[lo + 1]));
+    if (!(count > 0 && count < arr.length)) return 0;
+    var low = 0, high = 0, i;
+    for (i = 0; i < count; i++) low += arr[i];
+    for (i = count; i < arr.length; i++) high += arr[i];
+    if (!(high > 0)) return 0;
+    var factor = 1 + low / high;
+    arr.fill(0, 0, count);
+    for (i = count; i < arr.length; i++) arr[i] *= factor;
+    return count / arr.length;
+  }
+  // Active, undocked skill players. Prior-week half-PPR distributions through 2026 W14.
+  // This table is for the standard model. The in-house view has its own reference population.
+  var ACTIVE_RISK = {season:2026, through:14, rates:{
+    RB:[.332705,.346292,.341575,.326964,.302282,.262557,.206904,.147625,.101114,.072250,.057125,.038324,.025045,.012187,0],
+    WR:[.485158,.489179,.471652,.440681,.399376,.351809,.304057,.259381,.216625,.175842,.140952,.086131,.047734,.019441,0],
+    TE:[.473346,.484263,.474786,.452067,.418150,.373047,.318107,.258376,.201555,.154806,.120583,.072228,.039051,.015956,0]
+  }};
+  // Bring extreme relative widths partway toward a common variance per projected point.
+  // Preserve draw ordering and the original sample mean even after clipping the low tail.
+  function calibrateWeekRange(arr, mu, pos, wk, rates) {
+    rates = rates || ACTIVE_RISK;
+    var n = arr.length, total = 0, sq = 0, i;
+    if (n < 100 || !(mu > 0) || !/^(RB|WR|TE)$/.test(pos) ||
+        rates.season !== SEASON || !(wk > rates.through && wk <= WEEKS)) return null;
+    for (i=0;i<n;i++) { total+=arr[i]; sq+=arr[i]*arr[i]; }
+    var mean=total/n, sd=Math.sqrt(Math.max(0,sq/n-mean*mean));
+    if (!(mean>0 && sd>0 && isFinite(sd))) return null;
+    var factor=.5+.5*Math.min(1.6,Math.max(.6,Math.sqrt(4.2*mean)/sd));
+    var sum=0;
+    for (i=0;i<n;i++) {
+      arr[i]=Math.max(0,mean+(arr[i]-mean)*factor);
+      sum+=arr[i];
+    }
+    for (i=0;i<n;i++) arr[i]*=total/sum;
+    adjustRoleDraws(arr,mu,pos,wk,rates);
+    for (i=0;i<n && arr[i]===0;i++) {}
+    return i/n;
+  }
+  // Reprice the whole offensive pool with only shadowUsage omitted. Teammate
+  // shares, caps, market weights and standing lines must be recomputed too.
+  // No Monte Carlo sampling in either comparison. Restore all mutable caches.
+  function usageControl(list, wk, sc, schedule) {
+    var control = new Map(), wnd = typeof window !== 'undefined' ? window : {};
+    if (wnd.SIM_NC_USAGE === false || wnd.SIM_USE_JS_MEAN === false || wnd.SIM_BASE_BLEND === false) return control;
+    var saved = [_ncCache, _peckCache, _qbfMu];
+    var props = list.map(function(p) { return [p._vacBoost, p._propWUsed]; });
+    try {
+      ncCacheReset();
+      omitUsageForLock = true;
+      list.forEach(function(p) {
+        if (!POOL[p.pos] || p.isDST) return;
+        var wp = weeklyProjection(p, wk, sc, schedule);
+        if (wp && Number.isFinite(wp.jsMean)) control.set(p, [wp.jsMean, effMean(wp)]);
+      });
+    } finally {
+      omitUsageForLock = false;
+      _ncCache = saved[0]; _peckCache = saved[1]; _qbfMu = saved[2];
+      list.forEach(function(p,i) {
+        if (props[i][0] === undefined) delete p._vacBoost; else p._vacBoost = props[i][0];
+        if (props[i][1] === undefined) delete p._propWUsed; else p._propWUsed = props[i][1];
+      });
+    }
+    return control;
+  }
   // Simulate every projectable player for one NFL week. Returns per-player dists.
   function simWeek(opts) {
     var wk = opts.week, sims = opts.sims || 100, sc = opts.scoring || PRESETS.half;
     var rng = makeRng(opts.seed != null ? opts.seed : null);
     var schedule = opts.schedule, players = opts.players;
+    var house = opts.outlook === true && opts.inHouse === true;
+    var usageOff = opts.usageAudit && !house ? usageControl(players.list, wk, sc, schedule) : null;
+    var roleRates = house && opts.roleRisk && sc === PRESETS.half && typeof window !== 'undefined' ? window.SIM_WEEK_RATES : null;
     var pool = players.list.filter(function (p) {
       var wp = weeklyProjection(p, wk, sc, schedule);
+      if (house) wp = houseWeek(p, wk, wp);
       if (!wp) return false;
       p._wk = wp;
       return wp.mean > (p.isDST ? 0 : 0.4);
@@ -4946,6 +5732,18 @@
     return pool.map(function (p, i) {
       var arr = res[i].sort(); // typed array: numeric ascending, no comparator
       var mean = arr.reduce(function (t, v) { return t + v; }, 0) / arr.length;
+      var scoreless = roleRates && injPlay(p, wk) >= 1 && injAdj(p, wk) >= 1 ?
+        adjustRoleDraws(arr, p._wk.mean, p.pos, wk, roleRates) : 0;
+      var rangeAudit = null;
+      if (!house && sc === PRESETS.half && _inj && _inj.week === wk && injPlay(p,wk) >= 1 &&
+          injAdj(p,wk) >= 1 && window.SIM_WEEK_RANGE !== false && /^(RB|WR|TE)$/.test(p.pos)) {
+        var rawLo=pct(arr,.1), rawHi=pct(arr,.9);
+        var zero=calibrateWeekRange(arr,effMean(p._wk),p.pos,wk);
+        if (zero != null) {
+          scoreless=zero;
+          rangeAudit={v:1,lo:+rawLo.toFixed(2),hi:+rawHi.toFixed(2),zero:zero};
+        }
+      }
       var bb = BOOM_BUST[p.pos] || { boom: 20, bust: 5 };
       // one pass for both tails instead of two filter() allocations
       var nBoom = 0, nBust = 0;
@@ -4953,14 +5751,13 @@
         if (arr[q] >= bb.boom) nBoom++;
         if (arr[q] < bb.bust) nBust++;
       }
-      return {
-        player: p, week: wk, mean: mean,
+      var result = {
+        player: p, week: wk, mean: mean, forecast: effMean(p._wk),
         proj: p._wk.mean, jsProj: p._wk.jsMean, propProj: p._wk.propMean != null ? p._wk.propMean : null, propW: p._wk.propW != null ? p._wk.propW : null,
         luck: p._wk.luckAdj != null ? p._wk.luckAdj : 0,   // TD-luck points inside jsProj (live grading: luck_scorecard.py)
         ncProj: p._wk.ncMean != null ? p._wk.ncMean : null, ncSrc: p._wk.ncSrc || null,   // Clay-free shadow base
         rmProj: p._wk.rmMean != null ? p._wk.rmMean : null, rmFinal: p._wk.rmFinal != null ? p._wk.rmFinal : null, espnPts: p._wk.espnPts != null ? p._wk.espnPts : null,   // rank mix (shadow + ESPN), with books, and ESPN alone
         lcCorr: p._wk.lcCorr != null ? p._wk.lcCorr : null,   // learned-correction shadow (half-PPR points)
-        useLam: p._wk.use ? p._wk.use.lam : null, usePg: p._wk.use ? p._wk.use.xfpPg : null, jsNoUse: p._wk.jsNoUse != null ? p._wk.jsNoUse : null,   // live usage evidence (usage_scorecard.py)
         peck: p._wk.peck != null ? p._wk.peck : 1, peckRank: p._wk.peckRank != null ? p._wk.peckRank : null,   // pecking-order dock (peck_scorecard.py)
         ncPeck: p._wk.ncPeck != null ? p._wk.ncPeck : 1, ncPeckRank: p._wk.ncPeckRank != null ? p._wk.ncPeckRank : null,   // SHADOW pecking dock (2026-10-09; peck_scorecard.py shadow section)
         vol: p._wk.vol != null ? p._wk.vol : 1, health: p._wk.health != null ? p._wk.health : 0, useHurt: p._wk.use && p._wk.use.hurtG != null ? p._wk.use.hurtG : 0, bb: p._wk.bb || 0, jsPre: p._wk.jsPre != null ? p._wk.jsPre : null,   // 2026-10-07 layers: volume context, banged-up prior lift (pts/g), hurt games in the usage inputs
@@ -4974,6 +5771,48 @@
         boom: nBoom / arr.length,
         bust: nBust / arr.length
       };
+      if (rangeAudit) result.rangeAudit=rangeAudit;
+      if (usageOff && p.pos === 'QB' && p._wk.weekContext && Number.isFinite(result.forecast)) {
+        result.usagePair = {v:1, final:+result.forecast.toFixed(5),
+          withoutForm:+effMean(Object.assign({},p._wk,{weekContext:null})).toFixed(5)};
+      }
+      if (usageOff && usageOff.has(p) && Number.isFinite(result.jsProj)) {
+        var off = usageOff.get(p), effective = effMean(p._wk);
+        var values = [result.jsProj, off[0], effective, off[1]];
+        if (values.every(Number.isFinite)) {
+          result.usagePair = { v: 1, model: +values[0].toFixed(5), modelOff: +values[1].toFixed(5),
+            final: +values[2].toFixed(5), finalOff: +values[3].toFixed(5) };
+          result.usagePair.withoutReference = +effMean(Object.assign({},p._wk,{reference:null})).toFixed(5);
+          if (p.pos === 'RB' && p._wk.weekContext) {
+            result.usagePair.withoutWind = +effMean(Object.assign({},p._wk,{weekContext:null})).toFixed(5);
+          }
+          if (p.pos === 'TE') {
+            result.usagePair.withoutTE = +effMean(Object.assign({},p._wk,{teWorkload:0})).toFixed(5);
+            var challenger = teChanceComparison(p,wk,sc,p._wk,effective);
+            if (Number.isFinite(challenger)) result.usagePair.withTEChances = +challenger.toFixed(5);
+          }
+        }
+      }
+      if (opts.outlook) {
+        result.outlook = weekOutlook(arr, mean, p.isDST ? 1 : injPlay(p, wk), bb);
+        result.outlook.adjustment = injAdj(p, wk);
+        if (house || rangeAudit) result.outlook.roleZero = scoreless;
+        result.outlook.next = [];
+        for (var w = wk + 1; opts.outlook !== 'snapshot' && w <= Math.min(WEEKS, wk + 3); w++) {
+          var slot = schedule.byTeam[p.tm] && schedule.byTeam[p.tm][w];
+          var future = slot && weeklyProjection(p, w, sc, schedule);
+          if (house) future = houseWeek(p, w, future);
+          var next = { week: w, opponent: slot ? slot.opp : null, mean: null, play: null };
+          if (slot && !p.isDST && injPlay(p, w) === 0) {
+            next.mean = 0; next.play = 0;
+          } else if (future) {
+            next.mean = effMean(future);
+            next.play = p.isDST ? 1 : injPlay(p, w);
+          }
+          result.outlook.next.push(next);
+        }
+      }
+      return result;
     });
   }
   function pct(sorted, q) {
@@ -5438,7 +6277,7 @@
 
       // ---- D/ST streaming (league-size aware) ----
       // Real managers churn D/ST weekly, and the model already says DST value is
-      // pure matchup (dstWeeklyMean = f(opp implied)) — so a roster locked to one
+      // matchup-dependent — so a roster locked to one
       // DST would eat bad matchups and a bye week that nobody actually eats.
       // Each week: teams whose rostered DST projects STREAM_TOL points below the
       // best D/ST still on waivers (or whose DST is on bye) claim a DISTINCT
@@ -6552,10 +7391,13 @@
   // ---------- exports ----------
   window.SimEngine = {
     SEASON: SEASON, WEEKS: WEEKS, PRESETS: PRESETS, BOOM_BUST: BOOM_BUST,
+    weekPreference: weekPreference, weekOutlook: weekOutlook, adjustRoleDraws: adjustRoleDraws,
+    calibrateWeekRange: calibrateWeekRange,
     norm: norm, normTeam: normTeam, makeRng: makeRng,
     buildSchedule: buildSchedule, buildPlayers: buildPlayers,
-    applyInSeasonInjuries: applyInSeasonInjuries, qsCandidates: qsCandidates, qsForce: qsForce, injAdj: injAdj, injAvail: injAvail, injGroup: injGroup, linesUp: linesUp, injSignalInfo: injSignalInfo, bangedDock: bangedDock, returnDock: returnDock, injuryState: injuryState, newsFlags: newsFlags, ascendingFlag: ascendingFlag, injPlay: injPlay, rookieLevel: rookieLevel, rbUsagePg: rbUsagePg, learnedShadowCorr: learnedShadowCorr, lgbPredict: lgbPredict, lgbExplain: lgbExplain, learnedShadowExplain: learnedShadowExplain, ctxNote: ctxNote,
+    applyInSeasonInjuries: applyInSeasonInjuries, qsCandidates: qsCandidates, qsForce: qsForce, settledForce: settledForce, injAdj: injAdj, injAvail: injAvail, injGroup: injGroup, linesUp: linesUp, injSignalInfo: injSignalInfo, bangedDock: bangedDock, returnDock: returnDock, injuryState: injuryState, newsFlags: newsFlags, ascendingFlag: ascendingFlag, injPlay: injPlay, rookieLevel: rookieLevel, rbUsagePg: rbUsagePg, learnedShadowCorr: learnedShadowCorr, lgbPredict: lgbPredict, lgbExplain: lgbExplain, learnedShadowExplain: learnedShadowExplain, ctxNote: ctxNote,
     scoringFromLeague: scoringFromLeague, seasonPoints: seasonPoints, dstWeeklyMean: dstWeeklyMean, dstScoringDelta: dstScoringDelta,
+    dstMatchup: dstMatchup, dstEfficiency: dstEfficiency, dstWeeklySD: dstWeeklySD,
     weeklyProjection: weeklyProjection, vegasMult: vegasMult, vegasTeamAvg: vegasTeamAvg, defenseAdj: defenseAdj, cbShadowMult: cbShadowMult, cb1OutBoost: cb1OutBoost, olOutDock: olOutDock, pressureMult: pressureMult, tdLuckAdj: tdLuckAdj, weatherMult: weatherMult, weatherNote: weatherNote, snapMult: snapMult, routeMult: routeMult, paceMult: paceMult,
     jsBasePg: jsBasePg, jsOppMult: jsOppMult, ncCacheReset: ncCacheReset,
     propAnchorMean: propAnchorMean, gammaMedRatio: gammaMedRatio, marketRate: marketRate, propImpliedFp: propImpliedFp, propCacheReset: propCacheReset,

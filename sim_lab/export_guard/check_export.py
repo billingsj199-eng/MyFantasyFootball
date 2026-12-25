@@ -231,8 +231,12 @@ def check(new, live, ctx, pctx, now, kicks, overrides, code_changed=False):
             add("BLOCK" if worse else "WARN", f"out|{nm(n)}", f"{n} ({team[n]}) is ruled OUT but has {v[0]:g} points in Week {cw}.")
         elif re.search(r"\bOut\b", s) and hrs < 2:
             add("BLOCK" if worse else "WARN", f"out|{nm(n)}", f"{n} ({team[n]}) is inactive but has {v[0]:g} points in Week {cw}.")
-        elif re.search(r"\b(IR|PUP|Suspended|DNR)\b", s) and prc.get(nm(n)) not in ("LP", "FP") and v[0] >= (IR_PTS if hrs < IR_LATE_H else IR_PTS_EARLY):
-            add("WARN", f"ir|{nm(n)}", f"{n} ({team[n]}) is on {re.search(r'IR|PUP|Suspended|DNR', s)[0]}, not practicing, and has {v[0]:g} points in Week {cw}.")
+        elif re.search(r"\b(IR|PUP|NFI|Suspended|DNR)\b", s) and prc.get(nm(n)) not in ("LP", "FP") and v[0] >= (IR_PTS if hrs < IR_LATE_H else IR_PTS_EARLY):
+            designation = re.search(r"\b(IR|PUP|NFI|Suspended|DNR)\b", s)[0]
+            practice = "DNP" if prc.get(nm(n)) == "DNP" else f"no Week {cw} practice entry"
+            injury = (new.get("inj") or {}).get(n) or {}
+            saved = f" Saved play probability {injury['pl']:.0%}." if src == "inj-set" and isinstance(injury.get("pl"), (float, int)) else ""
+            add("WARN", f"ir|{nm(n)}", f"{n} ({team[n]}) is on {designation} with {practice}. Projected for {v[0]:g} half-PPR points in Week {cw}.{saved}")
     # ---- team points vs the betting line
     imp, pimp = implied(ctx.get("bet")), implied(pctx.get("bet"))
     tot = collections.defaultdict(float)

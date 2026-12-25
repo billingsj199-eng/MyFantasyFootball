@@ -34,9 +34,12 @@ OUT = os.path.join(HERE, '_dyn_cache', 'mff_tracker')
 FMTS = (('1qb', 'KTC_1QB', 'v1'), ('sf', 'KTC_SF', 'vsf'))
 
 
-def save(date, fmt, src, rows):
+def save(date, fmt, src, rows, own=None):
     os.makedirs(OUT, exist_ok=True)
-    json.dump({'date': date, 'fmt': fmt, 'src': src, 'rows': rows},
+    d = {'date': date, 'fmt': fmt, 'src': src, 'rows': rows}
+    if own:
+        d['own'] = own          # our board without KTC, every player: what the card's chart shows
+    json.dump(d,
               open(os.path.join(OUT, f'{date}_{fmt}.json'), 'w', encoding='utf-8'), separators=(',', ':'))
 
 
@@ -92,9 +95,11 @@ def snapshot():
             ros = MV.ros_y0(sim, SITE_DATA, fmt + '_ppr')
         except Exception as e:
             print('weekly-sim y0 unavailable:', e); ros = None
-        rows = MV.fair_table(MV.sim_rows_from_file(sim, fmt + '_ppr', ros), K, mkt, sim['meta'].get('rbRec'), qbtt,
-                              MV.load_lasting_edge(SITE_DATA), fmt)   # P-20261124-1: None until the site has the edge file
-        save(today, fmt, 'live', rows)
+        own = sim['meta'].get('own')          # MFF VALUE without KTC (12-24); None = the KTC mix
+        sims = MV.sim_rows_from_file(sim, fmt + '_ppr', ros)
+        rows = MV.fair_table(sims, K, mkt, sim['meta'].get('rbRec'), qbtt,
+                              MV.load_lasting_edge(SITE_DATA), fmt, own)   # P-20261124-1: None until the site has the edge file
+        save(today, fmt, 'live', rows, MV.own_table(sims, own)[:350] if own else None)
         print(f'{today} {fmt}: {len(rows)} players, BUY {sum(r["call"] == "BUY" for r in rows)}, SELL {sum(r["call"] == "SELL" for r in rows)}')
 
 

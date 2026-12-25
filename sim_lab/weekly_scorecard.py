@@ -58,6 +58,8 @@ def main():
         from score_week import load_actuals
         cands = sorted(int(re.search(r"_w(\d+)\.json$", f).group(1))
                        for f in glob.glob(os.path.join(HERE, "data", "snapshots", "simlab_snapshot_w*.json")))
+        from usage_scorecard import BACKUPS
+        cands = sorted(set(cands) | {int(f.stem.split('_w')[-1]) for f in BACKUPS.glob('paired_w*.json')})
         wk = next((w for w in reversed(cands) if load_actuals(w)), 0)
         if not wk:
             print("no lock snapshot with actuals yet - nothing to score")
@@ -68,7 +70,15 @@ def main():
         return 0
     snap = os.path.join(HERE, "data", "snapshots", f"simlab_snapshot_w{wk}.json")
     if not os.path.exists(snap):
-        print(f"no lock snapshot for W{wk} ({snap}) - nothing to score")
+        from usage_scorecard import BACKUPS
+        if (BACKUPS/f'paired_w{wk}.json').exists():
+            print(f'W{wk}: official lock missing, grading only verified pregame comparisons')
+            os.makedirs(os.path.join(HERE,'scorecards'),exist_ok=True)
+            with open(os.path.join(HERE,'scorecards',f'w{wk}-pregame.log'),'w',encoding='utf-8') as f:
+                for script in ('usage_scorecard.py','miss_scorecard.py'):
+                    subprocess.run([sys.executable,os.path.join(HERE,script),'--week',str(wk)],stdout=f,check=True)
+        else:
+            print(f"no lock snapshot for W{wk} ({snap}) - nothing to score")
         return 0
     dst = os.path.join(HERE, "data", f"weekly_consensus_w{wk}.json")
     if not os.path.exists(dst):
@@ -86,7 +96,7 @@ def main():
     os.makedirs(outdir, exist_ok=True)
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     with open(os.path.join(outdir, f"w{wk}.log"), "w", encoding="utf-8") as f:
-        for script in ("score_week.py", "diagnose_week.py", "vs_books_week.py", "luck_scorecard.py", "peck_scorecard.py", "layers_scorecard.py", "usage_scorecard.py", "return_scorecard.py", "lines_signal_scorecard.py", "backtest_news_status.py"):
+        for script in ("score_week.py", "diagnose_week.py", "vs_books_week.py", "luck_scorecard.py", "peck_scorecard.py", "layers_scorecard.py", "usage_scorecard.py", "miss_scorecard.py", "return_scorecard.py", "lines_signal_scorecard.py", "backtest_news_status.py"):
             r = subprocess.run([sys.executable, os.path.join(HERE, script), "--week", str(wk)],
                                capture_output=True, text=True, encoding="utf-8", env=env, cwd=HERE)
             f.write(f"##### {script} --week {wk}\n{r.stdout}\n{r.stderr}\n")

@@ -31,12 +31,19 @@ if TODAY: NSIM = 1
 HOT_K = 0.08
 SEED = 20261205
 rng = np.random.default_rng(SEED)
-SRC = os.path.join(HERE, "source", "games_nflverse_20261205.csv")
-OUT = os.path.join(HERE, "results")
+DATE = os.environ.get("PS_DATE", "20261205")          # source/games_nflverse_<DATE>.csv
+QBADJ = os.environ.get("PS_QBADJ", "0") == "1"       # 12-21: next week's posted lines + current-QB adjustments (see QB block)
+FLIP = os.environ.get("PS_FLIP", "")                  # counterfactual "AWAY@HOME:week:margin" (home margin)
+SRC = os.path.join(HERE, "source", f"games_nflverse_{DATE}.csv")
+OUT = os.path.join(HERE, os.environ.get("PS_OUT", "results"))
 os.makedirs(OUT, exist_ok=True)
 
 S = RT.load_games(SRC, 2012, 2026)
-Y, WK = 2026, 12
+Y, WK = 2026, int(os.environ.get("PS_WK", "12"))
+if FLIP:
+    gm, fw, fm = FLIP.split(":"); fa, fh = gm.split("@")
+    k = (S.season == Y) & (S.week == int(fw)) & (S.away_team == fa) & (S.home_team == fh); assert k.sum() == 1
+    S.loc[k, "margin"] = float(fm)
 G = S[S.season == Y].reset_index(drop=True)
 assert len(G) == 272
 TEAMS = RT.TEAMS; IX = {t: i for i, t in enumerate(TEAMS)}
@@ -54,11 +61,37 @@ print(f"2026 games {NG}, played {played.sum()}, remaining {(~played).sum()}; sd 
 
 # ------------------------------------------------------------------ simulate regular season (vectorised over sims)
 res = np.zeros((NSIM, NG)); mar = np.zeros((NSIM, NG))
+# QB block (12-21): each backup's effect in points = dummy added to the season's spread fit (ridge 0.5), applied to that team's mu
+QBFX, POADJ = {}, {}
+if QBADJ:
+    qg = pd.read_csv(SRC, low_memory=False); qg = qg[(qg.season == Y) & (qg.game_type == "REG") & (qg.week <= WK + 1) & qg.spread_line.notna()]
+    BACK = {("NE", "Tommy DeVito"): "NE", ("PIT", "Mason Rudolph"): "PIT", ("PIT", "Will Howard"): "PIT", ("CLE", "Shedeur Sanders"): "CLE"}
+    bk = sorted(set(BACK.values())); pre, now = RT.elo_through(S, Y, WK)
+    X = np.zeros((len(qg), 33 + len(bk))); y = qg.spread_line.values.astype(float)
+    for r_, x in enumerate(qg.itertuples()):
+        h, a = RT.tm(x.home_team), RT.tm(x.away_team); X[r_, IX[h]] = 1; X[r_, IX[a]] = -1; X[r_, 32] = 0 if x.location == "Neutral" else 1
+        if (h, x.home_qb_name) in BACK: X[r_, 33 + bk.index(h)] = 1
+        if (a, x.away_qb_name) in BACK: X[r_, 33 + bk.index(a)] = -1
+    pr = np.array([pre[t] for t in TEAMS] + [0.0] * (1 + len(bk)))
+    beta = np.linalg.solve(X.T @ X + np.diag([3.0] * 32 + [.03] + [.5] * len(bk)), X.T @ (y - X @ pr)) + pr
+    RATE = {t: .5 * beta[IX[t]] + .5 * now[t] for t in TEAMS}; mm = np.mean(list(RATE.values())); RATE = {t: v - mm for t, v in RATE.items()}
+    QBFX = {t: float(beta[33 + k]) for k, t in enumerate(bk)}
+    # Elo half already holds the backups' own results, so the full market effect goes on top of the starter-level rating.
+    POADJ = {t: QBFX[t] for t in ("PIT", "CLE")}      # playoffs: Rodgers released / Sanders starting; NE assumed to have Maye back
+    print("QB effect (pts):", {t: round(v, 2) for t, v in QBFX.items()}, "| starter-level ratings:", {t: round(RATE[t], 1) for t in ("BUF", "DEN", "JAX", "CIN", "KC", "PIT", "NE", "CLE")})
+MAYE = rng.random(NSIM)                                # one draw per sim: back wk 17 (45%), by wk 18 (75%)
+def qb_mu(t, wk):
+    if t not in QBFX: return 0.0
+    if t == "NE": return np.where(MAYE < {17: .45, 18: .75}.get(wk, 0.0), 0.0, QBFX[t])
+    return QBFX[t]
 R = np.tile(np.array([RATE[t] for t in TEAMS]), (NSIM, 1))
 for g in range(NG):
     if played[g]:
         m = G.margin[g]; res[:, g] = 1.0 if m > 0 else (0.5 if m == 0 else 0.0); mar[:, g] = m; continue
     mu = R[:, H[g]] - R[:, A[g]] + (0 if NEU[g] else HFA)
+    if QBADJ:
+        if G.week[g] == WK + 1 and pd.notna(G.spread_line[g]): mu = np.full(NSIM, float(G.spread_line[g]))
+        else: mu = mu + qb_mu(TEAMS[H[g]], int(G.week[g])) - qb_mu(TEAMS[A[g]], int(G.week[g]))
     m = mu + rng.normal(0, sd, NSIM)
     tie = np.abs(m) < 0.04                        # ~0.25% ties, close to the modern NFL rate
     res[:, g] = np.where(tie, 0.5, (m > 0).astype(float)); mar[:, g] = np.where(tie, 0.0, m)
@@ -214,7 +247,8 @@ def pwin(rh, ra, neutral=False): return N.cdf((rh - ra + (0 if neutral else HFA)
 seedcnt = np.zeros((32, 8))           # col 0 = missed
 divwin = np.zeros(32); rnd = np.zeros((32, 5))   # made, won WC (or bye) -> div round, conf game, SB, champ
 seed_tuples = {"AFC": collections.Counter(), "NFC": collections.Counter()}
-MADE = np.zeros((NSIM, 32), bool)
+MADE = np.zeros((NSIM, 32), bool); SEEDS = np.zeros((NSIM, 32), np.int8)
+for t, v in POADJ.items(): R[:, IX[t]] += v
 t0 = time.time()
 for i in range(NSIM):
     tb = TB(i); Rf = R[i]
@@ -223,7 +257,7 @@ for i in range(NSIM):
         sd_ = tb.seeds(conf)
         seed_tuples[conf][tuple(TEAMS[t] for t in sd_)] += 1
         for k, t in enumerate(sd_):
-            seedcnt[t, k + 1] += 1; rnd[t, 0] += 1; MADE[i, t] = True
+            seedcnt[t, k + 1] += 1; rnd[t, 0] += 1; MADE[i, t] = True; SEEDS[i, t] = k + 1
             if k < 4: divwin[t] += 1
         seed_of = {t: k + 1 for k, t in enumerate(sd_)}
         def play(hi, lo):  # hi = better seed, hosts
@@ -259,6 +293,8 @@ for t in TEAMS:
 D = pd.DataFrame(rows).sort_values(["conf", "p_playoffs", "exp_wins"], ascending=[True, False, False])
 D.to_csv(os.path.join(OUT, "team_odds.csv"), index=False)
 
+np.savez_compressed(os.path.join(OUT, "sims.npz"), res=res[:, ~played].astype(np.float32), seeds=SEEDS, wins=WINS.astype(np.float32),
+                    games=np.array([f"{G.week[g]}|{TEAMS[A[g]]}@{TEAMS[H[g]]}" for g in np.flatnonzero(~played)]), teams=np.array(TEAMS))
 # leverage of each remaining game on the bubble: P(playoffs | home wins) - P(playoffs | away wins), teams 3-97%
 pp = MADE.mean(0); lev = []
 for g in np.flatnonzero(~played):
@@ -301,8 +337,8 @@ bracket["Super Bowl"] = {"afc": finals["AFC"], "nfc": finals["NFC"], "p_afc": ro
 
 meta = {"run": time.strftime("%Y-%m-%d %H:%M"), "sims": NSIM, "seed": SEED, "sd": sd, "hfa": HFA, "hot_k": HOT_K,
         "games_played": int(played.sum()), "games_remaining": int((~played).sum()),
-        "sources": {"schedule_results_spreads": "nflverse nfldata games.csv (github.com/nflverse/nfldata/raw/master/data/games.csv), pulled 2026-12-05",
-                    "standings_check": "ESPN standings API site.api.espn.com/apis/v2/sports/football/nfl/standings?season=2026, pulled 2026-12-05; all 32 W-L-T match"}}
+        "sources": {"schedule_results_spreads": "nflverse nfldata games.csv (github.com/nflverse/nfldata/raw/master/data/games.csv), pulled " + DATE,
+                    "standings_check": "ESPN standings API site.api.espn.com/apis/v2/sports/football/nfl/standings?season=2026, pulled " + DATE}}
 json.dump({"meta": meta, "modal_seeding": modal, "modal_bracket": bracket}, open(os.path.join(OUT, "bracket.json"), "w"), indent=1)
 pd.Series({k: v for k, v in meta.items() if k != "sources"}).to_csv(os.path.join(OUT, "run_meta.csv"))
 print(json.dumps({"modal": {c: (modal[c]["seeding"], round(modal[c]["share"], 4)) for c in modal}, "bracket": bracket}, indent=1))

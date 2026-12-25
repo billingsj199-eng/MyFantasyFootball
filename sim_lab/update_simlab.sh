@@ -12,5 +12,8 @@ python pull_pace_tracker.py >> "$LOG" 2>&1 || echo "PACE PULL FAILED - continuin
 python build_own_totals.py --quiet >> "$LOG" 2>&1 || echo "OWN TOTALS REBUILD FAILED - continuing" >> "$LOG"
 node export_notes.js >> "$LOG" 2>&1 || echo "NOTES EXPORT FAILED - continuing" >> "$LOG"
 cd "$E/MyFantasyFootball" || exit 1
-firebase deploy --only hosting:simlab --project jackb933-website >> "$LOG" 2>&1 || { echo "DEPLOY FAILED" >> "$LOG"; exit 1; }
+# 12-24, only here: far more than normal in that folder = the main PC sends it (never 100 GB over a hotspot). The new numbers sync anyway.
+if python "$E/MyFantasyFootball/mac/site_check.py" simlab >> "$LOG" 2>&1; then
+  firebase deploy --only hosting:simlab --project jackb933-website >> "$LOG" 2>&1 || { echo "DEPLOY FAILED" >> "$LOG"; exit 1; }
+fi
 echo "===== done $(date '+%a %m/%d/%Y %H:%M:%S') =====" >> "$LOG"

@@ -3,8 +3,8 @@ each game's inactives come out (90 min before kickoff), so Thursday / Saturday /
 hand-made triggers. Runs every 3 min from Task Scheduler ("MFF Game Day Updates"); exits in a blink when nothing is due.
 
 Per kickoff time today:
-  first   due 84 min before kickoff (inactives + ~6 min); done once an export committed after the inactives is on origin/main
-  final   due 27 min before kickoff, only if nothing has gone live in the last ~hour (the fixed pre-kickoff triggers normally did)
+  first   due 84 min before kickoff. All three published injury samples must be current.
+  final   recheck teams playing in 14–27 minutes. Export on availability changes or a failed check.
   retry   up to 3 starts per step, 9+ min apart (a run skipped over someone's uncommitted files is retried, not lost)
   alert   one phone push per kickoff if the inactives update is not live 50 min before kickoff
 It only ever starts the existing task "MFF Sim Proj Export" (IgnoreNew, own host_lease + repo guard), never exports itself.
@@ -26,8 +26,9 @@ STATE, LOG = os.path.join(ALERTS, "gameday_state.json"), os.path.join(ALERTS, "g
 TASK = "MFF Sim Proj Export"
 NOWIN = 0x08000000
 FIRST, FINAL, ALERT_AT, STOP = 84, 27, 50, 14                # minutes before kickoff; STOP = too late to finish (a run takes 5-7)
-INACTIVES = 88                                               # an export committed after this counts as "has the inactives"
-FRESH = 58                                                   # final step: an export committed after this is fresh enough
+INACTIVES = 88  # cutoff applies to when the feeds were collected
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import gameday_inputs as inputs
 DRY = "--dry" in sys.argv
 
 def rd(p, d):
@@ -74,8 +75,8 @@ def slots(now, st, hold_h=None):
 
 def iso(s): return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
-def decide(now, kick, games, live, tries, blocked, alerted):
-    """-> (action, why). live = time of the last published export. Pure, so it can be simulated."""
+def decide(now, kick, games, live, tries, blocked, alerted, change=None):
+    """live is the oldest verified injury sample in the published projection file."""
     m = (kick - now).total_seconds() / 60
     if m > FIRST or m <= 0: return None, ""
     since = lambda x: live is not None and live >= kick - timedelta(minutes=x)
@@ -83,13 +84,51 @@ def decide(now, kick, games, live, tries, blocked, alerted):
     if blocked: return None, "held by the error check"        # the check already alerted; the fixed triggers keep trying
     if not since(INACTIVES):
         if m <= ALERT_AT and not alerted: return "alert", ""
-        if m > STOP and ready("first"): return "first", "inactives are out"
-    elif STOP < m <= FINAL and not since(FRESH) and ready("final"): return "final", "last pass before kickoff"
+        if m > STOP and ready("first"): return "first", "missing current injury samples"
+        if STOP < m <= FINAL and ready("final") and len(tries.get("first", [])) >= 3:
+            return "final", "injury inputs still stale after first attempts"
+    elif STOP < m <= FINAL and change and ready("final"):
+        return "final", change
     return None, ""
 
-def published(): 
-    r = run(["git", "-C", REPO, "log", "-1", "--format=%cI", "origin/main", "--", "data/sim_proj_2026.json"])
-    return iso(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
+def published():
+    r = run(["git", "-C", REPO, "show", "origin/main:data/sim_proj_2026.json"])
+    if r.returncode == 0:
+        try:
+            return json.loads(r.stdout)
+        except ValueError:
+            pass
+    log("No readable published injury samples. Will retry through the normal exporter.")
+    return {}
+
+def check_slots(now, near, data, st, blocked, fetch=inputs.fetch):
+    """One pair of network requests even when kickoff windows overlap."""
+    fresh = error = None
+    for kick, games in sorted(near):
+        key = kick.isoformat()
+        tries = st.setdefault("tries", {}).setdefault(key, {})
+        clubs = inputs.opponents(games)
+        live = inputs.collection_time(data, now, clubs)
+        change = None
+        m = (kick - now).total_seconds()/60
+        if not blocked and STOP < m <= FINAL and live and live >= kick - timedelta(minutes=INACTIVES):
+            if fresh is None and error is None:
+                try:
+                    fresh = fetch()
+                except Exception as exc:
+                    error = "availability check unavailable: " + str(exc)[:130]
+            if error:
+                change = error
+            else:
+                try:
+                    diff = inputs.changed(data["gameDayInputs"], fresh, clubs)
+                    if diff:
+                        change = "availability changed for " + ", ".join(diff)
+                except ValueError as exc:
+                    change = str(exc)
+            log(f"final check {key}: {change or 'unchanged'}")
+        act, why = decide(now,kick,games,live,tries,blocked,key in st.get("alerted",[]),change)
+        yield kick, games, key, tries, act, why
 
 def reason():
     """Why the last run did not publish, from the task's own log."""
@@ -110,7 +149,7 @@ def main():
         global DRY; DRY = True
         s = slots(datetime.fromisoformat(d + "T12:00").replace(tzinfo=ET), {})
         for k, g in sorted(s.items()):
-            t = iso(k).astimezone(ET); print(f"{t:%a %m-%d %H:%M} kickoff ({', '.join(g)}): starts {t - timedelta(minutes=FIRST):%H:%M}, live about {t - timedelta(minutes=FIRST - 8):%H:%M}, backstop {t - timedelta(minutes=FINAL):%H:%M}")
+            t = iso(k).astimezone(ET); print(f"{t:%a %m-%d %H:%M} kickoff ({', '.join(g)}): starts {t - timedelta(minutes=FIRST):%H:%M}, live about {t - timedelta(minutes=FIRST - 8):%H:%M}, availability check {t - timedelta(minutes=FINAL):%H:%M}")
         return
     st = rd(STATE, {})
     s = slots(now, st)
@@ -121,9 +160,7 @@ def main():
     if near:
         live, guard = published(), rd(os.path.join(ALERTS, "sim_guard_state.json"), {})
         started = False
-        for kick, g in near:
-            key = kick.isoformat(); t = st.setdefault("tries", {}).setdefault(key, {})
-            act, why = decide(now, kick, g, live, t, bool(guard.get("blocked")), key in st.get("alerted", []))
+        for kick, g, key, t, act, why in check_slots(now, near, live, st, bool(guard.get("blocked"))):
             if act == "alert":
                 when = kick.astimezone(ET).strftime("%I:%M").lstrip("0")
                 msg = f"{', '.join(g[:3])}{' and more' if len(g) > 3 else ''} ({when} kickoff): the update after inactives is not live. {reason()}"
@@ -133,7 +170,8 @@ def main():
                     signin_watch.push("Sim update late before kickoff", msg)
             elif act and not started:
                 q = run(["schtasks", "/query", "/tn", TASK, "/fo", "csv", "/nh"])
-                if "Running" in q.stdout: continue            # already going (fixed trigger or an earlier start)
+                if "Running" in q.stdout: continue
+                if (kick - datetime.now(timezone.utc)).total_seconds() <= STOP * 60: continue
                 log(f"{act}: {kick.astimezone(ET):%a %H:%M} {', '.join(g)} - {why}; starting '{TASK}'")
                 t.setdefault(act, []).append(now.timestamp()); started = True
                 if not DRY:

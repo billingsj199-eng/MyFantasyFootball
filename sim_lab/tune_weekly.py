@@ -43,6 +43,7 @@ Delete the file (or window.SIM_TUNING = null) to fall back to the priors.
 
 Usage: python tune_weekly.py            # all snapshots with actuals
        python tune_weekly.py --dry      # print, don't write
+       python tune_weekly.py --dst-only # regrade just D/ST for the existing calibration weeks
 """
 import argparse, glob, json, os, re, time
 import numpy as np
@@ -95,7 +96,7 @@ def collect():
                 a = dact.get((p.get("tm") or "").upper())
                 if a is not None and isinstance(p.get("mean"), (int, float)):
                     drows.append({"wk": wk, "act": a, "mean": p["mean"], "p10": p.get("p10"), "p90": p.get("p90"),
-                                  "d": tun.get("d") or 0.0, "s": tun.get("s") or 1.0})
+                                  "d": tun.get("d") or 0.0, "s": tun.get("s") or 1.0, "dv": tun.get("dv", 1)})
                 continue
             if p.get("pos") == "K":
                 a = kact.get(norm(p["name"]))
@@ -108,18 +109,63 @@ def collect():
             w = act.get(norm(p["name"]))
             if w is None:
                 continue
+            # Tune sigma on the raw width before calibration. The paired weekly scorecard
+            # reports both widths on the same active half-PPR players.
+            raw = p.get("rangeAudit")
+            if not isinstance(raw,dict) or raw.get("v") != 1:
+                raw = {}
             rows.append({"wk": wk, "pos": p["pos"], "act": float(w["fpts"]), "stat": w, "comps": p.get("comps") or {},
                          "mean": p["mean"], "js": p.get("jsMean"), "prop": p.get("propMean"), "src": p.get("propSrc"),
-                         "p10": p.get("p10"), "p90": p.get("p90"), "atd": atd_raw_p(p.get("lines") or {}),
+                         "p10": raw.get("lo",p.get("p10")), "p90": raw.get("hi",p.get("p90")), "atd": atd_raw_p(p.get("lines") or {}),
                          "w": tun.get("wa") or tun.get("w") or PRIOR_W, "s": tun.get("s") or 1.0, "td": tun.get("td") or {}})
     return rows, krows, drows
 
 def shrink(prior, evidence, n_ev, n0):
     return (n0 * prior + n_ev * evidence) / (n0 + n_ev)
 
+def fit_dst(tuning, drows):
+    """Regrade the mean from all locks. Only new point-width locks can tune that width."""
+    dev = {"n": len(drows)}
+    if len(drows) >= 15:
+        raw = np.array([r["mean"] - r["d"] for r in drows])
+        act = np.array([r["act"] for r in drows])
+        weeks = len({r["wk"] for r in drows})
+        sh = shrink(0.0, float(np.mean(act - raw)), weeks, PRIOR_WEEKS)
+        tuning["dstShift"] = round(float(min(3.0, max(-3.0, sh))), 3)
+        dev.update(projMean=round(float(raw.mean()), 2), actMean=round(float(act.mean()), 2),
+                   evidenceShift=round(float(np.mean(act - raw)), 3))
+    band = [r for r in drows if r["dv"] == 2 and isinstance(r["p10"], (int, float))
+            and isinstance(r["p90"], (int, float))]
+    tuning["dstRangeVersion"] = 2
+    tuning["sigmaMult"]["DST"] = 1.0
+    dev["rangeN"] = len(band)
+    if len(band) >= 15:
+        inside = sum(r["p10"] <= r["act"] <= r["p90"] for r in band) / len(band)
+        live = float(np.mean([r["s"] for r in band]))
+        weeks = len({r["wk"] for r in band})
+        tuning["sigmaMult"]["DST"] = round(shrink(1.0, live * (1 + .80 - inside), weeks, PRIOR_WEEKS), 3)
+        dev["bandInside"] = round(inside, 3)
+    tuning["evidence"]["DST"] = dev
+    return dev
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--dry", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--dst-only", action="store_true")
+    a = ap.parse_args()
     rows, krows, drows = collect()
+    if a.dst_only:
+        with open(OUT, encoding="utf-8") as handle:
+            old = handle.read()
+        tuning = json.loads(old[old.index("{"):old.rindex("}") + 1])
+        sample = [r for r in drows if r["wk"] in tuning["weeksScored"]]
+        if {r["wk"] for r in sample} != set(tuning["weeksScored"]):
+            raise ValueError("D/ST snapshots or actuals missing for a previously scored week")
+        dev = fit_dst(tuning, sample)
+        print("D/ST only", dev, "shift", tuning["dstShift"])
+        if not a.dry:
+            write_tuning(tuning)
+        return
     weeks = sorted(set(r["wk"] for r in rows))
     nweeks = max(1, len(weeks))
     print(f"scored rows: {len(rows)} skill + {len(krows)} K + {len(drows)} DST across weeks {weeks}")
@@ -191,21 +237,7 @@ def main():
             tuning["sigmaMult"]["K"] = round(shrink(1.0, live * (1 + (0.80 - inside)), len(band), n0), 3)
             kev["bandInside"] = round(inside, 3)
     tuning["evidence"]["K"] = kev
-    # --- DST: additive level shift (raw = locked mean minus the shift live at lock) + sigma
-    dev = {"n": len(drows)}
-    if len(drows) >= 15:
-        raw = np.array([r["mean"] - r["d"] for r in drows]); act = np.array([r["act"] for r in drows])
-        n0 = PRIOR_WEEKS * len(drows) / nweeks
-        sh = shrink(0.0, float(np.mean(act - raw)), len(drows), n0)
-        tuning["dstShift"] = round(float(min(3.0, max(-3.0, sh))), 3)
-        dev.update({"projMean": round(float(raw.mean()), 2), "actMean": round(float(act.mean()), 2), "evidenceShift": round(float(np.mean(act - raw)), 3)})
-        band = [r for r in drows if isinstance(r["p10"], (int, float)) and isinstance(r["p90"], (int, float))]
-        if len(band) >= 15:
-            inside = sum(1 for r in band if r["p10"] <= r["act"] <= r["p90"]) / len(band)
-            live = float(np.mean([r["s"] for r in band]))
-            tuning["sigmaMult"]["DST"] = round(shrink(1.0, live * (1 + (0.80 - inside)), len(band), n0), 3)
-            dev["bandInside"] = round(inside, 3)
-    tuning["evidence"]["DST"] = dev
+    dev = fit_dst(tuning, drows)
     # --- model-below-market-on-a-starter weight (pooled across positions)
     bl = []
     for r in rows:
@@ -266,11 +298,15 @@ def main():
     print(f"  K : n={len(krows):3d}  level x{tuning['kLevel']:.3f} (ratio {kev.get('ratio','-')})  sigma x{tuning['sigmaMult'].get('K', 1.0):.3f} (inside {kev.get('bandInside','-')})")
     if a.dry:
         return
-    with open(OUT, "w", encoding="utf-8") as f:
+    write_tuning(tuning)
+
+def write_tuning(tuning):
+    with open(OUT + ".tmp", "w", encoding="utf-8") as f:
         f.write("// AUTO-GENERATED by tune_weekly.py (Tuesday chain) - slow weekly knob updates, shrunk to priors\n")
         f.write("// propW = market-anchor weight per position (engine default .70); sigmaMult scales SIGMA_CAL[pos];\n")
         f.write("// tdMult[pos][stat] scales the Clay prior's TD components; kLevel scales kicker prior points.\n")
         f.write("window.SIM_TUNING = " + json.dumps(tuning, separators=(",", ":")) + ";\n")
+    os.replace(OUT + ".tmp", OUT)
     print(f"wrote {OUT}")
 
 if __name__ == "__main__":

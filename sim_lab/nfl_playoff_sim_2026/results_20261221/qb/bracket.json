@@ -1,0 +1,400 @@
+{
+ "meta": {
+  "run": "2026-12-21 23:30",
+  "sims": 50000,
+  "seed": 20261205,
+  "sd": 12.951339322007465,
+  "hfa": 1.4048738934435283,
+  "hot_k": 0.08,
+  "games_played": 224,
+  "games_remaining": 48,
+  "sources": {
+   "schedule_results_spreads": "nflverse nfldata games.csv (github.com/nflverse/nfldata/raw/master/data/games.csv), pulled 20261221",
+   "standings_check": "ESPN standings API site.api.espn.com/apis/v2/sports/football/nfl/standings?season=2026, pulled 20261221"
+  }
+ },
+ "modal_seeding": {
+  "AFC": {
+   "seeding": [
+    "BUF",
+    "DEN",
+    "JAX",
+    "CIN",
+    "KC",
+    "PIT",
+    "NE"
+   ],
+   "count": 4335,
+   "share": 0.0867,
+   "top10": [
+    {
+     "seeding": [
+      "BUF",
+      "DEN",
+      "JAX",
+      "CIN",
+      "KC",
+      "PIT",
+      "NE"
+     ],
+     "share": 0.0867
+    },
+    {
+     "seeding": [
+      "DEN",
+      "BUF",
+      "JAX",
+      "CIN",
+      "KC",
+      "PIT",
+      "NE"
+     ],
+     "share": 0.04216
+    },
+    {
+     "seeding": [
+      "BUF",
+      "DEN",
+      "JAX",
+      "CIN",
+      "KC",
+      "NE",
+      "PIT"
+     ],
+     "share": 0.0329
+    },
+    {
+     "seeding": [
+      "BUF",
+      "DEN",
+      "JAX",
+      "CIN",
+      "NE",
+      "KC",
+      "PIT"
+     ],
+     "share": 0.02572
+    },
+    {
+     "seeding": [
+      "BUF",
+      "DEN",
+      "JAX",
+      "CIN",
+      "KC",
+      "NE",
+      "CLE"
+     ],
+     "share": 0.024
+    },
+    {
+     "seeding": [
+      "BUF",
+      "DEN",
+      "JAX",
+      "CIN",
+      "KC",
+      "PIT",
+      "CLE"
+     ],
+     "share": 0.02306
+    },
+    {
+     "seeding": [
+      "BUF",
+      "DEN",
+      "JAX",
+      "CIN",
+      "PIT",
+      "NE",
+      "KC"
+     ],
+     "share": 0.0191
+    },
+    {
+     "seeding": [
+      "BUF",
+      "DEN",
+      "JAX",
+      "CIN",
+      "KC",
+      "CLE",
+      "PIT"
+     ],
+     "share": 0.01786
+    },
+    {
+     "seeding": [
+      "BUF",
+      "JAX",
+      "CIN",
+      "DEN",
+      "KC",
+      "PIT",
+      "NE"
+     ],
+     "share": 0.0174
+    },
+    {
+     "seeding": [
+      "BUF",
+      "DEN",
+      "JAX",
+      "CIN",
+      "PIT",
+      "KC",
+      "NE"
+     ],
+     "share": 0.0162
+    }
+   ],
+   "distinct_seedings": 763
+  },
+  "NFC": {
+   "seeding": [
+    "SF",
+    "DET",
+    "NYG",
+    "CAR",
+    "MIN",
+    "CHI",
+    "SEA"
+   ],
+   "count": 4353,
+   "share": 0.08706,
+   "top10": [
+    {
+     "seeding": [
+      "SF",
+      "DET",
+      "NYG",
+      "CAR",
+      "MIN",
+      "CHI",
+      "SEA"
+     ],
+     "share": 0.08706
+    },
+    {
+     "seeding": [
+      "SF",
+      "CHI",
+      "NYG",
+      "CAR",
+      "DET",
+      "MIN",
+      "SEA"
+     ],
+     "share": 0.07142
+    },
+    {
+     "seeding": [
+      "SF",
+      "DET",
+      "CAR",
+      "NYG",
+      "MIN",
+      "CHI",
+      "SEA"
+     ],
+     "share": 0.06764
+    },
+    {
+     "seeding": [
+      "SF",
+      "CHI",
+      "CAR",
+      "NYG",
+      "DET",
+      "MIN",
+      "SEA"
+     ],
+     "share": 0.0614
+    },
+    {
+     "seeding": [
+      "SF",
+      "CHI",
+      "NYG",
+      "CAR",
+      "SEA",
+      "DET",
+      "MIN"
+     ],
+     "share": 0.04234
+    },
+    {
+     "seeding": [
+      "SF",
+      "DET",
+      "NYG",
+      "CAR",
+      "CHI",
+      "MIN",
+      "SEA"
+     ],
+     "share": 0.03634
+    },
+    {
+     "seeding": [
+      "SF",
+      "DET",
+      "CAR",
+      "NYG",
+      "CHI",
+      "MIN",
+      "SEA"
+     ],
+     "share": 0.03266
+    },
+    {
+     "seeding": [
+      "SF",
+      "DET",
+      "NYG",
+      "CAR",
+      "MIN",
+      "CHI",
+      "LAR"
+     ],
+     "share": 0.02394
+    },
+    {
+     "seeding": [
+      "SF",
+      "MIN",
+      "NYG",
+      "CAR",
+      "CHI",
+      "SEA",
+      "DET"
+     ],
+     "share": 0.02342
+    },
+    {
+     "seeding": [
+      "SF",
+      "CHI",
+      "NYG",
+      "CAR",
+      "DET",
+      "MIN",
+      "LAR"
+     ],
+     "share": 0.0223
+    }
+   ],
+   "distinct_seedings": 327
+  }
+ },
+ "modal_bracket": {
+  "note": "favourite in each game given the modal seeding; probabilities from end-of-sim base ratings (not hot); home = better seed, SB neutral",
+  "AFC": [
+   {
+    "round": "Wild Card",
+    "home": "#2 DEN",
+    "away": "#7 NE",
+    "p_home": 0.606,
+    "favourite": "DEN",
+    "p_fav": 0.606
+   },
+   {
+    "round": "Wild Card",
+    "home": "#3 JAX",
+    "away": "#6 PIT",
+    "p_home": 0.649,
+    "favourite": "JAX",
+    "p_fav": 0.649
+   },
+   {
+    "round": "Wild Card",
+    "home": "#4 CIN",
+    "away": "#5 KC",
+    "p_home": 0.527,
+    "favourite": "CIN",
+    "p_fav": 0.527
+   },
+   {
+    "round": "Divisional",
+    "home": "#1 BUF",
+    "away": "#4 CIN",
+    "p_home": 0.675,
+    "favourite": "BUF",
+    "p_fav": 0.675
+   },
+   {
+    "round": "Divisional",
+    "home": "#2 DEN",
+    "away": "#3 JAX",
+    "p_home": 0.522,
+    "favourite": "DEN",
+    "p_fav": 0.522
+   },
+   {
+    "round": "Conference Championship",
+    "home": "#1 BUF",
+    "away": "#2 DEN",
+    "p_home": 0.621,
+    "favourite": "BUF",
+    "p_fav": 0.621
+   }
+  ],
+  "NFC": [
+   {
+    "round": "Wild Card",
+    "home": "#2 DET",
+    "away": "#7 SEA",
+    "p_home": 0.497,
+    "favourite": "SEA",
+    "p_fav": 0.503
+   },
+   {
+    "round": "Wild Card",
+    "home": "#3 NYG",
+    "away": "#6 CHI",
+    "p_home": 0.346,
+    "favourite": "CHI",
+    "p_fav": 0.654
+   },
+   {
+    "round": "Wild Card",
+    "home": "#4 CAR",
+    "away": "#5 MIN",
+    "p_home": 0.454,
+    "favourite": "MIN",
+    "p_fav": 0.546
+   },
+   {
+    "round": "Divisional",
+    "home": "#1 SF",
+    "away": "#7 SEA",
+    "p_home": 0.567,
+    "favourite": "SF",
+    "p_fav": 0.567
+   },
+   {
+    "round": "Divisional",
+    "home": "#5 MIN",
+    "away": "#6 CHI",
+    "p_home": 0.49,
+    "favourite": "CHI",
+    "p_fav": 0.51
+   },
+   {
+    "round": "Conference Championship",
+    "home": "#1 SF",
+    "away": "#6 CHI",
+    "p_home": 0.591,
+    "favourite": "SF",
+    "p_fav": 0.591
+   }
+  ],
+  "Super Bowl": {
+   "afc": "BUF",
+   "nfc": "SF",
+   "p_afc": 0.517,
+   "favourite": "BUF",
+   "p_fav": 0.517
+  }
+ }
+}

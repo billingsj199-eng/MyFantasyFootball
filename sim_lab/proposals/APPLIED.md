@@ -372,3 +372,26 @@ Jack: "just have him as healthy". engine.js dated-healthy support + overrides.js
   Burden 10.6->11.4, Watson 11.7->12.5, Golden 11.8->12.7, Santos 8.4->8.9; HOU@PHI Stroud 18.3->18.8, Fairbairn 8.9->9.4; LAC@MIA ~+3% (<0.5).
   Same export also carried the 11:03 betting/practice pull: Evans W15 6.3->9.9 (practice DNP->LP fixed at source), Beck, Ewers, Shaheed.
 - Backups: engine.js / refresh_data.py / app.js .bak_pre_weather_20261216; scripts/pull_weather.py.bak_pre_weather_20261216. Export commit 2027c383.
+
+
+## APPROVED by Jack 2026-12-25 ('Approve both')
+## P-20261224-1 - INJ_SET values do not give way to a full-practice report (Willis, Lawrence, Antonio Williams, Parker Washington)
+- **What:** all four practiced in full (or LP-LP-FP) with no game status, but the export (12-25 00:22Z) still prices the old researched chance:
+  Lawrence W16 .70 (14.2), Willis .65 (9.8), Antonio Williams .75 (5.6), Parker Washington .90 (11.4).
+- **Cause (read in code + signals file, fix not run):** build_injury_signals.py (~line 662) stores the report days in `rdw / rdnw` and blanks
+  `rd / rdn` when the report lists no injury; engine.js INJURY SET VALUES (~line 4225) reads only `rdn`, so `newer` stays false. The copy-back at
+  engine.js ~3759 only covers RB/WR/TE who missed their last game.
+- **Change:** engine.js SET block: `rr.rdn` -> `rr.rdn || rr.rdnw`. Later weeks still come from the entry, so also drop or raise W17
+  (Lawrence .90, Willis .75, Williams .85). Data-only alternative for this week: INJ_SET_2026 W16 -> ~.95-1.0 for the four.
+- **Size (simple ratio, not an engine run):** Lawrence 14.2 -> ~19-20, Willis 9.8 -> ~15, A. Williams 5.6 -> ~7.5, Washington 11.4 -> ~12.5.
+- **Evidence:** Lawrence FP Wed + Thu (news 12-23 "trending to return"), Willis started W15 and is FP-FP, news_status: expected to play 23/23.
+- **Confidence:** high on the cause; sizes approximate. Also a likely answer to the open note from P-20261219-2/-3.
+- **Expires:** 2026-12-27 (week 16 kickoffs: WAS Sat night, MIA 1pm Sun, JAX Sun night).
+
+## P-20261224-2 - Lamar Jackson W16 .25 -> 0 (Brissett named starter)
+- **What:** sim has Lamar 3.4 in W16 (INJ_SET .25) next to Brissett 13.9 as starter. BAL named Brissett the W16 starter (12-22); Jackson not cleared.
+- **Change:** overrides.js INJ_SET_2026 'Lamar Jackson' p 16: 0.25 -> 0 (W17 .4 unchanged). Brissett picks up the room.
+- **Size:** Lamar 3.4 -> 0; Brissett up a few points (not computed).
+- **Confidence:** high. **Expires:** 2026-12-27 1pm ET.
+
+- **Applied 2026-12-25:** the engine half of P-20261224-1 was already in engine.js (9:36, 'THE FACTS WIN', session '2027 sims and rankings optimization'), which also zeroes Lamar. Applied here: overrides.js INJ_SET_2026 W17 Lawrence/A. Williams/Willis -> .97, Lamar W16 .25 -> 0 (backup .bak_pre_p20261224_20261225). --state test W16 half: Lawrence 19.4, Willis 15.2, A. Williams 7.6, P. Washington 13.0, Lamar 0, Brissett 13.1. Not yet in the live export at time of writing (next run 12:25). W17 not test-run.

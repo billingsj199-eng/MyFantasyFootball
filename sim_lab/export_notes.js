@@ -119,7 +119,7 @@ async function launchBrowser(chromium) {
         if (strip(old) !== strip(out)) { fs.writeFileSync(f2, out); console.log(`wrote ${f2} (week ${edges.week}, ${edges.rows.length} players)`); }
         else console.log('matchup edges unchanged');
       } else console.log('matchup edges: nothing to write');
-      const why = await page.evaluate(({ week }) => window.SimLabWhy ? window.SimLabWhy(week) : null, { week: info.week });
+      const why = await page.evaluate(({ week }) => window.SimLabWhy ? window.SimLabWhy(week, true) : null, { week: info.week });
       if (why && why.players && Object.keys(why.players).length) {
         const f3 = path.join(REPO, 'data', 'proj_why_2026.json');
         const body3 = JSON.stringify(why);

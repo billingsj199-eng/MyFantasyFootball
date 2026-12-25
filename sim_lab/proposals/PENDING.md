@@ -121,6 +121,12 @@
   e .10 MAE 3.619 vs 3.625 (-0.17%), MSE 19.20 vs 19.25 (-0.3%), closer on 46%; e .15 MAE 3.618 (-0.19%), MSE -0.2%. Still driven by
   the top bucket (Brissett W8, Mayfield W7, D. Jones W5/W6, Daniels W6-8); middle buckets do not slope. Confidence: low; engine replay
   still required. Expiry 2026-12-31.
+- **Update 2026-12-22 (STATS run, Mac): 2026 read through W15, now with the W11-12 locks added - small positive, same shape.**
+  `_tmp/qbvac_2026_read_w15_locks12.log`: 191 QB rows (locks W5-12, 3+ games since; overlapping locks of the same QBs). act / proj:
+  0-.05 .979 (n 17) | .05-.15 .961 (68) | .15-.30 1.023 (83) | .30+ .779 (23). Proposal form: e .10 MAE 3.492 vs 3.506 (-0.4%), MSE 18.36
+  vs 18.59 (-1.2%), closer on 50%; e .15 MAE 3.486 (-0.6%), MSE -1.7%. Locks W5-10 only (as before): 151 rows, e .10 MAE -0.1%, MSE -0.6%.
+  All of it is the .30+ bucket, and 4 of the 10 largest rows there are Stafford. The middle still does not slope. Confidence: low;
+  engine replay still required. Expiry 2026-12-31, before a replay is likely: Jack to extend or let it lapse.
 
 
 ## P-20261121-1 - QB-only dud component in the weekly sampler (shape only, mean unchanged)
@@ -405,53 +411,13 @@
 
 (P-20261208-1 Caleb Williams healthy override - expired 2026-12-11; already applied, record in APPLIED.md. Removed by NEWS run 2026-12-12.)
 
-## P-20261210-1 - Isiah Pacheco (DET RB) zeroed W14-W17 by his IR tag while he practices fully - NEWS run 2026-12-10
-- **What:** origin/main export (12-11 00:20Z) has Pacheco 0 in W14-W17 (src `ir`, return chance W18 .18). News: designated to return
-  12-05, **practiced fully Wednesday 12-09** (report FP-FP), Campbell says he's in line to be activated if Gibbs (ankle, DNP-DNP) sits.
-  His overrides.js window `[3, 13, '2026-11-15', 15]` ended at W13, so the IR designation took over and zeroes him.
-- **Change:** overrides.js `'Isiah Pacheco': [3, 13, '2026-12-10', 15]` (W14 ~50%, W15 rising to 90%); switch the 4th element to
-  `'firm'` if DET activates him before Sunday. Engine follow-up (separate call): an IR player with LP/FP on the current report should
-  use the return curve, not the IR zero (overrides.js comment says practicing players "land firm", but the IR tag wins today).
-- **Size:** base 5.9 ppg; W14 matters mostly if Gibbs sits (qs branch already gives Vaki 10.7 in the Gibbs-out case; Pacheco would
-  take part of that). **Evidence:** team news 12-09 + practice report in the export (`sq` FP-FP). **Confidence:** high that 0 thru W17
-  is wrong; medium on the W14 number. **Expires:** 2026-12-15.
-- **Update 2026-12-12 (NEWS run):** Friday report = Questionable, FP-FP-FP; Lions' plan is to activate him if Gibbs (now Q, DNP-DNP-LP)
-  sits. Export 12-12 00:22Z still has him 0 W14-W17 (src `ir`). Still valid. If DET did not activate him by Saturday's roster deadline,
-  use `[3, 14, '2026-12-12', 16]` instead (W14 out, soft W15+).
-
-## P-20261210-2 - Tyrone Tracy Jr. (NYG RB) zeroed W14-W17 by his IR tag; coach expects activation W14 - NEWS run 2026-12-10
-- **What:** export has Tracy 0 W14-W17 (src `ir`, W18 return chance .06). News 12-10: Harbaugh "pretty optimistic" Tracy (hamstring,
-  on IR) is activated for W14 at Seattle, "up in the air"; practice report LP-LP.
-- **Change:** overrides.js `'Tyrone Tracy Jr.': [13, 13, '2026-12-10', 15]` (W14 ~50%, ~90% by W15). Same engine gap as P-20261210-1.
-- **Size:** small - base 2.0 ppg; the main effect is trimming Skattebo's W14+ share a little (Skattebo himself is GTD, calf, in the qs branch).
-  **Confidence:** medium. **Expires:** 2026-12-15.
-- **Update 2026-12-12 (NEWS run):** Friday report = Questionable, LP-LP-LP; still 0 W14-W17 in the export. Skattebo (calf) and Nabers
-  confirmed playing W14 (12-11), so Tracy's W14 share is smaller still. Still valid, low impact.
-
-## P-20261210-3 - Parker Washington (JAX WR) full strength W15+ despite "multiple weeks" AC sprain - NEWS run 2026-12-10 (conditional)
-- **What:** Rapoport 12-07: AC joint sprain "could cost him multiple weeks"; Out W13. Export: W14 10.2 (in the JAX qs Questionable
-  branch), W15 11.5, W16 14.1 - no absence window, no dock after W14. Feed left `avail` empty, so the injury-signal parser built
-  nothing (same gap as P-20261014-1 Henderson in October: "multiple weeks" isn't parsed).
-- **Change (only if Friday's report lists him Out or DNP all week):** overrides.js `'Parker Washington': [14, 14, '2026-12-10', 16]`
-  (W14 out, W15 ~50%, W16 ~90%). If he gets LP/FP this week, no change - the qs branch already covers W14.
-- **Size:** news_status.log now has timelines at 1/117 player-games played inside the stated window - but "could cost" is a hedge, so
-  the soft W15 landing rather than a longer zero. **Confidence:** medium-low. **Expires:** 2026-12-13 (JAX W14 kickoff).
-- **Update 2026-12-12 (NEWS run):** condition NOT met - the 12-12 export has him Questionable in the JAX qs branch (no Out tag, no
-  inj entry, W14 10.5). No change recommended; lapses at JAX W14 kickoff 12-13.
-
-## P-20261212-1 - Kimani Vidal (LAC RB) gets 2.3 W14 points although he is officially Out - NEWS run 2026-12-12
-- **What:** feed 12-12: "Vidal (knee) ruled Out again for Week 14" (MCL sprain). Export (12-12 00:22Z) already shows `gs` Out, `sq`
-  DNP-DNP, yet W14 = 2.3 (m .50): the inj entry's src is `news-return` (11-30 "at least two weeks" -> return curve 14 .5 / 15 .7 /
-  16 .9), and that curve beats the week-scoped official Out. Out-flag guard says a week-scoped Out zeroes, so W14 should be 0.
-- **Change:** overrides.js `'Kimani Vidal': [14, 14, '2026-12-12']` (W14 out, then the default soft landing .60 / .80 / .90).
-  Engine follow-up (separate call, same family as P-20261210-1): a week-scoped official Out on the current report should win over an
-  older news-return curve for that week.
-- **Size:** small - 2.3 pts W14 back into the LAC RB group (Hampton 13.2, Mitchell 4.8); LAC qs branch already has the Vidal-out case
-  (Vidal 0). W15 moves .70 -> .60 of base. **Evidence:** official report via feed item 12-12 + export `gs` Out. Ruled-out players played
-  6% per news_status.log. **Confidence:** high on the fact, low points impact. **Expires:** 2026-12-15 (after LAC W14).
-
+(P-20261210-1 Pacheco, P-20261210-2 Tracy, P-20261210-3 Parker Washington, P-20261212-1 Vidal - expired 2026-12-13/15 unapplied (their weeks are played; W15 rows now handle each: Pacheco active W14 + override curve, Washington .78 W15, Vidal Out W15). Full text moved to EXPIRED.md by NEWS run 2026-12-17.)
 
 ## P-20261216-8 (OFFSEASON) PR-1 QB opponent adjustment, schedule-adjusted + TD-neutral - HELD by Jack 12-16 (not approved for 2026)
 - From _tmp/playoff_research_1216/PROPOSALS.md PR-1: QB-only, weeks 5+, replace raw points-allowed ratio with 1 + .35 x D (ridge-adjusted,
   TD-neutral). History passes (2013-25 MAE -0.35% 11/13, rho 10/13) but the 2026 W5-14 check leans the wrong way (MAE 5.965 -> 6.000).
 - Re-test in the offseason with 2026 complete. Kill switch name if built: SIM_QB_OPP_ADJ. **Expires:** 2027-08-01.
+(P-20261217-1 Goedert W15 Out - closed 2026-12-19 unapplied: the 12-19 export zeroes W15 by itself (news-out). Full text moved to EXPIRED.md by NEWS run 2026-12-19.)
+
+(P-20261219-1 Love, -2 Gibbs, -3 Parker Washington - expired 2026-12-20, W15 is played. W15 result: Love locked 4.68, no W15 game row; Gibbs locked 13.8, scored 28.7; Washington locked 6.56, scored 5.8. Full text moved to EXPIRED.md by STATS run 2026-12-22. STILL OPEN from -2/-3: do INJ_SET_2026 entries yield to a newer `play` news flag? See EXPIRED.md.)
+

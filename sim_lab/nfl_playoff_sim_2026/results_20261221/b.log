@@ -1,0 +1,146 @@
+2026 games 272, played 224, remaining 48; sd 12.95, HFA 1.40, sims 30000
+  5000 sims, 6s
+  10000 sims, 11s
+  15000 sims, 16s
+  20000 sims, 22s
+  25000 sims, 27s
+  30000 sims, 33s
+{
+ "modal": {
+  "AFC": [
+   [
+    "BUF",
+    "DEN",
+    "JAX",
+    "CIN",
+    "KC",
+    "PIT",
+    "NE"
+   ],
+   0.0688
+  ],
+  "NFC": [
+   [
+    "SF",
+    "DET",
+    "NYG",
+    "CAR",
+    "MIN",
+    "CHI",
+    "SEA"
+   ],
+   0.0931
+  ]
+ },
+ "bracket": {
+  "note": "favourite in each game given the modal seeding; probabilities from end-of-sim base ratings (not hot); home = better seed, SB neutral",
+  "AFC": [
+   {
+    "round": "Wild Card",
+    "home": "#2 DEN",
+    "away": "#7 NE",
+    "p_home": 0.626,
+    "favourite": "DEN",
+    "p_fav": 0.626
+   },
+   {
+    "round": "Wild Card",
+    "home": "#3 JAX",
+    "away": "#6 PIT",
+    "p_home": 0.656,
+    "favourite": "JAX",
+    "p_fav": 0.656
+   },
+   {
+    "round": "Wild Card",
+    "home": "#4 CIN",
+    "away": "#5 KC",
+    "p_home": 0.522,
+    "favourite": "CIN",
+    "p_fav": 0.522
+   },
+   {
+    "round": "Divisional",
+    "home": "#1 BUF",
+    "away": "#4 CIN",
+    "p_home": 0.679,
+    "favourite": "BUF",
+    "p_fav": 0.679
+   },
+   {
+    "round": "Divisional",
+    "home": "#2 DEN",
+    "away": "#3 JAX",
+    "p_home": 0.524,
+    "favourite": "DEN",
+    "p_fav": 0.524
+   },
+   {
+    "round": "Conference Championship",
+    "home": "#1 BUF",
+    "away": "#2 DEN",
+    "p_home": 0.623,
+    "favourite": "BUF",
+    "p_fav": 0.623
+   }
+  ],
+  "NFC": [
+   {
+    "round": "Wild Card",
+    "home": "#2 DET",
+    "away": "#7 SEA",
+    "p_home": 0.498,
+    "favourite": "SEA",
+    "p_fav": 0.502
+   },
+   {
+    "round": "Wild Card",
+    "home": "#3 NYG",
+    "away": "#6 CHI",
+    "p_home": 0.347,
+    "favourite": "CHI",
+    "p_fav": 0.653
+   },
+   {
+    "round": "Wild Card",
+    "home": "#4 CAR",
+    "away": "#5 MIN",
+    "p_home": 0.451,
+    "favourite": "MIN",
+    "p_fav": 0.549
+   },
+   {
+    "round": "Divisional",
+    "home": "#1 SF",
+    "away": "#7 SEA",
+    "p_home": 0.568,
+    "favourite": "SF",
+    "p_fav": 0.568
+   },
+   {
+    "round": "Divisional",
+    "home": "#5 MIN",
+    "away": "#6 CHI",
+    "p_home": 0.495,
+    "favourite": "CHI",
+    "p_fav": 0.505
+   },
+   {
+    "round": "Conference Championship",
+    "home": "#1 SF",
+    "away": "#6 CHI",
+    "p_home": 0.592,
+    "favourite": "SF",
+    "p_fav": 0.592
+   }
+  ],
+  "Super Bowl": {
+   "afc": "BUF",
+   "nfc": "SF",
+   "p_afc": 0.521,
+   "favourite": "BUF",
+   "p_fav": 0.521
+  }
+ }
+}
+done 33s

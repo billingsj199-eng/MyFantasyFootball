@@ -1,14 +1,12 @@
 ﻿
-[2026-12-15 09:13:50] === tuesday stats chain start ===
-[2026-12-15 09:13:50] repo turn: waiting - held by BBM field adv (pid 7576) since 09:13:50
-[2026-12-15 09:26:10] repo turn: got it after 740s
-[2026-12-15 09:27:32] Loading D array...
-  571 active players to fetch (QB/RB/WR/TE)
+[2026-12-22 07:00:00] === tuesday stats chain start ===
+[2026-12-22 07:01:18] Loading D array...
+  754 active players to fetch (QB/RB/WR/TE)
 
 Fetching Sleeper player database...
   12229 players in Sleeper DB
-  Matched 559/571 players to Sleeper IDs
-  Unmatched (12): ['Kenneth Gainwell', 'Travis Hunter', 'Nathan Carter', 'Josh Palmer', 'Amare Thomas', 'Chip Trayanum', 'Jalil Farooq', 'Jayce Brown', 'Matthew Hibner', 'Rara Thomas', 'Romelo Brinson', 'Kyle Juszczyk']
+  Matched 732/754 players to Sleeper IDs
+  Unmatched (22): ['Kenneth Gainwell', 'Travis Hunter', 'Nathan Carter', 'Josh Palmer', 'Amare Thomas', 'Chip Trayanum', 'Jalil Farooq', 'Jayce Brown', 'Matthew Hibner', 'Rara Thomas', 'Romelo Brinson', 'Kyle Juszczyk', 'Greg Desrosiers Jr.', 'Hunter Luepke', 'Alec Ingold', 'Michael Burton', 'Adam Prentice', 'Bam Knight', 'Patrick Ricard', 'Scott Matlock']...
 
 Fetching Sleeper weekly stats (2017-2026)...
   2017: .................
@@ -21,46 +19,46 @@ Fetching Sleeper weekly stats (2017-2026)...
   2024: ..................
   2025: ..................
   2026: ..................
-  Sleeper data collected for 539 players
+  Sleeper data collected for 712 players
 
-34 players need pre-2017 data (nflfastr)
+39 players need pre-2017 data (nflfastr)
   Fetching years: 2007-2016
   2007: 2 rows matched
   2008: 35 rows matched
-  2009: 45 rows matched
-  2010: 41 rows matched
-  2011: 70 rows matched
-  2012: 80 rows matched
-  2013: 140 rows matched
+  2009: 50 rows matched
+  2010: 49 rows matched
+  2011: 79 rows matched
+  2012: 81 rows matched
+  2013: 142 rows matched
   2014: 212 rows matched
-  2015: 271 rows matched
-  2016: 414 rows matched
+  2015: 282 rows matched
+  2016: 433 rows matched
 
 Merging with existing data...
-  Loaded 529 existing players
+  Loaded 706 existing players
 
 Finalizing output...
 
 ============================================================
 DONE! weekly_stats_active.js written
-  Players: 529
-  File size: 3,296,383 bytes (3.1 MB)
-  By position: {'QB': 93, 'RB': 137, 'TE': 95, 'WR': 204}
-  D coverage: 514/571 active players
-  Still missing (57): ['Aaron Anderson', 'Adam Randall', 'Amare Thomas', 'Anthony Smith', 'Caullin Lacy', 'Chase Roberts', 'Chip Trayanum', 'Chris Brazzell II', 'Coleman Bennett', 'DJ Rogers', "Dae'Quan Wright", 'Dallen Bentley', 'Dan Villari', 'Dane Key', 'Desmond Reid']...
+  Players: 706
+  File size: 4,076,854 bytes (3.9 MB)
+  By position: {'QB': 105, 'RB': 177, 'TE': 156, 'WR': 268}
+  D coverage: 691/754 active players
+  Still missing (63): ['Aaron Anderson', 'Adam Randall', 'Amare Thomas', 'Anthony Smith', 'Caleb Lohner', 'Carson Towt', 'Carter Bradley', 'Caullin Lacy', 'Chase Roberts', 'Chip Trayanum', 'Chris Brazzell II', 'Coleman Bennett', 'DJ Rogers', "Dae'Quan Wright", 'Dallen Bentley']...
 
-[2026-12-15 09:27:32] Loading E:\MyFantasyFootball\MyFantasyFootball Files\data\weekly_stats_active.js ...
-  529 players in source file
+[2026-12-22 07:01:19] Loading E:\MyFantasyFootball\MyFantasyFootball Files\data\weekly_stats_active.js ...
+  706 players in source file
 
-DONE ΓÇö wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\player_weekly_sigma.js  (61.9 KB)
-  Players with ╧â:        377
-  Skipped (too few games): 21
-  Skipped (no recent data): 131
+DONE ΓÇö wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\player_weekly_sigma.js  (74.8 KB)
+  Players with ╧â:        457
+  Skipped (too few games): 29
+  Skipped (no recent data): 220
 
-132 starter-caliber players (╬╝ ΓëÑ 8 PPG, ΓëÑ 16 games)
+133 starter-caliber players (╬╝ ΓëÑ 8 PPG, ΓëÑ 16 games)
 
 Top 10 most boom/bust:
-  Michael Wilson                       ╧â%=0.88  ╧â_abs=7.3  ╬╝=8.2  trend=+0.49  (35g)
+  Michael Wilson                       ╧â%=0.88  ╧â_abs=7.2  ╬╝=8.2  trend=+0.45  (35g)
   Mark Andrews                         ╧â%=0.80  ╧â_abs=6.8  ╬╝=8.5  trend=+0.21  (36g)
   Tucker Kraft                         ╧â%=0.77  ╧â_abs=7.3  ╬╝=9.4  trend=-0.04  (34g)
   Jameis Winston                       ╧â%=0.77  ╧â_abs=6.7  ╬╝=8.7  trend=-0.74  (17g)
@@ -86,7 +84,7 @@ Top 10 most consistent:
 Biggest year-over-year volatility shifts (starters):
   Jameis Winston                       Γåômore consistent      trend=-0.74  ╧â%=0.77  ╬╝=8.7
   Brian Robinson Jr.                   Γåæmore boom/bust       trend=+0.51  ╧â%=0.74  ╬╝=8.3
-  Michael Wilson                       Γåæmore boom/bust       trend=+0.49  ╧â%=0.88  ╬╝=8.2
+  Michael Wilson                       Γåæmore boom/bust       trend=+0.45  ╧â%=0.88  ╬╝=8.2
   Mac Jones                            Γåômore consistent      trend=-0.45  ╧â%=0.56  ╬╝=10.9
   Chris Olave                          Γåômore consistent      trend=-0.44  ╧â%=0.45  ╬╝=10.3
   Zach Charbonnet                      Γåômore consistent      trend=-0.43  ╧â%=0.52  ╬╝=8.9
@@ -95,26 +93,27 @@ Biggest year-over-year volatility shifts (starters):
   Alec Pierce                          Γåômore consistent      trend=-0.38  ╧â%=0.54  ╬╝=8.4
   Javonte Williams                     Γåômore consistent      trend=-0.37  ╧â%=0.43  ╬╝=11.9
 
-[2026-12-15 09:27:46] scoring W14 (latest lock with actuals)
-archived consensus from git 8cd141b3 (updated 2026-12-14T14:44:24.093559+00:00) -> E:\MyFantasyFootball\sim_lab\data\weekly_consensus_w14.json
-scorecard W14 -> E:\MyFantasyFootball\sim_lab\scorecards\w14.log
-scored rows: 2088 skill + 381 K + 385 DST across weeks [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14]
-  QB: n=390 anchored=363  propW 0.70 -> 0.550 (best 0.5)  sigma x1.044 (inside 0.774)  TD ptd x1.067 rtd x1.072
-  RB: n=534 anchored=448  propW 0.20 -> 0.237 (best 0.25)  sigma x0.954 (inside 0.822)  TD rtd x1.143 rctd x1.221
-  WR: n=807 anchored=736  propW 0.70 -> 0.476 (best 0.4)  sigma x0.981 (inside 0.817)  TD rctd x1.026
-  TE: n=357 anchored=308  propW 0.20 -> 0.311 (best 0.35)  sigma x1.008 (inside 0.815)  TD rctd x1.154
-  BELOW-market starters: n=120  belowW 0.70 -> 0.241 (best 0.1, actual under market 0.708)
-  ABOVE-market WR: n=166  aboveW 0.70 -> 0.929 (best 1.0, market closer 0.645)
-  ATD devig: QB n=375 act/╬ú╬╗ 0.97 -> J 1.086  RB n=531 act/╬ú╬╗ 0.99 -> J 1.066*  WR n=803 act/╬ú╬╗ 0.90 -> J 1.145*  TE n=355 act/╬ú╬╗ 0.96 -> J 1.091  (* = written)
-  DST: n=385  shift -0.436 pts (evidence -0.57)  sigma x0.945 (inside 0.834)
-  K : n=257  level x1.069 (ratio 1.09)  sigma x0.977 (inside 0.833)
+[2026-12-22 07:01:31] scoring W15 (latest lock with actuals)
+archived consensus -> E:\MyFantasyFootball\sim_lab\data\weekly_consensus_w15.json
+scorecard W15 -> E:\MyFantasyFootball\sim_lab\scorecards\w15.log
+scored rows: 2270 skill + 412 K + 417 DST across weeks [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15]
+  QB: n=426 anchored=395  propW 0.70 -> 0.547 (best 0.5)  sigma x1.051 (inside 0.768)  TD ptd x1.068 rtd x1.109
+  RB: n=583 anchored=487  propW 0.20 -> 0.237 (best 0.25)  sigma x0.951 (inside 0.825)  TD rtd x1.138 rctd x1.196
+  WR: n=875 anchored=791  propW 0.70 -> 0.510 (best 0.45)  sigma x0.982 (inside 0.815)  TD rctd x1.043
+  TE: n=386 anchored=330  propW 0.20 -> 0.312 (best 0.35)  sigma x1.012 (inside 0.808)  TD rctd x1.148
+  BELOW-market starters: n=127  belowW 0.70 -> 0.272 (best 0.15, actual under market 0.701)
+  ABOVE-market WR: n=183  aboveW 0.70 -> 0.933 (best 1.0, market closer 0.634)
+  ATD devig: QB n=408 act/╬ú╬╗ 1.01 -> J 1.052  RB n=574 act/╬ú╬╗ 0.98 -> J 1.076*  WR n=865 act/╬ú╬╗ 0.92 -> J 1.133*  TE n=381 act/╬ú╬╗ 0.95 -> J 1.100  (* = written)
+  DST: n=417  shift -0.280 pts (evidence -0.361)  sigma x1.000 (inside -)
+  K : n=288  level x1.053 (ratio 1.068)  sigma x0.979 (inside 0.826)
 wrote E:\MyFantasyFootball\sim_lab\data\sim_tuning.js
 
-[2026-12-15 09:27:47] W1: 248 lined skill players with actuals (lock preset half)
+[2026-12-22 07:01:32] W1: 248 lined skill players with actuals (lock preset half)
 W10: 203 lined skill players with actuals (lock preset half)
 W11: 215 lined skill players with actuals (lock preset half)
 W12: 252 lined skill players with actuals (lock preset half)
 W14: 248 lined skill players with actuals (lock preset half)
+W15: 235 lined skill players with actuals (lock preset half)
 W2: 242 lined skill players with actuals (lock preset half)
 W3: 235 lined skill players with actuals (lock preset half)
 W4: 243 lined skill players with actuals (lock preset half)
@@ -124,56 +123,57 @@ W7: 205 lined skill players with actuals (lock preset half)
 W8: 217 lined skill players with actuals (lock preset half)
 W9: 222 lined skill players with actuals (lock preset half)
 
-2926 rows, 2678 with a shadow mean | actual = weekly_stats_active fpts (half-PPR, same as the lock preset; verified on W1)
+3161 rows, 2913 with a shadow mean | actual = weekly_stats_active fpts (half-PPR, same as the lock preset; verified on W1)
 
 === Anchor weight sweep, Clay-side base (jsMean) ===
-  all lined rows             n=2926 MSE plain/weighted by w -> 0.0:37.01/53.01  0.1:36.82/52.91  0.2:36.67/52.84  0.3:36.56/52.81  0.4:36.48/52.81  0.5:36.45/52.84  0.6:36.45/52.90  0.7:36.49/53.00  0.8:36.57/53.13  0.9:36.69/53.29  1.0:36.84/53.49   | best weighted w = 0.4
-  QB                         n= 373 MSE plain/weighted by w -> 0.0:57.58/59.04  0.1:57.15/58.70  0.2:56.79/58.42  0.3:56.49/58.20  0.4:56.26/58.04  0.5:56.08/57.95  0.6:55.98/57.91  0.7:55.94/57.95  0.8:55.96/58.04  0.9:56.04/58.20  1.0:56.20/58.41   | best weighted w = 0.6
-  RB                         n= 719 MSE plain/weighted by w -> 0.0:41.99/67.19  0.1:41.92/67.15  0.2:41.86/67.11  0.3:41.82/67.10  0.4:41.80/67.09  0.5:41.79/67.11  0.6:41.80/67.14  0.7:41.83/67.18  0.8:41.87/67.24  0.9:41.93/67.32  1.0:42.01/67.41   | best weighted w = 0.4
-  WR                         n=1196 MSE plain/weighted by w -> 0.0:35.31/53.44  0.1:35.03/53.32  0.2:34.82/53.25  0.3:34.65/53.22  0.4:34.55/53.23  0.5:34.49/53.29  0.6:34.50/53.39  0.7:34.56/53.53  0.8:34.67/53.71  0.9:34.84/53.94  1.0:35.06/54.21   | best weighted w = 0.3
-  TE                         n= 638 MSE plain/weighted by w -> 0.0:22.58/33.16  0.1:22.55/33.15  0.2:22.54/33.15  0.3:22.54/33.18  0.4:22.56/33.23  0.5:22.60/33.29  0.6:22.66/33.38  0.7:22.73/33.49  0.8:22.82/33.61  0.9:22.93/33.76  1.0:23.06/33.93   | best weighted w = 0.1
-  week 1                     n= 248 MSE plain/weighted by w -> 0.0:42.03/58.38  0.1:41.59/58.08  0.2:41.22/57.85  0.3:40.92/57.69  0.4:40.68/57.60  0.5:40.52/57.58  0.6:40.42/57.64  0.7:40.39/57.76  0.8:40.44/57.95  0.9:40.55/58.21  1.0:40.73/58.55   | best weighted w = 0.5
-  week 2                     n= 242 MSE plain/weighted by w -> 0.0:35.75/55.94  0.1:35.75/56.04  0.2:35.80/56.20  0.3:35.91/56.42  0.4:36.08/56.70  0.5:36.31/57.05  0.6:36.59/57.45  0.7:36.93/57.92  0.8:37.33/58.44  0.9:37.79/59.03  1.0:38.30/59.68   | best weighted w = 0.0
-  week 3                     n= 235 MSE plain/weighted by w -> 0.0:36.53/46.38  0.1:36.09/46.03  0.2:35.69/45.71  0.3:35.33/45.45  0.4:35.02/45.22  0.5:34.75/45.03  0.6:34.51/44.89  0.7:34.32/44.79  0.8:34.18/44.73  0.9:34.07/44.71  1.0:34.01/44.73   | best weighted w = 0.9
-  week 4                     n= 243 MSE plain/weighted by w -> 0.0:37.90/50.27  0.1:37.85/50.31  0.2:37.83/50.40  0.3:37.83/50.51  0.4:37.87/50.66  0.5:37.93/50.85  0.6:38.02/51.07  0.7:38.14/51.33  0.8:38.28/51.62  0.9:38.46/51.95  1.0:38.66/52.31   | best weighted w = 0.0
-  week 5                     n= 227 MSE plain/weighted by w -> 0.0:41.08/57.12  0.1:40.80/56.92  0.2:40.55/56.72  0.3:40.33/56.55  0.4:40.13/56.39  0.5:39.96/56.24  0.6:39.81/56.12  0.7:39.69/56.01  0.8:39.60/55.91  0.9:39.53/55.84  1.0:39.48/55.77   | best weighted w = 1.0
-  week 6                     n= 169 MSE plain/weighted by w -> 0.0:31.25/42.19  0.1:30.97/41.91  0.2:30.72/41.64  0.3:30.48/41.39  0.4:30.28/41.16  0.5:30.09/40.95  0.6:29.93/40.76  0.7:29.79/40.58  0.8:29.68/40.42  0.9:29.59/40.28  1.0:29.52/40.16   | best weighted w = 1.0
-  week 7                     n= 205 MSE plain/weighted by w -> 0.0:33.10/47.90  0.1:33.07/47.76  0.2:33.06/47.63  0.3:33.08/47.51  0.4:33.13/47.41  0.5:33.21/47.33  0.6:33.32/47.26  0.7:33.46/47.21  0.8:33.63/47.18  0.9:33.83/47.16  1.0:34.05/47.15   | best weighted w = 1.0
-  week 8                     n= 217 MSE plain/weighted by w -> 0.0:38.39/49.75  0.1:38.37/49.76  0.2:38.37/49.78  0.3:38.39/49.81  0.4:38.43/49.86  0.5:38.49/49.92  0.6:38.56/50.00  0.7:38.66/50.10  0.8:38.78/50.20  0.9:38.92/50.33  1.0:39.07/50.46   | best weighted w = 0.0
-  week 9                     n= 222 MSE plain/weighted by w -> 0.0:35.41/46.96  0.1:35.34/46.89  0.2:35.30/46.83  0.3:35.30/46.79  0.4:35.34/46.77  0.5:35.40/46.77  0.6:35.51/46.79  0.7:35.65/46.83  0.8:35.83/46.89  0.9:36.04/46.96  1.0:36.29/47.05   | best weighted w = 0.5
-  week 10                    n= 203 MSE plain/weighted by w -> 0.0:41.41/69.75  0.1:41.26/69.79  0.2:41.15/69.85  0.3:41.07/69.94  0.4:41.02/70.04  0.5:41.02/70.17  0.6:41.05/70.32  0.7:41.11/70.49  0.8:41.22/70.68  0.9:41.35/70.90  1.0:41.53/71.13   | best weighted w = 0.0
-  week 11                    n= 215 MSE plain/weighted by w -> 0.0:27.94/35.05  0.1:27.72/34.91  0.2:27.54/34.80  0.3:27.39/34.72  0.4:27.27/34.67  0.5:27.19/34.65  0.6:27.15/34.65  0.7:27.14/34.68  0.8:27.17/34.74  0.9:27.23/34.83  1.0:27.33/34.94   | best weighted w = 0.5
-  week 12                    n= 252 MSE plain/weighted by w -> 0.0:40.80/71.66  0.1:40.53/71.59  0.2:40.30/71.55  0.3:40.12/71.53  0.4:39.98/71.55  0.5:39.88/71.60  0.6:39.83/71.67  0.7:39.82/71.78  0.8:39.85/71.91  0.9:39.93/72.08  1.0:40.05/72.27   | best weighted w = 0.3
-  week 14                    n= 248 MSE plain/weighted by w -> 0.0:36.92/55.40  0.1:36.72/55.52  0.2:36.57/55.67  0.3:36.46/55.86  0.4:36.40/56.07  0.5:36.39/56.32  0.6:36.43/56.60  0.7:36.51/56.91  0.8:36.64/57.25  0.9:36.81/57.63  1.0:37.04/58.03   | best weighted w = 0.0
-  shipped 0.7: MSE 36.49 | market alone 36.84 | model alone 37.01 | bias act/proj shipped 1.025, market 1.026, model 1.022
+  all lined rows             n=3161 MSE plain/weighted by w -> 0.0:37.10/52.54  0.1:36.91/52.42  0.2:36.76/52.33  0.3:36.64/52.28  0.4:36.56/52.26  0.5:36.53/52.27  0.6:36.53/52.32  0.7:36.57/52.40  0.8:36.65/52.51  0.9:36.77/52.66  1.0:36.93/52.84   | best weighted w = 0.4
+  QB                         n= 405 MSE plain/weighted by w -> 0.0:58.20/59.33  0.1:57.79/58.99  0.2:57.44/58.71  0.3:57.16/58.50  0.4:56.94/58.34  0.5:56.79/58.25  0.6:56.70/58.22  0.7:56.67/58.26  0.8:56.71/58.35  0.9:56.81/58.51  1.0:56.98/58.73   | best weighted w = 0.6
+  RB                         n= 775 MSE plain/weighted by w -> 0.0:41.46/65.18  0.1:41.38/65.11  0.2:41.32/65.06  0.3:41.27/65.02  0.4:41.24/65.00  0.5:41.22/64.99  0.6:41.22/65.00  0.7:41.24/65.02  0.8:41.27/65.06  0.9:41.32/65.11  1.0:41.38/65.17   | best weighted w = 0.5
+  WR                         n=1294 MSE plain/weighted by w -> 0.0:35.70/53.89  0.1:35.42/53.74  0.2:35.20/53.63  0.3:35.04/53.57  0.4:34.93/53.56  0.5:34.88/53.59  0.6:34.88/53.66  0.7:34.94/53.78  0.8:35.06/53.94  0.9:35.23/54.14  1.0:35.46/54.39   | best weighted w = 0.4
+  TE                         n= 687 MSE plain/weighted by w -> 0.0:22.38/32.34  0.1:22.35/32.32  0.2:22.33/32.32  0.3:22.34/32.34  0.4:22.36/32.38  0.5:22.40/32.44  0.6:22.45/32.53  0.7:22.52/32.62  0.8:22.61/32.74  0.9:22.72/32.88  1.0:22.84/33.04   | best weighted w = 0.1
+  week 1                     n= 248 MSE plain/weighted by w -> 0.0:42.03/58.36  0.1:41.59/58.06  0.2:41.22/57.83  0.3:40.92/57.68  0.4:40.68/57.59  0.5:40.52/57.57  0.6:40.42/57.62  0.7:40.39/57.75  0.8:40.44/57.94  0.9:40.55/58.20  1.0:40.73/58.54   | best weighted w = 0.5
+  week 2                     n= 242 MSE plain/weighted by w -> 0.0:35.75/55.97  0.1:35.75/56.07  0.2:35.80/56.23  0.3:35.91/56.45  0.4:36.08/56.73  0.5:36.31/57.07  0.6:36.59/57.48  0.7:36.93/57.94  0.8:37.33/58.47  0.9:37.79/59.06  1.0:38.30/59.70   | best weighted w = 0.0
+  week 3                     n= 235 MSE plain/weighted by w -> 0.0:36.53/46.37  0.1:36.09/46.02  0.2:35.69/45.70  0.3:35.33/45.43  0.4:35.02/45.21  0.5:34.75/45.02  0.6:34.51/44.88  0.7:34.32/44.78  0.8:34.18/44.72  0.9:34.07/44.70  1.0:34.01/44.72   | best weighted w = 0.9
+  week 4                     n= 243 MSE plain/weighted by w -> 0.0:37.90/50.24  0.1:37.85/50.29  0.2:37.83/50.37  0.3:37.83/50.49  0.4:37.87/50.64  0.5:37.93/50.83  0.6:38.02/51.05  0.7:38.14/51.30  0.8:38.28/51.59  0.9:38.46/51.92  1.0:38.66/52.28   | best weighted w = 0.0
+  week 5                     n= 227 MSE plain/weighted by w -> 0.0:41.08/57.11  0.1:40.80/56.91  0.2:40.55/56.71  0.3:40.33/56.54  0.4:40.13/56.38  0.5:39.96/56.23  0.6:39.81/56.11  0.7:39.69/56.00  0.8:39.60/55.90  0.9:39.53/55.82  1.0:39.48/55.76   | best weighted w = 1.0
+  week 6                     n= 169 MSE plain/weighted by w -> 0.0:31.25/42.15  0.1:30.97/41.86  0.2:30.72/41.60  0.3:30.48/41.35  0.4:30.28/41.12  0.5:30.09/40.91  0.6:29.93/40.71  0.7:29.79/40.54  0.8:29.68/40.38  0.9:29.59/40.24  1.0:29.52/40.12   | best weighted w = 1.0
+  week 7                     n= 205 MSE plain/weighted by w -> 0.0:33.10/47.86  0.1:33.07/47.72  0.2:33.06/47.59  0.3:33.08/47.47  0.4:33.13/47.37  0.5:33.21/47.29  0.6:33.32/47.22  0.7:33.46/47.17  0.8:33.63/47.14  0.9:33.83/47.12  1.0:34.05/47.11   | best weighted w = 1.0
+  week 8                     n= 217 MSE plain/weighted by w -> 0.0:38.39/49.73  0.1:38.37/49.73  0.2:38.37/49.75  0.3:38.39/49.79  0.4:38.43/49.84  0.5:38.49/49.90  0.6:38.56/49.98  0.7:38.66/50.07  0.8:38.78/50.18  0.9:38.92/50.30  1.0:39.07/50.44   | best weighted w = 0.0
+  week 9                     n= 222 MSE plain/weighted by w -> 0.0:35.41/46.92  0.1:35.34/46.85  0.2:35.30/46.79  0.3:35.30/46.75  0.4:35.34/46.74  0.5:35.40/46.74  0.6:35.51/46.75  0.7:35.65/46.79  0.8:35.83/46.85  0.9:36.04/46.92  1.0:36.29/47.02   | best weighted w = 0.5
+  week 10                    n= 203 MSE plain/weighted by w -> 0.0:41.41/69.66  0.1:41.26/69.70  0.2:41.15/69.76  0.3:41.07/69.84  0.4:41.02/69.95  0.5:41.02/70.08  0.6:41.05/70.22  0.7:41.11/70.39  0.8:41.22/70.59  0.9:41.35/70.80  1.0:41.53/71.03   | best weighted w = 0.0
+  week 11                    n= 215 MSE plain/weighted by w -> 0.0:27.94/35.03  0.1:27.72/34.90  0.2:27.54/34.79  0.3:27.39/34.71  0.4:27.27/34.65  0.5:27.19/34.63  0.6:27.15/34.63  0.7:27.14/34.66  0.8:27.17/34.72  0.9:27.23/34.81  1.0:27.33/34.93   | best weighted w = 0.5
+  week 12                    n= 252 MSE plain/weighted by w -> 0.0:40.80/71.52  0.1:40.53/71.45  0.2:40.30/71.41  0.3:40.12/71.39  0.4:39.98/71.41  0.5:39.88/71.46  0.6:39.83/71.53  0.7:39.82/71.64  0.8:39.85/71.77  0.9:39.93/71.94  1.0:40.05/72.13   | best weighted w = 0.3
+  week 14                    n= 248 MSE plain/weighted by w -> 0.0:36.92/55.39  0.1:36.72/55.51  0.2:36.57/55.66  0.3:36.46/55.85  0.4:36.40/56.06  0.5:36.39/56.31  0.6:36.43/56.59  0.7:36.51/56.90  0.8:36.64/57.24  0.9:36.81/57.62  1.0:37.04/58.02   | best weighted w = 0.0
+  week 15                    n= 235 MSE plain/weighted by w -> 0.0:38.18/46.92  0.1:37.97/46.56  0.2:37.80/46.24  0.3:37.67/45.95  0.4:37.58/45.69  0.5:37.54/45.47  0.6:37.54/45.29  0.7:37.58/45.14  0.8:37.67/45.03  0.9:37.79/44.95  1.0:37.96/44.90   | best weighted w = 1.0
+  shipped 0.7: MSE 36.57 | market alone 36.93 | model alone 37.10 | bias act/proj shipped 1.030, market 1.032, model 1.025
 
 === Same sweep with the Clay-free SHADOW underneath (rows that carry ncMean) ===
-  shadow base                n=2678 MSE plain/weighted by w -> 0.0:36.59/53.00  0.1:36.37/52.80  0.2:36.20/52.65  0.3:36.07/52.54  0.4:36.00/52.47  0.5:35.96/52.44  0.6:35.98/52.46  0.7:36.03/52.52  0.8:36.14/52.63  0.9:36.29/52.77  1.0:36.48/52.96   | best weighted w = 0.5
-  Clay base, same rows       n=2678 MSE plain/weighted by w -> 0.0:36.55/52.45  0.1:36.38/52.37  0.2:36.25/52.32  0.3:36.15/52.30  0.4:36.09/52.31  0.5:36.07/52.35  0.6:36.08/52.41  0.7:36.13/52.51  0.8:36.21/52.63  0.9:36.33/52.78  1.0:36.48/52.96   | best weighted w = 0.3
-  w=0.0: anchored shadow vs anchored Clay +1.04% weighted, +0.10% plain
-  w=0.5: anchored shadow vs anchored Clay +0.19% weighted, -0.30% plain
-  w=0.7: anchored shadow vs anchored Clay +0.03% weighted, -0.26% plain
+  shadow base                n=2913 MSE plain/weighted by w -> 0.0:36.79/52.49  0.1:36.56/52.27  0.2:36.38/52.10  0.3:36.24/51.97  0.4:36.15/51.89  0.5:36.11/51.84  0.6:36.12/51.85  0.7:36.17/51.89  0.8:36.27/51.98  0.9:36.41/52.11  1.0:36.60/52.29   | best weighted w = 0.5
+  Clay base, same rows       n=2913 MSE plain/weighted by w -> 0.0:36.68/51.98  0.1:36.51/51.88  0.2:36.37/51.81  0.3:36.28/51.76  0.4:36.21/51.75  0.5:36.19/51.77  0.6:36.20/51.81  0.7:36.25/51.89  0.8:36.33/51.99  0.9:36.45/52.13  1.0:36.60/52.29   | best weighted w = 0.4
+  w=0.0: anchored shadow vs anchored Clay +0.98% weighted, +0.30% plain
+  w=0.5: anchored shadow vs anchored Clay +0.15% weighted, -0.21% plain
+  w=0.7: anchored shadow vs anchored Clay +0.01% weighted, -0.21% plain
   w=1.0: anchored shadow vs anchored Clay +0.00% weighted, +0.00% plain
 
-2926 lined player-weeks over 13 scored week(s): best weighted anchor weight on the Clay-side base = 0.4 (shipped 0.7). Shadow sweep included.
+3161 lined player-weeks over 14 scored week(s): best weighted anchor weight on the Clay-side base = 0.4 (shipped 0.7). Shadow sweep included.
 wrote data/anchor_sweep.js
 
-[2026-12-15 09:28:36] d.js players: 635 (704 name variants)
+[2026-12-22 07:02:23] d.js players: 818 (909 name variants)
 2012: 0 rows, 0 matched to d.js players
-2013: 5998 rows, 148 matched to d.js players
+2013: 5998 rows, 150 matched to d.js players
 2014: 6087 rows, 234 matched to d.js players
-2015: 6060 rows, 298 matched to d.js players
-2016: 6051 rows, 466 matched to d.js players
-2017: 6138 rows, 774 matched to d.js players
-2018: 6109 rows, 1031 matched to d.js players
-2019: 6043 rows, 1399 matched to d.js players
-2020: 6239 rows, 1610 matched to d.js players
-2021: 6688 rows, 2204 matched to d.js players
-2022: 6609 rows, 2758 matched to d.js players
-2023: 6677 rows, 3594 matched to d.js players
-2024: 6624 rows, 4302 matched to d.js players
-2025: 6604 rows, 5013 matched to d.js players
-2026: 5103 rows, 4210 matched to d.js players
+2015: 6060 rows, 325 matched to d.js players
+2016: 6051 rows, 510 matched to d.js players
+2017: 6138 rows, 854 matched to d.js players
+2018: 6109 rows, 1225 matched to d.js players
+2019: 6043 rows, 1700 matched to d.js players
+2020: 6239 rows, 2012 matched to d.js players
+2021: 6688 rows, 2795 matched to d.js players
+2022: 6609 rows, 3593 matched to d.js players
+2023: 6677 rows, 4586 matched to d.js players
+2024: 6624 rows, 5364 matched to d.js players
+2025: 6604 rows, 6018 matched to d.js players
+2026: 5477 rows, 5396 matched to d.js players
 team 1999: 32 teams
 team 2000: 31 teams
 team 2001: 31 teams
@@ -202,77 +202,77 @@ team 2023: 32 teams
 team 2024: 32 teams
 team 2025: 32 teams
 team 2026: 32 teams
-2026: kept 9 provisional player-weeks + 0 team-weeks nflverse has not posted yet
-wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\snap_counts.js: 504 players, 28 team seasons, 491 KB
+2026: kept 34 provisional player-weeks + 0 team-weeks nflverse has not posted yet
+wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\snap_counts.js: 678 players, 28 team seasons, 558 KB
 
-[2026-12-15 09:28:38] d.js RB/WR/TE targets: 468
-  2026: PFF weekly exports for weeks [1, 10, 11, 12, 13, 14, 2, 3, 4, 5, 6, 7, 8, 9]
+[2026-12-22 07:02:25] d.js RB/WR/TE targets: 637
+  2026: PFF weekly exports for weeks [1, 10, 11, 12, 13, 14, 15, 2, 3, 4, 5, 6, 7, 8, 9]
   2026: ratio medians by pos {RB: 0.97, TE: 1.02, WR: 1.08}
-  2026: WARNING 16 player-weeks had routes > team dropbacks (clamped to 100) - check the dropback definition
-  2026: 383 players (pff-weekly, 1s); 74 with estimated weeks pending PFF, 5 estimate-only
-wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\route_pct.js: 417 players, 198 KB
+  2026: WARNING 18 player-weeks had routes > team dropbacks (clamped to 100) - check the dropback definition
+  2026: 512 players (pff-weekly, 1s); 114 with estimated weeks pending PFF, 15 estimate-only
+wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\route_pct.js: 556 players, 213 KB
 
-[2026-12-15 09:28:41] site weekly stats committed + pushed
-[2026-12-15 09:28:42] dynasty-sim: repo turn: running inside Tuesday stats chain (pid 26828)
-[2026-12-15 09:29:19] dynasty-sim: Wrote 1636 JM scores -> data/jm_scores.json
-[2026-12-15 09:29:47] dynasty-sim: 2026 valuation after week 14 (year-0 share 0.22)
-fill-in fold: 163 players with fill-in games (x0.25)
-1qb_ppr: 894 players valued
-sf_ppr: 894 players valued
-1qb_half: 894 players valued
-sf_half: 894 players valued
-1qb_std: 894 players valued
-sf_std: 894 players valued
-1qb_ppr_tep0.5: 180 players valued
-sf_ppr_tep0.5: 180 players valued
-1qb_half_tep0.5: 180 players valued
-sf_half_tep0.5: 180 players valued
-1qb_std_tep0.5: 180 players valued
-sf_std_tep0.5: 180 players valued
-1qb_ppr_tep1: 180 players valued
-sf_ppr_tep1: 180 players valued
-1qb_half_tep1: 180 players valued
-sf_half_tep1: 180 players valued
-1qb_std_tep1: 180 players valued
-sf_std_tep1: 180 players valued
+[2026-12-22 07:02:30] site weekly stats committed + pushed
+[2026-12-22 07:02:30] dynasty-sim: repo turn: running inside Tuesday stats chain (pid 16056)
+[2026-12-22 07:03:04] dynasty-sim: Wrote 1753 JM scores -> data/jm_scores.json
+[2026-12-22 07:03:31] dynasty-sim: 2026 valuation after week 15 (year-0 share 0.17)
+fill-in fold: 187 players with fill-in games (x0.25)
+1qb_ppr: 899 players valued
+sf_ppr: 899 players valued
+1qb_half: 899 players valued
+sf_half: 899 players valued
+1qb_std: 899 players valued
+sf_std: 899 players valued
+1qb_ppr_tep0.5: 181 players valued
+sf_ppr_tep0.5: 181 players valued
+1qb_half_tep0.5: 181 players valued
+sf_half_tep0.5: 181 players valued
+1qb_std_tep0.5: 181 players valued
+sf_std_tep0.5: 181 players valued
+1qb_ppr_tep1: 181 players valued
+sf_ppr_tep1: 181 players valued
+1qb_half_tep1: 181 players valued
+sf_half_tep1: 181 players valued
+1qb_std_tep1: 181 players valued
+sf_std_tep1: 181 players valued
 RB receiving tilt: 55 RBs with 2025 YAC per route (mu 1.07, sd 0.42)
-film flags: 12 players (qualifiers {'WR': 127, 'TE': 52, 'RB': 73})
+film flags: 13 players (qualifiers {'WR': 135, 'TE': 53, 'RB': 73})
 man-coverage flags: 28; RB fade flags: 17
-wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\dynasty_sim_2026.js: 894 players, 780 KB
---- 1qb_ppr top 15: Jahmyr Gibbs 487, Jaxon Smith-Njigba 473, Puka Nacua 465, Ja'Marr Chase 416, Amon-Ra St. Brown 414, CeeDee Lamb 394, Ashton Jeanty 365, Bijan Robinson 360, Drake London 357, Tetairoa McMillan 353, Carnell Tate 353, George Pickens 352, Zay Flowers 350, Chris Olave 341, Kc Concepcion 340
---- 1qb_half top 15: Jaxon Smith-Njigba 411, Jahmyr Gibbs 402, Puka Nacua 402, Ja'Marr Chase 351, Amon-Ra St. Brown 349, CeeDee Lamb 332, Bijan Robinson 309, Carnell Tate 302, George Pickens 289, Tetairoa McMillan 286, Zay Flowers 282, Ashton Jeanty 281, Drake London 281, Kc Concepcion 280, Josh Allen 264
---- 1qb_std top 15: Jaxon Smith-Njigba 346, Jahmyr Gibbs 338, Puka Nacua 315, Ja'Marr Chase 263, Josh Allen 263, Amon-Ra St. Brown 262, CeeDee Lamb 257, Bijan Robinson 255, Carnell Tate 228, George Pickens 228, Zay Flowers 224, Kenneth Walker III 215, Jameson Williams 212, Kc Concepcion 209, Tetairoa McMillan 207
---- sf_ppr top 15: Jahmyr Gibbs 487, Jaxon Smith-Njigba 473, Puka Nacua 465, Josh Allen 456, Ja'Marr Chase 416, Amon-Ra St. Brown 414, Caleb Williams 406, Drake Maye 401, CeeDee Lamb 394, Trevor Lawrence 373, Ashton Jeanty 365, Bijan Robinson 360, Drake London 357, Tetairoa McMillan 353, Carnell Tate 353
---- TEs 1qb_ppr: Trey McBride 170, Brock Bowers 166, Harold Fannin 113, Colston Loveland 95, Tyler Warren 91, Isaiah Likely 71
---- TEs 1qb_ppr_tep0.5: Trey McBride 235, Brock Bowers 220, Harold Fannin 150, Tyler Warren 119, Colston Loveland 117, Isaiah Likely 82
---- TEs 1qb_ppr_tep1: Trey McBride 294, Brock Bowers 258, Harold Fannin 187, Tyler Warren 151, Colston Loveland 141, Isaiah Likely 94
-[2026-12-15 09:29:47] dynasty-sim: built in 28s -> E:\MyFantasyFootball\MyFantasyFootball Files\data\dynasty_sim_2026.js
-[2026-12-15 09:29:47] dynasty-sim: wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\dynasty_sim_history.js: 14 weeks, 894 entries, 323 KB
-[2026-12-15 09:29:51] dynasty-sim: committed + pushed
-[2026-12-15 09:33:01] lasting-edge: KTC last changed 2026-12-15 (0 days ago); prices as tracked
-1qb: 300 players, edge mean -0.010, min -0.369, max +0.485
-sf: 300 players, edge mean -0.012, min -0.525, max +0.540
-forecast 1qb (2026-12-15): 200 players, typical top-150 move -3.3% / -8.2%, sell windows 30, buy windows 30
-forecast sf (2026-12-15): 200 players, typical top-150 move -4.1% / -9.3%, sell windows 30, buy windows 30
-wrote E:\MyFantasyFootball\sim_lab\_dyn_cache\edge_stage\data\mff_lasting_edge.js: 303 players, 20172 bytes
-[2026-12-15 09:33:01] lasting-edge: built in 189s
-[2026-12-15 09:33:01] lasting-edge: repo turn: waiting - held by betting-lines pull (pid 5612) since 09:32:31
-[2026-12-15 09:36:51] lasting-edge: repo turn: got it after 230s
-[2026-12-15 09:36:54] lasting-edge: committed + pushed
-[2026-12-15 09:36:55] wrote E:\MyFantasyFootball\js_model_site\data\volume_share_model.js: 409 players, 32 teams (lg 25.3 tgt/g, 23.9 car/g)
+wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\dynasty_sim_2026.js: 899 players, 786 KB
+--- 1qb_ppr top 15: Jahmyr Gibbs 482, Puka Nacua 454, Jaxon Smith-Njigba 450, Amon-Ra St. Brown 411, Ja'Marr Chase 405, Carnell Tate 376, CeeDee Lamb 374, Ashton Jeanty 367, Tetairoa McMillan 362, Bijan Robinson 354, George Pickens 350, Zay Flowers 345, Chris Olave 337, Kc Concepcion 327, Tee Higgins 325
+--- 1qb_half top 15: Jahmyr Gibbs 405, Jaxon Smith-Njigba 399, Puka Nacua 385, Ja'Marr Chase 343, Amon-Ra St. Brown 328, CeeDee Lamb 312, Tetairoa McMillan 300, Carnell Tate 299, Ashton Jeanty 298, Bijan Robinson 294, George Pickens 286, Zay Flowers 274, Kc Concepcion 268, Josh Allen 266, Chris Olave 265
+--- 1qb_std top 15: Jahmyr Gibbs 338, Jaxon Smith-Njigba 336, Puka Nacua 303, Josh Allen 265, Ja'Marr Chase 261, Bijan Robinson 251, Amon-Ra St. Brown 245, CeeDee Lamb 242, Tetairoa McMillan 242, George Pickens 227, Kenneth Walker III 222, Carnell Tate 220, Ashton Jeanty 219, Kc Concepcion 213, Zay Flowers 211
+--- sf_ppr top 15: Jahmyr Gibbs 482, Josh Allen 478, Puka Nacua 454, Jaxon Smith-Njigba 450, Caleb Williams 414, Amon-Ra St. Brown 411, Drake Maye 408, Ja'Marr Chase 405, Carnell Tate 376, CeeDee Lamb 374, Trevor Lawrence 373, Ashton Jeanty 367, Dak Prescott 367, Tetairoa McMillan 362, Bijan Robinson 354
+--- TEs 1qb_ppr: Trey McBride 171, Brock Bowers 167, Harold Fannin 120, Colston Loveland 100, Tyler Warren 96, Eli Raridon 73
+--- TEs 1qb_ppr_tep0.5: Trey McBride 229, Brock Bowers 202, Harold Fannin 151, Colston Loveland 126, Tyler Warren 123, Mason Taylor 85
+--- TEs 1qb_ppr_tep1: Trey McBride 284, Brock Bowers 241, Harold Fannin 188, Colston Loveland 156, Tyler Warren 148, Mason Taylor 106
+[2026-12-22 07:03:31] dynasty-sim: built in 28s -> E:\MyFantasyFootball\MyFantasyFootball Files\data\dynasty_sim_2026.js
+[2026-12-22 07:03:32] dynasty-sim: wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\dynasty_sim_history.js: 15 weeks, 899 entries, 345 KB
+[2026-12-22 07:03:36] dynasty-sim: committed + pushed
+[2026-12-22 07:06:53] lasting-edge: KTC last changed 2026-12-21 (1 days ago); prices as tracked
+1qb: 300 players, edge mean -0.008, min -0.357, max +0.406
+sf: 300 players, edge mean -0.009, min -0.499, max +0.515
+forecast 1qb (2026-12-22): 200 players, typical top-150 move -3.8% / -9.2%, sell windows 30, buy windows 30
+forecast sf (2026-12-22): 200 players, typical top-150 move -4.4% / -8.8%, sell windows 30, buy windows 30
+wrote E:\MyFantasyFootball\sim_lab\_dyn_cache\edge_stage\data\mff_lasting_edge.js: 304 players, 20286 bytes
+[2026-12-22 07:06:53] lasting-edge: built in 197s
+[2026-12-22 07:06:58] lasting-edge: committed + pushed
+[2026-12-22 07:06:58] wrote E:\MyFantasyFootball\js_model_site\data\volume_share_model.js: 458 players, 32 teams (lg 25.9 tgt/g, 24.5 car/g)
 
-[2026-12-15 09:36:56] IR out for 2026: 18 -> brandon aiyuk, chris brazzell, david montgomery, deshaun watson, devon achane, jadarian price, jalen hurts, jaxson dart, jayden higgins, jayden reed, jaylin noel, malik washington, michael wilson, puka nacua, ricky pearsall, terrance ferguson, terry mclaurin, tyler shough
-Jacks boards: {'jR': 667, 'jSf': 667, 'jDy': 667, 'jDsf': 667}  tiers: {'rank': 14, 'jSf': 4, 'jDy': 4, 'jDsf': 7}  updated: 2026-12-11T20:51:48.161Z
+[2026-12-22 07:08:01] IR out for 2026: 23 -> aj brown, brandon aiyuk, chris brazzell, david montgomery, deshaun watson, devon achane, drake maye, jadarian price, jalen hurts, jaxson dart, jayden higgins, jayden reed, jaylin noel, lamar jackson, malik washington, michael penix, michael wilson, puka nacua, ricky pearsall, terrance ferguson, terry mclaurin, tucker kraft, tyler shough
+Jacks boards: {'jR': 668, 'jSf': 668, 'jDy': 668, 'jDsf': 668}  tiers: {'rank': 14, 'jSf': 4, 'jDy': 4, 'jDsf': 7}  updated: 2026-12-19T15:43:47.163Z
 Clay projections: 468  def grades: 32  kicker splits: 28  team byes: 32
-KTC SF: 500  KTC 1QB: 500  Sleeper names: 4119
-Players: 635  sleeper-id matched: 627  KTC-SF matched: 431  JM matched: 511
+KTC SF: 500  KTC 1QB: 500  Sleeper names: 4133
+Players: 635  sleeper-id matched: 625  KTC-SF matched: 432  JM matched: 519
+DROPPED 183 not on Jack's live redraft board: Josh Johnson, Jack Strand, Sean Clifford, Brett Rypien, Matthew Caldwell, Shane Buechele, Jake Browning, Will Levis, Brandon Allen, Nick Mullens, Carter Bradley, Skylar Thompson, Graham Mertz, Josh Williams, Michael Carter ...
+Top-200 players missing sleeper id: ['Travis Hunter']
 Wrote 635 players + 36 pick assets -> sleeper-extension/data/players.json
 Synced copy -> espn-extension/data/players.json
 Synced copy -> yahoo-extension/data/players.json
 Wrote sleeper-extension/data/sim_pack.js
 Wrote espn-extension/data/sim_pack.js
 Wrote yahoo-extension/data/sim_pack.js
-Engine copy: 2021 comments removed, global renamed in 9 places, 431,743 -> 245,876 chars, 76848 tokens / 58915 tree nodes identical
+Engine copy: 2164 comments removed, global renamed in 12 places, 479,713 -> 277,772 chars, 86359 tokens / 66309 tree nodes identical
 Synced ../sim_lab/engine.js -> sleeper-extension/engine_sim.js (transformed) [already up to date]
 Synced ../sim_lab/overrides.js -> sleeper-extension/data/sim_overrides.js
 Synced ../sim_lab/engine.js -> espn-extension/engine_sim.js (transformed) [already up to date]
@@ -280,4 +280,4 @@ Synced ../sim_lab/overrides.js -> espn-extension/data/sim_overrides.js
 Synced ../sim_lab/engine.js -> yahoo-extension/engine_sim.js (transformed) [already up to date]
 Synced ../sim_lab/overrides.js -> yahoo-extension/data/sim_overrides.js
 
-[2026-12-15 09:36:57] === done ===
+[2026-12-22 07:08:02] === done ===

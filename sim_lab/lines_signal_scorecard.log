@@ -1,71 +1,76 @@
-=== lines-up + practice-trend scorecard: 1501 designated player-weeks, weeks [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] (pre-inactives state) ===
+=== lines-up + practice-trend scorecard: 1858 designated player-weeks, weeks [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] (pre-inactives state) ===
 
   game status: Questionable
-    all                                            played 151/230  ( 66%)
-    lines up at 2+ books                           played 103/121  ( 85%)
-    lines up at 1 book                             played   5/ 12  ( 42%)
-    no lines, usually has them                     played  26/ 64  ( 41%)
-    no lines, never lined                          played  17/ 33  ( 52%)
+    all                                            played 174/275  ( 63%)
+    lines up at 2+ books                           played 113/133  ( 85%)
+    lines up at 1 book                             played   4/ 13  ( 31%)
+    no lines, usually has them                     played  28/ 71  ( 39%)
+    no lines, never lined                          played  29/ 58  ( 50%)
 
   game status: Doubtful
-    all                                            played   0/ 23  (  0%)
+    all                                            played   0/ 26  (  0%)
     lines up at 2+ books                           played   0/  1  (  0%)
     lines up at 1 book                             played   0/  1  (  0%)
-    no lines, usually has them                     played   0/ 11  (  0%)
-    no lines, never lined                          played   0/ 10  (  0%)
+    no lines, usually has them                     played   0/ 12  (  0%)
+    no lines, never lined                          played   0/ 12  (  0%)
 
   game status: Out
-    all                                            played   1/220  (  0%)
+    all                                            played   0/267  (  0%)
     lines up at 2+ books                           played   0/  1  (  0%)
-    lines up at 1 book                             played   0/  2  (  0%)
-    no lines, usually has them                     played   1/178  (  1%)
-    no lines, never lined                          played   0/ 39  (  0%)
+    lines up at 1 book                             played   0/  3  (  0%)
+    no lines, usually has them                     played   0/192  (  0%)
+    no lines, never lined                          played   0/ 71  (  0%)
 
   game status: none (on the report, no designation)
-    all                                            played 774/1028  ( 75%)
-    lines up at 2+ books                           played 609/614  ( 99%)
+    all                                            played 878/1290  ( 68%)
+    lines up at 2+ books                           played 657/663  ( 99%)
     lines up at 1 book                             played   9/  9  (100%)
-    no lines, usually has them                     played  73/158  ( 46%)
-    no lines, never lined                          played  83/247  ( 34%)
+    no lines, usually has them                     played  72/174  ( 41%)
+    no lines, never lined                          played 140/444  ( 32%)
 
   Questionable by the week's practice sequence:
-    last FP, upgraded                              played  24/ 32  ( 75%)
-    last FP, flat                                  played  22/ 24  ( 92%)
+    last FP, upgraded                              played  25/ 39  ( 64%)
+    last FP, flat                                  played  28/ 33  ( 85%)
     last FP, one day                               played   1/  1  (100%)
-    last LP, upgraded                              played  30/ 48  ( 62%)
-    last LP, flat                                  played  53/ 78  ( 68%)
-    last LP, downgraded                            played   2/  3  ( 67%)
-    last LP, one day                               played   1/  5  ( 20%)
-    last DNP, flat                                 played   9/ 19  ( 47%)
-    last DNP, downgraded                           played   8/ 18  ( 44%)
+    last LP, upgraded                              played  36/ 55  ( 65%)
+    last LP, flat                                  played  61/ 91  ( 67%)
+    last LP, downgraded                            played   1/  3  ( 33%)
+    last LP, one day                               played   2/  8  ( 25%)
+    last DNP, flat                                 played   9/ 21  ( 43%)
+    last DNP, downgraded                           played  10/ 22  ( 45%)
     last DNP, one day                              played   1/  2  ( 50%)
 
   Questionable, lines x last practice:
-    last FP, lines at 2+ books                     played  35/ 35  (100%)
-    last FP, no lines                              played  11/ 20  ( 55%)
-    last LP, lines at 2+ books                     played  57/ 70  ( 81%)
-    last LP, no lines                              played  27/ 58  ( 47%)
-    last DNP, lines at 2+ books                    played  11/ 16  ( 69%)
-    last DNP, no lines                             played   5/ 19  ( 26%)
+    last FP, lines at 2+ books                     played  36/ 36  (100%)
+    last FP, no lines                              played  17/ 35  ( 49%)
+    last LP, lines at 2+ books                     played  65/ 79  ( 82%)
+    last LP, no lines                              played  33/ 71  ( 46%)
+    last DNP, lines at 2+ books                    played  12/ 18  ( 67%)
+    last DNP, no lines                             played   7/ 23  ( 30%)
 
-  sample for a weight: 230 Questionable player-weeks so far (target ~100 before the lines signal moves a projection)
+  sample for a weight: 275 Questionable player-weeks so far (target ~100 before the lines signal moves a projection)
 
-  week 14 Questionable detail:
-    Bhayshul Tuten         RB JAX LP-LP-LP-LP    5 books  PLAYED
-    Brock Bowers           TE LV  LP-LP-LP       5 books  PLAYED
-    Deebo Samuel Sr.       WR SF  DNP-LP-LP-LP   5 books  PLAYED
-    Rico Dowdle            RB PIT LP-FP-DNP-DNP  5 books  PLAYED
-    Tank Dell              WR HOU LP-FP-FP       5 books  PLAYED
-    Isiah Pacheco          RB DET FP-FP-FP-FP    5 books  PLAYED
-    Josh Jacobs            RB GB  LP-LP-LP-LP-LP 5 books  PLAYED
-    Kyle Pitts             TE ATL LP-DNP-LP-LP   5 books  PLAYED
-    Mike Evans             WR SF  DNP-DNP-DNP-LP 5 books  PLAYED
-    Darren Waller          TE CAR DNP-LP-DNP-DNP 4 books  sat
+  week 15 Questionable detail:
+    Antonio Williams       WR WAS LP-DNP-FP      5 books  PLAYED
+    Deebo Samuel Sr.       WR SF  LP-LP-LP       5 books  PLAYED
+    Denzel Boston          WR CLE DNP-DNP-LP     5 books  PLAYED
+    Mike Evans             WR SF  LP-LP-LP       5 books  PLAYED
+    Ollie Gordon II        RB MIA DNP-LP-LP      5 books  sat
+    Tommy DeVito           QB NE  LP-LP-LP-LP    5 books  PLAYED
+    Zach Charbonnet        RB SEA DNP-LP-LP-LP   5 books  PLAYED
+    T.J. Hockenson         TE MIN DNP-LP-LP      5 books  PLAYED
+    DeMario Douglas        WR NE  LP-LP-LP-LP    5 books  PLAYED
+    Malik Willis           QB MIA LP-LP-LP       4 books  PLAYED
     Tre Harris             WR LAC LP-DNP-DNP     2 books  sat
-    Chris Godwin Jr.       WR TB  DNP-LP-FP-FP   1 books  sat
-    Tank Bigsby            RB PHI FP-FP-FP-FP    1 books  PLAYED
-    Jahmyr Gibbs           RB DET DNP-DNP-LP-LP  0 books  sat
-    Seth McGowan           RB IND LP-DNP-DNP-DNP 0 books  sat
-    D'Andre Swift          RB CHI LP-LP-LP-LP    0 books  sat
-    Malik Willis           QB MIA LP-LP-LP-LP    0 books  sat
-    Theo Wease Jr.         WR LAC DNP-LP-LP      0 books  sat
+    Samaje Perine          RB CIN LP-DNP         2 books  PLAYED
+    Jeremiyah Love         RB ARI LP-LP-LP       1 books  sat
+    Carson Beck            QB ARI LP-LP-LP       0 books  PLAYED
+    DeAndre Carter         WR DET LP-LP          0 books  sat
+    Jack Bech              WR LV  DNP-LP-DNP     0 books  sat
+    Jake Ferguson          TE DAL LP-LP-LP       0 books  sat
+    KaVontae Turpin        WR DAL DNP-DNP-LP     0 books  PLAYED
+    Skyy Moore             WR GB  LP-LP-LP       0 books  PLAYED
+    Hayden Large           TE CHI FP-FP-FP-FP    0 books  PLAYED
+    Brian Robinson         RB ATL LP-LP-LP       0 books  PLAYED
+    TreVeyon Henderson     RB NE  LP-LP-FP-FP    0 books  sat
+    Teagan Quitoriano      TE ARI LP             0 books  sat

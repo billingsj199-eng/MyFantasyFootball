@@ -51,7 +51,9 @@ LL = (120, 5.0)
 # back on from W_CLASS_ON with complete seasons + declarations — re-check the
 # slot 3-16 gap then.
 W_CLASS_FULL = 0.25
-W_CLASS_ON = datetime.date(2027, 1, 12)
+# ON SINCE 2026-12-24 (Jack: "Count them now", after Arch Manning's grade went 29.9 -> 64.9): the 2027 picks
+# came out 0 to 6% lower. Undo = the date back to 2027-01-12. The gap check in January still stands.
+W_CLASS_ON = datetime.date(2026, 12, 24)
 W_CLASS = W_CLASS_FULL if datetime.date.today() >= W_CLASS_ON else 0.0
 # QB age scale 6 (backtest_dynasty_qb.py, 1QB QB placement 2026-10-09)
 AGE_SCALE = {'QB': 6.0}
@@ -120,6 +122,10 @@ def main():
     # Conditional JM credit for years 1-3 (backtest_dynasty_jm_cond.py). OFF until
     # Jack approves — the Tuesday rebuild runs without the flag.
     ap.add_argument('--jm-cond', action='store_true')
+    ap.add_argument('--no-own-value', action='store_true', help='MFF VALUE stays the KTC mix')
+    ap.add_argument('--own-value', action='store_true', help='MFF VALUE without KTC even when switched off')
+    ap.add_argument('--no-new-models', action='store_true', help='the sim as it was before 2026-12-24')
+    ap.add_argument('--new-models', action='store_true', help='mix them in even when the switch is off (for a look)')
     args = ap.parse_args()
     jm = load_jm() if args.jm_cond else {}
 
@@ -341,6 +347,16 @@ def main():
     mk = os.path.join(HERE, '_dyn_cache', 'market_next_coef.json')
     if os.path.exists(mk):
         out['meta']['mktNext'] = json.load(open(mk, encoding='utf-8'))
+    # NEW MODELS FOR 2027-2030 (Jack 2026-12-24; dyn_new_models.py says how and how to switch
+    # it off). A failure stops the build: the site then keeps last week's file.
+    import dyn_new_models
+    from dyn_common import _norm_name as _nn4
+    if not args.no_new_models:
+        dyn_new_models.mix(out, _nn4, force=args.new_models)
+    # MFF VALUE WITHOUT KTC (Jack 2026-12-24; dyn_own_value.py). Same rule: a failure stops the build.
+    if not args.no_own_value:
+        import dyn_own_value
+        dyn_own_value.add(out, force=args.own_value)
     with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
         f.write('// Dynasty SIM values (PROTOTYPE) — built by sim_lab/build_dynasty_sim.py. Do not hand-edit.\n')
         f.write('window.DYNASTY_SIM_2026 = ' + json.dumps(out, separators=(',', ':')) + ';\n')

@@ -111,7 +111,19 @@ def load_ktc_map(path, var):
     return json.loads(m.group(1))
 
 
-def fair_table(sim_rows, ktc_map, mkt, rbrec=None, qbtt=None, lasting=None, fmt='1qb'):
+def own_table(sim_rows, own):
+    """MFF VALUE without KTC (Jack 2026-12-24; app.js _ownPrice): own = meta.own of the sim file, rows carry 'om' (the value
+    model). -> [{n, pos, eff (the rank he is worth), own (0 to 9,999)}], best first. No KTC number goes in."""
+    rows = [dict(n=r['n'], pos=r['pos'], val=r['val'], om=r['om']) for r in sim_rows if r.get('om') is not None and r.get('val') is not None]
+    for i, r in enumerate(sorted(rows, key=lambda r: (-r['val'], -r['om']))):
+        r['eff'] = math.exp((1 - own['w']) * -r['om'] + own['w'] * math.log(i + 1))
+    rows.sort(key=lambda r: r['eff'])
+    for r in rows:
+        r['own'] = round(9999 * math.exp(-((r['eff'] - rows[0]['eff']) / own['a']) ** own['b']))
+    return [{k: r[k] for k in ('n', 'pos', 'eff', 'own')} for r in rows]
+
+
+def fair_table(sim_rows, ktc_map, mkt, rbrec=None, qbtt=None, lasting=None, fmt='1qb', own=None):
     """sim_rows: [{n, pos, val, age, rookie}] (non-pick); ktc_map: {name: value};
     mkt: meta.mktNext; qbtt: qb_team_totals() or None (no QB term);
     lasting: load_lasting_edge() or None (None = 10-09 weights, no age / health edge); fmt '1qb' | 'sf'.
@@ -165,6 +177,10 @@ def fair_table(sim_rows, ktc_map, mkt, rbrec=None, qbtt=None, lasting=None, fmt=
         if qmu is not None and P == 'QB' and norm(r['n']) in qbtt:   # QB team total (app.js _fairQbTt)
             r['fz'] -= QB_TT['k'] * (qbtt[norm(r['n'])] - qmu) / QB_TT['sd'] * qb_age_w(r.get('age'))
         r['gap'] = math.log(r['sp'] / r['kp'])
+    if own:      # our own order (no KTC in it); the KTC values below only say what KTC charges at that spot
+        E = {(r['n'], r['pos']): r['eff'] for r in own_table(sim_rows, own)}
+        for r in pool:
+            r['fz'] = math.log(E.get((r['n'], r['pos']), 1e6))
     for i, r in enumerate(sorted(pool, key=lambda r: r['fz'])):
         r['fair'] = vals[i]
         r['fd'] = vals[i] / r['kv'] - 1
@@ -219,5 +235,5 @@ def sim_rows_from_file(sim, vk='1qb_ppr', ros=None):
         v = e['v'][vk]
         r0 = (ros or {}).get((norm(e['n']), e['pos'])) if len(v) >= 9 else None
         val = max(0, v[0] - v[4] + r0) if r0 is not None else v[0]
-        out.append({'n': e['n'], 'pos': e['pos'], 'val': val, 'age': e.get('age'), 'rookie': bool(e.get('rookie')), 'rbr': e.get('rbr')})
+        out.append({'n': e['n'], 'pos': e['pos'], 'val': val, 'age': e.get('age'), 'rookie': bool(e.get('rookie')), 'rbr': e.get('rbr'), 'om': (e.get('o') or {}).get(vk)})
     return out

@@ -23,6 +23,8 @@ ROOT = os.environ.get("MFF_INPUT_ARCHIVE", r"E:\MyFantasyFootball\_archive\sim_i
 OBJ, IDX = os.path.join(ROOT, "objects"), os.path.join(ROOT, "index")
 COPY = ["data/sleeper_meta.js", "data/sim_injury_signals.js", "data/sim_weather.js", "data/sim_tuning.js", "data/sim_qb_switch.js",
         "data/sim_depth_pool.js", "data/practice_seq_2026.json", "data/chart_pre_2026.json", "data/ir_runs_2026.json",
+        "kicker_model.js", "data/sim_kickers.js", "kicker_fit_2026.json", "build_kickers.py",
+        "data/sim_dst.js", "build_dst_matchups.py", "dst_efficiency.py", "dst_efficiency_2026.json",
         "overrides.js", "engine.js", "export_site_proj.js", "build_injury_signals.py", "refresh_data.py"]
 GIT = ["data/sim_proj_2026.json", "data/betting_lines_2026.js", "data/camp_news_2026.json", "data/practice_2026.js", "data/injury_updates.js",
        "data/weather_2026.js", "data/depth_charts_2026.js", "data/future_totals_2026.js", "data/weekly_projections.json", "data/d.js",

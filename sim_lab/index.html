@@ -37,6 +37,29 @@
   h3 { margin:20px 0 8px; font-size:14px; color:var(--acc2); }
   .hint { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; font-size:12px; color:var(--dim); margin-bottom:14px; }
   .hint b { color:var(--tx); }
+  #wk-risk-panel { background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:12px 14px; margin-bottom:12px; }
+  #wk-risk-panel .bar { margin:0 0 4px; }
+  #wk-tilt { padding:0; flex:1 1 160px; max-width:330px; accent-color:var(--acc2); }
+  #wk-tilt-value { font-weight:600; min-width:106px; color:var(--acc2); }
+  #wk-risk-panel .note { margin:4px 0 0; }
+  .wk-rise { color:var(--acc); }
+  .wk-fall { color:#ffa28e; }
+  .wk-risk-table td small { display:block; font-size:11px; color:var(--dim); }
+  .wk-risk-table td:first-child, .wk-risk-table th:first-child { position:sticky; left:0; background:var(--bg); z-index:1; }
+  .wk-risk-table th:first-child { z-index:2; }
+  .wr-flag { display:block; font-weight:600; font-size:11px; color:var(--acc2); margin:2px 0; }
+  .wr-flag[data-role="hold"] { color:#65d786; }
+  .wr-flag[data-role="fade"] { color:#ffad87; }
+  #wk-wr-panel a, #wk-duel-panel a { color:var(--acc2); }
+  .own-link { color:var(--acc2); font-weight:650; border:1px solid currentColor; border-radius:6px; padding:7px 10px; text-decoration:none; white-space:nowrap; }
+  #wk-wr-panel .bar, #wk-duel-panel .bar { margin:0 0 6px; }
+  .duel-table th:first-child { position:sticky; left:0; z-index:2; }
+  .duel-table td:first-child { z-index:1; }
+  .duel-table td:nth-child(2) { font-weight:700; color:var(--acc2); }
+  .wr-table td:first-child { position:sticky; left:0; background:var(--bg); }
+  .wr-table small { display:block; color:var(--dim); }
+  .wr-table .role-evidence { white-space:normal; min-width:200px; max-width:340px; }
+  @media(max-width:630px){.wr-table td:first-child{white-space:normal;max-width:148px}.wr-table .wr-flag{max-width:142px}}
 </style>
 </head>
 <body>
@@ -60,20 +83,62 @@
   <div class="hint"><b>Model:</b> Clay season projections rescored to the chosen format, split per-week, shifted by the
     DraftKings implied team total and the opponent's position-specific defense (Clay unit grades — CB/S/ED vs passing,
     DI/LB/ED vs the run, S/LB vs TEs; capped ±8%), then Monte-Carlo'd with each player's own 3-year weekly volatility
-    (gamma distribution, teammates correlated through a shared game-environment factor). <b>In-season, every sim on every
-    tab samples around the JS Weekly blend</b> (Clay prior shrunk toward actual 2026 PPG, prior worth ~5 games — beat pure
+    (gamma distribution, teammates correlated through a shared game-environment factor). <b>The standard in-season
+    simulation samples around the JS Weekly blend</b> (Clay prior shrunk toward actual 2026 PPG, prior worth ~5 games — beat pure
     Clay at every 2019–25 mid-season checkpoint); preseason the blend equals Clay identically.</div>
   <div class="bar">
+    <a class="own-link" href="wr-only.html">WR · Own sims</a>
     <select id="wk-week"></select>
     <select id="wk-scoring"><option value="half">Half PPR</option><option value="ppr">Full PPR</option><option value="std">Standard</option></select>
-    <label>Sims <input type="number" id="wk-sims" value="100" min="10" max="20000"></label>
+    <label>Sims <input type="number" id="wk-sims" value="1000" min="10" max="20000"></label>
     <button class="go" id="wk-run">RUN WEEK SIM</button>
-    <select id="wk-view"><option value="outcomes">Outcomes view</option><option value="stats">Median stat line</option><option value="compare">Clay vs JS Weekly</option><option value="lines">Model vs Lines</option></select>
+    <select id="wk-view" aria-label="Weekly view"><option value="outcomes">Outcomes view</option><option value="outlook">Risk &amp; future weeks</option><option value="receivers">WR role changes</option><option value="duel">WR corrected vs blend</option><option value="stats">Median stat line</option><option value="compare">Clay vs JS Weekly</option><option value="lines">Model vs Lines</option></select>
     <select id="wk-pos"><option>ALL</option><option>QB</option><option>RB</option><option>WR</option><option>TE</option><option>K</option><option>DST</option></select>
     <select id="wk-game" title="Filter every view to one game — pair with 'Median vs Lines' for that game's board"><option value="">All games</option></select>
     <input id="wk-search" placeholder="search player…">
   </div>
   <div class="note" id="wk-note"></div>
+  <section id="wk-wr-panel" class="hint" aria-label="Receiver role changes" hidden>
+    <div class="bar">
+      <label>WR signals <select id="wk-wr-filter"><option value="">All increases</option><option value="hold">Breakout watch</option><option value="fade">Temporary role risk</option><option value="watch">Uncertain</option><option value="absence">Recent WR absence</option><option value="first">First alerts</option></select></label>
+      <b id="wk-wr-count" aria-live="polite"></b>
+      <a href="preseason2027/research/2026-12-21/wr-review/weeks.html">Compare the sims by player</a>
+    </div>
+    <div>After a two-game increase, what are the chances the larger role lasts three team games? Breakout watch means above 60% to hold. Temporary role risk means at least 50% to fade. The remaining probability covers an intermediate role. These estimates leave rankings and simulated points unchanged.</div>
+    <div id="wk-wr-source"></div>
+  </section>
+  <section id="wk-duel-panel" class="hint" aria-label="WR forecast comparison" hidden>
+    <div class="bar">
+      <label>Receivers <select id="wk-duel-filter"><option value="">All forecasts</option><option value="pair">Paired</option><option value="lock">Locked pairs</option><option value="early">ADP 1–100</option><option value="late">ADP after 100</option><option value="missing">No ADP</option><option value="watch">Late WR watchlist</option><option value="q">Availability flag</option><option value="rise">Role increase</option></select></label>
+      <label>Grading <select id="wk-duel-grade"><option value="equal">Equal weight</option><option value="draft">Draft priority</option></select></label>
+      <b id="wk-duel-count" aria-live="polite"></b>
+      <a href="preseason2027/research/2026-12-21/wr-adaptive/results.html">Adaptive scores and weekly misses</a>
+      <a href="preseason2027/research/2026-12-21/wr-duel/results.html">Earlier backtest</a>
+    </div>
+    <div>Half PPR only. Every WR gets the same adaptive formula. Smaller roles lean toward the simulated median. Full or limited practice can restore some expected workload. The corrected mean and previous lineup score stay fixed for comparison. The blend uses 75% standard Sim Lab with available props and 25% Sleeper. Only locked pairs count toward the score.</div>
+    <div id="wk-duel-score"></div>
+    <div id="wk-duel-watch" hidden>The watchlist ranks the top fifth of later and unpriced WRs by opportunity. This estimate accounts for the chances of playing and drawing a target. It is a research signal for finding upside.</div>
+  </section>
+  <section id="wk-risk-panel" aria-label="Risk preference" hidden>
+    <div class="bar">
+      <label>Projection model
+        <select id="wk-model">
+          <option value="standard">Standard</option>
+          <option value="house">In-house only</option>
+          <option value="roles">In-house + role risk</option>
+        </select>
+      </label>
+      <span class="note" aria-live="polite" id="wk-model-note"></span>
+    </div>
+    <div class="bar">
+      <label for="wk-tilt"><b>Protect floor</b></label>
+      <input type="range" id="wk-tilt" min="-100" max="100" step="10" value="0" aria-label="Weekly ranking preference from floor to upside">
+      <b>Chase upside</b><output for="wk-tilt" id="wk-tilt-value" aria-live="polite">Mean only</output>
+      <button type="button" id="wk-reset">Reset to mean</button>
+    </div>
+    <div class="note" id="wk-risk-note"></div>
+    <div class="note">Rank moves are within position. The slider blends up to 50% of the 10th or 90th percentile into the ranking score. Mean points already include availability. Miss is the injury model’s chance of sitting out. A dash means no specific penalty. Future columns show projected points.</div>
+  </section>
   <div id="wk-table"></div>
 </div>
 
@@ -318,101 +383,109 @@
 </div>
 
 <!-- data (refresh with: python refresh_data.py) -->
-<script src="data/refresh_stamp.js?v=1797464534"></script>
-<script src="data/mike_clay_projections.js?v=1797464534"></script>
-<script src="data/player_weekly_sigma.js?v=1797464534"></script>
-<script src="data/betting_lines_2026.js?v=1797464534"></script>
-<script src="data/sim_future_totals.js?v=1797464534"></script>
-<script src="data/clay_team_grades_2026.js?v=1797464534"></script>
-<script src="data/sleeper_players.js?v=1797464534"></script>
-<script src="data/sleeper_meta.js?v=1797464534"></script>
-<script src="data/ridge_prior.js?v=1797464534"></script>
-<script src="data/jm_scores.js?v=1797464534"></script>
-<script src="data/sim_snaps.js?v=1797464534"></script>
-<script src="data/sim_routes.js?v=1797464534"></script>
-<script src="data/sim_weather.js?v=1797464534"></script>
-<script src="data/sim_practice.js?v=1797464534"></script>
-<script src="data/sim_injury_signals.js?v=1797464534"></script>
-<script src="data/sim_qb_switch.js?v=1797464534"></script>
-<script src="data/sim_news.js?v=1797464534"></script>
-<script src="data/sim_context.js?v=1797464534"></script>
-<script src="data/opp_prior_2026.js?v=1797464534"></script>
-<script src="data/learned_shadow_model.js?v=1797464534"></script>
-<script src="data/sim_depth.js?v=1797464534"></script>
-<script src="data/sim_depth_pool.js?v=1797464534"></script>
-<script src="data/sim_stat_shape.js?v=1797464534"></script>
-<script src="data/sim_2026.js?v=1797464534"></script>
-<script src="data/sim_actuals_2026.js?v=1797464534"></script>
-<script src="data/pace_2026.js?v=1797464534"></script>
-<script src="data/zones_2026.js?v=1797464534"></script>
-<script src="data/scheme_2026.js?v=1797464534"></script>
-<script src="data/scheme_backtest.js?v=1797464534"></script>
-<script src="data/fprr_backtest.js?v=1797464534"></script>
-<script src="data/def_avail_backtest.js?v=1797464534"></script>
-<script src="data/banged_up_backtest.js?v=1797464534"></script>
-<script src="data/age_exp_backtest.js?v=1797464534"></script>
-<script src="data/usage_context_backtest.js?v=1797464534"></script>
-<script src="data/role_change_backtest.js?v=1797464534"></script>
-<script src="data/opp_prior_backtest.js?v=1797464534"></script>
-<script src="data/opp_weekly_backtest.js?v=1797464534"></script>
-<script src="data/context_model_backtest.js?v=1797464534"></script>
-<script src="data/learned_combo_backtest.js?v=1797464534"></script>
-<script src="data/learned_shadow_tuning.js?v=1797464534"></script>
-<script src="data/layer_fixes_backtest.js?v=1797464534"></script>
-<script src="data/noclay_weekly_backtest.js?v=1797464534"></script>
-<script src="data/rookie_prior_backtest.js?v=1797464534"></script>
-<script src="data/rookie_depth_live.js?v=1797464534"></script>
-<script src="data/demoted_vets_backtest.js?v=1797464534"></script>
-<script src="data/nochart_vets_backtest.js?v=1797464534"></script>
-<script src="data/dropped_vets_backtest.js?v=1797464534"></script>
-<script src="data/week1_backtest.js?v=1797464534"></script>
-<script src="data/second_year_backtest.js?v=1797464534"></script>
-<script src="data/te_layer_backtest.js?v=1797464534"></script>
-<script src="data/pool_definition_backtest.js?v=1797464534"></script>
-<script src="data/noclay_pool_2026.js?v=1797464534"></script>
-<script src="data/corr_horizons.js?v=1797464534"></script>
-<script src="data/qb_vegas_backtest.js?v=1797464534"></script>
-<script src="data/rb_vegas_backtest.js?v=1797464534"></script>
-<script src="data/corr_advanced.js?v=1797464534"></script>
-<script src="data/pff_route_grade_backtest.js?v=1797464534"></script>
-<script src="data/te_route_grade_backtest.js?v=1797464534"></script>
-<script src="data/wr_curve_backtest.js?v=1797464534"></script>
-<script src="data/routes_volume_backtest.js?v=1797464534"></script>
-<script src="data/te_lowroute_backtest.js?v=1797464534"></script>
-<script src="data/wr_young_routes_backtest.js?v=1797464534"></script>
-<script src="data/wr_yr2_routes_backtest.js?v=1797464534"></script>
-<script src="data/wr_yr2_lowroutes_backtest.js?v=1797464534"></script>
-<script src="data/wr_lowgrade_boost_backtest.js?v=1797464534"></script>
-<script src="data/outliers_week.js?v=1797464534"></script>
-<script src="data/qd_shadow_backtest.js?v=1797464534"></script>
-<script src="data/vacated_shadow_backtest.js?v=1797464534"></script>
-<script src="data/clay_vs_shadow_research.js?v=1797464534"></script>
-<script src="data/beat_clay_backtest.js?v=1797464534"></script>
-<script src="data/season_long_backtest.js?v=1797464534"></script>
-<script src="data/learned_prior_weekly.js?v=1797464534"></script>
-<script src="data/risers_backtest.js?v=1797464534"></script>
-<script src="data/vacated_bump.js?v=1797464534"></script>
-<script src="data/top150_weighted.js?v=1797464534"></script>
-<script src="data/week1_usage.js?v=1797464534"></script>
-<script src="data/anchor_sweep.js?v=1797464534"></script>
-<script src="data/qb_compression.js?v=1797464534"></script>
-<script src="data/inseason_usage.js?v=1797464534"></script>
-<script src="data/matchup_rank.js?v=1797464534"></script>
-<script src="data/alignment_matchup.js?v=1797464534"></script>
-<script src="data/early_prior.js?v=1797464534"></script>
-<script src="data/band3160.js?v=1797464534"></script>
-<script src="data/vs_espn.js?v=1797464534"></script>
-<script src="data/live_candidate.js?v=1797464534"></script>
-<script src="data/evidence_clean.js?v=1797464534"></script>
-<script src="data/fantasy_playoffs.js?v=1797464534"></script>
-<script src="data/decayed_history.js?v=1797464534"></script>
-<script src="data/sim_tuning.js?v=1797464534"></script>
-<script src="data/sim_prior_health.js?v=1797464534"></script>
-<script src="data/sim_fpa_prior.js?v=1797464534"></script>
-<script src="data/yahoo_normalize.js?v=1797464534"></script>
+<script src="data/refresh_stamp.js?v=1798207677"></script>
+<script src="data/mike_clay_projections.js?v=1798207677"></script>
+<script src="data/player_weekly_sigma.js?v=1798207677"></script>
+<script src="data/betting_lines_2026.js?v=1798207677"></script>
+<script src="data/sim_future_totals.js?v=1798207677"></script>
+<script src="data/clay_team_grades_2026.js?v=1798207677"></script>
+<script src="data/sleeper_players.js?v=1798207677"></script>
+<script src="data/sleeper_meta.js?v=1798207677"></script>
+<script src="data/ridge_prior.js?v=1798207677"></script>
+<script src="data/jm_scores.js?v=1798207677"></script>
+<script src="data/sim_snaps.js?v=1798207677"></script>
+<script src="data/sim_routes.js?v=1798207677"></script>
+<script src="data/sim_weather.js?v=1798207677"></script>
+<script src="data/sim_practice.js?v=1798207677"></script>
+<script src="data/sim_injury_signals.js?v=1798207677"></script>
+<script src="data/sim_qb_switch.js?v=1798207677"></script>
+<script src="data/sim_news.js?v=1798207677"></script>
+<script src="data/sim_context.js?v=1798207677"></script>
+<script src="data/opp_prior_2026.js?v=1798207677"></script>
+<script src="data/learned_shadow_model.js?v=1798207677"></script>
+<script src="data/sim_depth.js?v=1798207677"></script>
+<script src="data/sim_depth_pool.js?v=1798207677"></script>
+<script src="data/sim_stat_shape.js?v=1798207677"></script>
+<script src="data/sim_2026.js?v=1798207677"></script>
+<script src="data/sim_actuals_2026.js?v=1798207677"></script>
+<script src="data/pace_2026.js?v=1798207677"></script>
+<script src="data/zones_2026.js?v=1798207677"></script>
+<script src="data/scheme_2026.js?v=1798207677"></script>
+<script src="data/scheme_backtest.js?v=1798207677"></script>
+<script src="data/fprr_backtest.js?v=1798207677"></script>
+<script src="data/def_avail_backtest.js?v=1798207677"></script>
+<script src="data/banged_up_backtest.js?v=1798207677"></script>
+<script src="data/age_exp_backtest.js?v=1798207677"></script>
+<script src="data/usage_context_backtest.js?v=1798207677"></script>
+<script src="data/role_change_backtest.js?v=1798207677"></script>
+<script src="data/opp_prior_backtest.js?v=1798207677"></script>
+<script src="data/opp_weekly_backtest.js?v=1798207677"></script>
+<script src="data/context_model_backtest.js?v=1798207677"></script>
+<script src="data/learned_combo_backtest.js?v=1798207677"></script>
+<script src="data/learned_shadow_tuning.js?v=1798207677"></script>
+<script src="data/layer_fixes_backtest.js?v=1798207677"></script>
+<script src="data/noclay_weekly_backtest.js?v=1798207677"></script>
+<script src="data/rookie_prior_backtest.js?v=1798207677"></script>
+<script src="data/rookie_depth_live.js?v=1798207677"></script>
+<script src="data/demoted_vets_backtest.js?v=1798207677"></script>
+<script src="data/nochart_vets_backtest.js?v=1798207677"></script>
+<script src="data/dropped_vets_backtest.js?v=1798207677"></script>
+<script src="data/week1_backtest.js?v=1798207677"></script>
+<script src="data/second_year_backtest.js?v=1798207677"></script>
+<script src="data/te_layer_backtest.js?v=1798207677"></script>
+<script src="data/pool_definition_backtest.js?v=1798207677"></script>
+<script src="data/noclay_pool_2026.js?v=1798207677"></script>
+<script src="data/corr_horizons.js?v=1798207677"></script>
+<script src="data/qb_vegas_backtest.js?v=1798207677"></script>
+<script src="data/rb_vegas_backtest.js?v=1798207677"></script>
+<script src="data/corr_advanced.js?v=1798207677"></script>
+<script src="data/pff_route_grade_backtest.js?v=1798207677"></script>
+<script src="data/te_route_grade_backtest.js?v=1798207677"></script>
+<script src="data/wr_curve_backtest.js?v=1798207677"></script>
+<script src="data/routes_volume_backtest.js?v=1798207677"></script>
+<script src="data/te_lowroute_backtest.js?v=1798207677"></script>
+<script src="data/wr_young_routes_backtest.js?v=1798207677"></script>
+<script src="data/wr_yr2_routes_backtest.js?v=1798207677"></script>
+<script src="data/wr_yr2_lowroutes_backtest.js?v=1798207677"></script>
+<script src="data/wr_lowgrade_boost_backtest.js?v=1798207677"></script>
+<script src="data/outliers_week.js?v=1798207677"></script>
+<script src="data/qd_shadow_backtest.js?v=1798207677"></script>
+<script src="data/vacated_shadow_backtest.js?v=1798207677"></script>
+<script src="data/clay_vs_shadow_research.js?v=1798207677"></script>
+<script src="data/beat_clay_backtest.js?v=1798207677"></script>
+<script src="data/season_long_backtest.js?v=1798207677"></script>
+<script src="data/learned_prior_weekly.js?v=1798207677"></script>
+<script src="data/risers_backtest.js?v=1798207677"></script>
+<script src="data/vacated_bump.js?v=1798207677"></script>
+<script src="data/top150_weighted.js?v=1798207677"></script>
+<script src="data/week1_usage.js?v=1798207677"></script>
+<script src="data/anchor_sweep.js?v=1798207677"></script>
+<script src="data/qb_compression.js?v=1798207677"></script>
+<script src="data/inseason_usage.js?v=1798207677"></script>
+<script src="data/matchup_rank.js?v=1798207677"></script>
+<script src="data/alignment_matchup.js?v=1798207677"></script>
+<script src="data/early_prior.js?v=1798207677"></script>
+<script src="data/band3160.js?v=1798207677"></script>
+<script src="data/vs_espn.js?v=1798207677"></script>
+<script src="data/live_candidate.js?v=1798207677"></script>
+<script src="data/evidence_clean.js?v=1798207677"></script>
+<script src="data/fantasy_playoffs.js?v=1798207677"></script>
+<script src="data/decayed_history.js?v=1798207677"></script>
+<script src="data/sim_tuning.js?v=1798207677"></script>
+<script src="data/sim_dst.js?v=1798207677"></script>
+<script src="data/sim_kickers.js?v=1798207677"></script>
+<script src="kicker_model.js?v=1798207677"></script>
+<script src="data/sim_prior_health.js?v=1798207677"></script>
+<script src="data/sim_fpa_prior.js?v=1798207677"></script>
+<script src="data/yahoo_normalize.js?v=1798207677"></script>
 <!-- app -->
-<script src="overrides.js?v=1797464534"></script>
-<script src="engine.js?v=1797464534"></script>
-<script src="app.js?v=1797464534"></script>
+<script src="overrides.js?v=1798207677"></script>
+<script src="data/sim_week_rates.js?v=1798207677"></script>
+<script src="data/sim_usage_check.js?v=1798207677"></script>
+<script src="data/sim_own_weekly.js?v=1798207677"></script>
+<script src="engine.js?v=1798207677"></script>
+<script src="data/sim_wr_signals.js?v=1798207677"></script>
+<script src="data/sim_wr_comparison.js?v=1798207677"></script>
+<script src="app.js?v=1798207677"></script>
 </body>
 </html>

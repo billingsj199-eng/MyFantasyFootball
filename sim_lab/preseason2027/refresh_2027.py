@@ -40,8 +40,13 @@ INPUTS = [
     ("2025 weekly depth charts (week-1 roles history)", os.path.join(CACHE, "depth_charts_2025.parquet"), "NOTHING scheduled (nflverse cache)", "manual"),
     ("win totals 2012-2025 (+2026 from frozen lines)", os.path.join(HERE, "data", "win_totals_2012_2025.csv"), "NOTHING (built once in preseason2027); 2027 totals not on disk", "manual"),
     ("2026 frozen preseason lines", os.path.join(SIMD, "preseason_lines_2026_frozen.js"), "frozen 2026-08-26 (by design)", "never"),
-    ("JM scores (2027 class)", os.path.join(SITE, "data", "jm_scores.json"),
-     "Task 'MFF 2027 List Refresh' (sim_lab/list_2027_refresh.ps1 -> scripts/pull_jm_scores.py, then this script); the Tuesday Dynasty SIM refresh runs the same export", "weekly (Tue)"),
+    ("JM scores (2027 class)", os.path.join(HERE, "data", "jm_scores.json"),
+     "Task 'MFF 2027 List Refresh' (private pull_board_jm.py using the live Prospect page scores and picks)", "weekly (Tue)"),
+    ("Historical veteran projections for Blend", os.path.join(HERE, "data", "a17_vet_rows.parquet"), "2015-25 replay", "frozen"),
+    ("Contract inputs for Blend", os.path.join(CACHE,"otc","historical_contracts.parquet"), "MFF Player Contracts", "check timestamp"),
+    ("Current terms and cap estimates", os.path.join(SITE,"data","d.js"), "MFF player cards", "check deal_at on board"),
+    ("Recovery flags", os.path.join(SITE,"data","injury_updates.js"), "Sleeper injury refresh", "check health_at on board"),
+    ("Age and historical absences", os.path.join(HERE,"data","games_model_rows.parquet"), "2015-25 replay", "frozen"),
     ("college stats (devy)", os.path.join(SITE, "data", "college_stats_devy.js"), "Task 'MFF Devy Weekly Refresh' (weekly_devy_refresh.ps1 -> refresh_devy_stats.py)", "weekly (Mon)"),
     ("combine / prospect data", os.path.join(SITE, "data", "combine_data.js"), "Task 'MFF Devy Weekly Refresh'", "weekly (Mon)"),
     ("consensus mock (inside JM)", os.path.join(SITE, "data", "draft_proj.js"), "Task 'MFF Devy Weekly Refresh' (pull_draft_boards.py; its mock CSVs are saved by hand in Chrome and dropped after 10 days)", "weekly, needs hand-saved CSVs"),
@@ -181,7 +186,7 @@ def main():
     for f in OUTFILES:
         if os.path.exists(os.path.join(OUT, f)): shutil.copy2(os.path.join(OUT, f), os.path.join(keep, f))
     env = dict(os.environ, PRE27_LAST_WK=str(week))
-    for step in (["output_rankings.py"], ["sf_view_a10.py"], ["a15_rookies.py", "insert"]):
+    for step in (["output_rankings.py"], ["sf_view_a10.py"], ["a15_rookies.py", "insert"], ["board_blend.py"]):
         r = subprocess.run([PY, os.path.join(HERE, step[0])] + step[1:], cwd=HERE, env=env, capture_output=True, text=True)
         if r.returncode != 0:
             for f in OUTFILES:
@@ -199,12 +204,35 @@ def main():
     os.makedirs(sd)
     for f in OUTFILES:
         if os.path.exists(os.path.join(OUT, f)): shutil.copy2(os.path.join(OUT, f), os.path.join(sd, f))
-    manifest = {"stamp": os.path.basename(sd), "as_of_week": week, "stage": st_lines, "missing": missing,
+    board_stage = str(cur.board_stage.iloc[0])
+    shutil.copy2(os.path.join(HERE,"data","jm_scores.json"),sd)
+    archive = os.path.join(OUT, "stages", board_stage)
+    os.makedirs(archive, exist_ok=True)
+    for file in (LIST27, MD27, os.path.join(HERE,"data","jm_scores.json")):
+        shutil.copy2(file,archive)
+    manifest = {"stamp": os.path.basename(sd), "as_of_week": week, "board_stage": board_stage, "stage": st_lines, "missing": missing,
                 "inputs": [{"label": l, "path": p, "modified": m.isoformat(timespec="minutes") if m else None, "sha1": h, "status": s} for l, p, m, h, w_, hw, s in inv]}
     json.dump(manifest, open(os.path.join(sd, "manifest.json"), "w", encoding="utf-8"), indent=1)
     clp = os.path.join(OUT, "changelog", os.path.basename(sd) + ".md")
     open(clp, "w", encoding="utf-8").write(f"# Change log {os.path.basename(sd)} vs {snaps[-1] if snaps else '(none)'}\n\n" + "\n".join(cl) + "\n")
     # status / header
+    # Keep the optional, private price comparison separate from the rankings and upload.
+    if not ndup:
+        try:
+            from draft_targets import render
+            count = render(LIST27, os.path.join(OUT, "2027_draft_targets.html"))
+            status += [f"Updated the local draft price tool with {count} RB/WR profiles.", ""]
+        except Exception as exc:
+            status += [f"Warning — local draft price tool was not refreshed ({exc}).", ""]
+    if not ndup and board_stage == 'pre_fa' and 15 <= week <= 18:
+        try:
+            from december_model import build as build_december
+            if not cur.through_week.eq(week).all():
+                raise ValueError('The board and refresh cutoffs disagree')
+            comparison = build_december(cur)
+            status += [f"Local 2027 score and tier comparison updated for {len(comparison)} players.", ""]
+        except Exception as exc:
+            status += [f"Warning — local December comparison was not refreshed ({exc}).", ""]
     status += ["## Stage", ""] + [f"- {x}" for x in st_lines] + [f"- 2026 data through week {week} (pbp games per week {got}; scheduled {sched})", "",
                "## Still missing", ""] + [f"- {x}" for x in missing] + ["", "## Inputs used (date on disk, fingerprint)", "",
                "| input | modified | age (days) | sha1 | refreshed by | cadence |", "|---|---|---|---|---|---|"]
@@ -212,7 +240,7 @@ def main():
         status.append(f"| {l} | {m:%Y-%m-%d %H:%M} | {(now - m).days} | {h} | {w_} | {hw} |")
     stale = [l for l, p, m, h, w_, hw, s in inv if "NOTHING" in w_]
     status += ["", f"**Not refreshed by any scheduled job: {', '.join(stale)}.** These stop the list from really updating until someone re-pulls them.",
-               "- schedules_games.csv has 2026 final scores only through week 6, so the 2026 work data has no team-game rows for weeks 7+ (see A15).",
+               "- Missing schedule scores are filled from play-by-play after checking all game IDs, weeks and final scores.",
                "", "## Sanity", ""] + [f"- {x}" for x in san] + ["", f"## Change log ({nchg} entries) - full list: output/changelog/{os.path.basename(sd)}.md", ""] + cl[:40]
     open(os.path.join(OUT, "2027_refresh_status.md"), "w", encoding="utf-8").write("\n".join(status) + "\n")
     md = open(MD27, encoding="utf-8").read()
@@ -220,6 +248,8 @@ def main():
            f"Inputs and stale sources: output/2027_refresh_status.md.\n\n")
     open(MD27, "w", encoding="utf-8").write(hdr + md)
     shutil.copy2(MD27, os.path.join(sd, "2027_inhouse_early.md"))
+    shutil.copy2(MD27,archive)
+    shutil.copy2(os.path.join(sd,"manifest.json"),archive)
     print("\n".join(status[:12])); print(f"snapshot {sd}\nchange log {clp} ({nchg} entries): " + cl[0])
     if ndup: sys.exit(4)
 

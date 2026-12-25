@@ -1,0 +1,36 @@
+[2026-12-24 10:59:09] dynasty-sim: Wrote 1728 JM scores -> data/jm_scores.json
+[2026-12-24 11:00:02] dynasty-sim: 2026 valuation after week 15 (year-0 share 0.17)
+fill-in fold: 197 players with fill-in games (x0.25)
+1qb_ppr: 939 players valued
+sf_ppr: 939 players valued
+1qb_half: 939 players valued
+sf_half: 939 players valued
+1qb_std: 939 players valued
+sf_std: 939 players valued
+1qb_ppr_tep0.5: 191 players valued
+sf_ppr_tep0.5: 191 players valued
+1qb_half_tep0.5: 191 players valued
+sf_half_tep0.5: 191 players valued
+1qb_std_tep0.5: 191 players valued
+sf_std_tep0.5: 191 players valued
+1qb_ppr_tep1: 191 players valued
+sf_ppr_tep1: 191 players valued
+1qb_half_tep1: 191 players valued
+sf_half_tep1: 191 players valued
+1qb_std_tep1: 191 players valued
+sf_std_tep1: 191 players valued
+RB receiving tilt: 55 RBs with 2025 YAC per route (mu 1.07, sd 0.42)
+film flags: 16 players (qualifiers {'WR': 135, 'TE': 53, 'RB': 73})
+man-coverage flags: 28; RB fade flags: 17
+new dynasty models mixed in: {'made': '2026-12-24 10:19', 'through': 15, 'share': 0.5, 'n': 282, 'rest': 0.5, 'nRest': 622}
+wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\dynasty_sim_2026.js: 939 players, 825 KB
+--- 1qb_ppr top 15: Jahmyr Gibbs 482, Jaxon Smith-Njigba 482, Puka Nacua 410, Ashton Jeanty 406, Ja'Marr Chase 390, Tetairoa McMillan 382, Amon-Ra St. Brown 366, Bijan Robinson 356, CeeDee Lamb 340, Carnell Tate 338, Zay Flowers 330, Drake London 326, Chris Olave 314, George Pickens 298, Malik Nabers 294
+--- 1qb_half top 15: Jahmyr Gibbs 428, Jaxon Smith-Njigba 405, Puka Nacua 352, Ashton Jeanty 346, Ja'Marr Chase 326, Bijan Robinson 324, Tetairoa McMillan 324, Amon-Ra St. Brown 302, CeeDee Lamb 288, Carnell Tate 281, Josh Allen 270, Drake London 267, Kenneth Walker III 262, Zay Flowers 258, Chris Olave 256
+--- 1qb_std top 15: Jahmyr Gibbs 363, Jaxon Smith-Njigba 331, Bijan Robinson 288, Ashton Jeanty 286, Puka Nacua 276, Josh Allen 269, Ja'Marr Chase 262, Tetairoa McMillan 260, Kenneth Walker III 234, Carnell Tate 232, Amon-Ra St. Brown 227, CeeDee Lamb 222, James Cook 208, Christian Watson 204, Zay Flowers 204
+--- sf_ppr top 15: Josh Allen 550, Jahmyr Gibbs 482, Jaxon Smith-Njigba 482, Puka Nacua 410, Ashton Jeanty 406, Caleb Williams 399, Brock Purdy 399, Ja'Marr Chase 390, Tetairoa McMillan 382, Jordan Love 372, Trevor Lawrence 372, Amon-Ra St. Brown 366, Dak Prescott 364, Jared Goff 362, Bijan Robinson 356
+--- TEs 1qb_ppr: Brock Bowers 208, Trey McBride 202, Harold Fannin 163, Tyler Warren 102, Kenyon Sadiq 91, Isaiah Likely 84
+--- TEs 1qb_ppr_tep0.5: Brock Bowers 249, Trey McBride 244, Harold Fannin 192, Tyler Warren 122, Colston Loveland 106, Kenyon Sadiq 105
+--- TEs 1qb_ppr_tep1: Brock Bowers 290, Trey McBride 288, Harold Fannin 226, Tyler Warren 148, Colston Loveland 130, Kenyon Sadiq 120
+[2026-12-24 11:00:02] dynasty-sim: built in 53s -> E:\MyFantasyFootball\MyFantasyFootball Files\data\dynasty_sim_2026.js
+[2026-12-24 11:00:03] dynasty-sim: wrote E:\MyFantasyFootball\MyFantasyFootball Files\data\dynasty_sim_history.js: 15 weeks, 954 entries, 355 KB
+[2026-12-24 11:00:11] dynasty-sim: committed + pushed

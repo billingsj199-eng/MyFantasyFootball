@@ -83,14 +83,43 @@ global.window = global;
   'data/sim_actuals_2026.js',
   'data/pace_2026.js',
   'data/sim_tuning.js',
+  'data/sim_dst.js',
+  'data/sim_kickers.js',
+  'kicker_model.js',
   'data/sim_prior_health.js',
   'data/sim_fpa_prior.js',   // last season's FPA by position (refresh_data.py) - QB opportunity leg opponent prior (2026-10-27)
   'overrides.js',
+  'data/sim_own_weekly.js',   // new weekly model (2026-12-23); optional, without it the engine runs as before
   'engine.js'
 ].forEach(f => {
+  if (f === 'data/sim_own_weekly.js' && !fs.existsSync(path.join(__dirname, f))) return;
+  if (f === 'data/sim_dst.js' && !fs.existsSync(path.join(__dirname, f))) {
+    console.warn('D/ST matchup file unavailable, using opponent totals only');
+    return;
+  }
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), { filename: f });
 });
 const E = global.SimEngine;
+
+// Separate expected event counts for the matchup view. The points forecast
+// already prices the matchup, so these never enter means, VOR or simulations.
+// Poisson fits from opponent/inputs.csv, 3,998 defense-games in 2018–25.
+// Model "rates" in opp_components.py, L2 500/500/700, on the original scale.
+function dstEventsForGame(team, wk, slot) {
+  const profiles = global.SIM_DST_MATCHUPS;
+  if (profiles?.season !== SEASON || !slot || slot.bye) return null;
+  const prior = profiles.weeks[Math.min(wk, profiles.through + 1)];
+  const offense = prior?.[slot.opp], defense = prior?.[team];
+  if (!offense || !defense || !Number.isFinite(offense[4])) return null;
+  const x = [1, slot.oppImplied, slot.implied - slot.oppImplied, Number(slot.home),
+    offense[0] - offense[4], defense[2], defense[3], offense[4], offense[1]];
+  if (!x.every(Number.isFinite)) return null;
+  const count = beta => Math.exp(beta.reduce((sum, b, i) => sum + b * x[i], 0));
+  const sacks = count([1.2567567867, -0.0169720843, 0.0051205357, -0.0093883915, 0.1228978771, 0.0600792465, -0.0131516587, 0.3045529647, 0.085411717]);
+  const picks = count([-0.0991617088, -0.0067395293, 0.0125711155, -0.0308667313, 0.1619222653, -0.0199241542, 0.2603945455, -0.1558718409, 0.0401965002]);
+  const recoveries = count([-0.5688429556, -0.003750389, 0.0058551662, -0.0092937449, 0.1046444346, 0.0592141960, 0.1594372087, -0.0116621255, 0.0335624531]);
+  return {opp: slot.opp, sacks: +sacks.toFixed(5), takeaways: +(picks + recoveries).toFixed(5)};
+}
 if (!E) { console.error('SimEngine failed to load'); process.exit(1); }
 
 // ---------- kickoff times (ESPN scoreboard, cached 24h) ----------
@@ -165,7 +194,26 @@ function kickoffMs(kicks, wk, tm) {
     currentWeek = wk;
   }
   console.log('season started:', seasonStarted, '| current week:', currentWeek, '| sims:', SIMS);
+  const kData = global.SIM_KICKERS_2026;
+  if (!global.KickerSim || kData?.season !== SEASON) throw Error('Missing kicker model or inputs');
+  console.log('K weights', global.KickerSim.weights, '| history through week', kData.through);
+  if (kData.through < currentWeek - 1) console.warn('K: waiting on completed play-by-play through week ' + (currentWeek - 1));
 
+  // Never carry a one-game promotion into another week.
+  const depth = global.SIM_DEPTH_2026 || {};
+  const weeklyKickers = depth.weeklyKickers?.week === currentWeek
+    ? depth.weeklyKickers : {week: currentWeek, teams: {}};
+  // previous state for the freeze merge
+  let prev = null;
+  try { prev = JSON.parse(fs.readFileSync(OUT_JSON, 'utf8')); } catch (_) {}
+  // Refresh and export can straddle kickoff. Freeze the identity along with the score.
+  const lockedK = prev?.weeklyKickers?.week === currentWeek ? prev.weeklyKickers.teams : {};
+  for (const tm of new Set([...Object.keys(weeklyKickers.teams), ...Object.keys(lockedK)])) {
+    if (now < kickoffMs(kicks, currentWeek, tm)) continue;
+    if (lockedK[tm]) weeklyKickers.teams[tm] = lockedK[tm];
+    else delete weeklyKickers.teams[tm];
+  }
+  depth.weeklyKickers = weeklyKickers;
   const schedule = E.buildSchedule();
   const players = E.buildPlayers(schedule);
   const scH = E.PRESETS.half, scP = E.PRESETS.ppr, scS = E.PRESETS.std;
@@ -178,6 +226,44 @@ function kickoffMs(kicks, wk, tm) {
   // P-20261014-2 (2026-10-14): the engine's out-unconfirmed tiers need each team's kickoff and this run's clock
   global.SIM_KICKOFFS_2026 = kicks; global.SIM_NOW_MS = now;
   const injState = E.applyInSeasonInjuries(players, currentWeek, { active: injActive });
+  // Capture the real lineup before running any hypothetical injury scenarios.
+  const weeklySkills = {week: currentWeek, teams: {}};
+  const skillTeam = tm => weeklySkills.teams[tm] ||= {out:[], moves:{}};
+  for (const [n,tm] of Object.entries(injState.skillOut || {})) skillTeam(tm).out.push(n);
+  for (const [n,r] of Object.entries(injState.skillMoves || {})) skillTeam(r.tm).moves[n] = r.names;
+  const savedSkills = prev?.weeklySkills?.week === currentWeek ? prev.weeklySkills.teams : {};
+  for (const tm of new Set([...Object.keys(weeklySkills.teams), ...Object.keys(savedSkills)])) {
+    if (now < kickoffMs(kicks, currentWeek, tm)) continue;
+    if (savedSkills[tm]) weeklySkills.teams[tm] = savedSkills[tm];
+    else delete weeklySkills.teams[tm];
+  }
+  const weeklyQBs = {week: currentWeek, teams: {...injState.weeklyQBs}};
+  const lockedQB = prev?.weeklyQBs?.week === currentWeek ? prev.weeklyQBs.teams : {};
+  for (const tm of new Set([...Object.keys(weeklyQBs.teams), ...Object.keys(lockedQB)])) {
+    if (now < kickoffMs(kicks, currentWeek, tm)) continue;
+    if (lockedQB[tm]) weeklyQBs.teams[tm] = lockedQB[tm];
+    else delete weeklyQBs.teams[tm];
+  }
+  // --state <file> (2026-12-23): this engine's own half for the current week (no new model, no Sleeper lean). Input for the new
+  // weekly model (preseason2027/best2027/code/wk_live.py). Writes that one file and stops.
+  const STATE_OUT = argOf('--state', null);
+  if (STATE_OUT) {
+    global.SIM_OWN_MODEL = false; global.SIM_WEEK_REFERENCE = false;
+    const rows = [];
+    players.list.forEach(p => {
+      if (p.isDST || !/^(QB|RB|WR|TE)$/.test(p.pos)) return;
+      const q = weeklyQBs.teams[p.tm], ch = q && q.out === p.name ? 0 : Math.min(1, E.injAdj(p, currentWeek));
+      const v = [scH, scP, scS].map(sc => { const wp = ch > 0 ? E.weeklyProjection(p, currentWeek, sc, schedule) : null; return wp ? +E.effMean(wp).toFixed(4) : 0; });
+      rows.push([p.name, p.norm, p.pos, p.tm, +ch.toFixed(4), ...v]);
+    });
+    fs.writeFileSync(STATE_OUT, JSON.stringify({ week: currentWeek, at: new Date(now).toISOString(), rows }));
+    console.log('state: week ' + currentWeek + ', ' + rows.length + ' players');
+    return;
+  }
+  {
+    const n = players.list.filter(p => { const wp = p.isDST ? null : E.weeklyProjection(p, currentWeek, scH, schedule); return wp && wp.own; }).length;
+    console.log('new weekly model: ' + (n ? n + ' players, numbers from ' + global.SIM_OWN_WEEKLY.updated : 'NOT IN USE for week ' + currentWeek + ' (no fresh numbers), current engine only'));
+  }
   if (injState.zeros.length) console.log('in-season injury layer (wk ' + currentWeek + ', active ' + injActive + '):', injState.zeros.map(z => z.name + ' wk' + z.from + '-' + z.to + (z.mult ? ' x' + z.mult : '') + ' [' + z.src + ']').join('; '));
   else console.log('in-season injury layer: ' + (injActive ? 'no designations' : 'inactive until ' + new Date(wkFirstKick - 4 * 24 * 3600 * 1000).toISOString()));
 
@@ -195,7 +281,7 @@ function kickoffMs(kicks, wk, tm) {
     let c = { rows: 0, blend: 0, shadow: 0, vol: 0, health: 0, hurt: 0, teUse: 0, wrUse: 0, peck: 0, line: 0, rate: 0 };
     players.list.forEach(p => { if (p.isDST) return; const wp = E.weeklyProjection(p, currentWeek, scH, schedule); if (!wp || !(E.effMean(wp) >= 2)) return;
       c.rows++; if (wp.bb) c.blend++; if (wp.ncMean != null) c.shadow++; if (wp.vol != null && Math.abs(wp.vol - 1) > 0.005) c.vol++; if (wp.health > 0) c.health++;
-      if (wp.use && wp.use.hurtG > 0) c.hurt++; if (wp.use && p.pos === 'TE') c.teUse++; if (wp.use && p.pos === 'WR') c.wrUse++; if (wp.peck != null && wp.peck !== 1) c.peck++;
+      if (wp.use && wp.use.hurtG > 0) c.hurt++; if (wp.teWorkload) c.teUse++; if (wp.bb && /\+xfp/.test(wp.ncSrc || '') && p.pos === 'WR') c.wrUse++; if (wp.peck != null && wp.peck !== 1) c.peck++;
       if (wp.propSrc === 'line') c.line++; else if (wp.propSrc === 'rate') c.rate++; });
     console.log(`PREFLIGHT week ${currentWeek}: rows ${c.rows} | base blend on ${c.blend} (shadow available ${c.shadow}) | volume mult on ${c.vol} (teams with vol ${volTeams}/${teams.length}) | health lift ${c.health} (file p ${phP}, h ${phH}) | hurt-usage games ${c.hurt} (practice weeks ${pracWeeks.join(',') || 'none'}, snaps ${snapsN}, xFP ${xfpN}, routes ${routesN}) | usage WR ${c.wrUse} TE ${c.teUse} | peck ${c.peck} | lines ${c.line} rate ${c.rate}` + (kills.length ? ` | KILL SWITCHES SET: ${kills.join(', ')}` : ''));
     if (c.rows && !c.blend) warn.push('base blend inactive (no bb on any row)'); if (c.shadow < c.rows * 0.5) warn.push(`shadow on only ${c.shadow} of ${c.rows} rows`);
@@ -207,11 +293,10 @@ function kickoffMs(kicks, wk, tm) {
     if (!warn.length) console.log('PREFLIGHT OK');
   } catch (e) { console.log('PREFLIGHT failed: ' + (e && e.message)); }
 
-  // previous state for the freeze merge
-  let prev = null;
-  try { prev = JSON.parse(fs.readFileSync(OUT_JSON, 'utf8')); } catch (_) {}
-
   const weeksOut = {};
+  // Weekly D/ST rankings use these means only to order equal one-decimal rows.
+  const dstMeans = {};
+  const dstEvents = {};
   const teamOf = {};
   const round1 = v => Math.round(v * 10) / 10;
   // Sim season PPG per format: mean of the player's weekly sim means across
@@ -271,6 +356,11 @@ function kickoffMs(kicks, wk, tm) {
     pool.forEach((r, i) => {
       const key = r.p.isDST ? 'DST_' + r.p.tm : r.p.name;
       teamOf[key] = r.p.tm;
+      if (r.p.isDST) {
+        (dstMeans[wk] ||= {})[r.p.tm] = r.mH * r.adj;
+        const counts = dstEventsForGame(r.p.tm, wk, r.wpH.slot);
+        if (counts) (dstEvents[wk] ||= {})[r.p.tm] = counts;
+      }
       // REST-OF-SEASON only (Jack's spec): in week 5 the PPG is the mean of
       // weeks 5-18, not the games already played. Preseason = all weeks.
       if (wk >= currentWeek) {
@@ -291,8 +381,10 @@ function kickoffMs(kicks, wk, tm) {
           if (a[s] <= lo) bustN++;
         }
       }
+      // Keep close kicker ranks distinct. The site still displays one decimal.
+      const format = r.wpH.kick ? v => +v.toFixed(5) : round1;
       rows[key] = [
-        round1(r.mH * r.adj), round1(r.mP * r.adj), round1(r.mS * r.adj),
+        format(r.mH * r.adj), format(r.mP * r.adj), format(r.mS * r.adj),
         Math.round(100 * boomN / SIMS), Math.round(100 * bustN / SIMS)
       ];
     });
@@ -308,13 +400,53 @@ function kickoffMs(kicks, wk, tm) {
         if (now >= kickoffMs(kicks, wk, tm)) {
           rows[key] = prevRows[key];
           teamOf[key] = tm;
+          if (key.startsWith('DST_')) {
+            const locked = prev.dstMeans?.[wk]?.[tm];
+            if (Number.isFinite(locked)) (dstMeans[wk] ||= {})[tm] = locked;
+            else if (dstMeans[wk]) delete dstMeans[wk][tm];
+            const lockedCounts = prev.dstEvents?.[wk]?.[tm];
+            if (lockedCounts) (dstEvents[wk] ||= {})[tm] = lockedCounts;
+            else if (dstEvents[wk]) delete dstEvents[wk][tm];
+          }
           frozen++;
         }
       });
       if (frozen) console.log('wk ' + wk + ': ' + frozen + ' rows frozen (games started)');
     }
 
+    if (wk === currentWeek) {
+      for (const [tm, lineup] of Object.entries(weeklySkills.teams)) {
+        if (now >= kickoffMs(kicks, wk, tm)) continue;
+        for (const name of lineup.out) {
+          if (teamOf[name] !== tm || rows[name]?.[0] !== 0)
+            throw Error('Invalid weekly injury row: ' + tm + ' ' + name);
+        }
+        for (const [name, subs] of Object.entries(lineup.moves)) {
+          lineup.moves[name] = subs.filter(n => teamOf[n] === tm && rows[n]?.[0] > 0);
+          if (!lineup.moves[name].length) delete lineup.moves[name];
+        }
+      }
+      for (const [tm, {name, out}] of Object.entries(weeklyQBs.teams)) {
+        if (now >= kickoffMs(kicks, wk, tm)) continue;
+        if (!out || name === out || teamOf[out] !== tm || (name && (!(rows[name]?.[0] > 0) || teamOf[name] !== tm)))
+          throw Error('Invalid weekly QB replacement for ' + tm + ': ' + out + ' -> ' + name);
+        rows[out] = [0, 0, 0, null, null];
+        if (name) console.log('QB: ' + tm + ' ' + out + ' -> ' + name);
+        else console.warn('QB: ' + tm + ' ' + out + ' ruled out, replacement pending');
+      }
+      for (const [tm, change] of Object.entries(weeklyKickers.teams)) {
+        const {name, out} = change;
+        if (!out || name === out) throw Error('Invalid weekly kicker change for ' + tm);
+        rows[out] = [0, 0, 0, null, null];
+        teamOf[out] = tm;
+        if (name && (!(rows[name]?.[0] > 0) || teamOf[name] !== tm))
+          throw Error('Missing replacement kicker projection for ' + tm + ': ' + name);
+        if (!name) console.warn('K: ' + tm + ' ' + out + ' ruled out, replacement pending');
+      }
+    }
     weeksOut[wk] = rows;
+    if (dstMeans[wk] && !Object.keys(dstMeans[wk]).length) delete dstMeans[wk];
+    if (dstEvents[wk] && !Object.keys(dstEvents[wk]).length) delete dstEvents[wk];
     if (wk === 1 || wk === WEEKS) console.log('wk ' + wk + ': ' + Object.keys(rows).length + ' players');
   }
 
@@ -334,15 +466,22 @@ function kickoffMs(kicks, wk, tm) {
       return [h ? E.effMean(h) : 0, pp ? E.effMean(pp) : 0, st ? E.effMean(st) : 0];
     };
     // candidates from the shared engine rule (E.qsCandidates - the Sim Lab page uses the same one)
-    const QC = E.qsCandidates(players, currentWeek, schedule, { skipTeam: tm => now >= kickoffMs(kicks, currentWeek, tm), restore: { active: true } });
-    const byTm = QC.byTm;
+    const skipTeam = tm => now >= kickoffMs(kicks, currentWeek, tm);
+    const byTm = E.qsCandidates(players, currentWeek, schedule, { skipTeam, restore: { active: true } }).byTm;
+    // SETTLED (2026-12-25, Jack: "we either have them at 0 for out or what their projection is if they play"): a player with
+    // in-between odds on no questionable list is in or out in every run too (E.settledForce). His teammates used to keep a mix of
+    // both: Jacoby Brissett read 14.0 while Lamar Jackson, on IR, still counted for 25%. st = 1: nobody in the team's runs
+    // carries his own odds, so the site shows the numbers as they are.
+    const settled = E.settledForce(players, currentWeek, injState, byTm, { skipTeam });
+    players.list.forEach(p => { if (settled[p.name]) byTm[p.tm] ||= []; });
+    if (Object.keys(settled).length) console.log('settled for the runs: ' + Object.entries(settled).map(([n, s]) => n + ' ' + s).join(', '));
     if (Object.keys(byTm).length) {
       const tms = Object.keys(byTm), maxK = Math.max(0, ...tms.map(t => byTm[t].length));
       const vals = {};   // tm -> name -> [mask][3]
       const bbs = {};    // tm -> name -> [mask] = [boom%, bust%] | null (scenario sims)
       const QS_SIMS = SIMS;
       for (let m = 0; m < (1 << maxK); m++) {
-        const force = {}, live = [];
+        const force = { ...settled }, live = [];
         tms.forEach(t => { const qs = byTm[t]; if (m >= (1 << qs.length)) return; live.push(t); qs.forEach((q, i) => { force[q.name] = (m >> i) & 1 ? 'out' : 'in'; }); });
         E.applyInSeasonInjuries(players, currentWeek, { active: true, force });
         live.forEach(t => {
@@ -387,18 +526,26 @@ function kickoffMs(kicks, wk, tm) {
           }
           let lo = 1e9, hi = -1e9;
           for (let m = 0; m < n; m++) { lo = Math.min(lo, a[m][0]); hi = Math.max(hi, a[m][0]); }
-          if (hi < 1 || hi - lo < 0.15) return;   // nothing moves (or a deep reserve) - the weekly row stands
+          const base = (weeksOut[currentWeek][nm] || [0])[0];
+          if (hi < 1 || (hi - lo < 0.15 && Math.abs(a[0][0] - base) < 0.15)) return;   // nothing moves (or a deep reserve) - the weekly row stands
           const flat = []; for (let m = 0; m < n; m++) flat.push(round1(a[m][0]), round1(a[m][1]), round1(a[m][2]));
           v[nm] = flat;
           const bq = (bbs[t] || {})[nm] || [], fb = [];
           for (let m = 0; m < n; m++) { const x = bq[m]; fb.push(x ? x[0] : null, x ? x[1] : null); }
           bbv[nm] = fb;
         });
-        if (Object.keys(v).length) qsOut.teams[t] = { q: qs.map(q => q.name), v, bb: bbv };
+        if (Object.keys(v).length) qsOut.teams[t] = { q: qs.map(q => q.name), v, bb: bbv, st: 1 };
       });
       console.log('questionable scenarios wk ' + currentWeek + ': ' + Object.keys(qsOut.teams).map(t => t + ' [' + qsOut.teams[t].q.join(', ') + '] ' + Object.keys(qsOut.teams[t].v).length + ' rows').join('; '));
     } else console.log('questionable scenarios: no candidates');
   } catch (e) { console.log('questionable scenarios failed: ' + (e && e.stack || e)); qsOut.teams = {}; }
+  // The site displays the selected lineup's points and boom/bust on top
+  // of weeks[wk]. Keep those inputs with the frozen base rows until rollover.
+  if (prev?.currentWeek === currentWeek && prev.qs?.wk === currentWeek) {
+    for (const [tm, scenarios] of Object.entries(prev.qs.teams || {})) {
+      if (now >= kickoffMs(kicks, currentWeek, tm)) qsOut.teams[tm] = scenarios;
+    }
+  }
   // ---------- SEASON SCENARIOS (2026-10-09, Jack) ----------
   // "Season sims in and out for very weird situations like the Packers backfield so we can see Lloyd with and without Jacobs."
   // overrides.js SEASON_SCENARIOS lists the players; each gets two full rest-of-season worlds through the same injury layer
@@ -539,9 +686,46 @@ function kickoffMs(kicks, wk, tm) {
         console.log('ros-lock wk ' + lwk + ': ' + rp.length + ' players, weeks ' + (lwk + 1) + '-' + WEEKS + ' -> ' + path.basename(rosPath));
       }
     } catch (e) { console.warn('ros-lock skipped: ' + e.message); }
+    // Keep a private, deterministic pregame comparison even if the scheduled
+    // 75-minute lock is missed. Never replace an official lock or site data.
+    // Test clocks and custom repos must explicitly supply their own snapdir.
+    const privateRun = !NOW_OVERRIDE && path.resolve(REPO) === path.resolve(__dirname, '../MyFantasyFootball Files')
+      && path.resolve(snapDir) === path.resolve(__dirname, 'data/snapshots');
+    const auditDir = privateRun ? path.resolve(__dirname,'../_archive/usage_pairs') :
+      path.resolve(snapDir) !== path.resolve(__dirname,'data/snapshots') ? path.join(snapDir,'usage_pairs') : null;
+    let auditRows;
+    if (auditDir && injActive) {
+      try {
+        // Forecast and component means are exact. Sampled points are not stored here.
+        auditRows = E.simWeek({week:lwk, sims:todo.length ? snap.sims || 2000 : 1, scoring:scH,
+          schedule, players, seed:20261000+lwk, outlook:todo.length ? 'snapshot' : false, usageAudit:true});
+        const stamp = NOW_OVERRIDE ? now : Date.now();
+        const auditFile = path.join(auditDir,'paired_w'+lwk+'.json');
+        const audit = fs.existsSync(auditFile) ? JSON.parse(fs.readFileSync(auditFile,'utf8')) :
+          {season:SEASON,week:lwk,preset:'half',teams:{}};
+        if (audit.season!==SEASON || audit.week!==lwk) throw new Error('Wrong pregame archive');
+        const teams = {};
+        for (const r of auditRows) {
+          const p = r.player, kickoff = Date.parse(kicks[lwk]?.[p.tm]);
+          if (!/^(QB|WR|RB|TE)$/.test(p.pos) || !(stamp < kickoff) || !(r.forecast>=2)) continue;
+          (teams[p.tm] ||= []).push({name:p.name,tm:p.tm,pos:p.pos,lockedAt:new Date(stamp).toISOString(),
+            forecast:+r.forecast.toFixed(5),comps:r.comps,usagePair:r.usagePair,backup:true});
+        }
+        for (const [tm,rows] of Object.entries(teams)) {
+          if (!audit.teams[tm] || Date.parse(audit.teams[tm][0].lockedAt)<stamp) audit.teams[tm]=rows;
+        }
+        if (Object.keys(teams).length) {
+          fs.mkdirSync(auditDir,{recursive:true});
+          const tmp=auditFile+'.'+process.pid+'.tmp';
+          fs.writeFileSync(tmp,JSON.stringify(audit));
+          fs.renameSync(tmp,auditFile);
+        }
+      } catch(e) { console.warn('Pregame comparison backup skipped: '+e.message); }
+    }
     if (todo.length) {
       const lockSc = E.PRESETS[snap.preset] || scH;
-      const lres = E.simWeek({ week: lwk, sims: snap.sims || 2000, scoring: lockSc, schedule, players, seed: 20261000 + lwk });
+      const lres = auditRows && lockSc === scH ? auditRows :
+        E.simWeek({ week: lwk, sims: snap.sims || 2000, scoring: lockSc, schedule, players, seed: 20261000 + lwk, outlook: 'snapshot', usageAudit: true });
       const lprops = (global.BETTING_2026 && global.BETTING_2026.weeklyProps && global.BETTING_2026.weeklyProps[String(lwk)]) || {};
       const propByNorm = {};
       Object.keys(lprops).forEach(nm => { propByNorm[E.norm(nm)] = lprops[nm]; });
@@ -549,17 +733,20 @@ function kickoffMs(kicks, wk, tm) {
       let added = 0;
       lres.forEach(r => {
         if (todo.indexOf(r.slot.gameKey) < 0) return;
-        if (!(r.mean >= 2 || propByNorm[r.player.norm])) return;
+        if (!(r.player.isDST || r.mean >= 2 || propByNorm[r.player.norm])) return;
         snap.players.push({
           name: r.player.name, sid: r.player.sid, pos: r.player.pos, tm: r.player.tm,
           opp: r.slot.opp, implied: +r.slot.implied.toFixed(1), game: r.slot.gameKey, lockedAt: nowIso,
           mean: +r.mean.toFixed(2), p10: +r.p10.toFixed(2), p50: +r.p50.toFixed(2), p90: +r.p90.toFixed(2),
+          // Separate scenario tails for prospective grading. Preserve the original lock and site projections.
+          outlook: { play: +r.outlook.play.toFixed(4), floor: +r.outlook.floor.toFixed(2), ceiling: +r.outlook.ceiling.toFixed(2),
+            boom: +r.outlook.boom.toFixed(4), bust: +r.outlook.bust.toFixed(4) },
           jsMean: r.jsProj != null ? +r.jsProj.toFixed(2) : null,
           clayMean: r.proj != null ? +r.proj.toFixed(2) : null,
           propMean: r.propProj != null ? +r.propProj.toFixed(2) : null,
           propSrc: r.propSrc || null,
           luck: r.luck != null ? +r.luck.toFixed(3) : 0,   // TD-luck points inside jsMean at lock (luck_scorecard.py grades the layer live)
-          useLam: r.useLam != null ? +r.useLam.toFixed(2) : undefined, usePg: r.usePg != null ? +r.usePg.toFixed(2) : undefined, jsNoUse: r.jsNoUse != null ? +r.jsNoUse.toFixed(2) : undefined,   // live usage evidence inside jsMean at lock (usage_scorecard.py)
+          forecast: +r.forecast.toFixed(5), usagePair: r.usagePair, rangeAudit: r.rangeAudit,
           peck: r.peck != null && r.peck !== 1 ? +r.peck.toFixed(3) : undefined, peckRank: r.peckRank != null ? r.peckRank : undefined, ncPeck: r.ncPeck != null && r.ncPeck !== 1 ? +r.ncPeck.toFixed(3) : undefined, compsSrc: r.player && r.player.compsSrc ? r.player.compsSrc : undefined,   /* 'gamelog' = comps split from own game logs (build_stat_shape.py), absent = Clay's sheet */ ncPeckRank: r.ncPeckRank != null ? r.ncPeckRank : undefined,   /* SHADOW pecking dock inside ncMean (shipped base) + rank, 2026-10-09 */   // pecking-order dock inside jsMean at lock + rank on his team (peck_scorecard.py)
           vol: r.vol != null && r.vol !== 1 ? +r.vol.toFixed(3) : undefined, health: r.health ? +r.health.toFixed(2) : undefined, useHurt: r.useHurt || undefined,
           bb: r.bb || undefined, jsPre: r.jsPre != null ? +r.jsPre.toFixed(2) : undefined,   // weeks-ahead / all-weeks base blend: jsMean = bb x shadow + (1 - bb) x jsPre (the Clay-blend model before the blend)   // 2026-10-07 layers (volume context / banged-up prior / hurt usage games) for per-layer grading
@@ -578,7 +765,8 @@ function kickoffMs(kicks, wk, tm) {
             td: (global.SIM_TUNING.tdMult || {})[r.player.pos] || null,
             k: r.player.pos === 'K' ? ((r.player.kSrc === 'vegas' && global.SIM_TUNING.kBase !== 'vegas') ? 1.0 : global.SIM_TUNING.kLevel) : undefined,   // the level actually applied (vegas base takes kLevel only once kBase says so)
             kSrc: r.player.pos === 'K' ? (r.player.kSrc || 'clay') : undefined,   // 2026-10-08 Clay-free kicker base tag (tune_weekly.py re-fits kLevel on it)
-            d: r.player.pos === 'DST' ? global.SIM_TUNING.dstShift : undefined, asOf: global.SIM_TUNING.asOf
+            d: r.player.pos === 'DST' ? global.SIM_TUNING.dstShift : undefined,
+            dv: r.player.isDST && global.SIM_DST_POINT_SD !== false ? 2 : undefined, asOf: global.SIM_TUNING.asOf
           } : null
         });
         added++;
@@ -588,6 +776,14 @@ function kickoffMs(kicks, wk, tm) {
       snap.auto = true;
       fs.mkdirSync(snapDir, { recursive: true });
       fs.writeFileSync(snapPath, JSON.stringify(snap));
+      // Capture the matching WR forecast before kickoff. Replays never touch the live comparison.
+      if (!NOW_OVERRIDE && path.resolve(SNAP_DIR) === path.resolve(__dirname, 'data', 'snapshots') &&
+          path.resolve(REPO) === path.resolve(__dirname, '../MyFantasyFootball Files')) {
+        try {
+          require('child_process').execFileSync('python', [path.join(__dirname, 'build_wr_comparison.py')],
+            { windowsHide: true, timeout: 15000, stdio: 'inherit' });
+        } catch (e) { console.warn('WR comparison skipped: ' + e.message); }
+      }
       const idxPath = path.join(snapDir, 'index.json');
       let idx = null;
       try { idx = JSON.parse(fs.readFileSync(idxPath, 'utf8')); } catch (_) {}
@@ -628,6 +824,11 @@ function kickoffMs(kicks, wk, tm) {
     if (ag.n > 0) seasonPpg[key] = [round1(ag.h / ag.n), round1(ag.p / ag.n), round1(ag.s / ag.n)];
   });
 
+  // Released players (engine CUT PLAYERS, 2026-12-21) have no sim row: 0 for the rest of the season, or the site's
+  // adjProjPpg falls back to Clay's preseason line. Their xFP / luck history is written below like everyone's.
+  const cut = players.cutOff || [];
+  cut.forEach(p => { seasonPpg[p.name] = [0, 0, 0]; });
+  if (cut.length) console.log('released, no projection: ' + cut.map(p => p.name + ' (' + p.tm + ')').join(', '));
   // Original (preseason) PPG — tracks seasonPpg until the season's first
   // kickoff, then frozen forever: the "what we said before Week 1" baseline
   // for the in-season accuracy tracking.
@@ -654,12 +855,12 @@ function kickoffMs(kicks, wk, tm) {
   // expected-vs-actual kicking points (intel only, no adjustment). Maps come
   // from sim_routes.js (pull_pace_tracker.py). Row = [pos, expected, actual, g, adjHalf|null].
   const luck = {};
-  (players.list || []).forEach(p => {
+  (players.list || []).concat(cut).forEach(p => {
     if (p.isDST) return;
     if (p.pos === 'QB' || p.pos === 'RB' || p.pos === 'WR' || p.pos === 'TE') {
       const m = p.pos === 'QB' ? global.SIM_QB_TDLUCK_2026 : (p.pos === 'RB' ? global.SIM_RB_TDLUCK_2026 : global.SIM_REC_TDLUCK_2026);
       const r = m && m[p.norm];
-      if (r && r.g) luck[p.name] = [p.pos, +(+r.xtd).toFixed(2), r.td, r.g, +E.tdLuckAdj(p, scH).toFixed(2), r.w || null];   // [5] = {wk: [xtd, td]} for the card's xFP column
+      if (r && r.g) luck[p.name] = [p.pos, +(+r.xtd).toFixed(2), r.td, r.g, cut.includes(p) ? null : +E.tdLuckAdj(p, scH).toFixed(2), r.w || null];   // [5] = {wk: [xtd, td]} for the card's xFP column
     } else if (p.pos === 'K') {
       const r = global.SIM_K_LUCK_2026 && global.SIM_K_LUCK_2026[p.norm];
       if (r && r.g) luck[p.name] = ['K', +(+r.xpts).toFixed(1), r.pts, r.g, null];
@@ -671,7 +872,7 @@ function kickoffMs(kicks, wk, tm) {
   // Board players only, keyed like the weeks rows; the site scores them in the viewer's format.
   const xfp = {};
   const XM = global.SIM_XFP_2026 || {};
-  (players.list || []).forEach(p => { if (!p.isDST && XM[p.norm] && XM[p.norm].w) xfp[p.name] = XM[p.norm].w; });
+  (players.list || []).concat(cut).forEach(p => { if (!p.isDST && XM[p.norm] && XM[p.norm].w) xfp[p.name] = XM[p.norm].w; });
   console.log('xFP rows for the card: ' + Object.keys(xfp).length);
 
   // INJURY BOARD for the site's rankings INJ view (2026-10-05, Jack: "an injuries filter in rankings ... the
@@ -720,6 +921,21 @@ function kickoffMs(kicks, wk, tm) {
       if (wks.indexOf(currentWeek) >= 0) o.pd = 1;
       inj[p.name] = o;
     });
+    // The site divides a pregame probability-weighted row by its play
+    // probability. After kickoff it ignores a new injury estimate (kd).
+    // Carry the original probability in this week's curve slot so the frozen
+    // row still displays identically. Leave later return estimates live.
+    if (prev?.currentWeek === currentWeek) {
+      for (const [name, old] of Object.entries(prev.inj || {})) {
+        const tm = prev.teamOf?.[name];
+        if (!tm || !injKd.includes(tm) || !prev.weeks?.[currentWeek]?.[name]) continue;
+        const prob = old.c?.[currentWeek] ??
+          (!old.kd && old.f === currentWeek && old.m === old.pl ? old.pl : null);
+        if (!(prob > 0 && prob < 1)) continue;
+        const entry = inj[name] ||= {...old, kd: 1, c: {}};
+        entry.c = {...entry.c, [currentWeek]: prob};
+      }
+    }
     console.log('injury board rows for the rankings INJ view: ' + Object.keys(inj).length);
   } catch (e) { console.warn('injury board skipped: ' + e.message); }
   // The research tables behind the layer, for the INJ view's TIMELINE column ("typical" absence length / play
@@ -736,7 +952,23 @@ function kickoffMs(kicks, wk, tm) {
     injRes = { asOf: av.asOf, cont: arr(av.cont), pos: pos, grp: grp, play: pl.play, playAll: pl.classRate, shift: pl.shift };
   } catch (e) { console.warn('injury research tables skipped: ' + e.message); }
 
+  for (const {name, out} of Object.values(weeklyKickers.teams)) {
+    if (!inj[out] || inj[out].m !== 0) inj[out] = {f: currentWeek, t: currentWeek, m: 0, src: 'out', gs: 'Out'};
+    if (name && inj[name]?.f === currentWeek && inj[name].t === currentWeek) delete inj[name];
+  }
   const payload = {
+    weeklyKickers,
+    weeklyQBs,
+    weeklySkills,
+    // These times travel with the exact input files even if a failed pull retained older data.
+    gameDayInputs: {
+      rosterAt: global.SIM_ROSTER_SAMPLE?.at || null,
+      roster: global.SIM_ROSTER_SAMPLE?.teams || {},
+      practiceAt: global.SIM_PRACTICE_2026?.updated || null,
+      practiceWeek: global.SIM_PRACTICE_2026?.week || null,
+      reports: global.SIM_PRACTICE_2026?.reportSignatures || {},
+      injuriesAt: global.SIM_DEPTH_2026?.injuriesAt || null,
+    },
     updated: new Date().toISOString(),
     season: SEASON,
     sims: SIMS,
@@ -746,6 +978,8 @@ function kickoffMs(kicks, wk, tm) {
     boomBust: { basis: 'median', boomMult: 1.5, bustMult: 0.5 },
     seasonBoomBust: { basis: 'median', boomMult: 1.25, bustMult: 0.75, sims: 400 },
     weeks: weeksOut,
+    dstMeans,
+    dstEvents,
     seasonSim: seasonSim,
     seasonPpg: seasonPpg,
     baselinePpg: baselinePpg,

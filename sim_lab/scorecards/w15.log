@@ -1,0 +1,577 @@
+##### score_week.py --week 15
+W15 lock: 403 players, 16 games, preset half, sims 2000
+actuals: 421 game rows | consensus file: yes (2026-12-21T16:00:31.268561+00:00)
+scored: 168 played (shipped mean >= 5.0) | DNP/unmatched: 3
+  No-Clay shadow: 168 rows on a Clay-free prior, 0 on the Clay fallback | prior sources: hist 140, l8 24, clay-fallback 4
+  Learned shadow: 165 rows, avg correction +0.39, closer than shipped 64-79 (MAE shipped 5.30 vs learned 5.39)
+  shadow REPORTS riser (rep>0): n=3 (too few to read)
+  shadow REPORTS faller (rep<0): n=3 (too few to read)
+  shadow ASCENDING flag: n=1 (too few to read)
+
+=== ALL positions (same rows for every model where available) ===
+  model               n    MAE   bias   RMSE
+  SHIPPED mean      168   5.29  -0.35   6.53
+  JS Weekly         168   5.33  -0.26   6.61
+  No-Clay shadow    168   5.39  -0.50   6.71
+  Learned shadow    165   5.39  +0.01   6.58
+  Learned centered  165   5.37  -0.38   6.59
+  Clay stack        168   5.76  -1.00   7.32
+  prop-anchored     161   5.33  -0.52   6.63
+  site consensus    166   5.10  -0.15   6.35
+  ESPN              164   5.20  -0.16   6.52
+  CBS               168   5.49  +0.21   6.66
+  FantasyPros       166   5.05  -0.01   6.28
+
+=== by position (MAE) ===
+  pos    n    mean     js     nc    mix   mixb     lc    lcc   clay   prop   cons   espn    cbs     fp
+  QB    34    6.78   6.81   7.11      -      -   6.80   6.77   7.30   6.95   6.47   6.75   7.08   6.17 
+  RB    43    4.87   4.93   4.93      -      -   4.99   4.98   6.08   4.91   4.40   4.33   4.61   4.37 
+  WR    64    5.35   5.36   5.36      -      -   5.40   5.40   5.54   5.38   5.37   5.50   5.74   5.45 
+  TE    27    3.96   4.01   4.01      -      -   4.18   4.13   3.84   3.89   3.84   3.90   4.26   3.76 
+
+=== head-to-head, row-level |error| (wins-losses-ties, tie = within 0.1) ===
+  SHIPPED    vs consensus : 75-80-11  (48% of decided)
+  SHIPPED    vs ESPN      : 78-74-12  (51% of decided)
+  JS Weekly  vs consensus : 73-82-11  (47% of decided)
+  JS Weekly  vs ESPN      : 82-78-4  (51% of decided)
+  No-Clay shadow vs consensus : 72-83-11  (46% of decided)
+  No-Clay shadow vs ESPN      : 81-79-4  (51% of decided)
+  Learned shadow vs consensus : 66-87-10  (43% of decided)
+  Learned shadow vs ESPN      : 71-81-10  (47% of decided)
+  Clay stack vs consensus : 64-96-6  (40% of decided)
+  Clay stack vs ESPN      : 73-84-7  (46% of decided)
+
+=== p10-p90 band (target 80% inside / 10% / 10%) ===
+  n=168 inside 79.2%  below p10 8.3%  above p90 12.5%
+    QB: n=34 inside 71% below 12% above 18%
+    RB: n=43 inside 91% below 2% above 7%
+    WR: n=64 inside 78% below 8% above 14%
+    TE: n=27 inside 74% below 15% above 11%
+  prop anchor source mix: {'line': 158, 'rate': 3, None: 7}
+
+=== biggest misses, shipped mean (top 12) ===
+  Tetairoa McMillan      WR CAR vs CIN  proj  12.0  act  31.6  (-19.6)  js  11.5 clay 10.69 cons  13.8
+  Fernando Mendoza       QB LV  vs DEN  proj  13.4  act  29.0  (-15.6)  js 12.73 clay  12.9 cons  16.1
+  Jahmyr Gibbs           RB DET vs MIN  proj  13.8  act  28.7  (-14.9)  js 13.87 clay 12.54 cons  19.0
+  DJ Moore               WR BUF vs CHI  proj  11.7  act  26.3  (-14.6)  js  11.8 clay 11.31 cons  12.0
+  Shedeur Sanders        QB CLE vs NYG  proj  20.4  act   6.5  (+13.9)  js 22.01 clay 18.91 cons  15.3
+  CeeDee Lamb            WR DAL vs LAR  proj  16.3  act   3.1  (+13.2)  js 16.41 clay 14.29 cons  16.0
+  Drake London           WR ATL vs WAS  proj  13.2  act   0.0  (+13.2)  js 13.31 clay 13.46 cons  14.7
+  Khalil Shakir          WR BUF vs CHI  proj   9.3  act  22.5  (-13.2)  js  8.84 clay  9.43 cons   9.1
+  Jonathan Taylor        RB IND vs TEN  proj  19.7  act   7.1  (+12.6)  js 20.15 clay 21.69 cons  17.9
+  Caleb Williams         QB CHI vs BUF  proj  19.6  act  32.0  (-12.4)  js 19.78 clay 17.32 cons  18.5
+  Bryce Young            QB CAR vs CIN  proj  18.3  act  30.5  (-12.2)  js 18.93 clay 15.82 cons  19.1
+  Jordan Addison         WR MIN vs DET  proj   8.2  act  20.1  (-11.9)  js     8 clay   7.7 cons   8.1
+
+=== locked but no game row (3) ===
+  Aaron Rodgers (QB 7.0), Ollie Gordon II (RB 6.0), Kendre Miller (RB 5.2)
+
+
+##### diagnose_week.py --week 15
+W15: 168 skill rows scored (mean >= 5.0)
+
+=== 1. bias (proj − act) and MAE by position ===
+  pos   n         SHIPPED              JS            Clay            prop       consensus            ESPN
+  QB   34    -0.34 /  6.78  -0.63 /  6.81  -1.29 /  7.30  -0.76 /  6.95  -0.59 /  6.47  -0.95 /  6.75
+  RB   43    -0.12 /  4.87  -0.04 /  4.93  -0.49 /  6.08  -0.24 /  4.91  +0.08 /  4.40  +0.69 /  4.33
+  WR   64    -0.56 /  5.35  -0.26 /  5.36  -1.21 /  5.54  -0.67 /  5.38  +0.02 /  5.37  -0.04 /  5.50
+  TE   27    -0.22 /  3.96  -0.14 /  4.01  -0.95 /  3.84  -0.35 /  3.89  -0.42 /  3.84  -0.88 /  3.90
+  ALL 168    -0.35 /  5.29  -0.26 /  5.33  -1.00 /  5.76  -0.52 /  5.33  -0.15 /  5.10  -0.16 /  5.20
+
+=== 2. K + DST (fitted Vegas models, first live grade) ===
+  K   n=31  SHIPPED bias +1.00 MAE  3.26 | model bias +1.50 MAE  3.39 | prop bias +1.02 MAE  3.24 | consensus bias +0.38 MAE  3.10 | band inside 77%
+    proj mean 8.23 vs actual mean 7.23; Spearman +0.18
+  DST n=32  SHIPPED bias -0.31 MAE  3.33 | model bias -0.31 MAE  3.37 | band inside 84%
+    proj mean 5.97 vs actual mean 6.28; Spearman +0.40
+
+=== 3. PROP_W sweep (market anchor weight; shipped .70) ===
+  148 rows with a direct-line anchor that moved the mean
+  market-implied MAE 5.291 | model base MAE 5.312
+  w:   0.00  0.30  0.50  0.60  0.70  0.80  0.90  1.00
+  MAE: 5.31  5.29  5.28  5.28  5.28  5.28  5.29  5.29
+    QB n= 32: 6.94  6.94  6.94  6.95  6.95  6.95
+    RB n= 39: 4.73  4.70  4.68  4.66  4.64  4.64
+    WR n= 55: 5.33  5.30  5.30  5.31  5.32  5.32
+    TE n= 22: 3.93  3.90  3.88  3.89  3.93  3.95
+
+=== 4. JS × consensus blend (MAE) ===
+  w(cons): 0.0  0.2  0.5  0.8  1.0   | shipped
+  MAE:     5.34  5.26  5.19  5.13  5.10   | 5.30
+
+=== 5. tier buckets by shipped mean: bias / MAE / act÷proj ===
+  [ 5, 9) n= 71  bias -0.76  MAE  4.23  act/proj 1.115
+  [ 9,13) n= 48  bias -1.04  MAE  5.46  act/proj 1.096
+  [13,17) n= 24  bias +1.63  MAE  6.94  act/proj 0.891
+  [17,99) n= 25  bias +0.24  MAE  6.40  act/proj 0.987
+
+=== 6. team implied-total terciles: act÷proj (Vegas elasticity check) ===
+  low  implied (n= 43, avg 17.4): act/proj 1.086  bias -0.83
+  mid  implied (n= 68, avg 22.9): act/proj 0.925  bias +0.79
+  high implied (n= 57, avg 27.5): act/proj 1.109  bias -1.35
+
+=== 7. rank accuracy per position: Spearman | top-12 overlap (of 12) ===
+  pos          SHIPPED              JS            Clay            prop       consensus            ESPN
+  QB      +0.52 |  6/12     +0.52 |  6/12     +0.36 |  6/12     +0.43 |  7/12     +0.48 |  6/12     +0.37 |  5/12   
+  RB      +0.48 |  7/12     +0.47 |  7/12     +0.25 |  4/12     +0.46 |  7/12     +0.59 |  8/12     +0.57 |  8/12   
+  WR      +0.32 |  3/12     +0.29 |  1/12     +0.26 |  2/12     +0.34 |  2/12     +0.30 |  3/12     +0.29 |  3/12   
+  TE      +0.34 |  8/12     +0.36 |  7/12     +0.43 |  7/12     +0.30 |  8/12     +0.28 |  7/12     +0.27 |  7/12   
+
+=== 8. stat-component bias: projected comps vs actual stat line (per game, played rows) ===
+  QB: py 217.7→209.9 (-4%) | ptd 1.4→1.4 (-2%) | ry 16.8→16.5 (-2%) | rtd 0.2→0.3 (+61%)
+  RB: ry 55.1→57.6 (+5%) | rtd 0.5→0.5 (-1%) | rec 2.3→2.4 (+6%) | rcy 17.3→18.7 (+8%) | rctd 0.1→0.1 (-30%)
+  WR: ry 2.0→1.2 (-37%) | rec 4.0→4.0 (-1%) | rcy 51.9→52.2 (+1%) | rctd 0.3→0.4 (+19%)
+  TE: rec 3.9→4.2 (+7%) | rcy 39.1→41.4 (+6%) | rctd 0.3→0.3 (+0%)
+
+=== 9. band calibration by tier (inside / below p10 / above p90) ===
+  [ 5, 9) n= 71  inside   75%  below   11%  above   14%   avg (p90−p10)/mean 1.96
+  [ 9,13) n= 48  inside   85%  below    2%  above   12%   avg (p90−p10)/mean 1.73
+  [13,17) n= 24  inside   79%  below   12%  above    8%   avg (p90−p10)/mean 1.50
+  [17,99) n= 25  inside   80%  below    8%  above   12%   avg (p90−p10)/mean 1.12
+
+
+##### vs_books_week.py --week 15
+W15: 472 stat-prop calls, 293 anytime-TD calls, 235 market-vs-model means
+
+=== 1. stat props: model vs consensus line (RAW mean-vs-line) ===
+  all: 243/470 = 51.7%  (p vs coin 0.489) | model called OVER 55%, actual went OVER 53%
+  per-stat table (raw):  stat   n   hit%   p     over-call%  over-act%   median line/model
+    py     32   50.0%  1.000       50%        50%      1.006
+    ptd    32   53.1%  0.860       41%        50%      1.045
+    ry     66   42.4%  0.268       59%        56%      0.976
+    rec   179   52.0%  0.654       47%        54%      1.027
+    rcy   161   55.3%  0.207       65%        53%      0.936
+
+=== 1b. stat props, MEDIAN-ADJUSTED (model scaled by the median line/model ratio per stat) ===
+  all: 239/468 = 51.1%  (p 0.677) | OVER calls 50%
+    QB: 40/81 = 49.4%  (p 1.000)
+    RB: 54/116 = 46.6%  (p 0.516)
+    WR: 92/185 = 49.7%  (p 1.000)
+    TE: 53/86 = 61.6%  (p 0.040)
+
+=== 2. does a bigger disagreement win more? (median-adjusted, |model−line|/line) ===
+  edge [0.00,0.05) n= 78  hit  46.2%  p 0.571
+  edge [0.05,0.10) n= 59  hit  57.6%  p 0.298
+  edge [0.10,0.20) n=119  hit  52.1%  p 0.714
+  edge [0.20,0.35) n= 98  hit  49.0%  p 0.920
+  edge [0.35,9.00) n=114  hit  51.8%  p 0.779
+  biggest 12 disagreements:
+    Joe Milton III       QB ptd  line    0.5 model    2.0 -> O  act    1.0  HIT
+    Michael Pittman Jr.  WR rcy  line   10.5 model   38.2 -> O  act   -1.0  miss
+    Joe Milton III       QB ry   line   19.5 model   58.4 -> O  act   34.0  HIT
+    Michael Pittman Jr.  WR rec  line    1.5 model    4.3 -> O  act    1.0  miss
+    Quinn Ewers          QB ptd  line    0.5 model    1.2 -> O  act    0.0  miss
+    Emmett Johnson       RB ry   line   16.5 model   38.0 -> O  act   19.0  HIT
+    Cooper Kupp          WR rcy  line   15.5 model   35.6 -> O  act   46.0  HIT
+    Cooper Kupp          WR rec  line    1.5 model    3.1 -> O  act    6.0  HIT
+    Xavier Worthy        WR rcy  line   14.5 model   30.0 -> O  act   10.0  miss
+    Joe Milton III       QB py   line  168.5 model  338.5 -> O  act  235.0  HIT
+    Pat Freiermuth       TE rec  line    2.5 model    5.0 -> O  act    5.0  HIT
+    Chuba Hubbard        RB rec  line    2.5 model    4.9 -> O  act    3.0  HIT
+
+=== 3. anytime-TD: model P(TD) vs devigged book P(TD) ===
+  n=293  scored 25% | model avg P 20%  book avg P 22%
+  Brier: model 0.1725  book 0.1660  (lower = better)
+  disagreements >=5pts: 127; model side right 73 (57%) -- BASE-RATE TRAP: split by direction:
+    model HIGHER than book: n= 36  scored 17%  vs book avg P 17%  model avg P 25%
+    model LOWER than book : n= 91  scored 26%  vs book avg P 27%  model avg P 16%
+    |ΔP| [0.05,0.10) n= 84 model right 57%
+    |ΔP| [0.10,0.20) n= 39 model right 56%
+
+=== 4. fantasy points: JS model vs market-implied mean ===
+  n=235  MAE model 4.768  market 4.760 | bias model -0.46 market -0.98
+  model closer on 123/235 rows (52%, p 0.514)
+  by |model − market| bucket: who was closer, and did the actual land on the model's side of the market?
+  (a) ABSOLUTE gap, half-PPR fantasy points
+    Δ [0,1) pts  n=117  model closer   56%  actual on model's side   61%  MAE model 4.22 mkt 4.24
+    Δ [1,2) pts  n= 60  model closer   57%  actual on model's side   63%  MAE model 5.10 mkt 5.27
+    Δ [2,3) pts  n= 38  model closer   34%  actual on model's side   45%  MAE model 5.29 mkt 4.47
+    Δ [3,99) pts  n= 20  model closer   55%  actual on model's side   65%  MAE model 6.00 mkt 6.83
+  (b) RELATIVE gap, |model − market| / market
+    Δ [  0%,  5%) n= 50  model closer   64%  actual on model's side   68%  MAE model 5.38 mkt 5.44  avg mkt 10.0
+    Δ [  5%, 10%) n= 46  model closer   61%  actual on model's side   65%  MAE model 3.59 mkt 3.78  avg mkt 10.4
+    Δ [ 10%, 20%) n= 55  model closer   45%  actual on model's side   47%  MAE model 5.80 mkt 5.67  avg mkt 9.4
+    Δ [ 20%, 30%) n= 29  model closer   34%  actual on model's side   48%  MAE model 3.97 mkt 3.21  avg mkt 8.0
+    Δ [ 30%,900%) n= 55  model closer   51%  actual on model's side   64%  MAE model 4.58 mkt 4.86  avg mkt 4.0
+    abs >=3 pts  model ABOVE market: n= 13  actual on model's side   69%  avg model  11.1 mkt   6.1 actual  10.3
+    abs >=3 pts  model BELOW market: n=  7  actual on model's side   57%  avg model  10.9 mkt  15.5 actual  15.3
+    rel >=30%    model ABOVE market: n= 49  actual on model's side   63%  avg model   5.7 mkt   3.0 actual   5.9
+    rel >=30%    model BELOW market: n=  6  actual on model's side   67%  avg model   7.8 mkt  12.0 actual  10.9
+  players in either tail (>=3 pts or >=30%):
+    Rachaad White          RB  model   4.9  market  -4.0 (+895%)  actual   4.4  -> model side
+    Theo Johnson           TE  model   3.7  market  -3.0 (+672%)  actual   0.0  -> model side
+    Pat Freiermuth         TE  model   9.0  market   1.6 (+461%)  actual   6.9  -> model side
+    Noah Fant              TE  model   3.4  market  -0.1 (+357%)  actual   1.7  -> model side
+    Austin Hooper          TE  model   1.6  market  -1.3 (+293%)  actual   0.9  -> model side
+    Josh Cuevas            TE  model   3.9  market   1.0 (+289%)  actual   0.0  -> market side
+    Tory Horton            WR  model   2.9  market   0.6 (+228%)  actual   1.4  -> model side
+    Seth McGowan           RB  model   2.1  market  -0.1 (+219%)  actual  11.5  -> model side
+    Keaton Mitchell        RB  model   4.2  market   1.3 (+212%)  actual   1.4  -> model side
+    Oronde Gadsden II      TE  model   3.2  market   1.0 (+203%)  actual   1.2  -> model side
+    Michael Pittman Jr.    WR  model   7.3  market   2.5 (+188%)  actual   0.4  -> market side
+    Brian Thomas Jr.       WR  model   4.5  market   1.6 (+180%)  actual   0.0  -> market side
+    Darnell Washington     TE  model   4.8  market   2.0 (+145%)  actual   1.5  -> market side
+    Kenyon Sadiq           TE  model   5.0  market   2.0 (+144%)  actual  12.8  -> model side
+    Efton Chism III        WR  model   1.7  market   0.3 (+138%)  actual   0.0  -> market side
+    Mason Taylor           TE  model   6.8  market   3.1 (+122%)  actual  12.2  -> model side
+    Tank Bigsby            RB  model   3.6  market   1.7 (+114%)  actual   1.3  -> market side
+    Cooper Kupp            WR  model   6.8  market   3.2 (+110%)  actual  13.6  -> model side
+    Kyle Juszczyk          RB  model   3.1  market   1.6 ( +90%)  actual   7.6  -> model side
+    Xavier Worthy          WR  model   6.1  market   3.3 ( +88%)  actual   1.7  -> market side
+    Will Shipley           RB  model   1.9  market   1.0 ( +87%)  actual   1.7  -> model side
+    Tutu Atwell            WR  model   6.7  market   3.8 ( +74%)  actual   0.0  -> market side
+    Travis Hunter          WR  model   2.1  market   1.2 ( +74%)  actual   1.6  -> model side
+    Rashid Shaheed         WR  model   4.1  market   2.4 ( +70%)  actual   1.8  -> market side
+    Josh Cameron           WR  model   4.5  market   2.7 ( +68%)  actual   3.5  -> model side
+    Jerry Jeudy            WR  model   5.8  market   3.5 ( +66%)  actual   1.9  -> market side
+    Marvin Harrison Jr.    WR  model   8.6  market   5.2 ( +66%)  actual  13.8  -> model side
+    Ty Johnson             RB  model   4.2  market   2.6 ( +63%)  actual   3.4  -> model side
+    J.K. Dobbins           RB  model   4.7  market   3.0 ( +58%)  actual   6.1  -> model side
+    Andy Dalton            QB  model  19.8  market  12.8 ( +55%)  actual  25.3  -> model side
+    Keon Coleman           WR  model   5.1  market   3.3 ( +53%)  actual   9.8  -> model side
+    Emmett Johnson         RB  model   7.5  market   4.9 ( +51%)  actual   1.9  -> market side
+    Zachariah Branch       WR  model   1.8  market   3.6 ( -50%)  actual  15.6  -> market side
+    Courtland Sutton       WR  model   7.2  market   4.8 ( +48%)  actual   3.1  -> market side
+    Jahan Dotson           WR  model   5.5  market   3.9 ( +43%)  actual  16.0  -> model side
+    Rashee Rice            WR  model   9.9  market   7.0 ( +43%)  actual   1.7  -> market side
+    Omar Cooper Jr.        WR  model   9.2  market   6.4 ( +42%)  actual   1.9  -> market side
+    Pat Bryant             WR  model  11.3  market   8.1 ( +40%)  actual  17.9  -> model side
+    Eli Raridon            TE  model   4.6  market   3.3 ( +40%)  actual  15.0  -> model side
+    Braelon Allen          RB  model   6.2  market  10.3 ( -40%)  actual  19.1  -> market side
+    Jalen Nailor           WR  model   4.1  market   2.9 ( +40%)  actual   0.0  -> market side
+    Emanuel Wilson         RB  model   7.9  market   5.7 ( +39%)  actual  10.1  -> model side
+    Romeo Doubs            WR  model   6.4  market   4.6 ( +38%)  actual   4.2  -> market side
+    Jakobi Meyers          WR  model   8.2  market   6.1 ( +36%)  actual   0.0  -> market side
+    Kevin Coleman Jr.      WR  model   3.6  market   2.6 ( +36%)  actual  11.3  -> model side
+    Jonathon Brooks        RB  model   5.0  market   3.6 ( +36%)  actual   4.5  -> model side
+    Spencer Rattler        QB  model  10.9  market  17.0 ( -36%)  actual  14.3  -> model side
+    Elic Ayomanor          WR  model   7.4  market   5.5 ( +35%)  actual  16.0  -> model side
+    Eli Stowers            TE  model   4.0  market   3.0 ( +35%)  actual   5.8  -> model side
+    Jacoby Brissett        QB  model  10.9  market  16.5 ( -34%)  actual   6.3  -> model side
+    Chigoziem Okonkwo      TE  model   5.3  market   8.0 ( -33%)  actual   1.4  -> model side
+    Reggie Virgil          WR  model   5.0  market   3.8 ( +33%)  actual  16.4  -> model side
+    Kyle Monangai          RB  model  11.5  market   8.6 ( +33%)  actual  12.4  -> model side
+    Isaac TeSlaa           WR  model   3.6  market   2.8 ( +31%)  actual   1.3  -> market side
+    J.J. McCarthy          QB  model  11.4  market  16.5 ( -31%)  actual   8.5  -> model side
+    Jaxon Smith-Njigba     WR  model  23.1  market  17.8 ( +30%)  actual  15.0  -> market side
+    Zay Flowers            WR  model   9.5  market  13.3 ( -28%)  actual   7.4  -> model side
+    Matthew Stafford       QB  model  19.4  market  15.6 ( +24%)  actual  15.0  -> market side
+    Fernando Mendoza       QB  model  12.7  market  16.3 ( -22%)  actual  29.0  -> market side
+    Blake Corum            RB  model  14.5  market  18.5 ( -21%)  actual  22.4  -> market side
+    Jonathan Taylor        RB  model  20.1  market  17.1 ( +18%)  actual   7.1  -> market side
+
+=== 5. randomness of the stat-prop outcomes (median-adjusted) ===
+  observed hit 51.1% | coin-flip 90% band [46.2, 53.8] (n=468)
+  players with >=3 calls: 43; all-hit 7, all-miss 9 (coin-flip expectation ~5.4 each)
+
+
+##### luck_scorecard.py --week 15
+=== LUCK LAYER LIVE GRADING (RB k .75 / WR-TE 1.0 / QB pass .5; rows with |luck| >= 0.05) ===
+--- W15 ---
+  no rows where the luck layer moved the number (instrumented rows: 314; W1 locks predate the layers)
+--- CUMULATIVE W1-W15 ---
+  pos     n  |luck|  MAE js  js-luck   delta | MAE ship ship-luck   delta |  wins
+  QB    194    0.36   6.010    6.016  -0.006 |    6.028     6.025  +0.002 |   52%
+  RB    426    0.37   4.626    4.633  -0.007 |    4.665     4.667  -0.002 |   48%
+  WR    633    0.29   4.483    4.491  -0.009 |    4.452     4.458  -0.006 |   48%
+  TE    362    0.38   3.740    3.811  -0.071 |    3.822     3.867  -0.045 |   56%
+  (delta < 0 = the luck layer helped; 'wins' = share of rows where the with-luck model mean was closer)
+
+
+##### peck_scorecard.py --week 15
+=== SHADOW PECKING-ORDER DOCK (shipped since 2026-10-09: current week only, WR 3rd+ x0.92, RB 2nd+ x0.94, fade 4-5 half) ===
+    'MAE js' below = the shadow number (ncMean) with vs without the dock; backtest_dormant_shadow.py: WR 3rd+ .873, RB 2nd+ .915 of the shadow
+--- SHADOW W15 ---
+  WR docked n= 18  actual/model with dock 0.861, without 0.799 | MAE js 3.221 vs 3.367 without (-0.146) | MAE ship 2.802 vs 2.819 (-0.018) | wins 67%
+  WR undocked n=105  actual/model 1.036
+  RB docked n= 20  actual/model with dock 1.283, without 1.211 | MAE js 3.561 vs 3.556 without (+0.005) | MAE ship 3.592 vs 3.536 (+0.056) | wins 50%
+  RB undocked n= 64  actual/model 0.958
+  (negative MAE change = the dock helped; backtest: WR 3rd+ .888 of projection, RB 2nd .953)
+--- SHADOW CUMULATIVE W1-W15 ---
+  WR docked n=177  actual/model with dock 0.927, without 0.864 | MAE js 4.149 vs 4.269 without (-0.120) | MAE ship 3.972 vs 3.995 (-0.023) | wins 66%
+  WR undocked n=924  actual/model 1.013
+  RB docked n=172  actual/model with dock 1.119, without 1.060 | MAE js 4.028 vs 4.044 without (-0.015) | MAE ship 3.981 vs 3.995 (-0.013) | wins 52%
+  RB undocked n=569  actual/model 1.019
+  (negative MAE change = the dock helped; backtest: WR 3rd+ .888 of projection, RB 2nd .953)
+
+=== OLD LIVE-CHAIN DOCK (WR 3rd+ x0.92, RB 2nd+ x0.97 inside jsPre - dormant since the shadow became the base 10-08; kept for history) ===
+--- W15 ---
+  WR docked n= 22  actual/model with dock 0.889, without 0.822 | MAE js 3.635 vs 3.783 without (-0.148) | MAE ship 3.012 vs 2.989 (+0.023) | wins 64%
+  WR undocked n=101  actual/model 1.036
+  RB docked n= 22  actual/model with dock 1.155, without 1.123 | MAE js 3.143 vs 3.181 without (-0.038) | MAE ship 3.169 vs 3.163 (+0.006) | wins 59%
+  RB undocked n= 63  actual/model 0.989
+  (negative MAE change = the dock helped; backtest: WR 3rd+ .888 of projection, RB 2nd .953)
+--- CUMULATIVE W1-W15 ---
+  WR docked n=255  actual/model with dock 0.919, without 0.855 | MAE js 4.088 vs 4.233 without (-0.144) | MAE ship 3.806 vs 3.843 (-0.037) | wins 66%
+  WR undocked n=979  actual/model 1.039
+  RB docked n=232  actual/model with dock 1.183, without 1.151 | MAE js 4.039 vs 4.040 without (-0.001) | MAE ship 3.988 vs 3.989 (-0.000) | wins 51%
+  RB undocked n=591  actual/model 1.016
+  (negative MAE change = the dock helped; backtest: WR 3rd+ .888 of projection, RB 2nd .953)
+
+
+##### layers_scorecard.py --week 15
+--- week 15 ---
+  BASE BLEND (307 rows locked with the blend)   pos    n | MAE ship MAE blend MAE Clay-model MAE shadow | bias blend bias Clay bias shadow | blend beats Clay-model
+      QB    30 |     6.04      6.13           6.48       6.13 |      -0.04     +0.77       -0.04 | 57%
+      RB    84 |     3.67      3.70           3.90       3.70 |      -0.19     +0.15       -0.19 | 63%
+      WR   123 |     4.26      4.40           4.40       4.40 |      -0.09     +0.23       -0.09 | 54%
+      TE    70 |     2.90      2.98           2.87       2.98 |      +0.01     -0.07       +0.01 | 37%
+      ALL  307 |     3.96      4.05           4.12       4.05 |      -0.09     +0.19       -0.09 | 53%
+  VOLUME CONTEXT (188 rows with a multiplier)
+      WR: act/model with 1.024 without 1.030 | MAE with 4.41 without 4.36 | closer with: 36% | docked rows 49 act/model 1.335 | boosted rows 72 act/model 0.835
+      TE: act/model with 1.047 without 1.044 | MAE with 2.90 without 2.86 | closer with: 42% | docked rows 31 act/model 1.213 | boosted rows 36 act/model 0.917
+  HEALTH LIFT (29 lifted rows; descriptive - the lift sits inside the prior)
+      WR: lifted n18 act/model 1.112 (mean lift 0.67/g) | rest n105 act/model 0.996
+      TE: lifted n11 act/model 0.856 (mean lift 0.45/g) | rest n59 act/model 1.028
+  HURT GAMES IN USAGE (123 rows; descriptive)
+      WR: n85 act/model 0.969 | rest n38 act/model 1.174
+      TE: n38 act/model 1.115 | rest n32 act/model 0.856
+
+
+##### usage_scorecard.py --week 15
+=== LIVE USAGE EVIDENCE GRADING (targets + routes + snaps as part of the evidence; WR from game 1, TE from game 4) ===
+--- W15 ---
+  WR n= 94 avg |move| 0.84 | model MAE 4.585 vs 4.509 without (+0.076) MSE +3.44% | shipped MAE 4.410 vs 4.399 (+0.011) | wins 48%
+      raised by usage   n= 47  actual 6.12  with 7.41  without 6.68
+      lowered by usage  n= 47  actual 8.12  with 7.42  without 8.36
+  TE n= 52 avg |move| 0.56 | model MAE 3.023 vs 2.883 without (+0.140) MSE +4.37% | shipped MAE 2.896 vs 2.777 (+0.118) | wins 35%
+      raised by usage   n= 29  actual 3.24  with 3.90  without 3.33
+      lowered by usage  n= 23  actual 7.20  with 6.05  without 6.60
+  (negative change = the usage evidence helped)
+--- CUMULATIVE W1-W15 ---
+  WR n=1007 avg |move| 0.91 | model MAE 4.434 vs 4.344 without (+0.089) MSE +2.61% | shipped MAE 4.299 vs 4.273 (+0.027) | wins 44%
+      raised by usage   n=569  actual 5.85  with 6.62  without 5.77
+      lowered by usage  n=438  actual 8.48  with 7.36  without 8.36
+  TE n=538 avg |move| 0.60 | model MAE 3.256 vs 3.129 without (+0.127) MSE +4.95% | shipped MAE 3.213 vs 3.120 (+0.094) | wins 40%
+      raised by usage   n=326  actual 3.39  with 4.35  without 3.71
+      lowered by usage  n=212  actual 6.21  with 5.89  without 6.44
+  (negative change = the usage evidence helped)
+
+
+##### return_scorecard.py --week 15
+=== RETURN RAMP LIVE GRADING ===
+--- W15 ---
+  n=11  actual/model with ramp 1.038, without 0.950 | model MAE 3.509 vs 3.626 (-0.117) | shipped MAE 2.832 vs 2.838 (-0.006) | wins 73%
+    RJ Harvey              RB x0.96  model 9.4 -> 9.0  actual 8.7
+    Jordan Addison         WR x0.92  model 8.7 -> 8.0  actual 20.1
+    Michael Pittman Jr.    WR x0.92  model 8.0 -> 7.3  actual 0.4
+    Parker Washington      WR x0.90  model 7.3 -> 6.6  actual 5.8
+    Malik Willis           QB x0.85  model 7.2 -> 6.1  actual 12.2
+    Romeo Doubs            WR x0.92  model 6.9 -> 6.4  actual 4.2
+    Chris Godwin           WR x0.90  model 5.3 -> 4.7  actual 0.0
+    Jonathon Brooks        RB x0.96  model 5.2 -> 5.0  actual 4.5
+    Denzel Boston          WR x0.90  model 4.7 -> 4.2  actual 2.1
+    Jalen McMillan         WR x0.96  model 4.3 -> 4.1  actual 3.5
+  (negative MAE change = the return ramp helped; backtest: ramp -2.8% MSE on its rows 7/7, floor -2.33% on QB rows 7/7)
+--- CUMULATIVE W1-W15 ---
+  n=78  actual/model with ramp 1.224, without 1.110 | model MAE 5.073 vs 5.038 (+0.035) | shipped MAE 4.843 vs 4.795 (+0.048) | wins 50%
+    Jayden Daniels         QB x0.90  model 17.9 -> 16.1  actual 32.3
+    Jayden Daniels         QB x0.95  model 17.9 -> 17.0  actual 14.7
+    Andy Dalton            QB x0.96  model 16.3 -> 15.7  actual 18.0
+    Puka Nacua             WR x0.90  model 14.6 -> 13.1  actual 23.2
+    David Montgomery       RB x0.85  model 14.4 -> 12.2  actual 13.9
+    Geno Smith             QB x0.95  model 13.9 -> 13.2  actual 19.4
+    Saquon Barkley         RB x0.96  model 13.9 -> 13.3  actual 0.7
+    David Montgomery       RB x0.92  model 12.8 -> 11.8  actual 5.9
+    Baker Mayfield         QB x0.90  model 12.5 -> 11.3  actual 6.7
+    Nico Collins           WR x0.90  model 12.3 -> 11.1  actual 27.3
+  (negative MAE change = the return ramp helped; backtest: ramp -2.8% MSE on its rows 7/7, floor -2.33% on QB rows 7/7)
+=== QB STARTER FLOOR LIVE GRADING ===
+--- W15 ---
+  n=11  actual/model with ramp 1.138, without 1.202 | model MAE 6.285 vs 6.362 (-0.078) | shipped MAE 5.979 vs 5.946 (+0.033) | wins 64%
+    Matthew Stafford       QB x1.02  model 19.1 -> 19.4  actual 15.0
+    Cameron Ward           QB x1.01  model 18.1 -> 18.4  actual 18.8
+    Bo Nix                 QB x1.02  model 18.0 -> 18.3  actual 23.0
+    Baker Mayfield         QB x1.04  model 16.4 -> 17.0  actual 5.9
+    Geno Smith             QB x1.04  model 16.1 -> 16.7  actual 13.3
+    Kirk Cousins           QB x1.07  model 14.5 -> 15.5  actual 20.8
+    Mason Rudolph          QB x1.08  model 14.3 -> 15.5  actual 16.3
+    Fernando Mendoza       QB x1.09  model 11.7 -> 12.7  actual 29.0
+    Malik Willis           QB x1.05  model 5.8 -> 6.1  actual 12.2
+    Tommy DeVito           QB x1.07  model 4.7 -> 5.0  actual 16.4
+  (negative MAE change = the qb starter floor helped; backtest: ramp -2.8% MSE on its rows 7/7, floor -2.33% on QB rows 7/7)
+--- CUMULATIVE W1-W15 ---
+  n=100  actual/model with ramp 0.999, without 1.061 | model MAE 4.939 vs 4.858 (+0.081) | shipped MAE 4.968 vs 4.871 (+0.097) | wins 47%
+    Matthew Stafford       QB x1.02  model 19.1 -> 19.4  actual 15.0
+    Cameron Ward           QB x1.02  model 18.5 -> 18.9  actual 21.5
+    Cameron Ward           QB x1.06  model 18.5 -> 19.7  actual 22.2
+    Kyler Murray           QB x1.00  model 18.5 -> 18.5  actual 20.9
+    Cameron Ward           QB x1.01  model 18.1 -> 18.4  actual 18.8
+    Bo Nix                 QB x1.02  model 18.0 -> 18.3  actual 23.0
+    Bo Nix                 QB x1.01  model 17.8 -> 18.0  actual 12.5
+    C.J. Stroud            QB x1.02  model 17.6 -> 17.9  actual 23.1
+    Bo Nix                 QB x1.01  model 17.6 -> 17.8  actual 16.7
+    Kirk Cousins           QB x1.01  model 17.3 -> 17.4  actual 20.4
+  (negative MAE change = the qb starter floor helped; backtest: ramp -2.8% MSE on its rows 7/7, floor -2.33% on QB rows 7/7)
+
+
+##### lines_signal_scorecard.py --week 15
+=== lines-up + practice-trend scorecard: 1858 designated player-weeks, weeks [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] (pre-inactives state) ===
+
+  game status: Questionable
+    all                                            played 174/275  ( 63%)
+    lines up at 2+ books                           played 113/133  ( 85%)
+    lines up at 1 book                             played   4/ 13  ( 31%)
+    no lines, usually has them                     played  28/ 71  ( 39%)
+    no lines, never lined                          played  29/ 58  ( 50%)
+
+  game status: Doubtful
+    all                                            played   0/ 26  (  0%)
+    lines up at 2+ books                           played   0/  1  (  0%)
+    lines up at 1 book                             played   0/  1  (  0%)
+    no lines, usually has them                     played   0/ 12  (  0%)
+    no lines, never lined                          played   0/ 12  (  0%)
+
+  game status: Out
+    all                                            played   0/267  (  0%)
+    lines up at 2+ books                           played   0/  1  (  0%)
+    lines up at 1 book                             played   0/  3  (  0%)
+    no lines, usually has them                     played   0/192  (  0%)
+    no lines, never lined                          played   0/ 71  (  0%)
+
+  game status: none (on the report, no designation)
+    all                                            played 878/1290  ( 68%)
+    lines up at 2+ books                           played 657/663  ( 99%)
+    lines up at 1 book                             played   9/  9  (100%)
+    no lines, usually has them                     played  72/174  ( 41%)
+    no lines, never lined                          played 140/444  ( 32%)
+
+  Questionable by the week's practice sequence:
+    last FP, upgraded                              played  25/ 39  ( 64%)
+    last FP, flat                                  played  28/ 33  ( 85%)
+    last FP, one day                               played   1/  1  (100%)
+    last LP, upgraded                              played  36/ 55  ( 65%)
+    last LP, flat                                  played  61/ 91  ( 67%)
+    last LP, downgraded                            played   1/  3  ( 33%)
+    last LP, one day                               played   2/  8  ( 25%)
+    last DNP, flat                                 played   9/ 21  ( 43%)
+    last DNP, downgraded                           played  10/ 22  ( 45%)
+    last DNP, one day                              played   1/  2  ( 50%)
+
+  Questionable, lines x last practice:
+    last FP, lines at 2+ books                     played  36/ 36  (100%)
+    last FP, no lines                              played  17/ 35  ( 49%)
+    last LP, lines at 2+ books                     played  65/ 79  ( 82%)
+    last LP, no lines                              played  33/ 71  ( 46%)
+    last DNP, lines at 2+ books                    played  12/ 18  ( 67%)
+    last DNP, no lines                             played   7/ 23  ( 30%)
+
+  sample for a weight: 275 Questionable player-weeks so far (target ~100 before the lines signal moves a projection)
+
+  week 15 Questionable detail:
+    Antonio Williams       WR WAS LP-DNP-FP      5 books  PLAYED
+    Deebo Samuel Sr.       WR SF  LP-LP-LP       5 books  PLAYED
+    Denzel Boston          WR CLE DNP-DNP-LP     5 books  PLAYED
+    Mike Evans             WR SF  LP-LP-LP       5 books  PLAYED
+    Ollie Gordon II        RB MIA DNP-LP-LP      5 books  sat
+    Tommy DeVito           QB NE  LP-LP-LP-LP    5 books  PLAYED
+    Zach Charbonnet        RB SEA DNP-LP-LP-LP   5 books  PLAYED
+    T.J. Hockenson         TE MIN DNP-LP-LP      5 books  PLAYED
+    DeMario Douglas        WR NE  LP-LP-LP-LP    5 books  PLAYED
+    Malik Willis           QB MIA LP-LP-LP       4 books  PLAYED
+    Tre Harris             WR LAC LP-DNP-DNP     2 books  sat
+    Samaje Perine          RB CIN LP-DNP         2 books  PLAYED
+    Jeremiyah Love         RB ARI LP-LP-LP       1 books  sat
+    Carson Beck            QB ARI LP-LP-LP       0 books  PLAYED
+    DeAndre Carter         WR DET LP-LP          0 books  sat
+    Jack Bech              WR LV  DNP-LP-DNP     0 books  sat
+    Jake Ferguson          TE DAL LP-LP-LP       0 books  sat
+    KaVontae Turpin        WR DAL DNP-DNP-LP     0 books  PLAYED
+    Skyy Moore             WR GB  LP-LP-LP       0 books  PLAYED
+    Hayden Large           TE CHI FP-FP-FP-FP    0 books  PLAYED
+    Brian Robinson         RB ATL LP-LP-LP       0 books  PLAYED
+    TreVeyon Henderson     RB NE  LP-LP-FP-FP    0 books  sat
+    Teagan Quitoriano      TE ARI LP             0 books  sat
+
+
+##### backtest_news_status.py --week 15
+=== news availability reads, weeks 1-15 (headline parser) ===
+  ruled out                    played 1/38 (3%)
+      miss: wk 14 Denzel Boston - Boston ruled out vs. Falcons with a concussion
+  doubtful / unlikely          played 1/11 (9%)
+      miss: wk 15 Denzel Boston - Denzel Boston (concussion/quad) absent from practice Wednesday
+  game-time decision           played 42/59 (71%)
+  expected to play / cleared   played 23/23 (100%)
+  timelines: 34 items, 143 player-games inside the stated window already played out -> he played 3 (2%)
+      early return: TreVeyon Henderson played 1 of 1 games inside wk14-14 (ret, 2026-12-08) - On IR with an illness; eligible to return as early as Week 15
+      early return: Caleb Williams played 2 of 2 games inside wk14-16 (weeks, 2026-12-07) - Williams playing through a splinted finger injury, 4-6 weeks to fully heal
+
+
+##### grade_ros_lock.py (all locks, 3+ games since)
+
+=== ROS lock week 5 (locked 2026-10-08T13:52, base shadow): 314 players with 3+ games played since ===
+  ALL  n 314 | model (ros): MAE 2.38 bias 1.027 | Clay form (rosClay): MAE 2.27 bias 1.040 | shadow (rosShadow): MAE 2.42 bias 1.032 | season-to-date PPG at lock: MAE 2.82 bias 1.003 | week-N weekly number: MAE 2.79 bias 0.989 |
+  QB   n  39 | model (ros): MAE 3.35 bias 0.967 rho 0.746 | Clay form (rosClay): MAE 3.32 bias 1.020 rho 0.762 | shadow (rosShadow): MAE 3.44 bias 1.026 rho 0.782 | season-to-date PPG at lock: MAE 3.99 bias 0.941 rho 0.731 | week-N weekly number: MAE 4.50 bias 0.879 rho 0.518 |
+  RB   n  79 | model (ros): MAE 2.85 bias 1.116 rho 0.789 | Clay form (rosClay): MAE 2.78 bias 1.091 rho 0.780 | shadow (rosShadow): MAE 2.89 bias 1.118 rho 0.789 | season-to-date PPG at lock: MAE 3.25 bias 1.080 rho 0.761 | week-N weekly number: MAE 3.37 bias 1.055 rho 0.690 |
+  WR   n 128 | model (ros): MAE 2.11 bias 1.049 rho 0.790 | Clay form (rosClay): MAE 2.05 bias 1.043 rho 0.800 | shadow (rosShadow): MAE 2.17 bias 1.020 rho 0.778 | season-to-date PPG at lock: MAE 2.47 bias 1.031 rho 0.759 | week-N weekly number: MAE 2.44 bias 1.093 rho 0.780 |
+  TE   n  68 | model (ros): MAE 1.76 bias 0.912 rho 0.745 | Clay form (rosClay): MAE 1.50 bias 0.966 rho 0.794 | shadow (rosShadow): MAE 1.75 bias 0.913 rho 0.746 | season-to-date PPG at lock: MAE 2.30 bias 0.901 rho 0.699 | week-N weekly number: MAE 1.89 bias 0.851 rho 0.719 |
+  QB FLOOR: lock predates the floor fields (locks from week 6 on carry them)
+  model closer than the Clay form on 46.2% of 314 players
+
+=== ROS lock week 6 (locked 2026-10-18T16:00, base shadow): 321 players with 3+ games played since ===
+  ALL  n 321 | model (ros): MAE 2.55 bias 1.037 | Clay form (rosClay): MAE 2.48 bias 1.030 | shadow (rosShadow): MAE 2.57 bias 1.030 | season-to-date PPG at lock: MAE 2.84 bias 0.997 | week-N weekly number: MAE 2.89 bias 0.987 |
+  QB   n  38 | model (ros): MAE 3.88 bias 0.969 rho 0.683 | Clay form (rosClay): MAE 3.97 bias 1.029 rho 0.663 | shadow (rosShadow): MAE 3.86 bias 0.971 rho 0.715 | season-to-date PPG at lock: MAE 4.64 bias 0.927 rho 0.653 | week-N weekly number: MAE 4.72 bias 0.928 rho 0.385 |
+  RB   n  82 | model (ros): MAE 2.95 bias 1.124 rho 0.803 | Clay form (rosClay): MAE 2.87 bias 1.064 rho 0.793 | shadow (rosShadow): MAE 2.95 bias 1.124 rho 0.802 | season-to-date PPG at lock: MAE 3.30 bias 1.086 rho 0.761 | week-N weekly number: MAE 3.77 bias 1.063 rho 0.701 |
+  WR   n 132 | model (ros): MAE 2.25 bias 1.074 rho 0.737 | Clay form (rosClay): MAE 2.22 bias 1.035 rho 0.739 | shadow (rosShadow): MAE 2.31 bias 1.054 rho 0.725 | season-to-date PPG at lock: MAE 2.48 bias 1.022 rho 0.744 | week-N weekly number: MAE 2.37 bias 1.027 rho 0.718 |
+  TE   n  69 | model (ros): MAE 1.91 bias 0.898 rho 0.718 | Clay form (rosClay): MAE 1.71 bias 0.951 rho 0.758 | shadow (rosShadow): MAE 1.92 bias 0.897 rho 0.721 | season-to-date PPG at lock: MAE 2.01 bias 0.890 rho 0.729 | week-N weekly number: MAE 1.98 bias 0.874 rho 0.710 |
+  QB FLOOR (shadow, later weeks, k .70) n12: MAE with 3.66 vs without 3.90 (-0.24) | bias with 0.947, without 0.984 | floor closer on 67%  (backtest: rest of season -3.1%, 6/7)
+  model closer than the Clay form on 47.4% of 321 players
+
+=== ROS lock week 7 (locked 2026-10-23T13:30, base shadow): 312 players with 3+ games played since ===
+  ALL  n 312 | model (ros): MAE 2.55 bias 1.039 | Clay form (rosClay): MAE 2.62 bias 1.016 | shadow (rosShadow): MAE 2.58 bias 1.030 | season-to-date PPG at lock: MAE 2.75 bias 0.986 | week-N weekly number: MAE 2.81 bias 1.015 |
+  QB   n  38 | model (ros): MAE 4.18 bias 0.965 rho 0.674 | Clay form (rosClay): MAE 4.51 bias 1.005 rho 0.600 | shadow (rosShadow): MAE 4.16 bias 0.970 rho 0.704 | season-to-date PPG at lock: MAE 4.93 bias 0.943 rho 0.634 | week-N weekly number: MAE 4.05 bias 0.966 rho 0.517 |
+  RB   n  78 | model (ros): MAE 2.96 bias 1.098 rho 0.781 | Clay form (rosClay): MAE 3.08 bias 1.036 rho 0.768 | shadow (rosShadow): MAE 2.95 bias 1.096 rho 0.780 | season-to-date PPG at lock: MAE 3.10 bias 1.018 rho 0.792 | week-N weekly number: MAE 3.84 bias 1.043 rho 0.670 |
+  WR   n 127 | model (ros): MAE 2.33 bias 1.117 rho 0.714 | Clay form (rosClay): MAE 2.31 bias 1.042 rho 0.712 | shadow (rosShadow): MAE 2.40 bias 1.091 rho 0.701 | season-to-date PPG at lock: MAE 2.50 bias 1.037 rho 0.712 | week-N weekly number: MAE 2.41 bias 1.077 rho 0.716 |
+  TE   n  69 | model (ros): MAE 1.59 bias 0.882 rho 0.813 | Clay form (rosClay): MAE 1.62 bias 0.927 rho 0.810 | shadow (rosShadow): MAE 1.64 bias 0.873 rho 0.799 | season-to-date PPG at lock: MAE 1.64 bias 0.875 rho 0.815 | week-N weekly number: MAE 1.74 bias 0.922 rho 0.776 |
+  QB FLOOR (shadow, later weeks, k .70) n11: MAE with 4.54 vs without 4.41 (+0.12) | bias with 0.846, without 0.882 | floor closer on 36%  (backtest: rest of season -3.1%, 6/7)
+  model closer than the Clay form on 52.9% of 312 players
+
+=== ROS lock week 8 (locked 2026-10-30T23:18, base shadow): 306 players with 3+ games played since ===
+  ALL  n 306 | model (ros): MAE 2.53 bias 1.037 | Clay form (rosClay): MAE 2.59 bias 1.018 | shadow (rosShadow): MAE 2.54 bias 1.031 | season-to-date PPG at lock: MAE 2.78 bias 0.995 | week-N weekly number: MAE 2.59 bias 0.994 |
+  QB   n  33 | model (ros): MAE 4.29 bias 1.001 rho 0.677 | Clay form (rosClay): MAE 4.65 bias 1.046 rho 0.610 | shadow (rosShadow): MAE 4.27 bias 1.012 rho 0.659 | season-to-date PPG at lock: MAE 5.24 bias 0.988 rho 0.613 | week-N weekly number: MAE 4.05 bias 0.956 rho 0.491 |
+  RB   n  79 | model (ros): MAE 2.81 bias 1.060 rho 0.793 | Clay form (rosClay): MAE 2.90 bias 1.021 rho 0.789 | shadow (rosShadow): MAE 2.80 bias 1.059 rho 0.793 | season-to-date PPG at lock: MAE 2.83 bias 1.017 rho 0.809 | week-N weekly number: MAE 3.36 bias 1.032 rho 0.718 |
+  WR   n 126 | model (ros): MAE 2.32 bias 1.126 rho 0.699 | Clay form (rosClay): MAE 2.33 bias 1.053 rho 0.703 | shadow (rosShadow): MAE 2.36 bias 1.103 rho 0.690 | season-to-date PPG at lock: MAE 2.58 bias 1.048 rho 0.709 | week-N weekly number: MAE 2.18 bias 1.060 rho 0.750 |
+  TE   n  68 | model (ros): MAE 1.73 bias 0.849 rho 0.793 | Clay form (rosClay): MAE 1.70 bias 0.885 rho 0.791 | shadow (rosShadow): MAE 1.74 bias 0.843 rho 0.789 | season-to-date PPG at lock: MAE 1.91 bias 0.838 rho 0.769 | week-N weekly number: MAE 1.87 bias 0.843 rho 0.743 |
+  QB FLOOR (shadow, later weeks, k .70) n9: MAE with 4.73 vs without 4.58 (+0.15) | bias with 0.886, without 0.913 | floor closer on 33%  (backtest: rest of season -3.1%, 6/7)
+  model closer than the Clay form on 52.0% of 306 players
+
+=== ROS lock week 9 (locked 2026-11-06T00:13, base shadow): 301 players with 3+ games played since ===
+  ALL  n 301 | model (ros): MAE 2.62 bias 1.051 | Clay form (rosClay): MAE 2.71 bias 1.029 | shadow (rosShadow): MAE 2.68 bias 1.047 | season-to-date PPG at lock: MAE 2.77 bias 1.022 | week-N weekly number: MAE 2.82 bias 1.015 |
+  QB   n  33 | model (ros): MAE 4.45 bias 1.033 rho 0.649 | Clay form (rosClay): MAE 4.98 bias 1.072 rho 0.576 | shadow (rosShadow): MAE 4.59 bias 1.050 rho 0.631 | season-to-date PPG at lock: MAE 4.98 bias 1.019 rho 0.563 | week-N weekly number: MAE 4.78 bias 0.987 rho 0.482 |
+  RB   n  78 | model (ros): MAE 2.76 bias 1.090 rho 0.836 | Clay form (rosClay): MAE 2.90 bias 1.039 rho 0.815 | shadow (rosShadow): MAE 2.76 bias 1.091 rho 0.831 | season-to-date PPG at lock: MAE 2.58 bias 1.057 rho 0.865 | week-N weekly number: MAE 3.41 bias 1.053 rho 0.757 |
+  WR   n 124 | model (ros): MAE 2.50 bias 1.115 rho 0.685 | Clay form (rosClay): MAE 2.52 bias 1.047 rho 0.679 | shadow (rosShadow): MAE 2.60 bias 1.097 rho 0.660 | season-to-date PPG at lock: MAE 2.83 bias 1.059 rho 0.661 | week-N weekly number: MAE 2.53 bias 1.082 rho 0.714 |
+  TE   n  66 | model (ros): MAE 1.77 bias 0.855 rho 0.771 | Clay form (rosClay): MAE 1.71 bias 0.896 rho 0.789 | shadow (rosShadow): MAE 1.80 bias 0.844 rho 0.771 | season-to-date PPG at lock: MAE 1.80 bias 0.865 rho 0.806 | week-N weekly number: MAE 1.77 bias 0.846 rho 0.795 |
+  QB FLOOR (shadow, later weeks, k .70) n9: MAE with 4.61 vs without 4.42 (+0.19) | bias with 0.893, without 0.912 | floor closer on 33%  (backtest: rest of season -3.1%, 6/7)
+  model closer than the Clay form on 54.8% of 301 players
+
+=== ROS lock week 10 (locked 2026-11-13T14:05, base shadow): 286 players with 3+ games played since ===
+  ALL  n 286 | model (ros): MAE 2.68 bias 1.060 | Clay form (rosClay): MAE 2.73 bias 1.021 | shadow (rosShadow): MAE 2.76 bias 1.057 | season-to-date PPG at lock: MAE 2.80 bias 1.022 | week-N weekly number: MAE 2.67 bias 0.996 |
+  QB   n  30 | model (ros): MAE 3.80 bias 1.063 rho 0.579 | Clay form (rosClay): MAE 4.25 bias 1.087 rho 0.502 | shadow (rosShadow): MAE 4.24 bias 1.104 rho 0.564 | season-to-date PPG at lock: MAE 5.40 bias 1.045 rho 0.502 | week-N weekly number: MAE 4.34 bias 1.087 rho 0.507 |
+  RB   n  73 | model (ros): MAE 3.08 bias 1.092 rho 0.811 | Clay form (rosClay): MAE 3.10 bias 1.025 rho 0.789 | shadow (rosShadow): MAE 3.04 bias 1.089 rho 0.806 | season-to-date PPG at lock: MAE 2.64 bias 1.011 rho 0.853 | week-N weekly number: MAE 3.43 bias 0.976 rho 0.758 |
+  WR   n 119 | model (ros): MAE 2.64 bias 1.105 rho 0.690 | Clay form (rosClay): MAE 2.63 bias 1.020 rho 0.673 | shadow (rosShadow): MAE 2.70 bias 1.086 rho 0.672 | season-to-date PPG at lock: MAE 2.79 bias 1.055 rho 0.669 | week-N weekly number: MAE 2.29 bias 1.029 rho 0.740 |
+  TE   n  64 | model (ros): MAE 1.77 bias 0.887 rho 0.761 | Clay form (rosClay): MAE 1.78 bias 0.924 rho 0.772 | shadow (rosShadow): MAE 1.83 bias 0.865 rho 0.762 | season-to-date PPG at lock: MAE 1.79 bias 0.928 rho 0.802 | week-N weekly number: MAE 1.88 bias 0.851 rho 0.775 |
+  QB FLOOR (shadow, later weeks, k .70) n5: MAE with 3.46 vs without 3.72 (-0.26) | bias with 1.028, without 1.052 | floor closer on 60%  (backtest: rest of season -3.1%, 6/7)
+  model closer than the Clay form on 46.9% of 286 players
+
+=== ROS lock week 11 (locked 2026-11-20T00:20, base shadow): 275 players with 3+ games played since ===
+  ALL  n 275 | model (ros): MAE 2.90 bias 1.059 | Clay form (rosClay): MAE 2.91 bias 1.022 | shadow (rosShadow): MAE 2.94 bias 1.053 | season-to-date PPG at lock: MAE 2.93 bias 1.047 | week-N weekly number: MAE 3.06 bias 1.047 |
+  QB   n  29 | model (ros): MAE 4.58 bias 1.056 rho 0.369 | Clay form (rosClay): MAE 4.83 bias 1.060 rho 0.271 | shadow (rosShadow): MAE 4.85 bias 1.084 rho 0.382 | season-to-date PPG at lock: MAE 5.89 bias 1.081 rho 0.355 | week-N weekly number: MAE 4.32 bias 1.012 rho 0.367 |
+  RB   n  72 | model (ros): MAE 3.18 bias 1.099 rho 0.810 | Clay form (rosClay): MAE 3.09 bias 1.041 rho 0.808 | shadow (rosShadow): MAE 3.17 bias 1.091 rho 0.803 | season-to-date PPG at lock: MAE 2.82 bias 1.026 rho 0.844 | week-N weekly number: MAE 3.56 bias 1.024 rho 0.808 |
+  WR   n 111 | model (ros): MAE 2.88 bias 1.091 rho 0.688 | Clay form (rosClay): MAE 2.86 bias 1.012 rho 0.670 | shadow (rosShadow): MAE 2.89 bias 1.070 rho 0.674 | season-to-date PPG at lock: MAE 2.85 bias 1.075 rho 0.692 | week-N weekly number: MAE 3.04 bias 1.117 rho 0.665 |
+  TE   n  63 | model (ros): MAE 1.83 bias 0.915 rho 0.778 | Clay form (rosClay): MAE 1.91 bias 0.952 rho 0.744 | shadow (rosShadow): MAE 1.89 bias 0.897 rho 0.775 | season-to-date PPG at lock: MAE 1.82 bias 0.966 rho 0.777 | week-N weekly number: MAE 1.93 bias 0.983 rho 0.700 |
+  QB FLOOR (shadow, later weeks, k .70) n6: MAE with 4.15 vs without 4.24 (-0.09) | bias with 1.243, without 1.285 | floor closer on 83%  (backtest: rest of season -3.1%, 6/7)
+  model closer than the Clay form on 49.1% of 275 players
+
+=== ROS lock week 12 (locked 2026-11-26T00:20, base shadow): 212 players with 3+ games played since ===
+  ALL  n 212 | model (ros): MAE 3.01 bias 1.072 | Clay form (rosClay): MAE 3.06 bias 1.029 | shadow (rosShadow): MAE 3.14 bias 1.073 | season-to-date PPG at lock: MAE 3.21 bias 1.062 | week-N weekly number: MAE 3.20 bias 1.087 |
+  QB   n  24 | model (ros): MAE 5.13 bias 1.077 rho 0.413 | Clay form (rosClay): MAE 5.31 bias 1.106 rho 0.344 | shadow (rosShadow): MAE 5.89 bias 1.161 rho 0.419 | season-to-date PPG at lock: MAE 6.53 bias 1.127 rho 0.366 | week-N weekly number: MAE 5.54 bias 1.055 rho 0.261 |
+  RB   n  55 | model (ros): MAE 2.93 bias 1.014 rho 0.769 | Clay form (rosClay): MAE 3.00 bias 0.948 rho 0.769 | shadow (rosShadow): MAE 2.98 bias 1.004 rho 0.754 | season-to-date PPG at lock: MAE 2.86 bias 0.958 rho 0.798 | week-N weekly number: MAE 3.51 bias 1.002 rho 0.716 |
+  WR   n  87 | model (ros): MAE 3.02 bias 1.119 rho 0.729 | Clay form (rosClay): MAE 3.10 bias 1.028 rho 0.692 | shadow (rosShadow): MAE 3.10 bias 1.090 rho 0.708 | season-to-date PPG at lock: MAE 3.17 bias 1.090 rho 0.711 | week-N weekly number: MAE 2.99 bias 1.163 rho 0.712 |
+  TE   n  46 | model (ros): MAE 1.97 bias 1.042 rho 0.769 | Clay form (rosClay): MAE 1.88 bias 1.056 rho 0.769 | shadow (rosShadow): MAE 1.99 bias 1.010 rho 0.784 | season-to-date PPG at lock: MAE 1.97 bias 1.074 rho 0.770 | week-N weekly number: MAE 2.10 bias 1.087 rho 0.749 |
+  QB FLOOR (shadow, later weeks, k .70) n4: MAE with 2.93 vs without 3.09 (-0.16) | bias with 1.187, without 1.199 | floor closer on 100%  (backtest: rest of season -3.1%, 6/7)
+  model closer than the Clay form on 51.4% of 212 players
+
+=== ROS lock week 14 (locked 2026-12-11T00:20, base shadow): 0 players with 3+ games played since ===
+
+=== ROS lock week 15 (locked 2026-12-18T00:10, base shadow): 0 players with 3+ games played since ===
+
+

@@ -37,6 +37,12 @@ $out = & python 'build_player_sigma.py' 2>&1 | Out-String
 Write-Log $out
 if ($LASTEXITCODE -ne 0) { Write-Log "SIGMA BUILD FAILED (exit $LASTEXITCODE) - stopping"; exit 1 }
 
+# Pull snaps before grading so a zero-point appearance and the new
+# playing-time diagnostic both have Monday night's participation data.
+$out = & python 'E:\MyFantasyFootball\MyFantasyFootball Files\scripts\pull_snap_counts.py' 2>&1 | Out-String
+Write-Log $out
+if ($LASTEXITCODE -ne 0) { Write-Log "SNAP PULL FAILED (exit $LASTEXITCODE) - continuing without fresh snaps" }
+
 # Weekly model scorecard (added 2026-09-14): archive last week's consensus
 # projections BEFORE the 9am job flips them, then grade the pre-kickoff lock
 # snapshot vs actuals (score_week.py + diagnose_week.py) -> scorecards\wN.log.
@@ -50,15 +56,6 @@ if ($LASTEXITCODE -ne 0) { Write-Log "SCORECARD FAILED (exit $LASTEXITCODE) - co
 $out = & python 'E:\MyFantasyFootball\sim_lab\anchor_sweep.py' 2>&1 | Out-String
 Write-Log $out
 if ($LASTEXITCODE -ne 0) { Write-Log "ANCHOR SWEEP FAILED (exit $LASTEXITCODE) - continuing" }
-
-# Snap counts (nflverse) -> data/snap_counts.js. Feeds the player card's
-# SNP%/TS% columns AND Sim Lab's in-season snap-trend layer (refresh_data.py
-# trims it to sim_snaps.js — the layer self-activates once 2026 weeks land).
-# Was never scheduled anywhere before 2026-08-31; without this the snap trend
-# would run stale all season. Non-fatal: stats/sigma still publish on failure.
-$out = & python 'E:\MyFantasyFootball\MyFantasyFootball Files\scripts\pull_snap_counts.py' 2>&1 | Out-String
-Write-Log $out
-if ($LASTEXITCODE -ne 0) { Write-Log "SNAP PULL FAILED (exit $LASTEXITCODE) - continuing without fresh snaps" }
 
 # Route participation (RT%) -> data/route_pct.js (2026-09-14): nflverse
 # participation for past seasons + PFF weekly exports dropped in

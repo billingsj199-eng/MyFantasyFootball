@@ -4,7 +4,8 @@ A15 - PROVISIONAL 2027 rookie class from Jack's JM scores (Jack 2026-11-23 "Yes,
 including their draft-capital term, which for undrafted classes comes from an outside consensus mock draft).
 Read-only on the site data. No ADP. Veterans are untouched.
 
-Method (fixed constants, no tuning on 2027):
+Live method: refit each position's monotone rookie_curve on the current JM export.
+Historical A15 comparison only (the original backtest below):
   past prospects = data/jm_scores.json entries with draft year 2015-2025; outcome = rookie season from player_weeks
   (games with a stat row, half-PPR points; never on the field = 0 games / 0 points), actual round from draft_picks.
   For a 2027 prospect at position p with score j: the K=20 past prospects at p with the nearest JM give the projection
@@ -24,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import preseason_model as PM
 
 SITE = r"E:\MyFantasyFootball\MyFantasyFootball Files"
-JM_FILE = os.path.join(SITE, "data", "jm_scores.json")
+JM_FILE = os.path.join(HERE, "data", "jm_scores.json")  # private picks + JM from pull_board_jm.py
 COMBINE = os.path.join(SITE, "data", "combine_data.js")
 CS_BASE = os.path.join(SITE, "data", "college_stats.js"); CS_DEVY = os.path.join(SITE, "data", "college_stats_devy.js")
 BDAY = os.path.join(SITE, "scripts", "devy_birthdays_cache.json")
@@ -161,15 +162,17 @@ def combine_info():
 
 
 def rookies_2027(J=None):
+    from rookie_curve import RookieCurve
     J0, exp = load_jm() if J is None else J
     H = outcomes(J0[J0.yr.between(2015, 2025)])
+    curves = {pos:RookieCurve(h) for pos,h in H.groupby('pos')}
     cls = J0[J0.yr == CLASS_YEAR].copy()
     CY = college_years(); CB = combine_info()
     try: bd = json.load(open(BDAY, encoding="utf-8"))
     except Exception: bd = {}
     rows = []
     for r in cls.itertuples(index=False):
-        pr = project(H, r.pos, r.jm)
+        pr = curves[r.pos].project(r.jm)
         seasons = sorted(CY.get(r.name, []))
         n_seas = (2026 - seasons[0] + 1) if seasons else np.nan
         status = "senior" if (n_seas == n_seas and n_seas >= 4) else ("likely" if (n_seas == 3 and r.jm >= 60) else "uncertain")
@@ -223,7 +226,7 @@ def insert(csv_path=os.path.join(OUT, "2027_inhouse_early.csv"), md_path=os.path
     md = re.sub(r"\n## PROVISIONAL 2027 rookie class.*", "", md, flags=re.S)
     lines = ["", "## PROVISIONAL 2027 rookie class (JM placeholders, NOT drafted players)", "",
              f"- Built from Jack's JM scores (data/jm_scores.json, exported {exp}). JM includes a draft-capital term that, for this undrafted class, comes from an OUTSIDE consensus mock draft (NFL Mock Draft Database, data/draft_proj.js). Jack approved using it for undrafted 2027 rookies only (2026-11-23).",
-             "- No team: each rookie is placed from the rookie seasons of the 20 past prospects at his position with the nearest JM (non-players count as 0). Ranges use the 40 nearest. Class status from years in college (4+ = senior; 3 with JM 60+ = likely to declare; else uncertain).",
+             "- Each position gets a smooth, increasing curve trained on all scored historical prospects and their rookie seasons, including zeros. Ranges use weighted historical deviations from the curve. No NFL team is assumed.",
              "- The overall and position tables above are the veterans-only order; the CSV carries the merged ranks (column provisional = 1). Veterans' projections are NOT adjusted for rookies who may land on their team.", ""]
     for p in POS4:
         x = R[(R.provisional == 1) & (R.pos == p)].sort_values("pos_rank").head(12)

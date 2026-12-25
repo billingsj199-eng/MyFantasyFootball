@@ -1,4 +1,4 @@
-2026-12-16T23:29:33.439Z launched with: installed Edge
+2026-12-25T14:10:45.076Z launched with: installed Edge
 bundled headless shell: browserType.launch: Executable doesn't exist at C:\Users\billi\AppData\Local\ms-playwright\chromium_headless_shell-1234\chrome-headless-shell-win64\chrome-headless-shell.exe
 ╔════════════════════════════════════════════════════════════╗
 ║ Looks like Playwright was just installed or updated.       ║
@@ -24,6 +24,6 @@ USERPROFILE=C:\Users\billi
 USERNAME=billi
 PLAYWRIGHT_BROWSERS_PATH=
 SESSIONNAME=
-TEMP=C:\Users\billi\AppData\Local\Temp
+TEMP=E:\Temp
 cwd=E:\MyFantasyFootball\MyFantasyFootball Files
 arch=x64 node=v24.15.0

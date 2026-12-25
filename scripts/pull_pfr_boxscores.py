@@ -23,9 +23,11 @@ Shape (keyed by PFR id, NOT name — same-name merges were a real bug 2026-10-28
     window.WEEKLY_STATS_LEGACY["PaytWa00"] = {n:"Walter Payton", pos:"RB", seasons:{
         "1977":[{wk:10, tm:"CHI", opp:"MIN", fpts:34.6, ra:40, ry:275, rtd:1, rec:1, rcy:6}, ...]}}
 Rows use the site's weekly basis (same as weekly_stats_retired / ALL_PLAYERS_WEEKLY):
-    fpts = py*0.04 + ptd*4 - int*2 + ry*0.1 + rtd*6 + rec*0.5 + rcy*0.1 + rctd*6 - fl*2
-(half-PPR, INT -2). Zero stats are omitted; tgt/fl appear only when the box score has the
-column. Playoff games are kept but flagged po:1 with wk 19 (WildCard) / 20 (Division) /
+    fpts = py*0.04 + ptd*4 - int*1 + ry*0.1 + rtd*6 + rec*0.5 + rcy*0.1 + rctd*6 - fl*2
+(half-PPR, INT -1, FL -2). Zero stats are omitted. What the box score did not record is not a zero:
+tgt is null when it has no targets column (all of 1970-76, some games through 1991), and lost fumbles
+are only written down from 1994 on (index.html _mergeWeeklyStatsLegacy marks the years before).
+Playoff games are kept but flagged po:1 with wk 19 (WildCard) / 20 (Division) /
 21 (ConfChamp) / 22 (SuperBowl) so gwIsRegWeek() keeps them out of the Fantasy Game.
 tm/opp use the site's modern franchise abbreviations (Oilers -> TEN, Colts -> IND, ...).
 
@@ -547,7 +549,8 @@ def status(st, years=YEARS):
 
 # ---------------------------------------------------------------- build
 def fpts_weekly(r):
-    v = (r.get('py', 0) * 0.04 + r.get('ptd', 0) * 4 - r.get('int', 0) * 2 + r.get('ry', 0) * 0.1
+    """Points of one game exactly as the 1999+ game logs count them (INT -1; checked 2026-12-25)."""
+    v = (r.get('py', 0) * 0.04 + r.get('ptd', 0) * 4 - r.get('int', 0) + r.get('ry', 0) * 0.1
          + r.get('rtd', 0) * 6 + r.get('rec', 0) * 0.5 + r.get('rcy', 0) * 0.1 + r.get('rctd', 0) * 6
          - r.get('fl', 0) * 2)
     return round(v + 1e-9, 1)
@@ -630,6 +633,8 @@ def collect(years, complete_only=False):
                 for k in ('pc', 'pa', 'py', 'ptd', 'int', 'ra', 'ry', 'rtd', 'tgt', 'rec', 'rcy', 'rctd', 'fl'):
                     if r.get(k):
                         row[k] = r[k]
+                if not box.get('has_tgt'):
+                    row['tgt'] = None   # no targets column in this box score: unknown, not zero
                 row['_d'] = box.get('date', '')
                 pl['seasons'].setdefault(str(season), []).append(row)
     for pl in players.values():
@@ -658,7 +663,8 @@ def build(years=YEARS, write=True, complete_only=False):
         js = ('// Per-game stat lines ' + f'{y1}-{y2}' + ' for every NFL skill player (Pro-Football-Reference box\n'
               '// scores; built by scripts/pull_pfr_boxscores.py). Keyed by PFR player id; the merge into\n'
               '// WEEKLY_STATS (index.html _mergeWeeklyStatsLegacy) resolves display names. fpts = half-PPR,\n'
-              '// INT -2, FL -2 (the weekly basis); zero stats omitted; po:1 = playoff game (wk 19-22).\n'
+              '// INT -1, FL -2 (same as the 1999+ game logs); zero stats omitted; tgt:null = the box score has\n'
+              '// no targets; lost fumbles only from 1994 on; po:1 = playoff game (wk 19-22).\n'
               '(function(d){var L=window.WEEKLY_STATS_LEGACY=window.WEEKLY_STATS_LEGACY||{};'
               'for(var k in d){var r=L[k];if(!r){L[k]=d[k];continue;}for(var y in d[k].seasons)r.seasons[y]=d[k].seasons[y];}})('
               + json.dumps(db, separators=(',', ':'), ensure_ascii=False) + ');\n')

@@ -19016,8 +19016,9 @@ function _getTeamForPlayerYear(playerName, yr) {
       if (yr >= h.y1 && yr <= h.y2) return h.t;
     }
   }
-  // 4. WEEKLY_STATS per-game tm field
-  if (typeof WEEKLY_STATS !== 'undefined') {
+  // 4. WEEKLY_STATS per-game tm field. Not before 1999: those logs are only there on some visits and
+  // name today's club (TEN for the Oilers); the career row below has the name of the time.
+  if (typeof WEEKLY_STATS !== 'undefined' && yr >= 1999) {
     const ws = WEEKLY_STATS[playerName];
     if (ws && ws.seasons && ws.seasons[String(yr)]) {
       const played = ws.seasons[String(yr)].filter(w => w.fpts > 0 || w.py > 0 || w.ry > 0 || w.rec > 0);
@@ -19137,21 +19138,39 @@ function getWeeklySeasons(d) {
   return Object.keys(WEEKLY_STATS[d.n].seasons).sort((a,b) => +b - +a);
 }
 
+// Games from before 1999 are lazy files of their own (index.html _loadWeeklyLegacy): only the card or a
+// comparison of a player with such seasons asks for them.
+function _hasOldSeasons(d) {
+  return !!d && d.s !== 'K' && d.s !== 'DST' && Array.isArray(d.career) && d.career.some(s => s.yr >= 1970 && s.yr < 1999);
+}
+function _oldGamesComing(d) { return !window._weeklyLegacyDone && _hasOldSeasons(d); }
+// All game logs of a season. Before 1999 that is the full list by PFR id: WEEKLY_STATS holds one player per
+// name, so about 100 namesakes (Anthony Miller of the Chargers) are missing there.
+function _logsOf(season) { return (+season < 1999 && window.WEEKLY_STATS_LEGACY) || WEEKLY_STATS; }
+// A stat of one game or a sum of them: null = the box score never recorded it.
+function _logNum(v) { return v === null ? '—' : (v || 0); }
+
 // Regular-season length for a year — used to pad game logs with bye/DNP rows.
 function _seasonWeekCount(yr) {
   yr = +yr;
   if (yr >= 2021) return 18;
   if (yr === 1993) return 18; // two bye weeks
-  if (yr >= 1990) return 17;
+  if (yr >= 1990 || yr === 1982) return 17;
   if (yr >= 1978) return 16;
   return 14;
 }
+// Weeks nobody played because the players were on strike: [first, last].
+const _STRIKE_WEEKS = { 1982: [3, 10], 1987: [3, 3] };
 
 // Season list for the card LOGS tab only (NOT the Compare page or splits
 // engine): weekly-data seasons plus the upcoming 2026 schedule for current
 // NFL players whose team appears in NFL_SCHEDULE_2026.
 function _logSeasons(d) {
   const seasons = getWeeklySeasons(d);
+  // The career years stand in the list right away, while the games from before 1999 are on their way.
+  if (_oldGamesComing(d)) {
+    return [...new Set(seasons.concat(d.career.filter(s => s.yr >= 1970 && s.fpts).map(s => String(s.yr))))].sort((a,b) => +b - +a);
+  }
   if (!seasons.includes('2026') && !d._retired && !d._isDevy && d.t
       && typeof getNflScheduleForTeam === 'function'
       && getNflScheduleForTeam(teamAbbr(d.t))) {
@@ -21474,7 +21493,7 @@ function _apdbGet(name) {
 let _seasonRankCache = {};
 let _weeklyRankCache = {};
 document.addEventListener('mff:retireddata', () => { _seasonRankCache = {}; _apdbIdx = null; });
-document.addEventListener('mff:weeklydata', () => { _weeklyRankCache = {}; });
+['mff:weeklydata', 'mff:weeklylegacy'].forEach(t => document.addEventListener(t, () => { _weeklyRankCache = {}; }));
 
 // Positional finish for a season across ALL players in ALL_PLAYERS_DB
 // (full-league coverage), in the chosen scoring. rankBy 'tot' ranks by total
@@ -21524,8 +21543,9 @@ function _weeklyPosRank(pos, season, wk, adjFpts, fmt) {
     const recAdj = fmt === 'ppr' ? 0.5 : fmt === 'std' ? -0.5 : 0;
     byWk = {};
     const seen = new Set();   // two spellings can share one log: count him once
-    for (const pn in WEEKLY_STATS) {
-      const pd = WEEKLY_STATS[pn];
+    const logs = _logsOf(season);
+    for (const pn in logs) {
+      const pd = logs[pn];
       if (!pd || !pd.seasons || !pd.seasons[season] || seen.has(pd)) continue;
       seen.add(pd);
       if ((pd.pos || (_apdbGet(pn) || {}).pos) !== pos) continue;   // all_players_weekly_* logs carry no position
@@ -21573,7 +21593,7 @@ function _careerExtras(name, yr) {
     const weeks = WEEKLY_STATS[name].seasons[String(yr)];
     if (weeks && weeks.length) {
       let tgt = 0, pc = 0, pa = 0;
-      for (const w of weeks) { tgt += w.tgt || 0; pc += w.pc || 0; pa += w.pa || 0; }
+      for (const w of weeks) { tgt = tgt === null || w.tgt === null ? null : tgt + (w.tgt || 0); pc += w.pc || 0; pa += w.pa || 0; }
       return { tgt, pc, pa };
     }
   }
@@ -21651,8 +21671,43 @@ function _rowTeamWeeks(playerName, yr, tm, teamTable) {
   });
   return moved ? out : null;
 }
+// Before 1999 there are no team files, but every player's games are there: a team's targets and carries of a
+// week are the sum of them. null = that box score has no targets.
+let _oldTeamWeeks = {};
+document.addEventListener('mff:weeklylegacy', () => { _oldTeamWeeks = {}; });
+function _oldTeamWeek(season, tm, wk, stat) {
+  let c = _oldTeamWeeks[season];
+  if (!c) {
+    c = _oldTeamWeeks[season] = {};
+    const logs = _logsOf(season);
+    for (const id in logs) {
+      for (const g of (logs[id].seasons && logs[id].seasons[season]) || []) {
+        const t = c[g.tm + g.wk] = c[g.tm + g.wk] || { tgt: 0, ra: 0 };
+        t.ra += g.ra || 0;
+        t.tgt = t.tgt === null || g.tgt === null ? null : t.tgt + (g.tgt || 0);
+      }
+    }
+  }
+  return c[tm + wk] ? c[tm + wk][stat] : null;
+}
+// His share of his team's targets ('tgt') or carries ('ra') over these games.
+function _oldShare(season, games, stat) {
+  let own = 0, team = 0;
+  for (const g of games) {
+    const t = _oldTeamWeek(season, g.tm, g.wk, stat);
+    if (t === null) return null;
+    own += g[stat] || 0;
+    team += t;
+  }
+  return team ? own / team * 100 : null;
+}
+function _oldSeasonShare(playerName, season, stat) {
+  const ws = typeof WEEKLY_STATS !== 'undefined' && WEEKLY_STATS[playerName];
+  return _oldShare(season, (ws && ws.seasons[season]) || [], stat);
+}
 function _tsPctSeason(tm, yr, tgt, playerName) {
   if (tgt == null || !tm) return null;
+  if (+yr < 1999) return _oldSeasonShare(playerName, yr, 'tgt');
   // Exact denominator from nflverse team weekly stats (1999+, in snap_counts.js).
   // When the player's weekly rows are available, only count team targets from
   // weeks they actually played — a WR who missed 2 games shouldn't have their
@@ -21718,6 +21773,7 @@ function _teamTgtWeekTotals(season) {
   return c;
 }
 function _tsPctWeek(playerName, season, w) {
+  if (w && +season < 1999) return _oldShare(season, [w], 'tgt');
   if (!w || w.tgt == null) return null;
   const tm = (w.tm && w.tm.trim()) || _getTeamForPlayerYear(playerName, +season);
   if (!tm) return null;
@@ -21734,6 +21790,7 @@ function _tsPctWeek(playerName, season, w) {
 
 // Carry share % — share of the team's rush attempts (TEAM_CAR in snap_counts.js)
 function _carPctSeason(tm, yr, ra, playerName) {
+  if (+yr < 1999) return _oldSeasonShare(playerName, yr, 'ra');
   if (ra == null || !tm || typeof TEAM_CAR === 'undefined' || !TEAM_CAR[yr] || !TEAM_CAR[yr][tm]) return null;
   const wks = TEAM_CAR[yr][tm];
   let played = null;
@@ -21749,6 +21806,7 @@ function _carPctSeason(tm, yr, ra, playerName) {
   return ra / tot * 100;
 }
 function _carPctWeek(playerName, season, w) {
+  if (w && +season < 1999) return _oldShare(season, [w], 'ra');
   if (!w || w.ra == null) return null;
   const tm = (w.tm && w.tm.trim()) || _getTeamForPlayerYear(playerName, +season);
   if (!tm || typeof TEAM_CAR === 'undefined' || !TEAM_CAR[season] || !TEAM_CAR[season][tm]) return null;
@@ -22003,7 +22061,10 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   // 2026 renders the upcoming schedule (from nfl_schedule_2026.js) for weeks
   // without stats yet — so the tab shows the full slate before/mid-season.
   const _sched = +season === 2026 ? _sched2026For(d) : null;
-  if ((!wd || !wd.seasons[season]) && !_sched) return '<div style="text-align:center;padding:12px;color:var(--text2);font-size:.72rem">No weekly data for ' + season + '</div>';
+  const _old = +season < 1999;
+  // Still loading: the outline of the season stands in its place, at the same height.
+  const _coming = !(wd && wd.seasons[season]) && _oldGamesComing(d);
+  if ((!wd || !wd.seasons[season]) && !_sched && !_coming) return '<div style="text-align:center;padding:12px;color:var(--text2);font-size:.72rem">No weekly data for ' + season + '</div>';
   const weeks = (wd && wd.seasons[season]) ? wd.seasons[season] : [];
   const pos = d.s;
   const isQB = pos === 'QB';
@@ -22053,6 +22114,9 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   for (let wk = 1; wk <= Math.max(_seasonLen, _maxWk); wk++) {
     if (_byWk[wk]) { full.push(_byWk[wk]); continue; }
     if (wk > _seasonLen) continue;
+    const _strike = _STRIKE_WEEKS[season];
+    if (_strike && wk >= _strike[0] && wk <= _strike[1]) { if (wk === _strike[0]) full.push({ wk, _strike }); continue; }
+    if (_coming) { full.push({ wk, _coming }); continue; }
     const _sw = _schedAt(wk);
     const g = _sw ? _sw[wk] : null;
     if (g && g.bye) full.push({ wk, _bye: true });
@@ -22070,11 +22134,15 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   hdr += '</tr>';
 
   const _posStatCols = isQB ? 8 : isRB ? 10 : 8;   // RB/WR/TE include RT% (2026-09-14)
+  // The old box scores list only players with a throw, a carry, a catch or a target.
+  const _dnpTip = _old ? 'No stats that week (no touches, injury, inactive, or bye)' : 'Did not play (injury, inactive, or bye)';
+  const _noteRow = text => '<tr><td colspan="' + (hdr.split('<th').length - 1) + '" style="text-align:left;color:var(--text2);font-weight:700;letter-spacing:.5px">' + text + '</td></tr>';
   const rowOf = w => {
-    if (w._bye || w._dnp || w._upcoming) {
+    if (w._strike) return _noteRow('NO GAMES IN WEEK' + (w._strike[0] < w._strike[1] ? 'S ' + w._strike.join('-') : ' ' + w._strike[0]) + ' (PLAYERS ON STRIKE)');
+    if (w._bye || w._dnp || w._upcoming || w._coming) {
       const oppCell = w._bye ? '<span style="font-style:italic">BYE</span>'
         : w._upcoming ? w.opp : '—';
-      let r = '<tr style="opacity:.55"' + (w._dnp ? ' title="Did not play (injury, inactive, or bye)"' : w._upcoming ? ' title="Upcoming game"' : '') + '>';
+      let r = '<tr style="opacity:.55"' + (w._dnp ? ' title="' + _dnpTip + '"' : w._upcoming ? ' title="Upcoming game"' : '') + '>';
       r += '<td style="font-weight:700;color:var(--accent)">' + w.wk + '</td>';
       r += '<td style="color:var(--text2)">' + oppCell + '</td>';
       if (_is26) r += _simProjCells(d, w.wk, fmt, !!w._bye);
@@ -22115,7 +22183,7 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
       row += _statCell(w.pc||0, w.pc||0, 12, 24) + _statCell(w.pa||0, w.pa||0, 20, 38)
         + _statCell(w.py||0, w.py||0, 150, 290) + _statCell(w.ptd||0, w.ptd||0, 0, 2.5)
         + _statCell(w.int||0, w.int||0, 0, 2, true) + _statCell(w.ry||0, w.ry||0, 8, 45)
-        + _statCell(w.rtd||0, w.rtd||0, 0, 1.2) + '<td>' + (w.fl||0) + '</td>';
+        + _statCell(w.rtd||0, w.rtd||0, 0, 1.2) + '<td>' + _logNum(w.fl) + '</td>';
     } else if (isRB) {
       const _wkCar = _carPctWeek(d.n, season, w);
       const _wkTd = (w.rtd||0) + (w.rctd||0);
@@ -22123,15 +22191,15 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
         + _wkTsCell + _wkRtCell
         + _statCell(w.ra||0, w.ra||0, 6, 19)
         + _statCell(w.ry||0, w.ry||0, 25, 95)
-        + _statCell(w.tgt||0, w.tgt||0, 1, 5.5) + _statCell(w.rec||0, w.rec||0, 0.8, 4.5)
+        + _statCell(_logNum(w.tgt), w.tgt||0, 1, 5.5) + _statCell(w.rec||0, w.rec||0, 0.8, 4.5)
         + _statCell(w.rcy||0, w.rcy||0, 5, 40) + _statCell(_wkTd, _wkTd, 0, 1.2)
-        + '<td>' + (w.fl||0) + '</td>';
+        + '<td>' + _logNum(w.fl) + '</td>';
     } else {
       const _wkTd = (w.rtd||0) + (w.rctd||0);
       row += _wkTsCell + _wkRtCell
-        + _statCell(w.tgt||0, w.tgt||0, 3, 10) + _statCell(w.rec||0, w.rec||0, 2, 7)
+        + _statCell(_logNum(w.tgt), w.tgt||0, 3, 10) + _statCell(w.rec||0, w.rec||0, 2, 7)
         + _statCell(w.rcy||0, w.rcy||0, 20, 90) + _statCell(_wkTd, _wkTd, 0, 1.2)
-        + '<td>' + (w.ry||0) + '</td><td>' + (w.fl||0) + '</td>';
+        + '<td>' + (w.ry||0) + '</td><td>' + _logNum(w.fl) + '</td>';
     }
     row += '</tr>';
     return row;
@@ -22140,7 +22208,7 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
 
   // Add totals row
   const totals = {fpts:0,py:0,ptd:0,int:0,pa:0,pc:0,ry:0,rtd:0,ra:0,fl:0,rec:0,rcy:0,rctd:0,tgt:0};
-  adjusted.forEach(w => { for (const k in totals) totals[k] += (w[k]||0); });
+  adjusted.forEach(w => { for (const k in totals) totals[k] = totals[k] === null || w[k] === null ? null : totals[k] + (w[k]||0); });
   totals.fpts = Math.round(totals.fpts * 10) / 10;
   let totalRow = '<tr style="font-weight:700;border-top:2px solid var(--accent);background:rgba(245,158,11,.04)">';
   // Season-level SNP% and TS% for the totals row
@@ -22159,17 +22227,17 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   const _totRtCell = _totRt != null ? '<td' + (_routeIsEst(d.n, season) ? _ROUTE_EST_TIP + ' style="cursor:help"' : '') + '>' + (_routeIsEst(d.n, season) ? '~' : '') + _totRt.toFixed(1) + '%</td>' : '<td style="color:var(--text2)">—</td>';
   if (!isQB) {
     const _tmSeason = _getTeamForPlayerYear(d.n, +season);
-    const _totTs = _tmSeason ? _tsPctSeason(_tmSeason, season, totals.tgt, d.n) : null;
+    const _totTs = _old ? _oldShare(season, weeks, 'tgt') : _tmSeason ? _tsPctSeason(_tmSeason, season, totals.tgt, d.n) : null;
     if (_totTs != null) _totTsCell = '<td>' + _totTs.toFixed(1) + '%</td>';
     if (isRB) {
-      const _totCar = _tmSeason ? _carPctSeason(_tmSeason, season, totals.ra, d.n) : null;
+      const _totCar = _old ? _oldShare(season, weeks, 'ra') : _tmSeason ? _carPctSeason(_tmSeason, season, totals.ra, d.n) : null;
       if (_totCar != null) _totCarCell = '<td>' + _totCar.toFixed(1) + '%</td>';
     }
   }
   const _totTd = (totals.rtd||0) + (totals.rctd||0);
-  if (isQB) totalRow += '<td>'+totals.pc+'</td><td>'+totals.pa+'</td><td>'+totals.py+'</td><td>'+totals.ptd+'</td><td>'+totals.int+'</td><td>'+totals.ry+'</td><td>'+totals.rtd+'</td><td>'+totals.fl+'</td>';
-  else if (isRB) totalRow += _totCarCell+_totTsCell+_totRtCell+'<td>'+totals.ra+'</td><td>'+totals.ry+'</td><td>'+totals.tgt+'</td><td>'+totals.rec+'</td><td>'+totals.rcy+'</td><td>'+_totTd+'</td><td>'+totals.fl+'</td>';
-  else totalRow += _totTsCell+_totRtCell+'<td>'+totals.tgt+'</td><td>'+totals.rec+'</td><td>'+totals.rcy+'</td><td>'+_totTd+'</td><td>'+totals.ry+'</td><td>'+totals.fl+'</td>';
+  if (isQB) totalRow += '<td>'+totals.pc+'</td><td>'+totals.pa+'</td><td>'+totals.py+'</td><td>'+totals.ptd+'</td><td>'+totals.int+'</td><td>'+totals.ry+'</td><td>'+totals.rtd+'</td><td>'+_logNum(totals.fl)+'</td>';
+  else if (isRB) totalRow += _totCarCell+_totTsCell+_totRtCell+'<td>'+totals.ra+'</td><td>'+totals.ry+'</td><td>'+_logNum(totals.tgt)+'</td><td>'+totals.rec+'</td><td>'+totals.rcy+'</td><td>'+_totTd+'</td><td>'+_logNum(totals.fl)+'</td>';
+  else totalRow += _totTsCell+_totRtCell+'<td>'+_logNum(totals.tgt)+'</td><td>'+totals.rec+'</td><td>'+totals.rcy+'</td><td>'+_totTd+'</td><td>'+totals.ry+'</td><td>'+_logNum(totals.fl)+'</td>';
   totalRow += '</tr>';
   if (adjusted.length) rows += totalRow;
 
@@ -22177,18 +22245,21 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
   const playoffs = (wd && wd.playoffs && wd.playoffs[season]) || [];
   if (playoffs.length) {
     const wildCard = +season >= 2021 ? 19 : playoffs[0].po ? 19 : 18;   // the 1970-98 logs number the rounds 19-22
-    rows += '<tr><td colspan="' + (hdr.split('<th').length - 1) + '" style="text-align:left;color:var(--text2);font-weight:700;letter-spacing:.5px">PLAYOFFS (not in the total)</td></tr>'
+    rows += _noteRow('PLAYOFFS (not in the total)')
       + playoffs.map(inFmt).sort((a, b) => a.wk - b.wk).map(w => rowOf(w).replace('>' + w.wk + '</td>', '>' + (['WC', 'DIV', 'CONF', 'SB'][w.wk - wildCard] || w.wk) + '</td>')).join('');
   }
 
   let chart = '';
-  if (withChart) {
-    chart = _fptsBarChartHtml(full.map(w => ({
+  if (withChart && _coming) {
+    // one invisible full-height bar keeps the chart's place
+    chart = _fptsBarChartHtml(full.filter(w => !w._strike).map((w, i) => ({ label: w.wk, value: i ? 0 : 1, dim: !!i, color: 'transparent' })), 'Loading games…');
+  } else if (withChart) {
+    chart = _fptsBarChartHtml(full.filter(w => !w._strike).map(w => ({
       label: w.wk,
       value: (w._bye || w._dnp || w._upcoming) ? 0 : w.fpts,
       dim: !!(w._bye || w._dnp || w._upcoming),
       color: posFptsColor(w.fpts, pos),
-      title: 'Wk ' + w.wk + (w._bye ? ': BYE' : w._dnp ? ': DNP' : w._upcoming
+      title: 'Wk ' + w.wk + (w._bye ? ': BYE' : w._dnp ? (_old ? ': no stats' : ': DNP') : w._upcoming
         ? (' ' + w.opp + ' (upcoming)')
         : ((w.opp && w.opp.trim() ? ' ' + w.opp.trim() : '') + ': ' + w.fpts + ' pts'))
     })), 'Points by week');
@@ -22199,7 +22270,11 @@ function buildWeeklyTable(d, season, scoringFormat, withChart) {
     ? '<div style="text-align:center;padding:6px 0 10px;color:var(--text2);font-size:.7rem">2026 schedule — game logs will fill in as the season is played.</div>'
     : '';
 
-  return (_is26 ? _seasonSimStripHtml(d) : '') + _schedNote + chart + '<div class="career-table-wrap"><table class="career-table"><thead>' + hdr + '</thead><tbody>' + rows + '</tbody></table></div>';
+  const _oldNote = +season < 1994
+    ? '<div class="cmp-split-note" style="margin-top:6px">A dash means the old box scores did not record it. Lost fumbles are missing before 1994, so the points here can be a little higher than the season total.</div>'
+    : '';
+
+  return (_is26 ? _seasonSimStripHtml(d) : '') + _schedNote + chart + '<div class="career-table-wrap"><table class="career-table"><thead>' + hdr + '</thead><tbody>' + rows + '</tbody></table></div>' + _oldNote;
 }
 
 // Season-to-date 2026 row for the Career table (QB/RB/WR/TE): summed from the
@@ -22328,8 +22403,10 @@ function buildCareerTable(d, scoringFormat, statMode, withChart) {
     // as adj25ppg) — keep the stored ppg instead of the recomputed one.
     if (isK && y.ppg != null && y.ppg !== 0 && !y._k) adjPpg = y.ppg;
     const part = _whole.has(y.yr) && !_isTotalRow(y);
+    // Steve Young's 1985 in the USFL and with the Bucs: the games on file are the Bucs' only.
+    const twoLeagues = y.yr < 1999 && _inYear[y.yr] > 1 && !_isTotalRow(y);
     return { ...y, fpts: adjFpts, ppg: adjPpg, _part: part,
-      _ex: part ? { tgt: null, pc: y.pc != null ? y.pc : null, pa: y.pa != null ? y.pa : null } : _careerExtras(d.n, y.yr) };
+      _ex: part || twoLeagues ? { tgt: null, pc: y.pc != null ? y.pc : null, pa: y.pa != null ? y.pa : null } : _careerExtras(d.n, y.yr) };
   });
 
   // Fill in missing years with zero rows
@@ -26446,10 +26523,16 @@ function _reopenCardInPlace(d, ctxMode) {
   const _activeBtn = _cardNow && _cardNow.querySelector('.card-view-btn.active');
   const _activeView = _activeBtn ? _activeBtn.dataset.cardview : null;
   const _scrollNow = _cardNow ? _cardNow.scrollTop : 0;
+  const _season = _cardNow && (_cardNow.querySelector('#glYearSelect[data-picked]') || {}).value;
   openPlayerCard(d, ctxMode);
   const _again = document.getElementById('playerCard');
   const _btn = _activeView && _again && _again.querySelector('.card-view-btn[data-cardview="' + _activeView + '"]');
   if (_btn && !_btn.classList.contains('active')) _btn.click();
+  const _years = _season && document.getElementById('glYearSelect');
+  if (_years && [..._years.options].some(o => o.value === _season)) {
+    _years.value = _season;
+    _years.dispatchEvent(new Event('change'));
+  }
   if (_again) _again.scrollTop = _scrollNow;
 }
 
@@ -26545,6 +26628,10 @@ function openPlayerCard(d, ctxMode, dstWeek) {
   }
   if (d && d._retired) {
     if (typeof window._loadRetiredData === 'function') window._loadRetiredData();
+    // Seasons before 1999 bring their own game logs. If only the retired bundle knows about those seasons,
+    // the card opens again in place once it is in.
+    if (_hasOldSeasons(d)) window._loadWeeklyLegacy?.();
+    else onCardData('mff:retireddata', () => { if (_hasOldSeasons(d)) _reopenCardInPlace(d, ctxMode); });
   }
   // ctxMode lets callers (Trade Calc, My Teams, etc.) display the player in the
   // context of a different mode than the rankings page's currentMode. Falls back
@@ -27108,7 +27195,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
       <div class="card-prospect-view" id="cardTeamView" style="display:none"></div>
       <div class="card-prospect-view" id="cardMatchupView" style="display:none"></div>
       ${d.s !== 'K' && d.s !== 'DST' && _showLogs ? `
-      <div class="card-prospect-view card-fantasy-extra" id="cardLogsView" data-ready="${hasWeeklyData(d) ? '1' : '0'}" style="display:${(!(d._isDevy || _is2026) && hasWeeklyData(d)) ? 'block' : 'none'}">
+      <div class="card-prospect-view card-fantasy-extra" id="cardLogsView" data-ready="${hasWeeklyData(d) || _oldGamesComing(d) ? '1' : '0'}" style="display:${(!(d._isDevy || _is2026) && (hasWeeklyData(d) || _oldGamesComing(d))) ? 'block' : 'none'}">
       ${_logsSectionHtml(d)}
       </div>` : ''}
       ${d.s !== 'K' && d.s !== 'DST' && _showCareer ? `
@@ -27379,6 +27466,10 @@ function openPlayerCard(d, ctxMode, dstWeek) {
       const clView = document.getElementById('cardCareerView');
       if (clView && clContent.innerHTML.trim()) { clView.dataset.ready = '1'; const _fv = document.getElementById('cardFantasyView'); if (_fv && !_fv.classList.contains('hidden')) clView.style.display = 'block'; }
     });
+    // Passes, targets and shares of the seasons before 1999 are added up from the game logs.
+    onCardData('mff:weeklylegacy', () => {
+      if (_hasOldSeasons(d) && document.getElementById('careerLogContent') === clContent) _clRefresh();
+    });
   }
   // L4 PPG also comes from the lazy weekly bundle — a card opened before it
   // lands (?player= deep links) renders "—"; back-fill the box once data
@@ -27434,7 +27525,8 @@ function openPlayerCard(d, ctxMode, dstWeek) {
     });
   });
   if (glYearSelect) {
-    glYearSelect.addEventListener('change', () => { _glRefresh(); });
+    // data-picked: a season the visitor picked stays picked when more games land or the card opens again in place
+    glYearSelect.addEventListener('change', () => { glYearSelect.dataset.picked = '1'; _glRefresh(); });
   }
   // SPLITS & FILTERS below the game log (shared engine with the Compare page,
   // current players only — see _logsSectionHtml).
@@ -27444,9 +27536,9 @@ function openPlayerCard(d, ctxMode, dstWeek) {
   // opens before the lazy weekly bundle has merged (e.g. ?player= deep links) —
   // reveal + populate once data lands.
   if (glContent) {
-    onCardData('mff:weeklydata', () => {
+    const _glFill = () => {
       if (document.getElementById('gameLogContent') !== glContent) return;
-      if (!hasWeeklyData(d)) {
+      if (!hasWeeklyData(d) && !_oldGamesComing(d)) {
         // Bundle landed but this player has no weekly rows — swap the loading
         // note for a definitive message (only K/DST inline sections hit this;
         // the LOGS tab button stays hidden on tabbed cards).
@@ -27462,7 +27554,7 @@ function openPlayerCard(d, ctxMode, dstWeek) {
         // schedule entry. Default to the newest season with real game data.
         const _dataSeasons = getWeeklySeasons(d);
         const _allSeasons = _logSeasons(d);
-        const _def = _dataSeasons[0] || _allSeasons[0];
+        const _def = glYearSelect.dataset.picked && _allSeasons.includes(glYearSelect.value) ? glYearSelect.value : _dataSeasons[0] || _allSeasons[0];
         glYearSelect.innerHTML = _allSeasons.map(s => '<option value="'+s+'"'+(s === _def ? ' selected' : '')+'>'+s+'</option>').join('');
       }
       _glRefresh();
@@ -27472,7 +27564,9 @@ function openPlayerCard(d, ctxMode, dstWeek) {
         spWrap.innerHTML = _cmpFullStatsSectionHtml(d, null, 'gl') + _cmpSplitSectionHtml(d, 'gl');
         _cmpWireSplits(spWrap);
       }
-    });
+    };
+    onCardData('mff:weeklydata', _glFill);
+    onCardData('mff:weeklylegacy', () => { if (_hasOldSeasons(d)) _glFill(); });
   }
 }
 
@@ -27663,6 +27757,12 @@ function _cmpFindPlayer(name) {
 // way, so same-year equality checks stay correct across data sources.
 var _CMP_ABBR_NORM = { LA:'LAR', STL:'LAR', SL:'LAR', SD:'LAC', OAK:'LV', JAC:'JAX', WSH:'WAS', ARZ:'ARI', BLT:'BAL', CLV:'CLE', HST:'HOU', KAN:'KC' };
 function _cmpNormTeam(t) { return t ? (_CMP_ABBR_NORM[t] || t) : t; }
+// The club of a player's season, to tell teammates. Career rows from before 1999 write one club in several
+// ways (SFO, SF), the game logs in one.
+function _cmpSeasonTeam(name, yr) {
+  const g = +yr < 1999 && WEEKLY_STATS[name] && WEEKLY_STATS[name].seasons[yr];
+  return g ? g[0].tm : _cmpNormTeam(_getTeamForPlayerYear(name, +yr));
+}
 
 // Scoring follows the card's PPR/HALF/STD toggle when present (retired cards);
 // current-player cards have no toggle, so they stay on the half-PPR default.
@@ -27682,7 +27782,7 @@ function _cmpSplitAgg(games, recAdj) {
     const f = (w.fpts || 0) + (w.rec || 0) * recAdj;
     if (f > high) high = f;
     fpts += f;
-    for (const k in t) t[k] += (w[k] || 0);
+    for (const k in t) t[k] = t[k] === null || w[k] === null ? null : t[k] + (w[k] || 0);   // null = not recorded in every game (before 1999)
   });
   return { gp: games.length, ppg: fpts / games.length, high, t };
 }
@@ -27717,17 +27817,18 @@ function _cmpSplitResultsHtml(name, fmtOverride) {
   const snapNote = () => _snapDropped
     ? '<div class="cmp-split-note" style="margin-top:6px">' + _snapDropped + ' game' + (_snapDropped === 1 ? '' : 's') + ' under ' + st.minSnap + '% snaps excluded</div>'
     : '';
+  const tgtG = ['TGT/G', a => a.t.tgt === null ? '—' : (a.t.tgt / a.gp).toFixed(1)];
   const statDefs = d.s === 'QB' ? [['PY/G', a => (a.t.py / a.gp).toFixed(1)], ['PTD/G', a => (a.t.ptd / a.gp).toFixed(2)], ['INT/G', a => (a.t.int / a.gp).toFixed(2)], ['RY/G', a => (a.t.ry / a.gp).toFixed(1)]]
-    : d.s === 'RB' ? [['ATT/G', a => (a.t.ra / a.gp).toFixed(1)], ['RY/G', a => (a.t.ry / a.gp).toFixed(1)], ['TGT/G', a => (a.t.tgt / a.gp).toFixed(1)], ['TD/G', a => ((a.t.rtd + a.t.rctd) / a.gp).toFixed(2)]]
-    : (d.s === 'WR' || d.s === 'TE') ? [['TGT/G', a => (a.t.tgt / a.gp).toFixed(1)], ['REC/G', a => (a.t.rec / a.gp).toFixed(1)], ['RcY/G', a => (a.t.rcy / a.gp).toFixed(1)], ['TD/G', a => ((a.t.rtd + a.t.rctd) / a.gp).toFixed(2)]]
+    : d.s === 'RB' ? [['ATT/G', a => (a.t.ra / a.gp).toFixed(1)], ['RY/G', a => (a.t.ry / a.gp).toFixed(1)], tgtG, ['TD/G', a => ((a.t.rtd + a.t.rctd) / a.gp).toFixed(2)]]
+    : (d.s === 'WR' || d.s === 'TE') ? [tgtG, ['REC/G', a => (a.t.rec / a.gp).toFixed(1)], ['RcY/G', a => (a.t.rcy / a.gp).toFixed(1)], ['TD/G', a => ((a.t.rtd + a.t.rctd) / a.gp).toFixed(2)]]
     : [];
   const emptyMsg = m => '<div style="text-align:center;padding:10px;color:var(--text2);font-size:.7rem">' + m + '</div>';
 
   // Teammate split: two aggregate rows over the shared-team seasons only.
   if (st.mate) {
     const shared = seasons.filter(yr => {
-      const ta = _cmpNormTeam(_getTeamForPlayerYear(d.n, +yr));
-      const tb = _cmpNormTeam(_getTeamForPlayerYear(st.mate, +yr));
+      const ta = _cmpSeasonTeam(d.n, yr);
+      const tb = _cmpSeasonTeam(st.mate, yr);
       return ta && tb && ta === tb;
     });
     if (!shared.length) return emptyMsg('No seasons in the sample where ' + d.n + ' and ' + st.mate + ' were teammates');
@@ -27806,21 +27907,25 @@ function _cmpFullStatDefs(pos, fmtKey) {
 // Position-wide value pools for ranks, cached per (pos, seasons, weeks, fmt,
 // mode) signature. Rebuilt lazily; cleared when more weekly data merges in.
 var _cmpRankPoolCache = {};
-document.addEventListener('mff:weeklydata', () => { _cmpRankPoolCache = {}; });
+['mff:weeklydata', 'mff:weeklylegacy'].forEach(t => document.addEventListener(t, () => { _cmpRankPoolCache = {}; }));
 
-function _cmpRankPools(pos, st, fmtKey, mode) {
-  const sig = pos + '|' + (st.seasons ? Array.from(st.seasons).sort().join(',') : 'ALL') + '|' + st.wkFrom + '-' + st.wkTo + '|' + fmtKey + '|' + mode;
+// old: the player himself has games from before 1999. Everybody else is ranked among the seasons since 1999,
+// whether or not a legend's card has already pulled in the older logs.
+function _cmpRankPools(pos, st, fmtKey, mode, old) {
+  const sig = pos + '|' + (st.seasons ? Array.from(st.seasons).sort().join(',') : 'ALL') + '|' + st.wkFrom + '-' + st.wkTo + '|' + fmtKey + '|' + mode + '|' + old;
   let pools = _cmpRankPoolCache[sig];
   if (pools) return pools;
   const recAdj = fmtKey === 'ppr' ? 0.5 : fmtKey === 'std' ? -0.5 : 0;
   const defs = _cmpFullStatDefs(pos, fmtKey);
   pools = defs.map(() => []);
-  for (const pn in WEEKLY_STATS) {
-    const wd = WEEKLY_STATS[pn];
+  const logs = new Set(Object.values(WEEKLY_STATS));   // two spellings can share one log: count him once
+  if (old && window._weeklyLegacyMerged) window._weeklyLegacyMerged.leftOut.forEach(id => logs.add(WEEKLY_STATS_LEGACY[id]));
+  for (const wd of logs) {
     if (!wd || wd._synthetic || wd.pos !== pos || !wd.seasons) continue;
     const games = [];
     for (const yr in wd.seasons) {
       if (st.seasons && !st.seasons.has(yr)) continue;
+      if (+yr < 1999 && !old) continue;
       const rows = wd.seasons[yr];
       for (let i = 0; i < rows.length; i++) { if (rows[i].wk >= st.wkFrom && rows[i].wk <= st.wkTo) games.push(rows[i]); }
     }
@@ -27882,8 +27987,8 @@ function _cmpFullStatsHtml(name, fmtOverride) {
   // Teammate split: collect with/without game sets over shared-team seasons.
   if (st.mate) {
     const shared = seasons.filter(yr => {
-      const ta = _cmpNormTeam(_getTeamForPlayerYear(d.n, +yr));
-      const tb = _cmpNormTeam(_getTeamForPlayerYear(st.mate, +yr));
+      const ta = _cmpSeasonTeam(d.n, yr);
+      const tb = _cmpSeasonTeam(st.mate, yr);
       return ta && tb && ta === tb;
     });
     const last = st.mate.split(' ').slice(-1)[0].toUpperCase();
@@ -27928,7 +28033,7 @@ function _cmpFullStatsHtml(name, fmtOverride) {
 }
 
 function _cmpRankedStatTable(d, st, fmtKey, mode, defs, agg, mval, fmtV) {
-  const pools = _cmpRankPools(d.s, st, fmtKey, mode);
+  const pools = _cmpRankPools(d.s, st, fmtKey, mode, getWeeklySeasons(d).some(yr => +yr < 1999));
   const rows = defs.map((df, i) => {
     const v = mval(df, agg);
     const r = _cmpPoolRank(pools[i], v, df.asc);
@@ -28260,6 +28365,8 @@ function renderCompareGrid() {
   // them for an actual comparison, including one restored from a deep link.
   if (document.getElementById('pageCompare').classList.contains('active')) {
     window._loadWeeklyData?.();
+    // (the search list has legends without their seasons: look them up in D)
+    if (allPlayers.some(p => p && _hasOldSeasons(D.find(d => d.n === p.n)))) window._loadWeeklyLegacy?.();
     loadProspectInputs();
   }
   if (_cmpSummaryEl) _cmpSummaryEl.innerHTML = '';
@@ -28647,14 +28754,15 @@ function _adminInjectCompareSnapBtns() {
 // The splits section only renders once the lazy weekly bundle has merged — if
 // the user is already on Compare when it lands, re-render so the section (and
 // the retired cards' SEASON/WEEKLY toggles) appear. Skip while the user is
-// typing in a teammate box so the re-render doesn't eat their input.
-document.addEventListener('mff:weeklydata', () => {
+// typing in a teammate box so the re-render doesn't eat their input. Once more for a legend's games
+// from before 1999.
+['mff:weeklydata', 'mff:weeklylegacy'].forEach(t => document.addEventListener(t, () => {
   const pg = document.getElementById('pageCompare');
   if (!pg || !pg.classList.contains('active')) return;
   const ae = document.activeElement;
   if (ae && ae.classList && ae.classList.contains('cmp-split-mate')) return;
   renderCompareGrid();
-});
+}));
 
 // Post-first-paint bundles (K/DST history + game logs, site projections, ownership,
 // matchup edges, BB sigma — index.html _loadLateData) landed: repaint whatever already
@@ -33617,6 +33725,12 @@ window.MffArcade.watch();
     if (ids && ids.length === 1 && L[ids[0]]) return L[ids[0]];
     return null;
   }
+  // The game log under a pool entry's name, if it is his: an entry known only from the 1970-98 totals can
+  // share its name with somebody else (James Jones, the Lions' back, and the Packers' receiver).
+  function _fgLogOf(player) {
+    const ws = (typeof WEEKLY_STATS !== 'undefined' && WEEKLY_STATS[player.n]) || null;
+    return ws && player._src7098 && ws._pfr !== player._pfr ? null : ws;
+  }
 
   // Does a season year pass the YEAR / ERA filters? YEAR wins when set.
   function _fgYearOk(yr) {
@@ -33782,7 +33896,7 @@ window.MffArcade.watch();
     // 1970-98 PFR seasons know their franchise (_fgAppend7098Players): that map wins.
     if (player._tmByYr && player._tmByYr[yr]) return new Set(player._tmByYr[yr]);
     const out = _fgAthTeams(player.n, yr);
-    const ws = (typeof WEEKLY_STATS !== 'undefined' && WEEKLY_STATS[player.n]) ? WEEKLY_STATS[player.n].seasons[yr] : null;
+    const log = _fgLogOf(player), ws = log && log.seasons[yr];
     if (ws) ws.forEach(w => { const t = _fgWeekTeam(player.n, yr, w); if (t) out.add(t); });
     if (out.size) return out;
     const ct = _fgModern(careerTm || _fgCareerTm(player.n, yr), yr);
@@ -33802,7 +33916,7 @@ window.MffArcade.watch();
 
   // Get best single-week game for a player on a given team from WEEKLY_STATS
   function getBestWeek(player, forTeam) {
-    const ws = ((typeof WEEKLY_STATS !== 'undefined') ? WEEKLY_STATS[player.n] : null) || _fgLegacyWeekly(player);
+    const ws = _fgLogOf(player) || _fgLegacyWeekly(player);
     if (!ws) return null;
     const modernTeam = forTeam ? (TEAM_ALIASES[forTeam] || forTeam) : null;
     const seasonCache = {};
@@ -33997,11 +34111,12 @@ window.MffArcade.watch();
     // season, so an in-progress year (2026) only exists in the weekly log.
     // Sum the regular-season weeks played for this team per year inside the
     // window and use the best of those for years the career doesn't cover.
-    if ((fgYear !== 'best' || fgEra !== 'all') && typeof WEEKLY_STATS !== 'undefined' && WEEKLY_STATS[player.n] && WEEKLY_STATS[player.n].seasons) {
+    const _log = fgYear !== 'best' || fgEra !== 'all' ? _fgLogOf(player) : null;
+    if (_log && _log.seasons) {
       const careerYrs = new Set(career.map(s => s.yr));
       const seasonCache = {};
       let best = null;
-      for (const [szn, weeks] of Object.entries(WEEKLY_STATS[player.n].seasons)) {
+      for (const [szn, weeks] of Object.entries(_log.seasons)) {
         const yr = +szn;
         if (!_fgYearOk(yr) || careerYrs.has(yr)) continue;
         const maxWk = yr >= 2021 ? 18 : 17;
@@ -34050,7 +34165,7 @@ window.MffArcade.watch();
     _fgCareerOf(player).forEach(s => { if (_fgSeasonTeams(player, s.yr, s.tm).has(modernTeam)) yrs.push(+s.yr); });
     // 1970-98 PFR year map, incl. seasons under the file's points floor (franchise only).
     if (player._tmByYr) Object.entries(player._tmByYr).forEach(([yr, ts]) => { if (ts.includes(modernTeam)) yrs.push(+yr); });
-    const ws = (typeof WEEKLY_STATS !== 'undefined' && WEEKLY_STATS[player.n]) ? WEEKLY_STATS[player.n].seasons : null;
+    const log = _fgLogOf(player), ws = log && log.seasons;
     if (ws) {
       const seasonCache = {};
       Object.entries(ws).forEach(([szn, weeks]) => {
@@ -66750,7 +66865,7 @@ function gameDocFields(doc,keys) {
 
             Object.keys(ws.seasons).forEach(szn => {
               const yr = parseInt(szn);
-              if (!_yrOk(yr)) return;
+              if (yr < 1999 || !_yrOk(yr)) return;   // these boards start in 1999, also when older logs are loaded
               const weeks = ws.seasons[szn];
               if (!weeks || !weeks.length) return;
 

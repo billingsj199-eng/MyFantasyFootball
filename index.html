@@ -112,7 +112,7 @@ window.addEventListener('load',function(){setTimeout(function(){
      slow connections the preload scanner doesn't discover them until most of the HTML has
      downloaded. Preloading from the head starts these downloads in parallel with the body.
      Keep hrefs (incl. ?v=) in sync with the script tags below or the preload is wasted. -->
-<link rel="preload" href="app.js?v=2026-12-25-playoffs" as="script">
+<link rel="preload" href="app.js?v=2026-12-25-oldgames" as="script">
 <!-- (Desktop only via media=: phones start Firebase after first paint — see the loader chain.)
      Warm the firestore-compat download: its EXECUTION is gated on DOMContentLoaded by the
      loader chain below, but the bytes can arrive during parse. crossorigin matches the
@@ -6193,10 +6193,23 @@ document.addEventListener('mff:weeklydata', _mergeWeeklyStatsRetired);
 // Merge into WEEKLY_STATS by display name. A straddling career (Jerry Rice 1985-2004) extends the
 // 1999+ record when the years are contiguous; a legacy name that collides with an unrelated modern
 // player (gap in years) or a second same-name legacy id is skipped, never merged (the 2026-10-28
-// name-collision bug). Runs after the main bundle: _loadWeeklyLegacy chains behind _loadWeeklyData.
+// name-collision bug); app.js counts weekly ranks and team shares on the full list (_logsOf).
+// Runs after the main bundle: _loadWeeklyLegacy chains behind _loadWeeklyData and _loadRetiredData.
+// Players the site spells differently than PFR:
+const _LEGACY_SITE_NAME = {
+  IsmaRa00: 'Raghib Ismail', JoneCh00: 'Charlie Jones (LAC)', EvanCh00: 'Chuck Evans', CleeCa00: 'Cameron Cleeland',
+  BrowDe00: 'Derek Brown (TE)', HatcMa00: 'Matt Hatchette', JohnPa00: 'Pat Johnson', ThomMi00: 'Mike Thomas (RB)'
+};
 function _mergeWeeklyStatsLegacy() {
   if (typeof WEEKLY_STATS_LEGACY === 'undefined' || typeof WEEKLY_STATS === 'undefined') return;
   _setPlayoffGamesApart(WEEKLY_STATS_LEGACY);
+  // null = never written down (a dash on the page, not a 0). The files mark games without targets that way;
+  // lost fumbles are only in the box scores from 1994 on.
+  for (var pid in WEEKLY_STATS_LEGACY) {
+    [WEEKLY_STATS_LEGACY[pid].seasons, WEEKLY_STATS_LEGACY[pid].playoffs || {}].forEach(function(games) {
+      for (var yr in games) if (+yr < 1994) games[yr].forEach(function(g) { if (!g.fl) g.fl = null; });
+    });
+  }
   var legends = (typeof LEGEND_CAREERS !== 'undefined') ? LEGEND_CAREERS : {};
   // Key by the site's spelling when it differs only in dots/spaces ("O.J. Simpson" -> "O. J. Simpson").
   var normKey = function(n) { return n.toLowerCase().replace(/\s+(jr|sr|ii|iii|iv)\.?$/, '').replace(/[^a-z]/g, ''); };
@@ -6204,24 +6217,24 @@ function _mergeWeeklyStatsLegacy() {
   for (var ln in legends) { var k = normKey(ln); if (!siteName[k]) siteName[k] = ln; }
   var byName = {};
   for (var id in WEEKLY_STATS_LEGACY) {
-    var nm = WEEKLY_STATS_LEGACY[id].n;
+    var nm = _LEGACY_SITE_NAME[id] || WEEKLY_STATS_LEGACY[id].n;
     if (!legends[nm] && !WEEKLY_STATS[nm]) { var alt = siteName[normKey(nm)]; if (alt) nm = alt; }
     (byName[nm] = byName[nm] || []).push(id);
   }
   function yrs(rec) { return Object.keys(rec.seasons).map(Number); }
   function sumF(rec) { var s = 0; for (var y in rec.seasons) rec.seasons[y].forEach(function(w) { s += w.fpts || 0; }); return s; }
-  var merged = 0, skipped = 0;
+  var merged = 0, leftOut = [];
   for (var name in byName) {
     var ids = byName[name];
     if (ids.length > 1) {
       var ly = (legends[name] || []).map(function(s) { return s.yr; });
       var ov = function(i) { return yrs(WEEKLY_STATS_LEGACY[i]).filter(function(y) { return ly.indexOf(y) >= 0; }).length; };
       ids.sort(function(a, b) { return (ov(b) - ov(a)) || (sumF(WEEKLY_STATS_LEGACY[b]) - sumF(WEEKLY_STATS_LEGACY[a])); });
-      skipped += ids.length - 1;
+      leftOut = leftOut.concat(ids.slice(1));
     }
     var rec = WEEKLY_STATS_LEGACY[ids[0]];
     var cur = WEEKLY_STATS[name];
-    if (cur && cur._pfr && cur._pfr !== ids[0]) { skipped++; continue; }
+    if (cur && cur._pfr && cur._pfr !== ids[0]) { leftOut.push(ids[0]); continue; }
     if (cur && !cur._pfr) {
       // Same player as the 1999+ record? The legend career line decides when it spans both
       // sides (Marino 1983-1999); otherwise the years must be contiguous. A QB on one side
@@ -6232,8 +6245,8 @@ function _mergeWeeklyStatsLegacy() {
       var spans = function(a) { return a.some(function(y) { return lc.indexOf(y) >= 0; }); };
       var same = lc.length ? (spans(curYrs) && spans(legYrs))
         : (Math.max.apply(null, legYrs) >= Math.min.apply(null, curYrs) - 1);
-      if (!same) { skipped++; continue; }
-      if (cur.pos && rec.pos && ((cur.pos === 'QB') !== (rec.pos === 'QB'))) { skipped++; continue; }
+      if (!same) { leftOut.push(ids[0]); continue; }
+      if (cur.pos && rec.pos && ((cur.pos === 'QB') !== (rec.pos === 'QB'))) { leftOut.push(ids[0]); continue; }
     }
     if (!cur) cur = WEEKLY_STATS[name] = { pos: rec.pos, seasons: {} };
     cur._pfr = ids[0];
@@ -6255,7 +6268,7 @@ function _mergeWeeklyStatsLegacy() {
     var v = byNormWS[strictKey(ln2)];
     if (v) { WEEKLY_STATS[ln2] = v; aliased++; }
   }
-  window._weeklyLegacyMerged = { merged: merged, skipped: skipped, aliased: aliased };
+  window._weeklyLegacyMerged = { merged: merged, leftOut: leftOut, aliased: aliased };
   if (!merged) return;
   if (typeof window._gwInitPool === 'function') { try { window._gwInitPool(); } catch(e) { console.warn('[GW] legacy pool rebuild failed:', e); } }
   if (typeof window._gwDailyReinit === 'function') { try { window._gwDailyReinit(); } catch(e) {} }
@@ -6371,17 +6384,19 @@ window._loadWeeklyData = function(opts) {
 };
 
 // 1970-1998 per-game logs (scripts/pull_pfr_boxscores.py, three era files): WEEKLY_STATS_LEGACY,
-// keyed by PFR id. Pulled only when the Fantasy Game gets a pre-1999 YEAR / ERA or the WEEK mode,
-// or Elite Pull switches to ALL-TIME (app.js _fgEnsureLegacy / _gwSetMode). Chained behind the
-// main weekly bundle so _mergeWeeklyStatsLegacy always sees the 1999+ records first.
+// keyed by PFR id, 1.5 MB zipped. Pulled only when somebody opens the card or a comparison of a player
+// with seasons before 1999 (app.js _hasOldSeasons), when the Fantasy Game gets a pre-1999 YEAR / ERA or
+// the WEEK mode, or when Elite Pull switches to ALL-TIME (_fgEnsureLegacy / _gwSetMode). Chained behind
+// the main weekly bundle and the retired players, so _mergeWeeklyStatsLegacy always sees the 1999+
+// records and the site's player names first.
 window._loadWeeklyLegacy = function(opts) {
   if (window._weeklyLegacyPromise) return window._weeklyLegacyPromise;
   var files = [
-    'data/weekly_stats_1970s.js?v=2026-10-29',
-    'data/weekly_stats_1980s.js?v=2026-10-29',
-    'data/weekly_stats_1990s.js?v=2026-10-29'
+    'data/weekly_stats_1970s.js?v=2026-12-25-full',
+    'data/weekly_stats_1980s.js?v=2026-12-25-full',
+    'data/weekly_stats_1990s.js?v=2026-12-25-full'
   ];
-  window._weeklyLegacyPromise = window._loadWeeklyData(opts).then(function() {
+  window._weeklyLegacyPromise = Promise.all([window._loadWeeklyData(opts), window._loadRetiredData(opts)]).then(function() {
     return _injectScripts(files, 'WeeklyLegacy', opts);
   }).then(function() {
     window._weeklyLegacyDone = true;
@@ -6546,7 +6561,7 @@ window.addEventListener('load', function() {
 <script defer src="dst-matchups.js?v=2026-12-22-16mnf"></script>
 <script defer src="draft-format.js?v=2026-12-22-draftfit"></script>
 <script defer src="rank-views.js?v=2026-12-25-oneproj"></script>
-<script defer src="app.js?v=2026-12-25-playoffs"></script>
+<script defer src="app.js?v=2026-12-25-oldgames"></script>
 <script defer src="daily-sleepers.js?v=2026-12-24-faces1"></script>
 <script defer src="fan-polls.js?v=2026-12-18-vote1"></script>
 <script defer src="week-hub.js?v=2026-12-25-playoffs"></script>

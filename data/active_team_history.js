@@ -431,6 +431,7 @@ const ACTIVE_TEAM_HISTORY = {
     'Kedon Slovis': [{t:'Arizona Cardinals',y1:2025,y2:2099}],
     'Keenan Allen': [{t:'Los Angeles Chargers',y1:2013,y2:2023},{t:'Chicago Bears',y1:2024,y2:2024},{t:'Los Angeles Chargers',y1:2025,y2:2025},{t:'San Francisco 49ers',y1:2026,y2:2099}],
     'Keleki Latu': [{t:'Buffalo Bills',y1:2025,y2:2099}],
+    'Kendall Milton': [{t:'Cincinnati Bengals',y1:2024,y2:2099}],
     'Kendre Miller': [{t:'New Orleans Saints',y1:2023,y2:2025},{t:'Dallas Cowboys',y1:2026,y2:2099}],
     'Kendrick Bourne': [{t:'San Francisco 49ers',y1:2017,y2:2020},{t:'New England Patriots',y1:2021,y2:2024},{t:'San Francisco 49ers',y1:2025,y2:2025},{t:'Arizona Cardinals',y1:2026,y2:2099}],
     'Kendrick Law': [{t:'Detroit Lions',y1:2026,y2:2099}],

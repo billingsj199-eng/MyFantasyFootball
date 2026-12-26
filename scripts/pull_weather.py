@@ -13,6 +13,10 @@ Two keyless public sources:
 Indoor venues (domes + retractables ESPN reports as indoor) are tagged
 indoor:true and carry no forecast — the site prints DOME for them.
 
+NFL PLAYOFFS (2026-12-26): the rounds are filed as weeks 19 (Wild Card), 20
+(Divisional), 21 (Conference) and 22 (Super Bowl), the numbers the Sim Lab
+uses; its playoff projections read the wind from here.
+
 Covers the current week and the next one; earlier weeks already in the file
 are kept as-is (last forecast before kickoff). Non-fatal per game.
 
@@ -23,6 +27,7 @@ Output shape:
     Team abbreviations follow the site (WAS not WSH).
 
 Usage: python scripts/pull_weather.py [--dry] [--week N] [--all]
+       (N = 19 to 22 for the playoff rounds)
 """
 import datetime as dt
 import json
@@ -117,8 +122,12 @@ WMO = {
 }
 
 
+PLAYOFFS = {19: 1, 20: 2, 21: 3, 22: 5}   # our week -> ESPN's playoff week (its week 4 is the Pro Bowl)
+
+
 def espn_week(season, week):
-    r = requests.get(SCOREBOARD, params={'seasontype': 2, 'week': week, 'dates': season},
+    stype, num = (3, PLAYOFFS[week]) if week in PLAYOFFS else (2, week)
+    r = requests.get(SCOREBOARD, params={'seasontype': stype, 'week': num, 'dates': season},
                      headers=UA, timeout=60)
     r.raise_for_status()
     return r.json()
@@ -152,6 +161,8 @@ def parse_games(j):
                     away = ab
             if not home or not away:
                 continue
+            if (ev.get('season') or {}).get('type') == 3 and not (home in STADIUMS and away in STADIUMS):
+                continue  # playoff game whose teams are not known yet
             venue = comp.get('venue') or {}
             addr = venue.get('address') or {}
             w = ev.get('weather') or comp.get('weather') or {}
@@ -252,10 +263,17 @@ def main():
         cur = int(sys.argv[sys.argv.index('--week') + 1])
     if not season or not cur:
         sys.exit(f'!! bad ESPN state: season={season} type={stype} week={cur}')
-    if stype != 2 and '--week' not in sys.argv:
+    if '--week' in sys.argv:
+        pass
+    elif stype == 3:
+        cur = 18 + min(cur, 4)   # ESPN: 1, 2, 3, then 4 (Pro Bowl week) and 5 for the Super Bowl
+    elif stype == 4:
+        print('season over — no games to pull')
+        return
+    elif stype != 2:
         print(f'ESPN says season type {stype} (not regular season) — defaulting to week 1')
         cur = 1
-    weeks = list(range(1, 19)) if '--all' in sys.argv else [w for w in (cur, cur + 1) if 1 <= w <= 18]
+    weeks = list(range(1, 19)) if '--all' in sys.argv else [w for w in (cur, cur + 1) if 1 <= w <= 22]
 
     prev = load_existing()
     out_weeks = dict(prev.get('weeks') or {})
@@ -266,6 +284,8 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(f'!! ESPN week {wk} failed ({e}) — previous rows kept')
             continue
+        if wk > 18 and not games:
+            continue  # the match-ups of this playoff round are not set yet
         enrich(games)
         out_weeks[str(wk)] = games
         n_games += len(games)

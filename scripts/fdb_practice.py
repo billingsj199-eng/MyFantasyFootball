@@ -79,6 +79,9 @@ def parse(html, season):
     return out
 
 
+ROUNDS = {'Wild Card': 19, 'Divisional': 20, 'Conference': 21, 'Super Bowl': 22}   # the playoff rounds, numbered as everywhere else on the site
+
+
 def week_of(html):
-    m = re.search(r'<title>NFL Injury Report - Week (\d+)', html)
-    return int(m.group(1)) if m else None
+    m = re.search(r'<title>NFL Injury Report - (?:Week (\d+)|(' + '|'.join(ROUNDS) + '))', html)
+    return (int(m.group(1)) if m.group(1) else ROUNDS[m.group(2)]) if m else None

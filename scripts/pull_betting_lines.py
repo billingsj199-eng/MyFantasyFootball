@@ -758,9 +758,14 @@ PP_STAT_KEYS = {
 SEASON_W1_TUESDAY = datetime.date(2026, 9, 8)
 
 
+# NFL playoffs (2026-12-26): 19 Wild Card, 20 Divisional, 21 Conference, 22 Super Bowl, as in the
+# Sim Lab. There is no game that counts in the week before the Super Bowl.
+PLAYOFF_WEEKS = {19: 19, 20: 20, 21: 21, 23: 22}
+
+
 def _week_of(dt):
     wk = (dt.date() - SEASON_W1_TUESDAY).days // 7 + 1
-    return wk if 1 <= wk <= 18 else None
+    return wk if 1 <= wk <= 18 else PLAYOFF_WEEKS.get(wk)
 
 
 def _validated_week(matchup_wk, dt):
@@ -774,6 +779,8 @@ def _validated_week(matchup_wk, dt):
     (-5h) before taking the date, else Monday night games (00:15 UTC Tue)
     land in the next week."""
     dwk = _week_of(dt - datetime.timedelta(hours=5)) if dt else None
+    if dwk is not None and dwk > 18:
+        return dwk   # a playoff game can repeat a regular-season pairing
     if matchup_wk is not None:
         return matchup_wk if dwk == matchup_wk else None
     return dwk
@@ -1331,6 +1338,54 @@ def prune_off_board(wkd, wk, book, canon, teams, kicks, games_by_team, now=None)
 
 
 # ---------------------------------------------------------------------------
+# NFL playoffs (2026-12-26): player lines for weeks 19 to 22 go to a small file
+# of the Sim Lab (its playoff projections read them). The site's lines file, the
+# weekly pages and the helpers stay on the 18 weeks. Same rules as above: a
+# started game keeps its last pregame lines, a line a book took down goes away.
+# ---------------------------------------------------------------------------
+
+PLAYOFF_LINES = os.path.join(os.path.dirname(KICKOFF_CACHE), 'playoff_lines_2026.json')
+PLAYOFF_GAMES = os.path.join(os.path.dirname(KICKOFF_CACHE), 'playoff_games_2026.json')   # sim_lab/build_playoffs.py
+
+
+def save_playoff_lines(pulls, lookup, teams, now=None):
+    """pulls: [(book, {wk: {player: stats}})], playoff weeks only.
+    File: {weeks: {wk: {player: {book: stats, asOf: day last seen}}}}."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    try:
+        weeks = json.load(open(PLAYOFF_LINES, encoding='utf-8'))['weeks']
+    except Exception:
+        weeks = {}
+    kicks, games = {}, {}   # {wk: {team: kickoff}}, {wk: {team: game}}
+    try:
+        for g in json.load(open(PLAYOFF_GAMES, encoding='utf-8'))['games']:
+            for tm in (g['home'], g['away']):
+                kicks.setdefault(str(19 + g['round']), {})[tm] = _parse_iso(g['kick']).replace(tzinfo=datetime.timezone.utc)
+                games.setdefault(str(19 + g['round']), {})[tm] = f"{g['away']}@{g['home']}"
+    except Exception as e:
+        print(f'  playoff games unavailable ({e}) — every line kept')
+    for book, by_week in pulls:
+        for wk, pulled in by_week.items():
+            wk = str(wk)
+            if len(pulled) < 5:
+                print(f'  !! {book} playoffs W{wk}: only {len(pulled)} players — skipped')
+                continue
+            canon = canonize(pulled, lookup, f'{book} playoffs W{wk}', drop_unmatched=True)
+            wkd = weeks.setdefault(wk, {})
+            for name, stats in canon.items():
+                ko = kicks.get(wk, {}).get(teams.get(name))
+                if ko and now >= ko:
+                    continue
+                entry = wkd.setdefault(name, {})
+                entry[book], entry['asOf'] = stats, TODAY
+            prune_off_board(wkd, wk, book, canon, teams, kicks, games.get(wk, {}), now)
+    with open(PLAYOFF_LINES + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump({'updated': now.isoformat(timespec='seconds'), 'weeks': weeks}, f, separators=(',', ':'))
+    os.replace(PLAYOFF_LINES + '.tmp', PLAYOFF_LINES)
+    print('  playoff lines (Sim Lab): ' + ', '.join(f'W{wk} {len(v)} players' for wk, v in sorted(weeks.items())))
+
+
+# ---------------------------------------------------------------------------
 # Phase E — FanDuel (plain requests; added 2026-09-08)
 # ---------------------------------------------------------------------------
 # FanDuel's sportsbook front end reads sbapi.nj.sportsbook.fanduel.com with a
@@ -1778,6 +1833,13 @@ def update_weekly_props(src):
     changed = 0
     teams = load_d_teams()
     kicks = load_kickoffs()
+    # the playoff rounds leave here; everything below stays on the 18 weeks
+    playoffs = [(book, {wk: by_week.pop(wk) for wk in list(by_week) if wk > 18}) for book, by_week in pulls]
+    if any(by_week for _, by_week in playoffs):
+        try:
+            save_playoff_lines(playoffs, lookup, teams)
+        except Exception as e:
+            print(f'  !! playoff lines not saved ({e})')
     games_by_team = {}   # (wk, abbr) -> game key
     for (away, home), gwk in week_by_matchup.items():
         games_by_team[(gwk, away)] = games_by_team[(gwk, home)] = f'W{gwk}_{away}_{home}'

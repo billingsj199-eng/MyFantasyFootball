@@ -120,6 +120,7 @@ const ACTIVE_TEAM_HISTORY = {
     'Chris Godwin': [{t:'Tampa Bay Buccaneers',y1:2017,y2:2099}],
     'Chris Manhertz': [{t:'Carolina Panthers',y1:2016,y2:2020},{t:'Jacksonville Jaguars',y1:2021,y2:2022},{t:'Denver Broncos',y1:2023,y2:2023},{t:'New York Giants',y1:2024,y2:2099}],
     'Chris Moore': [{t:'Baltimore Ravens',y1:2016,y2:2019},{t:'Houston Texans',y1:2021,y2:2022},{t:'Tennessee Titans',y1:2023,y2:2023},{t:'Washington Commanders',y1:2024,y2:2025},{t:'Baltimore Ravens',y1:2026,y2:2099}],
+    'Chris Myarick': [{t:'New York Giants',y1:2021,y2:2022},{t:'Las Vegas Raiders',y1:2026,y2:2099}],
     'Chris Oladokun': [{t:'Kansas City Chiefs',y1:2022,y2:2025}],
     'Chris Olave': [{t:'New Orleans Saints',y1:2022,y2:2099}],
     'Chris Rodriguez Jr.': [{t:'Washington Commanders',y1:2023,y2:2025},{t:'Jacksonville Jaguars',y1:2026,y2:2099}],
